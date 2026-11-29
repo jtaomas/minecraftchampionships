@@ -400,6 +400,7 @@ public final class HubStandings implements Listener {
         if (!s2) {
             for (int i = 0; i < 10; i++) setTeamBooth(teams[i], i, false);
             teamCrown.place(corner(0), 0f, TWEEN);
+            if (statues != null) statues.removePrefix("t");
             showText(signSub, "§f§lSTEP ONTO A PAD TO JOIN");
             showText(joinHint, "§b§l▼ JOIN A TEAM ▼\n§fStep onto any booth or type §e/team");
             return;
@@ -414,6 +415,11 @@ public final class HubStandings implements Listener {
             return c != 0 ? c : Integer.compare(a, b);
         });
         int lead = n > 0 ? coins[order[0]] : 0;
+        // team members (online or with coins), best first, for the statues on each pillar
+        List<List<Row>> roster = new ArrayList<>();
+        for (int i = 0; i < 10; i++) roster.add(new ArrayList<>());
+        for (Row r : src.players()) if (r.team() >= 0 && r.team() < 10 && (r.online() || r.coins() > 0)) roster.get(r.team()).add(r);
+        for (List<Row> l : roster) l.sort((a, b) -> b.coins() != a.coins() ? Integer.compare(b.coins(), a.coins()) : a.name().compareToIgnoreCase(b.name()));
         int start = (10 - n) / 2;
         boolean[] used = new boolean[10];
         for (int k = 0; k < n; k++) {
@@ -421,7 +427,8 @@ public final class HubStandings implements Listener {
             used[i] = true;
             TeamSet t = teams[i];
             int slot = start + k;
-            float h = 3 + (lead > 0 ? Math.round(12f * coins[i] / lead) : 0);
+            // gentle slope (owner 2026-11-30: the leader was far too tall): a small step per rank plus up to 5 for coins
+            float h = 2.5f + 0.25f * (n - 1 - k) + (lead > 0 ? Math.round(10f * coins[i] / lead) / 2f : 0);
             Location c = corner(slot);
             t.slot = slot;
             t.shaft.setBlock(Material.valueOf(Draw.TEAM_DYES[i].toUpperCase(Locale.ROOT) + "_CONCRETE").createBlockData());
@@ -430,7 +437,10 @@ public final class HubStandings implements Listener {
             setTf(t.cap, TWEEN, 0, h, 0, 3, 0.5f, 3);
             setTf(t.core, TWEEN, 1f, h, 1f, 1, 0.56f, 1);
             boolean top = k == 0;
-            double ly = c.getY() + h + 0.5 + (top ? 2.2 : 0.35);
+            List<Row> mem = roster.get(i);
+            boolean figs = statues != null && !mem.isEmpty();
+            double ly = c.getY() + h + 0.5 + (figs ? TEAM_FIG * 1.8 + (top ? 0.75 : 0.3) : (top ? 2.2 : 0.35));
+            if (statues != null) placeTeamFigures(i, mem, c.getX() + 1.5, c.getY() + h + 0.5, c.getZ() + 1.5);
             Location lab = new Location(world, c.getX() + 1.5, ly, c.getZ() + 1.5);
             t.label.setTeleportDuration(GLIDE);
             t.label.teleport(lab);
@@ -445,9 +455,30 @@ public final class HubStandings implements Listener {
             setTf(t.cap, TWEEN, 1.5f, 0, 1.5f, 0, 0, 0);
             setTf(t.core, TWEEN, 1.5f, 0, 1.5f, 0, 0, 0);
             hideText(t.label);
+            if (statues != null) statues.removePrefix("t" + i + "_");
         }
         showText(signSub, "§e§lLIVE STANDINGS");
         hideText(joinHint);
+    }
+
+    /** Size of the member statues standing on top of a team pillar. */
+    private static final double TEAM_FIG = 0.75;
+
+    /** Up to five member statues side by side on the pillar top, facing the plaza centre. */
+    private void placeTeamFigures(int team, List<Row> mem, double cx, double y, double cz) {
+        int m = Math.min(5, mem.size());
+        double fx = HubPlaza.PX + 0.5 - cx, fz = HubPlaza.PZ + 0.5 - cz, len = Math.hypot(fx, fz);
+        if (len < 1e-6) { fx = 0; fz = 1; len = 1; }
+        fx /= len; fz /= len;
+        float yaw = (float) -Math.toDegrees(Math.atan2(fx, fz));
+        double sx = -fz, sz = fx, gap = Math.min(0.65, 2.6 / Math.max(1, m));
+        for (int j = 0; j < 5; j++) {
+            String key = "t" + team + "_" + j;
+            if (j >= m) { statues.remove(key); continue; }
+            double off = (j - (m - 1) / 2.0) * gap;
+            Row r = mem.get(j);
+            statues.place(key, r.id(), r.name(), new Location(world, cx + sx * off, y, cz + sz * off, yaw, 0f), null, TEAM_FIG);
+        }
     }
 
     // ---- player wing -------------------------------------------------------------------------------------

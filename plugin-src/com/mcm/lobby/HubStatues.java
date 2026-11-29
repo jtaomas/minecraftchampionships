@@ -229,6 +229,7 @@ final class HubStatues {
         final String skinName;
         final Location at;
         final UUID audience;                 // null = everyone in the hub world
+        double scale = SCALE;
         final int id = nextId();
         final UUID uuid = UUID.randomUUID();
         final String entryName = "mcc" + Integer.toHexString(id & 0xFFFFFF);
@@ -265,10 +266,16 @@ final class HubStatues {
 
     /** Create or keep the statue under {@code key}; a different player/position replaces it. {@code audience} restricts it to one viewer. */
     void place(String key, UUID skinOwner, String skinName, Location at, UUID audience) {
+        place(key, skinOwner, skinName, at, audience, SCALE);
+    }
+
+    /** As {@link #place(String, UUID, String, Location, UUID)} with its own size (1.20.5+ clients; older ones see 1.0). */
+    void place(String key, UUID skinOwner, String skinName, Location at, UUID audience, double scale) {
         Statue old = statues.get(key);
-        if (old != null && old.same(skinOwner, at, audience)) return;
+        if (old != null && old.same(skinOwner, at, audience) && old.scale == scale) return;
         if (old != null) discard(old);
         Statue s = new Statue(key, skinOwner, skinName, at.clone(), audience);
+        s.scale = scale;
         statues.put(key, s);
         Skin k = resolve(skinOwner, skinName, () -> {
             if (statues.get(key) == s) { s.skin = resolve(skinOwner, skinName, () -> {}); sync(); }
@@ -279,6 +286,11 @@ final class HubStatues {
     void remove(String key) {
         Statue s = statues.remove(key);
         if (s != null) discard(s);
+    }
+
+    /** Removes every statue whose key starts with {@code prefix}. */
+    void removePrefix(String prefix) {
+        for (String k : new ArrayList<>(statues.keySet())) if (k.startsWith(prefix)) remove(k);
     }
 
     void removeAll() {
@@ -380,7 +392,7 @@ final class HubStatues {
         int proto = protocol(p);
         if (proto < 0 || proto >= PROTO_1_20_5) {
             Object inst = attrInstanceCtor.newInstance(scaleHolder, (java.util.function.Consumer<Object>) o -> {});
-            inst.getClass().getMethod("setBaseValue", double.class).invoke(inst, SCALE);
+            inst.getClass().getMethod("setBaseValue", double.class).invoke(inst, s.scale);
             send(p, attrPacketCtor.newInstance(s.id, List.of(inst)));
         }
         if (proto >= 0 && proto < PROTO_1_19_3) {
