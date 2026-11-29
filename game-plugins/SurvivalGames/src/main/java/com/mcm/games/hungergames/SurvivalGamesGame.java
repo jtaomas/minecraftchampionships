@@ -2,6 +2,7 @@ package com.mcm.games.hungergames;
 
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.mcm.api.McmCoins;
+import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmGameContext;
 import com.mcm.api.Waits;
@@ -96,7 +97,6 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
-import java.lang.reflect.Method;
 
 /**
  * Modern 1.21.1 MCC-faithful Survival Games / Hunger Games (id: hungergames).
@@ -220,8 +220,6 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     /** More than one side took part, so the game ends when one side is left (overtime) rather than on a timer. */
     private boolean multiSide;
     private int startPlayers;
-    private Method timerLabelMethod;
-    private boolean timerLabelLookedUp;
 
     public SurvivalGamesGame(SurvivalGamesPlugin plugin) {
         this.plugin = plugin;
@@ -915,7 +913,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 int secs = stageSecondsLeft;
                 ctx.broadcast(ChatColor.RED + "[!] " + ChatColor.GRAY + "The border will start shrinking in " + secs + " seconds.");
                 for (Player p : ctx.participants()) {
-                    p.sendTitle("", ChatColor.GOLD + (isFinalStage() ? "Final shrink" : "Border shrinking")
+                    McmFx.title(p, "", ChatColor.GOLD + (isFinalStage() ? "Final shrink" : "Border shrinking")
                             + " in " + secs + "s", 0, 30, 10);
                     p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 0.8f, 1.0f);
                 }
@@ -929,7 +927,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 boolean fin = isFinalStage();
                 ctx.broadcast(ChatColor.RED + "[!] " + ChatColor.GRAY + (fin ? "The border is making its final shrink!" : "The border is shrinking!"));
                 for (Player p : ctx.participants()) {
-                    p.sendTitle(ChatColor.RED + "" + ChatColor.BOLD + (fin ? "FINAL SHRINK!" : "BORDER SHRINKING!"),
+                    McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + (fin ? "FINAL SHRINK!" : "BORDER SHRINKING!"),
                             ChatColor.YELLOW + "Get inside the border", 0, 50, 15);
                     p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, 0.8f, 1.0f);
                 }
@@ -948,7 +946,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         overtime = true;
         ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "OVERTIME! " + ChatColor.RED + "The game goes on until one team is left!");
         for (Player p : ctx.participants()) {
-            p.sendTitle(ChatColor.DARK_RED + "" + ChatColor.BOLD + "OVERTIME!", ChatColor.RED + "Last team standing wins", 0, 50, 15);
+            McmFx.title(p, ChatColor.DARK_RED + "" + ChatColor.BOLD + "OVERTIME!", ChatColor.RED + "Last team standing wins", 0, 50, 15);
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.6f, 0.8f);
         }
     }
@@ -970,7 +968,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         int secs, total;
         boolean showTime = true;
         switch (phase) {
-            case COUNTDOWN -> { label = "GAME STARTING IN"; secs = phaseSecondsLeft; total = Math.max(1, phaseTotalSeconds); }
+            case COUNTDOWN -> { label = McmGameContext.GAME_STARTING_IN; secs = phaseSecondsLeft; total = Math.max(1, phaseTotalSeconds); }
             case GRACE -> { label = "GRACE PERIOD"; secs = phaseSecondsLeft; total = Math.max(1, phaseTotalSeconds); }
             case ACTIVE, LAST_STAND -> {
                 if (overtime) {
@@ -985,29 +983,11 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             }
             default -> { return; }
         }
-        ctx.setTimer(Math.max(0, secs), Math.max(1, total));
-        setTimerLabel(label, showTime);
-    }
-
-    /**
-     * Sets the core boss bar label. Needs a core with {@code setTimerLabel(String, boolean)} (added with this change);
-     * on an older core the call is skipped and the bar keeps the core's fixed "TIME LEFT" label.
-     */
-    private void setTimerLabel(String label, boolean showTime) {
-        try {
-            if (!timerLabelLookedUp) {
-                timerLabelLookedUp = true;
-                try {
-                    Method m = ctx.getClass().getMethod("setTimerLabel", String.class, boolean.class);
-                    m.setAccessible(true);
-                    timerLabelMethod = m;
-                } catch (ReflectiveOperationException | RuntimeException ex) {
-                    plugin.getLogger().info("Core has no setTimerLabel(): boss bar keeps the fixed 'TIME LEFT' label.");
-                }
-            }
-            if (timerLabelMethod != null) timerLabelMethod.invoke(ctx, label, showTime);
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            timerLabelMethod = null;
+        if (showTime) {
+            ctx.setTimer(Math.max(0, secs), Math.max(1, total), label);
+        } else {
+            ctx.setTimer(Math.max(0, secs), Math.max(1, total));
+            ctx.setTimerLabel(label, false);
         }
     }
 
@@ -1019,8 +999,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
         if (phase == Phase.COUNTDOWN) {
             updateHudTimer();
+            McmFx.countdownTitle(ctx.participants(), "Starting in", phaseSecondsLeft);
             for (Player p : ctx.participants()) {
-                p.sendTitle(ChatColor.GOLD + "" + phaseSecondsLeft, ChatColor.YELLOW + "Prepare for Survival Games!", 0, 22, 5);
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, 1.0f);
             }
             if (--phaseSecondsLeft <= 0) {
@@ -1326,7 +1306,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         ctx.broadcast(ChatColor.DARK_RED + "⚔ LAST STAND! " + ChatColor.RED
                 + "Max health now decays by 0.5❤ every " + interval + "s down to 1❤!");
         for (Player p : ctx.participants()) {
-            p.sendTitle(ChatColor.DARK_RED + "" + ChatColor.BOLD + "LAST STAND", ChatColor.RED + "Max health is draining", 0, 50, 15);
+            McmFx.title(p, ChatColor.DARK_RED + "" + ChatColor.BOLD + "LAST STAND", ChatColor.RED + "Max health is draining", 0, 50, 15);
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_AMBIENT, 0.7f, 1.0f);
         }
     }
@@ -1457,13 +1437,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (ctx == null) return;
         List<String> lines = new ArrayList<>();
         lines.add(ChatColor.YELLOW + "Map: " + ChatColor.WHITE + activeMapDisplayName());
-        lines.add(ChatColor.YELLOW + "Phase: " + ChatColor.WHITE + phaseLabel());
         lines.add(ChatColor.YELLOW + "Players Remaining: " + ChatColor.GREEN + alive.size() + ChatColor.GRAY + "/" + startPlayers);
-        if (multiSide) {
-            lines.add(ChatColor.YELLOW + "Teams: " + ChatColor.GREEN + countLivingSides() + ChatColor.GRAY + "/" + countStartSides());
-        }
-        int borderRadius = world != null ? (int) (world.getWorldBorder().getSize() / 2.0) : activeMapRadius();
-        lines.add(ChatColor.YELLOW + "Border: " + (stageShrinking ? ChatColor.RED : ChatColor.AQUA) + borderRadius + "m");
         ctx.setSidebarLines(lines);
     }
 
@@ -1486,6 +1460,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         String victimName = victimPlayer != null ? victimPlayer.getName() : "a player";
         if (resolvedKiller != null && !resolvedKiller.getUniqueId().equals(victimId) && killPts > 0) {
             ctx.addKillCoins(resolvedKiller.getUniqueId(), killPts, victimId, victimName, "You eliminated " + victimName);
+        }
+        if (resolvedKiller != null && !resolvedKiller.getUniqueId().equals(victimId)) {
+            Player killer2 = resolvedKiller;
+            if (!McmFx.packSound(killer2, "mcc.kill", 1f, 1f)) killer2.playSound(killer2.getLocation(), org.bukkit.Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1f);
         }
         if (survPts > 0) {
             for (UUID survivor : alive) {
