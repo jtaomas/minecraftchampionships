@@ -46,15 +46,27 @@ public final class LootTable {
         /** Outer chests: everything outside the central Cornucopia (distance &gt; 20 from the map centre). */
         OUTER,
         /** Cornucopia / centre chests (distance &lt;= 20 from the map centre). */
-        CORNUCOPIA
+        CORNUCOPIA,
+        /** "Good" chests (tower tops, hidden nooks, far edges): better than OUTER, below the centre. */
+        GOOD
     }
 
     /** weights: {outer, centre}. Weight 0 = never in that tier. All weights are ours (MCC publishes none). */
-    private record Entry(String source, int outerWeight, int centreWeight, java.util.function.Function<ThreadLocalRandom, ItemStack> make) {}
+    private record Entry(String source, int outerWeight, int centreWeight, java.util.function.Function<ThreadLocalRandom, ItemStack> make) {
+        /** GOOD = the better of the two weights, except house TNT which stays centre-only. */
+        int weight(Tier tier) {
+            return switch (tier) {
+                case OUTER -> outerWeight;
+                case CORNUCOPIA -> centreWeight;
+                case GOOD -> source.startsWith("HOUSE") ? 0 : Math.max(outerWeight, centreWeight);
+            };
+        }
+    }
 
     /** Items per chest (ours; MCC publishes no counts). */
     private static final int OUTER_MIN = 4, OUTER_MAX = 7;
     private static final int CENTRE_MIN = 6, CENTRE_MAX = 9;
+    private static final int GOOD_MIN = 5, GOOD_MAX = 8;
     /** HOUSE: Heavy Mace chance per centre chest fill (unchanged from the old table). */
     public static final double HEAVY_MACE_CHANCE = 0.04;
 
@@ -125,7 +137,7 @@ public final class LootTable {
     /** Total weight of a tier, for odds reporting. */
     public static int totalWeight(Tier tier) {
         int sum = 0;
-        for (Entry e : ENTRIES) sum += tier == Tier.OUTER ? e.outerWeight : e.centreWeight;
+        for (Entry e : ENTRIES) sum += e.weight(tier);
         return sum;
     }
 
@@ -137,9 +149,9 @@ public final class LootTable {
         return 0;
     }
 
-    public static int minItems(Tier tier) { return tier == Tier.OUTER ? OUTER_MIN : CENTRE_MIN; }
+    public static int minItems(Tier tier) { return tier == Tier.OUTER ? OUTER_MIN : tier == Tier.GOOD ? GOOD_MIN : CENTRE_MIN; }
 
-    public static int maxItems(Tier tier) { return tier == Tier.OUTER ? OUTER_MAX : CENTRE_MAX; }
+    public static int maxItems(Tier tier) { return tier == Tier.OUTER ? OUTER_MAX : tier == Tier.GOOD ? GOOD_MAX : CENTRE_MAX; }
 
     /** Fills a chest from scratch (start of game). */
     public static void fill(Inventory inv, Tier tier) {
@@ -176,7 +188,7 @@ public final class LootTable {
     private static ItemStack roll(ThreadLocalRandom rng, Tier tier, int total) {
         int pick = rng.nextInt(total);
         for (Entry e : ENTRIES) {
-            int w = tier == Tier.OUTER ? e.outerWeight : e.centreWeight;
+            int w = e.weight(tier);
             if (pick < w) return e.make.apply(rng);
             pick -= w;
         }

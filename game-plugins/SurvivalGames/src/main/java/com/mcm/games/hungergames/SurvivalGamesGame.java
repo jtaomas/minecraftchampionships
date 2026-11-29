@@ -108,6 +108,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private record ImportedChest(int x, int y, int z, LootTable.Tier tier) {}
 
+    private static long chestKey(int x, int y, int z) {
+        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
+    }
+
     private record AttackRecord(UUID attackerId, long timestampMs) {}
 
     /** One border step: wait {@code wait}s ("NEXT SHRINK"), then shrink over {@code shrink}s to {@code radius}. */
@@ -372,7 +376,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 if (plugin.getConfig().getBoolean("prefer-imported-maps", true) && !imported.isEmpty()) {
                     List<ImportedSgWorld> list = new ArrayList<>(imported.values());
                     this.activeImported = list.get(ThreadLocalRandom.current().nextInt(list.size()));
-                } else {
+                } else if (!SgMapRegistry.all().isEmpty()) {
                     List<SgMap> allMaps = SgMapRegistry.all();
                     this.activeMap = allMaps.get(ThreadLocalRandom.current().nextInt(allMaps.size()));
                 }
@@ -389,6 +393,11 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             return;
         }
 
+        if (activeMap == null) {
+            plugin.getLogger().severe("No Survival Games map is installed (plugins/McmSurvivalGames/worlds/<id>/map.yml).");
+            endGame("No Survival Games map is installed.");
+            return;
+        }
         this.world = plugin.getGameWorld();
         int repaired = TeamPads.restoreFromJournal(world, padJournalFile());
         if (repaired > 0) plugin.getLogger().warning("Restored " + repaired + " block(s) from a crashed game's team-pad journal.");
@@ -487,16 +496,18 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         int maxCz = (imp.centerZ() + scanR) >> 4;
 
         List<int[]> chunks = new ArrayList<>();
-        double maxDist = scanR + 16.0;
+        // the border is a square: scan the whole square, not a circle
         for (int cx = minCx; cx <= maxCx; cx++) {
             for (int cz = minCz; cz <= maxCz; cz++) {
-                double chunkCenterX = (cx << 4) + 8.0;
-                double chunkCenterZ = (cz << 4) + 8.0;
-                if (Math.hypot(chunkCenterX - imp.centerX(), chunkCenterZ - imp.centerZ()) <= maxDist) {
-                    chunks.add(new int[]{cx, cz});
-                }
+                chunks.add(new int[]{cx, cz});
             }
         }
+        final Map<Long, LootTable.Tier> planTier = new HashMap<>();
+        for (ImportedSgWorld.ChestSpec cs : imp.chests()) {
+            planTier.put(chestKey(cs.x(), cs.y(), cs.z()), cs.tier());
+        }
+        final boolean hasPlan = !planTier.isEmpty();
+        final int[] unplanned = {0};
         // Scan Cornucopia (center) chunks first so central chests are guaranteed to be discovered & filled first.
         chunks.sort(Comparator.comparingDouble(c -> {
             double dx = ((c[0] << 4) + 8.0) - imp.centerX();
@@ -528,8 +539,17 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 }
                 for (BlockState state : chunk.getTileEntities()) {
                     if (state instanceof Chest chest) {
-                        double dist = Math.hypot(chest.getX() - imp.centerX(), chest.getZ() - imp.centerZ());
-                        LootTable.Tier tier = dist <= 20.0 ? LootTable.Tier.CORNUCOPIA : LootTable.Tier.OUTER;
+                        LootTable.Tier tier;
+                        if (hasPlan) {
+                            tier = planTier.get(chestKey(chest.getX(), chest.getY(), chest.getZ()));
+                            if (tier == null) {
+                                tier = LootTable.Tier.OUTER;
+                                unplanned[0]++;
+                            }
+                        } else {
+                            double dist = Math.hypot(chest.getX() - imp.centerX(), chest.getZ() - imp.centerZ());
+                            tier = dist <= 20.0 ? LootTable.Tier.CORNUCOPIA : LootTable.Tier.OUTER;
+                        }
                         importedChests.add(new ImportedChest(chest.getX(), chest.getY(), chest.getZ(), tier));
                         LootTable.fill(chest.getBlockInventory(), tier);
                     }
@@ -538,7 +558,12 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             if (idx[0] >= chunks.size()) {
                 importedScanTask.cancel();
                 importedScanTask = null;
-                plugin.getLogger().info("Prepared imported SG map '" + imp.id() + "': " + importedChests.size() + " chests.");
+                int nc = 0, ng = 0, nn = 0;
+                for (ImportedChest ic : importedChests) {
+                    if (ic.tier() == LootTable.Tier.CORNUCOPIA) nc++; else if (ic.tier() == LootTable.Tier.GOOD) ng++; else nn++;
+                }
+                plugin.getLogger().info("Prepared imported SG map '" + imp.id() + "': " + importedChests.size() + " chests (centre "
+                        + nc + ", good " + ng + ", normal " + nn + (hasPlan ? ", " + unplanned[0] + " not in the plan" : ", no plan: radius rule") + ").");
                 onArenaBuilt();
             }
         }, 1L, 1L);
@@ -647,9 +672,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             concretes.add(TeamPads.concreteFor(key.startsWith("TEAM:") ? key.substring(5) : null));
             sizes.add(groups.get(g).size());
         }
-        int padMin = 24;
-        int padMax = Math.max(padMin, Math.min(48, activeMapRadius() - 12));
-        teamPads.build(world, activeCenterX(), activeCenterZ(), concretes, sizes, this::findSafeTopY, padMin, padMax);
+        if (activeImported != null && activeImported.pads().size() >= groups.size()) {
+            teamPads.useFixed(world, activeImported.pads(), concretes, sizes);
+        } else {
+            int padMin = 24;
+            int padMax = Math.max(padMin, Math.min(48, activeMapRadius() - 12));
+            teamPads.build(world, activeCenterX(), activeCenterZ(), concretes, sizes, this::findSafeTopY, padMin, padMax);
+        }
         if (activeImported == null) teamPads.saveJournal(padJournalFile());
         StringBuilder padLog = new StringBuilder();
         int slotCount = 0;
@@ -727,6 +756,16 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
         double prev = start;
         int elapsed = 0;
+        if (activeImported != null) {
+            // per-map schedule first (e.g. Balrog: big start border that closes to 256 across within 7 min)
+            for (int[] sc : activeImported.borderSchedule()) {
+                double r = Math.max(borderLastStandRadius + 4.0, Math.min(prev - 1.0, sc[2] / 2.0));
+                stages.add(new BorderStage(sc[0], sc[1], r));
+                prev = r;
+                start = r;
+                elapsed += sc[0] + sc[1];
+            }
+        }
         for (int i = 0; i < parsed.size(); i++) {
             int[] st = parsed.get(i);
             boolean last = i == parsed.size() - 1;
@@ -974,6 +1013,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private void tickSecond() {
         if (!running || ctx == null) return;
+        if (activeImported != null && !activeImported.carts().isEmpty() && phase != Phase.BUILDING) {
+            ensureMapCarts();
+        }
 
         if (phase == Phase.COUNTDOWN) {
             updateHudTimer();
@@ -1086,7 +1128,23 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         int cz = activeCenterZ();
         Location chosen = null;
 
-        for (int attempt = 0; attempt < 28; attempt++) {
+        if (activeImported != null && !activeImported.crateSites().isEmpty()) {
+            // map-defined sites (flat, open, reachable): random site inside the radius the border is heading to
+            List<int[]> ok = new ArrayList<>();
+            for (int[] site : activeImported.crateSites()) {
+                double d = Math.max(Math.abs(site[0] - cx), Math.abs(site[2] - cz));
+                if (d > projectedRadius - 6.0) continue;
+                Location l = new Location(world, site[0], site[1], site[2]);
+                if (findCrateAt(l) != null) continue;
+                ok.add(site);
+            }
+            if (!ok.isEmpty()) {
+                int[] site = ok.get(ThreadLocalRandom.current().nextInt(ok.size()));
+                chosen = new Location(world, site[0], site[1], site[2]);
+            }
+        }
+
+        for (int attempt = 0; chosen == null && attempt < 28; attempt++) {
             double angle = ThreadLocalRandom.current().nextDouble() * Math.PI * 2.0;
             double dist = minR + ThreadLocalRandom.current().nextDouble() * Math.max(1.0, maxR - minR);
             int x = cx + (int) Math.round(Math.cos(angle) * dist);
@@ -1998,6 +2056,61 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (!isInGameWorld(e.getEntered())) return;
         if (phase == Phase.BUILDING || phase == Phase.COUNTDOWN) {
             e.setCancelled(true);
+            return;
+        }
+        // station minecart (Imaginaerum): a push gets the cart rolling onto the powered rail
+        if (e.getVehicle() instanceof org.bukkit.entity.Minecart cart && cart.getScoreboardTags().contains(MAP_CART_TAG)
+                && e.getEntered() instanceof Player) {
+            double[] push = mapCartPush.get(cart.getUniqueId());
+            if (push == null) return;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (cart.isValid() && !cart.getPassengers().isEmpty()) {
+                    cart.setVelocity(new Vector(push[0] * 0.25, 0.0, push[1] * 0.25));
+                }
+            }, 8L);
+        }
+    }
+
+    private static final String MAP_CART_TAG = "sg_map_cart";
+    private final Map<UUID, double[]> mapCartPush = new HashMap<>();
+    
+
+    /**
+     * Station minecarts (Imaginaerum). A cart appears on a station rail when a player stands next to it and is removed again
+     * once it is empty with nobody near, so parked or abandoned carts never block the powered track.
+     */
+    private void ensureMapCarts() {
+        if (activeImported == null || world == null || activeImported.carts().isEmpty()) return;
+        for (org.bukkit.entity.Minecart cart : world.getEntitiesByClass(org.bukkit.entity.Minecart.class)) {
+            if (!cart.getScoreboardTags().contains(MAP_CART_TAG) || !cart.getPassengers().isEmpty()) continue;
+            boolean near = false;
+            for (Player p : world.getPlayers()) {
+                if (p.getLocation().distanceSquared(cart.getLocation()) <= 100.0) { near = true; break; }
+            }
+            if (!near) {
+                mapCartPush.remove(cart.getUniqueId());
+                cart.remove();
+            }
+        }
+        for (ImportedSgWorld.CartSpec cs : activeImported.carts()) {
+            Location at = new Location(world, cs.x() + 0.5, cs.y() + 0.0625, cs.z() + 0.5);
+            boolean playerNear = false;
+            for (Player p : world.getPlayers()) {
+                if (p.getGameMode() == GameMode.SPECTATOR) continue;
+                Location pl = p.getLocation();
+                if (Math.abs(pl.getX() - at.getX()) <= 5 && Math.abs(pl.getZ() - at.getZ()) <= 5 && Math.abs(pl.getY() - at.getY()) <= 4) { playerNear = true; break; }
+            }
+            if (!playerNear) continue;
+            boolean present = false;
+            for (Entity ent : world.getNearbyEntities(at, 1.5, 2.5, 1.5)) {
+                if (ent instanceof org.bukkit.entity.Minecart && ent.getScoreboardTags().contains(MAP_CART_TAG)) { present = true; break; }
+            }
+            if (present) continue;
+            org.bukkit.entity.Minecart cart = world.spawn(at, org.bukkit.entity.Minecart.class, c -> {
+                c.addScoreboardTag(MAP_CART_TAG);
+                c.setPersistent(false);
+            });
+            mapCartPush.put(cart.getUniqueId(), new double[]{cs.pushX(), cs.pushZ()});
         }
     }
 

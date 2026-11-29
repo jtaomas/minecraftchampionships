@@ -7,11 +7,7 @@ import java.util.Locale;
  * Registry of procedural Survival Games maps.
  */
 public final class SgMapRegistry {
-    private static final List<SgMap> ALL = List.of(
-            new CityDistrictMap(),
-            new WoodlandBasinMap(),
-            new HarbourCitadelMap()
-    );
+    private static final List<SgMap> ALL = List.of();  // procedural maps (City District, Woodland Basin, Harbour Citadel) removed from the pool
 
     private SgMapRegistry() {}
 
@@ -26,7 +22,7 @@ public final class SgMapRegistry {
                 if (m.id().equals(lower)) return m;
             }
         }
-        return ALL.get(0);
+        return null;
     }
 
     public static List<SgMap> all() {

@@ -4,6 +4,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * Immutable descriptor for a real-world Survival Games map loaded from plugins/McmSurvivalGames/worlds/<id>/map.yml.
@@ -18,8 +19,22 @@ public record ImportedSgWorld(
         boolean boatRecommended,
         int minY,
         int maxY,
-        Path templateDir
+        Path templateDir,
+        List<PadSpec> pads,
+        List<ChestSpec> chests,
+        List<int[]> crateSites,
+        List<CartSpec> carts,
+        List<int[]> borderSchedule
 ) {
+    /** A fixed team pad built into the map: centre block (cx, y, cz) is the top surface; half 2 = 5x5. */
+    public record PadSpec(int cx, int y, int cz, int half, float yaw) {}
+
+    /** A station minecart (map.yml {@code carts:}): rail cell (x, y, z) and the push direction when someone sits in it. */
+    public record CartSpec(int x, int y, int z, double pushX, double pushZ) {}
+
+    /** A chest of the map plan with its loot tier. */
+    public record ChestSpec(int x, int y, int z, LootTable.Tier tier) {}
+
     public Location centerLocation(World world) {
         return new Location(world, centerX + 0.5, centerY, centerZ + 0.5);
     }

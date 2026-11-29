@@ -144,7 +144,63 @@ public final class ImportedSgLoader {
             return null;
         }
 
-        return new ImportedSgWorld(id, name, cx, cy, cz, radius, boat, minY, maxY, templateDir);
+        List<ImportedSgWorld.PadSpec> pads = new ArrayList<>();
+        if (map.get("pads") instanceof List<?> padList) {
+            for (Object o : padList) {
+                if (!(o instanceof Map<?, ?> pm) || !(pm.get("center") instanceof List<?> c) || c.size() < 3) continue;
+                Integer px = asInt(c.get(0)), py = asInt(c.get(1)), pz = asInt(c.get(2));
+                if (px == null || py == null || pz == null) continue;
+                Integer half = asInt(pm.get("half"));
+                Object yawObj = pm.get("yaw");
+                float yaw = yawObj instanceof Number n ? n.floatValue() : 0f;
+                pads.add(new ImportedSgWorld.PadSpec(px, py, pz, half != null ? half : 2, yaw));
+            }
+        }
+        List<ImportedSgWorld.ChestSpec> chests = new ArrayList<>();
+        if (map.get("chests") instanceof List<?> chestList) {
+            for (Object o : chestList) {
+                if (!(o instanceof Map<?, ?> cm) || !(cm.get("pos") instanceof List<?> c) || c.size() < 3) continue;
+                Integer x = asInt(c.get(0)), y = asInt(c.get(1)), z = asInt(c.get(2));
+                if (x == null || y == null || z == null) continue;
+                String t = asString(cm.get("tier"));
+                LootTable.Tier tier = "centre".equals(t) ? LootTable.Tier.CORNUCOPIA
+                        : ("good".equals(t) || "rich".equals(t)) ? LootTable.Tier.GOOD : LootTable.Tier.OUTER;
+                chests.add(new ImportedSgWorld.ChestSpec(x, y, z, tier));
+            }
+        }
+        List<int[]> crateSites = new ArrayList<>();
+        if (map.get("crate_sites") instanceof List<?> siteList) {
+            for (Object o : siteList) {
+                if (!(o instanceof List<?> c) || c.size() < 3) continue;
+                Integer x = asInt(c.get(0)), y = asInt(c.get(1)), z = asInt(c.get(2));
+                if (x != null && y != null && z != null) crateSites.add(new int[]{x, y, z});
+            }
+        }
+        List<ImportedSgWorld.CartSpec> carts = new ArrayList<>();
+        if (map.get("carts") instanceof List<?> cartList) {
+            for (Object o : cartList) {
+                if (!(o instanceof Map<?, ?> cm) || !(cm.get("pos") instanceof List<?> c) || c.size() < 3) continue;
+                Integer x = asInt(c.get(0)), y = asInt(c.get(1)), z = asInt(c.get(2));
+                if (x == null || y == null || z == null) continue;
+                double px = 0, pz = 0;
+                if (cm.get("push") instanceof List<?> pl && pl.size() >= 2 && pl.get(0) instanceof Number a && pl.get(1) instanceof Number b) {
+                    px = a.doubleValue();
+                    pz = b.doubleValue();
+                }
+                carts.add(new ImportedSgWorld.CartSpec(x, y, z, px, pz));
+            }
+        }
+        // border_schedule: [[wait_seconds, shrink_seconds, size_across], ...] run before the global stages
+        List<int[]> schedule = new ArrayList<>();
+        if (map.get("border_schedule") instanceof List<?> schedList) {
+            for (Object o : schedList) {
+                if (!(o instanceof List<?> t) || t.size() < 3) continue;
+                Integer wt = asInt(t.get(0)), sh = asInt(t.get(1)), size = asInt(t.get(2));
+                if (wt != null && sh != null && size != null && size >= 16) schedule.add(new int[]{Math.max(0, wt), Math.max(1, sh), size});
+            }
+        }
+        return new ImportedSgWorld(id, name, cx, cy, cz, radius, boat, minY, maxY, templateDir,
+                List.copyOf(pads), List.copyOf(chests), List.copyOf(crateSites), List.copyOf(carts), List.copyOf(schedule));
     }
 
     private static File inferServerRoot(File worldsDir) {

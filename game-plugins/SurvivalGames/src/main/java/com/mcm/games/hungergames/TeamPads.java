@@ -118,6 +118,39 @@ public final class TeamPads {
         }
     }
 
+    /**
+     * Fixed pads built into the map (map.yml {@code pads:}). Nothing is cleared or searched: the 5x5 base of each used
+     * pad is recoloured to its team's concrete (journalled, so {@link #restore} puts the base back); unused pads stay
+     * as built. Pads are handed out in random order every game so no team keeps a position.
+     */
+    public void useFixed(World world, List<ImportedSgWorld.PadSpec> specs, List<Material> concretes, List<Integer> groupSizes) {
+        pads.clear();
+        List<ImportedSgWorld.PadSpec> order = new ArrayList<>(specs);
+        java.util.Collections.shuffle(order);
+        for (int i = 0; i < concretes.size() && i < order.size(); i++) {
+            ImportedSgWorld.PadSpec sp = order.get(i);
+            Material concrete = concretes.get(i);
+            for (int dx = -sp.half(); dx <= sp.half(); dx++) {
+                for (int dz = -sp.half(); dz <= sp.half(); dz++) {
+                    set(world.getBlockAt(sp.cx() + dx, sp.y(), sp.cz() + dz), concrete);
+                }
+            }
+            int teamSize = Math.max(1, groupSizes.get(i));
+            int cols = (int) Math.ceil(Math.sqrt(teamSize));
+            List<Location> slots = new ArrayList<>();
+            int placed = 0;
+            for (int row = 0; row < cols && placed < teamSize; row++) {
+                for (int col = 0; col < cols && placed < teamSize; col++) {
+                    double ox = (col - (cols - 1) / 2.0) * 2.0;
+                    double oz = (row - (cols - 1) / 2.0) * 2.0;
+                    slots.add(new Location(world, sp.cx() + 0.5 + ox, sp.y() + 1.0, sp.cz() + 0.5 + oz, sp.yaw(), 0f));
+                    placed++;
+                }
+            }
+            pads.add(new Pad(sp.cx(), sp.y(), sp.cz(), sp.half(), concrete, slots));
+        }
+    }
+
     private boolean tooClose(int px, int pz, int minSeparation) {
         long minSq = (long) minSeparation * minSeparation;
         for (Pad p : pads) {
