@@ -20,7 +20,11 @@ final class KitMenu implements InventoryHolder {
     /** Set by the game from config fight-seconds (false = no round time limit). */
     static boolean timeLimit = false;
 
-    static final int[] SLOTS = {11, 12, 13, 14, 15};
+    static final int[] SLOTS_5 = {11, 12, 13, 14, 15};
+    static final int[] SLOTS_4 = {10, 12, 14, 16};
+
+    /** Menu slots for the enabled kits, in Kit.enabled() order (centred for 4 kits). */
+    static int[] slots(int n) { return n == 4 ? SLOTS_4 : SLOTS_5; }
 
     final boolean inspect;
     final String theme;
@@ -39,7 +43,8 @@ final class KitMenu implements InventoryHolder {
     Kit kitAt(int slot) {
         if (preview) return null;
         java.util.List<Kit> pool = Kit.enabled();
-        for (int i = 0; i < SLOTS.length && i < pool.size(); i++) if (SLOTS[i] == slot) return pool.get(i);
+        int[] sl = slots(pool.size());
+        for (int i = 0; i < sl.length && i < pool.size(); i++) if (sl[i] == slot) return pool.get(i);
         return null;
     }
 
@@ -54,7 +59,10 @@ final class KitMenu implements InventoryHolder {
         ItemStack pane = named(team == null ? Material.GRAY_STAINED_GLASS_PANE
                 : Material.valueOf(team.name() + "_STAINED_GLASS_PANE"), " ", null);
         for (int i = 0; i < 27; i++) h.inv.setItem(i, pane);
-        for (Kit k : Kit.enabled()) {
+        List<Kit> pool = Kit.enabled();
+        int[] sl = slots(pool.size());
+        for (int idx = 0; idx < pool.size() && idx < sl.length; idx++) {
+            Kit k = pool.get(idx);
             List<String> lore = new ArrayList<>();
             lore.add(ChatColor.DARK_GRAY + k.role);
             lore.add(ChatColor.GRAY + k.blurb);
@@ -74,7 +82,7 @@ final class KitMenu implements InventoryHolder {
                 icon.setItemMeta(m);
             }
             if (taken != null && k != mine) icon.setType(Material.BARRIER);
-            h.inv.setItem(SLOTS[k.ordinal()], icon);
+            h.inv.setItem(sl[idx], icon);  // same index kitAt() reads (Tinkerer is disabled, so not ordinal)
         }
         h.inv.setItem(22, named(Material.WHITE_CONCRETE, ChatColor.WHITE + "Centre: fill the pad!",
                 List.of(ChatColor.GRAY + "Whole pad in your colour = instant win.",

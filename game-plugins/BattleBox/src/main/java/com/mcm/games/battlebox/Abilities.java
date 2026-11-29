@@ -99,7 +99,7 @@ final class Abilities {
 
     private void applyCharge(Custom c, Player user, Player target, boolean self) {
         switch (c) {
-            case QUICKSTEP -> target.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 160, 1));
+            case QUICKSTEP -> target.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 200, 1));
             case MENDING -> target.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 100, 1));
             case UPDRAFT -> target.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, self ? 30 : 40, 1));
             case VANISH -> target.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 120, 0));

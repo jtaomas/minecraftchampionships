@@ -9,13 +9,13 @@ import org.bukkit.Material;
  */
 enum Kit {
     MEDIC("Medic", "Sustain", Material.GLISTERING_MELON_SLICE, ChatColor.LIGHT_PURPLE, true,
-            "Heals the team with splash potions."),
+            "Heals the team with short Regeneration splashes."),
     MARKSMAN("Marksman", "Ranged", Material.CROSSBOW, ChatColor.GREEN, true,
             "Power crossbow, a three-shot Multishot crossbow and wind charges."),
     TINKERER("Tinkerer", "Utility", Material.CROSSBOW, ChatColor.AQUA, false,
             "Disabled for now (spell kit, kept for a future Wizard)."),
     RUNNER("Runner", "Mobility", Material.STONE_AXE, ChatColor.YELLOW, true,
-            "Fast axe flanker with splash Swiftness."),
+            "Fast axe flanker with Quickstep speed charges."),
     BRAWLER("Brawler", "Frontline", Material.IRON_SWORD, ChatColor.RED, true,
             "Hits hard up close, with a golden apple.");
 

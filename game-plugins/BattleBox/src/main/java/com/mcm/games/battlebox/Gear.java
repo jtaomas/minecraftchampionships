@@ -36,7 +36,7 @@ final class Gear {
      */
     enum Custom {
         QUICKSTEP(Kind.CHARGE, Material.SUGAR, ChatColor.AQUA, "Quickstep Charge", Color.fromRGB(0x7FE8FF),
-                "Speed II for 8 s.", 0),
+                "Speed II for 10 s.", 0),
         MENDING(Kind.CHARGE, Material.GLISTERING_MELON_SLICE, ChatColor.LIGHT_PURPLE, "Mending Charge", Color.fromRGB(0xFF6FD0),
                 "Regeneration II for 5 s.", 0),
         UPDRAFT(Kind.CHARGE, Material.FEATHER, ChatColor.WHITE, "Updraft Charge", Color.fromRGB(0xF0F0FF),
@@ -126,6 +126,17 @@ final class Gear {
         ItemStack it = new ItemStack(Material.SPLASH_POTION, 1);
         PotionMeta m = (PotionMeta) it.getItemMeta();
         m.setBasePotionType(type);
+        m.setDisplayName(name);
+        it.setItemMeta(m);
+        return it;
+    }
+
+    /** Splash potion with one custom effect and length (vanilla splashes last minutes). */
+    static ItemStack splashEffect(org.bukkit.potion.PotionEffectType type, int ticks, int amp, Color color, String name) {
+        ItemStack it = new ItemStack(Material.SPLASH_POTION, 1);
+        PotionMeta m = (PotionMeta) it.getItemMeta();
+        m.addCustomEffect(new org.bukkit.potion.PotionEffect(type, ticks, amp), true);
+        m.setColor(color);
         m.setDisplayName(name);
         it.setItemMeta(m);
         return it;

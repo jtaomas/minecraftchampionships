@@ -5,6 +5,7 @@ import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
 
 import java.util.ArrayList;
@@ -65,16 +66,15 @@ final class Loadouts {
 
     // ------------------------------------------------------------------ current (universal) kits
 
-    /** Owner's event kits: same on every map. Spells are plain splash potions; Sting/Spring removed. */
+    /** Owner's event kits: same on every map. Medic: short Regen II splashes (6 s); Runner: Quickstep Charges (Speed II 10 s). Sting/Spring removed. */
     private static void universal(Kit k, List<ItemStack> l) {
         switch (k) {
             case MEDIC -> {
                 l.add(sword(Material.STONE_SWORD, "Medic Blade"));
                 l.add(bow("Medic Bow", null, 0));
                 l.add(arrows(5));
-                l.add(Gear.splash(PotionType.REGENERATION, ChatColor.LIGHT_PURPLE + "Splash Potion of Regeneration"));
-                l.add(Gear.splash(PotionType.REGENERATION, ChatColor.LIGHT_PURPLE + "Splash Potion of Regeneration"));
-                l.add(Gear.splash(PotionType.REGENERATION, ChatColor.LIGHT_PURPLE + "Splash Potion of Regeneration"));
+                for (int i = 0; i < 3; i++) l.add(Gear.splashEffect(PotionEffectType.REGENERATION, 6 * 20, 1,
+                        org.bukkit.Color.fromRGB(0xCD5CAB), ChatColor.LIGHT_PURPLE + "Splash Potion of Regeneration II (6 s)"));
             }
             case MARKSMAN -> {
                 l.add(sword(Material.STONE_SWORD, "Marksman Sword"));
@@ -85,9 +85,7 @@ final class Loadouts {
             }
             case RUNNER -> {
                 l.add(Gear.weapon(Material.STONE_AXE, "Runner Axe", Enchantment.KNOCKBACK, 1));
-                l.add(Gear.splash(PotionType.SWIFTNESS, ChatColor.YELLOW + "Splash Potion of Swiftness"));
-                l.add(Gear.splash(PotionType.SWIFTNESS, ChatColor.YELLOW + "Splash Potion of Swiftness"));
-                l.add(Gear.splash(PotionType.SWIFTNESS, ChatColor.YELLOW + "Splash Potion of Swiftness"));
+                l.add(Gear.custom(QUICKSTEP, 3));   // right-click: Speed II for 10 s (was 3 min splash Swiftness)
             }
             case BRAWLER -> {
                 l.add(sword(Material.IRON_SWORD, "Brawler's Cleaver"));
