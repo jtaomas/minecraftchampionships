@@ -369,6 +369,32 @@ public final class Islands {
             t.set(x, ceil - 1, z, "pointed_dripstone[thickness=frustum,vertical_direction=down,waterlogged=false]");
             if (!t.has(x, ceil - 3, z)) t.set(x, ceil - 2, z, "pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]");
         }
+        // natural cave-rock top: lumpy ridges of dripstone and tuff instead of a flat disc, with pointed spikes
+        Noise.Pal crown = new Noise.Pal("dripstone_block", 4, "tuff", 3, "stone", 2, "calcite", 1, "moss_block", 0.8);
+        List<int[]> crest = new ArrayList<>();
+        for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) {
+            int top = t.top(x, z);
+            if (top < 0 || top > 3) continue;
+            double rim = Math.hypot(x, z) / 6.5;
+            double n = Noise.fbm2(x * 0.42 + 7, z * 0.42 - 3, seed + 90);
+            int extra = (int) Math.floor((n - 0.34) * 7.5 * (1.15 - rim * 0.55));
+            if (extra < 0) extra = 0;
+            if (extra > 3) extra = 3;
+            if (extra == 0) { t.set(x, top, z, crown.at(x, top, z, seed + 91)); continue; }
+            for (int y = top; y <= top + extra; y++) t.set(x, y, z, crown.at(x, y, z, seed + 92));
+            crest.add(new int[]{x, top + extra, z});
+        }
+        crest.sort((a, b) -> Double.compare(Noise.hash01(a[0], 4, a[2], seed + 93), Noise.hash01(b[0], 4, b[2], seed + 93)));
+        int spikes = 0;
+        for (int[] c : crest) {
+            if (spikes >= 9) break;
+            boolean far = true;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (t.get(c[0] + dx, c[1] + 1, c[2] + dz) != null) far = false;
+            if (!far || Math.abs(c[0]) > 5 || c[2] < -5 && Math.abs(c[0]) < 3) continue;
+            t.set(c[0], c[1] + 1, c[2], "pointed_dripstone[thickness=" + (spikes % 3 == 0 ? "tip" : "frustum") + ",vertical_direction=up,waterlogged=false]");
+            if (spikes % 3 != 0) t.set(c[0], c[1] + 2, c[2], "pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]");
+            spikes++;
+        }
         List<int[]> placed = new ArrayList<>();
         Set<String> host = Set.of("minecraft:stone", "minecraft:calcite", "minecraft:dripstone_block", "minecraft:andesite", "minecraft:diorite");
         // every vein touches air (outside, grotto or arch); diamonds sit behind exactly one block of rock
@@ -611,6 +637,9 @@ public final class Islands {
                 else if (y >= -15) t.set(px + dx, y, pz + dz, dark.at(px + dx, y, pz + dz, seed + 40));
             }
         }
+        for (int y = -6; y <= -4; y++) t.set(0, y, 6, null);
+        for (int y = -6; y <= -3; y++) { t.set(-1, y, 6, "chiseled_deepslate"); t.set(1, y, 6, "chiseled_deepslate"); }
+        t.set(0, -3, 6, "chiseled_deepslate");
         int[][] ring = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};
         // pod hull, floor, hall, roof
         for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) {
@@ -668,13 +697,13 @@ public final class Islands {
         }
 
         // ---- floating debris around the rim
-        int[][] chunks = {{-16, -8, -3, 2}, {15, -9, -2, 2}, {-13, 12, -5, 2}, {14, 11, -4, 1}};
+        int[][] chunks = {{-14, -7, -3, 2}, {13, -8, -2, 2}, {-11, 11, -5, 2}, {12, 10, -4, 1}};
         for (int[] c : chunks) for (int x = -3; x <= 3; x++) for (int y = -3; y <= 3; y++) for (int z = -3; z <= 3; z++) {
             double d = Math.sqrt(x * x + z * z + y * y * 1.8) + (Noise.hash01(x + c[0], y, z + c[1], seed) - 0.5) * 1.3;
             if (d > c[3] + 0.3 || t.has(c[0] + x, c[2] + y, c[1] + z)) continue;
             t.set(c[0] + x, c[2] + y, c[1] + z, y == 0 ? plaza.at(x, 0, z, seed + 50) : rock.at(c[0] + x, y, c[1] + z, seed + 51));
         }
-        t.set(-16, -2, -8, "skeleton_skull[rotation=6]");
+        t.set(-14, -2, -7, "skeleton_skull[rotation=6]");
 
         // ---- mobs: eight spread around the nave
         int[][] mobs = {{-5, -7}, {5, -7}, {-2, -5}, {2, -5}, {-2, 1}, {2, 1}, {-5, 3}, {5, 3}};
@@ -741,15 +770,30 @@ public final class Islands {
         Noise.Pal top = new Noise.Pal("netherrack", 5, "crimson_nylium", 2, "magma_block", 0.7);
         Noise.Pal rock = new Noise.Pal("netherrack", 5, "blackstone", 1.5, "basalt[axis=y]", 1, "magma_block", 0.4);
         body(t, 5, round(5.2, 4.8, 0.2, seed), 0, 6.5, seed, top, rock, 1, rock);
-        // ruined arch of nether bricks at the back
-        for (int x = -2; x <= 2; x++) {
-            int h = Math.abs(x) == 2 ? 3 : 4;
-            if (x == 1) h = 2;
-            for (int y = 1; y <= h; y++) if (Math.abs(x) == 2 || y == 4) t.set(x, y, 3, "nether_bricks");
+        // ruined portal at the back: obsidian + crying obsidian frame, top right collapsed (never complete, cannot be lit)
+        for (int x = -2; x <= 1; x++) if (t.has(x, 0, 3)) t.set(x, 0, 3, (x & 1) == 0 ? "netherrack" : "magma_block");
+        for (int[] c : new int[][]{{-2, 2}, {-1, 2}, {0, 2}, {-2, 4}, {-1, 4}, {1, 4}, {2, 3}, {-3, 3}}) if (t.has(c[0], 0, c[1])) t.set(c[0], 0, c[1], "netherrack");
+        for (int y = 1; y <= 5; y++) t.set(-2, y, 3, y == 3 ? "crying_obsidian" : "obsidian");
+        t.set(-1, 1, 3, "obsidian");
+        t.set(-1, 5, 3, "obsidian");
+        t.set(0, 1, 3, "crying_obsidian");
+        t.set(1, 1, 3, "obsidian");
+        t.set(1, 2, 3, "obsidian");
+        t.set(1, 3, 3, "crying_obsidian");
+        // (1,4), (1,5) and (0,5) are missing: no complete frame exists
+        t.set(-1, 4, 3, "weeping_vines[age=3]");
+        t.set(-1, 3, 3, "weeping_vines[age=2]");
+        t.set(-3, 1, 3, "chiseled_polished_blackstone");
+        t.set(2, 1, 3, "polished_blackstone_bricks");
+        t.set(2, 0, 4, "gold_block");
+        t.set(-1, 1, 4, "magma_block");
+        String[][] fallen = {{"2", "2", "obsidian"}, {"-1", "5", "crying_obsidian"}, {"0", "4", "obsidian"}, {"3", "4", "polished_blackstone_bricks"}};
+        for (String[] f : fallen) {
+            int fx = Integer.parseInt(f[0]), fz = Integer.parseInt(f[1]);
+            if (t.has(fx, 0, fz) && !t.has(fx, 1, fz)) t.set(fx, 1, fz, f[2]);
         }
-        t.set(-2, 4, 3, "nether_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]");
-        t.set(-3, 1, 0, "nether_brick_fence[east=none,north=none,south=none,waterlogged=false,west=none]");
-        t.set(-3, 2, 0, "nether_brick_fence[east=none,north=none,south=none,waterlogged=false,west=none]");
+        t.set(-3, 1, 0, "nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false]");
+        t.set(-3, 2, 0, "nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false]");
         t.set(-3, 3, 0, SOUL_LANTERN);
         t.set(2, 0, -1, "soul_sand");
         t.set(3, 0, -1, "soul_sand");

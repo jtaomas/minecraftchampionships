@@ -73,11 +73,13 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
     private static final int R = 40, DOWN = 16, UP = 48;
 
     private final Plugin plugin;
+    private final LootChests loot;
     private volatile boolean building;
 
     public SkyViewEdit(Plugin plugin) {
         this.plugin = plugin;
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        this.loot = new LootChests(plugin);
     }
 
     // ------------------------------------------------------------------ config
@@ -286,6 +288,18 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
         int sx, sy, sz;           // spawn block (world coordinates)
         float yaw;
         final List<String> notes = new ArrayList<>();
+        LootChests loot;
+        int teams, midChests;
+        /** world x, y, z, loot table of every chest to fill with the loot catalogue */
+        final List<Object[]> chestList = new ArrayList<>();
+
+        /** Fill every chest with its loot catalogue. Returns how many were filled. */
+        int fillChests(World w) {
+            int n = 0;
+            for (Object[] c : chestList)
+                if (loot.fill(w, (int) c[0], (int) c[1], (int) c[2], (String) c[3], midChests, teams)) n++;
+            return n;
+        }
 
         Location spawn(World w) { return new Location(w, sx + 0.5, sy, sz + 0.5, yaw, 0f); }
         Map<String, Location> anchors(World w) { return Map.of(); }
@@ -303,6 +317,16 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
         g.batch = b;
         g.model = m;
         g.base = base;
+        g.loot = loot;
+        g.teams = teams;
+        int mc = 0;
+        for (SkyModel.Chest c : m.chests) {
+            g.chestList.add(new Object[]{c.x(), c.y() + base, c.z(), c.table()});
+            if (c.table().equals("mid")) mc++;
+        }
+        for (SkyModel.Dungeon d : m.dungeons) g.chestList.add(new Object[]{d.chestX(), d.chestY() + base, d.chestZ(), d.rewardTable()});
+        g.midChests = Math.max(1, mc);
+        for (Object[] c : g.chestList) loot.sections((String) c[3], g.midChests, teams);   // odds computed here, off the main thread
         g.originX = 0; g.originY = base; g.originZ = 0;
         int top = Integer.MIN_VALUE;
         for (int y = m.maxY + 2; y >= m.minY - 2; y--) if (m.blocks.get(0, y, 0) != null) { top = y; break; }
@@ -332,14 +356,29 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
         }
 
         @Override void finish(World w) {
+            int filled = fillChests(w);
             int labels = 0;
             for (SkyModel.Island i : model.islands) {
                 boolean mid = i.theme() == SkyModel.Theme.MID;
                 Location at = new Location(w, i.x() + 0.5, base + i.y() + (mid ? 48 : 14), i.z() + 0.5);
-                label(w, at, i.id(), i.theme().name().toLowerCase() + (i.variant() == null || i.variant().isEmpty() ? "" : " / " + i.variant()), 3f);
+                List<String> tables = new ArrayList<>();
+                for (Object[] c : chestList) {
+                    // the island whose centre is closest (and within its radius) owns the chest
+                    SkyModel.Island best = null;
+                    double bd = Double.MAX_VALUE;
+                    for (SkyModel.Island o : model.islands) {
+                        double dh = Math.hypot((int) c[0] - o.x(), (int) c[2] - o.z());
+                        double dy = Math.abs((int) c[1] - base - o.y());
+                        if (dh <= o.radius() + 4 && dy <= 40 && dh < bd) { bd = dh; best = o; }
+                    }
+                    if (best == i) tables.add((String) c[3]);
+                }
+                label(w, at, i.id(), i.theme().name().toLowerCase() + (i.variant() == null || i.variant().isEmpty() ? "" : " / " + i.variant()),
+                        LootChests.chestLabel(tables), 3f);
                 labels++;
             }
-            notes.add("Labels: " + labels + " floating text displays (id + theme).");
+            notes.add("Labels: " + labels + " floating text displays (id + theme + chest tables).");
+            notes.add("Loot catalogue: " + filled + " chests hold one stack of every possible item; hover an item for its chance and amount.");
         }
     }
 
@@ -347,6 +386,9 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
         long t0 = System.nanoTime();
         final int MAXW = 560;
         Isl p = new Isl();
+        p.loot = loot;
+        p.teams = teams();
+        p.midChests = 14;
         List<String> cellLog = new ArrayList<>();
         Batch b = new Batch(1 << 20);
         int cursorX = 0, cursorZ = 0, lineH = 0;
@@ -374,11 +416,17 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
             }
             Isl.Cell c = new Isl.Cell(id, f, cx, cz, oy, minY, maxY, minZ, maxZ, half, t.blocks.size(), t.chests.size());
             p.cells.add(c);
+            if (id.equals("mid")) p.midChests = Math.max(1, t.chests.size());
+            for (Object[] ch : t.chests) {
+                p.chestList.add(new Object[]{(int) ch[0] + fx, (int) ch[1] + oy, (int) ch[2] + fz, (String) ch[3]});
+                c.tables.add((String) ch[3]);
+            }
             cellLog.add(id + " @" + cx + "," + cz + " r=" + half + " blocks=" + t.blocks.size() + " chests=" + t.chests.size());
             cursorX += cell;
             lineH = Math.max(lineH, cell);
         }
         b.sort();
+        for (Object[] c : p.chestList) loot.sections((String) c[3], p.midChests, p.teams);   // odds computed here, off the main thread
         p.batch = b;
         p.flat = flat;
         p.originX = 0; p.originY = flat; p.originZ = 0;
@@ -402,7 +450,12 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
     }
 
     private static final class Isl extends Prepared {
-        record Cell(String id, String family, int cx, int cz, int oy, int minY, int maxY, int minZ, int maxZ, int half, int blocks, int chests) {}
+        record Cell(String id, String family, int cx, int cz, int oy, int minY, int maxY, int minZ, int maxZ, int half, int blocks, int chests,
+                    List<String> tables) {
+            Cell(String id, String family, int cx, int cz, int oy, int minY, int maxY, int minZ, int maxZ, int half, int blocks, int chests) {
+                this(id, family, cx, cz, oy, minY, maxY, minZ, maxZ, half, blocks, chests, new ArrayList<>());
+            }
+        }
         final List<Cell> cells = new ArrayList<>();
         int flat;
 
@@ -413,6 +466,8 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
         }
 
         @Override void finish(World w) {
+            int filled = fillChests(w);
+            notes.add("Loot catalogue: " + filled + " chests hold one stack of every possible item; hover an item for its chance and amount.");
             for (Cell c : cells) {
                 // sign post in front (north, -z) of the island on the flat
                 int px = c.cx, pz = c.cz + c.minZ - 5;
@@ -432,16 +487,18 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
                     s.update(true, false);
                 }
                 label(w, new Location(w, c.cx + 0.5, c.oy + c.maxY + 7, c.cz + 0.5), c.id,
-                        c.family + " | " + c.blocks + " blocks | " + c.chests + " chests | r=" + c.half, 2f);
+                        c.family + " | " + c.blocks + " blocks | " + c.chests + " chests | r=" + c.half, LootChests.chestLabel(c.tables), 2f);
             }
         }
     }
 
     // ------------------------------------------------------------------ labels
-    static void label(World w, Location at, String title, String sub, float scale) {
+    static void label(World w, Location at, String title, String sub, String chest, float scale) {
         w.spawn(at, TextDisplay.class, td -> {
-            td.text(Component.text(title, NamedTextColor.WHITE, TextDecoration.BOLD).append(Component.newline())
-                    .append(Component.text(sub, NamedTextColor.GRAY)));
+            Component text = Component.text(title, NamedTextColor.WHITE, TextDecoration.BOLD).append(Component.newline())
+                    .append(Component.text(sub, NamedTextColor.GRAY));
+            if (chest != null) text = text.append(Component.newline()).append(Component.text(chest, NamedTextColor.GOLD));
+            td.text(text);
             td.setBillboard(Display.Billboard.CENTER);
             td.setSeeThrough(true);
             td.setViewRange(4f);

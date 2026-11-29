@@ -51,7 +51,7 @@ public final class Review {
                 views.add(dumpTpl(t, dumps, "mid_vault", (x, y, z, b) -> y <= -6 && y >= -11 && Math.abs(x) <= 13 && Math.abs(z) <= 13, false));
                 views.add(dumpTpl(t, dumps, "mid_keep", (x, y, z, b) -> Math.abs(x) <= 7 && Math.abs(z) <= 7 && z >= 0 && y >= -11, false));
             }
-            if (id.equals("dungeon_crypt")) views.add(dumpTpl(t, dumps, id + "_cut", (x, y, z, b) -> y <= 4, false));
+            if (id.equals("dungeon_crypt")) views.add(dumpTpl(t, dumps, id + "_cut", (x, y, z, b) -> x <= 0, false));
             if (id.equals("dungeon_pit") || id.equals("treasure_geode") || id.equals("mid") || id.equals("wizard_tower")
                     || id.equals("spawn"))
                 views.add(dumpTpl(t, dumps, id + "_cut", (x, y, z, b) -> z <= 0, false));
