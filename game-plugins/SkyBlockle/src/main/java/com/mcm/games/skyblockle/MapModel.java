@@ -8,10 +8,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Pure-Java result of the Sky Blockle map generator (no Bukkit types). Contract between the game mechanics
- * (package {@code com.mcm.games.skyblockle}) and the generator ({@code com.mcm.games.skyblockle.map.SkyMap}).
+ * Pure-Java result of the Sky Battle map generator (no Bukkit types). Contract between the game mechanics
+ * (package {@code com.mcm.games.skyblockle}) and the generator (Sky Battle's {@code SkyBattleMap}).
  *
- * <p>Generator entry point: {@code com.mcm.games.skyblockle.map.SkyMap.generate(int wedges, long seed) -> MapModel}.
+ * <p>Generator: {@link SbMap#generate(int, long)} wraps the Sky Battle generator (McmSkyBattle plugin).
  *
  * <p><b>Coordinates</b> are local, integer block coordinates. The map centre (centre of the castle arena floor)
  * is x = 0, z = 0. y = 0 is the map reference height; the runtime places local (0,0,0) at world
@@ -28,8 +28,8 @@ import java.util.Map;
  */
 public final class MapModel {
 
-    /** Island types; the loot system reads {@code loot.yml} section {@code name().toLowerCase()}. */
-    public enum IslandType { START, GENERATOR, MID, FORT, BREWING, ENCHANTING, CASTLE }
+    /** Island families of the Sky Battle map (the loot table of a chest is {@link ChestSpot#variant()}). */
+    public enum IslandType { SPAWN, MID, CAVE, DUNGEON, TREASURE, SACRIFICE, ENCHANTING, MAGIC, OTHER }
 
     /** A player start position. {@code wedge} 0..wedges-1. Feet position (stand on the block below). */
     public record Spawn(int wedge, double x, double y, double z, float yaw) {}
@@ -55,8 +55,7 @@ public final class MapModel {
     public record TeamMarker(int x, int y, int z, int wedge, String suffix) {}
 
     /** Ring radii (blocks from the centre, horizontal) of the island rings, for info, border and HUD. */
-    public record Rings(int castle, int enchanting, int brewing, int fort, int pillar,
-                        int start, int generator, int rock) {}
+    public record Rings(int mid, int spawn, int outer) {}
 
     /** Sparse block store; also the sink the generator writes into. */
     public interface Blocks {
@@ -112,12 +111,14 @@ public final class MapModel {
     /** Outer radius of the castle build. */
     public int castleRadius = 25;
     /** Horizontal radius containing every block of the map. */
-    public int mapRadius = 170;
-    public Rings rings = new Rings(22, 48, 70, 103, 119, 135, 150, 165);
+    public int mapRadius = 272;
+    public Rings rings = new Rings(26, 220, 272);
     /** Lowest / highest local y used by any block (for cleanup bounds and spectator limits). */
     public int minY = -40, maxY = 80;
     /** Free-form generator notes/validator results (e.g. "gap.min" -> "14"). Informational. */
     public final Map<String, String> notes = new LinkedHashMap<>();
+    /** The Sky Battle generator result this model was built from (dungeons, villagers, shrines, islands). */
+    public com.mcm.games.skybattle.SkyModel sky;
 
     public MapModel(int wedges, long seed, Blocks blocks) {
         this.wedges = wedges;

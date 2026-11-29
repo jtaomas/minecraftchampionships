@@ -6,7 +6,7 @@ import java.util.Locale;
 
 /**
  * Piecewise-linear border schedule: (seconds after GO, half-size) points, plus a damage-per-second curve.
- * Pure Java. Radius tokens (map, castle, arena, ring names, with optional +N / -N) are resolved against a MapModel.
+ * Pure Java. Radius tokens (map, castle, arena, mid, spawn, outer, with optional +N / -N) are resolved against a MapModel.
  */
 public final class BorderSchedule {
     private final double[] times;
@@ -94,13 +94,9 @@ public final class BorderSchedule {
             case "map" -> base = m.mapRadius;
             case "castle" -> base = m.castleRadius;
             case "arena" -> base = m.arenaRadius;
-            case "enchanting" -> base = m.rings.enchanting();
-            case "brewing" -> base = m.rings.brewing();
-            case "fort" -> base = m.rings.fort();
-            case "pillar" -> base = m.rings.pillar();
-            case "start" -> base = m.rings.start();
-            case "generator" -> base = m.rings.generator();
-            case "rock" -> base = m.rings.rock();
+            case "mid" -> base = m.rings.mid();
+            case "spawn", "start" -> base = m.rings.spawn();
+            case "outer", "rock" -> base = m.rings.outer();
             default -> base = Double.parseDouble(s);
         }
         return base + off;

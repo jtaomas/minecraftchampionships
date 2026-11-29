@@ -61,7 +61,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/** All Sky Blockle rules, only in the Sky Blockle world and only while a game is active. */
+/** All Sky Battle rules, only in the Sky Battle world and only while a game is active. */
 final class GameListener implements Listener {
     private static final Set<PotionEffectType> HARMFUL = Set.of(
             PotionEffectType.POISON, PotionEffectType.INSTANT_DAMAGE, PotionEffectType.WEAKNESS, PotionEffectType.SLOWNESS,
@@ -327,7 +327,7 @@ final class GameListener implements Listener {
         if (!(e.getPlayer() instanceof Player p) || !active(p.getWorld())) return;
         if (game.plugin.getConfig().getBoolean("world.block-ender-chests", true)) {
             e.setCancelled(true);
-            p.sendMessage(ChatColor.RED + "Ender chests are disabled in Sky Blockle.");
+            p.sendMessage(ChatColor.RED + "Ender chests are disabled in Sky Battle.");
         }
     }
 

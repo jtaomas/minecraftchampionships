@@ -2,7 +2,6 @@ package com.mcm.games.skyblockle;
 
 import com.mcm.api.McmBuild;
 import com.mcm.api.McmFx;
-import com.mcm.games.skyblockle.stub.StubMap;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Chunk;
@@ -13,25 +12,18 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
-import org.bukkit.block.BrewingStand;
-import org.bukkit.block.Chest;
-import org.bukkit.block.Container;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.Inventory;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -44,12 +36,11 @@ import java.util.logging.Level;
 import java.util.stream.Stream;
 
 /**
- * Owns the Sky Blockle world: picks the generator, places a {@link MapModel}, fills chests, and wipes every chunk
+ * Owns the Sky Battle world: picks the generator, places a {@link MapModel}, fills chests, and wipes every chunk
  * the map or the players touched so each game starts from a fresh map.
  */
 final class MapWorld {
     static final String WORLD_NAME = "mcc_skyblockle";
-    static final String SKYMAP_CLASS = "com.mcm.games.skyblockle.map.SkyMap";
 
     private final JavaPlugin plugin;
     private World world;
@@ -61,19 +52,19 @@ final class MapWorld {
     private BukkitTask clearTask;
     private int generation;
     private final Map<String, BlockData> dataCache = new HashMap<>();
-    private final Map<MapModel.IslandType, Integer> chestCounts = new EnumMap<>(MapModel.IslandType.class);
-    private int brewingStands;
-    private final Map<String, Integer> tableCounts = new java.util.TreeMap<>();
-    private String generatorUsed = "?";
+    private SbLoot sbLoot;
+    private SbFeatures features;
+    private long generateMs;
 
     MapWorld(JavaPlugin plugin) { this.plugin = plugin; }
 
     World world() { return world; }
     MapModel model() { return model; }
     int baseY() { return baseY; }
-    String generatorUsed() { return generatorUsed; }
-    Map<MapModel.IslandType, Integer> chestCounts() { return chestCounts; }
-    int brewingStands() { return brewingStands; }
+    Map<String, Integer> chestCounts() { return sbLoot == null ? Map.of() : sbLoot.counts(); }
+    String featureSummary() { return features == null ? "" : features.summary(); }
+    void bind(SbLoot loot, SbFeatures features) { this.sbLoot = loot; this.features = features; }
+    long generateMs() { return generateMs; }
     boolean busy() { return (queue != null && queue.isRunning()) || clearTask != null; }
 
     // ------------------------------------------------------------------ world
@@ -86,13 +77,13 @@ final class MapWorld {
         if (w != null) {
             org.bukkit.generator.ChunkGenerator gen = w.getGenerator();
             if (gen == null || !gen.getClass().getSimpleName().contains("Void")) {
-                plugin.getLogger().warning("Sky Blockle: world " + WORLD_NAME + " was loaded with generator "
+                plugin.getLogger().warning("Sky Battle: world " + WORLD_NAME + " was loaded with generator "
                         + (gen == null ? "vanilla" : gen.getClass().getName()) + "; unloading it to re-create it as a void world.");
                 for (org.bukkit.entity.Player p : new java.util.ArrayList<>(w.getPlayers())) {
                     p.teleport(Bukkit.getWorlds().get(0).getSpawnLocation());
                 }
                 if (!Bukkit.unloadWorld(w, false)) {
-                    plugin.getLogger().severe("Sky Blockle: could not unload " + WORLD_NAME + "; terrain may show around the map.");
+                    plugin.getLogger().severe("Sky Battle: could not unload " + WORLD_NAME + "; terrain may show around the map.");
                 }
                 w = null;
             }
@@ -121,16 +112,18 @@ final class MapWorld {
         try (Stream<Path> s = Files.walk(root)) {
             s.sorted(Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch (IOException ignored) {} });
         } catch (IOException e) {
-            plugin.getLogger().warning("Sky Blockle: could not delete old world folder: " + e);
+            plugin.getLogger().warning("Sky Battle: could not delete old world folder: " + e);
         }
     }
 
     // ------------------------------------------------------------------ generator
 
-    /** Generate a map (pure Java, safe off the main thread). mode: auto | skymap | stub. Bounds are re-measured. */
-    static MapModel generate(String mode, int wedges, long seed, java.util.logging.Logger log, String[] usedOut) {
-        MapModel m = generateRaw(mode, wedges, seed, log, usedOut);
+    /** Generate a Sky Battle map (pure Java, safe off the main thread). Bounds are re-measured. */
+    MapModel generate(int wedges, long seed, java.util.logging.Logger log) {
+        long t0 = System.nanoTime();
+        MapModel m = SbMap.generate(wedges, seed);
         measure(m, log);
+        generateMs = (System.nanoTime() - t0) / 1_000_000L;
         return m;
     }
 
@@ -145,37 +138,14 @@ final class MapWorld {
             double d = dx * dx + dz * dz;
             if (d > r[0]) r[0] = d;
         });
-        if (b[0] == Integer.MAX_VALUE) { log.warning("Sky Blockle: generated map has no blocks"); return; }
+        if (b[0] == Integer.MAX_VALUE) { log.warning("Sky Battle: generated map has no blocks"); return; }
         if (b[0] != m.minY || b[1] != m.maxY) { m.minY = b[0]; m.maxY = b[1]; }
         int rad = (int) Math.ceil(Math.sqrt(r[0]));
         if (rad > m.mapRadius) {
-            log.info("Sky Blockle: map blocks reach radius " + rad + " (model said " + m.mapRadius + "); using " + rad);
+            log.info("Sky Battle: map blocks reach radius " + rad + " (model said " + m.mapRadius + "); using " + rad);
             m.mapRadius = rad;
         }
-        if (m.spawns.isEmpty()) log.warning("Sky Blockle: generated map has no spawns");
-    }
-
-    private static MapModel generateRaw(String mode, int wedges, long seed, java.util.logging.Logger log, String[] usedOut) {
-        if (!"stub".equals(mode)) {
-            try {
-                Class<?> c = Class.forName(SKYMAP_CLASS, true, MapWorld.class.getClassLoader());
-                Method m = c.getMethod("generate", int.class, long.class);
-                Object o = m.invoke(null, wedges, seed);
-                if (o instanceof MapModel mm) {
-                    if (usedOut != null) usedOut[0] = "SkyMap";
-                    return mm;
-                }
-                log.warning("Sky Blockle: SkyMap.generate returned " + o + "; using the stub map");
-            } catch (ClassNotFoundException | NoSuchMethodException e) {
-                if ("skymap".equals(mode)) log.warning("Sky Blockle: map.generator is 'skymap' but " + SKYMAP_CLASS + ".generate(int,long) is missing; using the stub map");
-            } catch (InvocationTargetException e) {
-                log.log(Level.SEVERE, "Sky Blockle: SkyMap.generate failed; using the stub map", e.getCause());
-            } catch (Throwable t) {
-                log.log(Level.SEVERE, "Sky Blockle: SkyMap could not be used; using the stub map", t);
-            }
-        }
-        if (usedOut != null) usedOut[0] = "stub";
-        return StubMap.generate(wedges, seed);
+        if (m.spawns.isEmpty()) log.warning("Sky Battle: generated map has no spawns");
     }
 
     // ------------------------------------------------------------------ coordinates
@@ -209,27 +179,29 @@ final class MapWorld {
      * Wipe the old map, then place the model, recolour team markers, fill chests and brewing stands, kick fluids.
      * {@code wedgeColours} maps wedge index to its owner's colour. Runs over several ticks; {@code done} on the main thread.
      */
-    void build(MapModel m, Settings s, LootTables loot, Random rnd, Map<Integer, ChatColor> wedgeColours,
+    void build(MapModel m, Settings s, Random rnd, Map<Integer, ChatColor> wedgeColours,
                DoubleConsumer progress, Runnable done) {
         cancel();
         if (world == null) ensureWorld();
-        if (world == null) { plugin.getLogger().severe("Sky Blockle: world missing, cannot build"); return; }
+        if (world == null) { plugin.getLogger().severe("Sky Battle: world missing, cannot build"); return; }
         this.model = m;
         this.baseY = s.baseY;
         final int gen = ++generation;
+        final long tBuild = System.nanoTime();
         clear(progress == null ? null : p -> progress.accept(p * 0.4), () -> {
             if (gen != generation) return;
-            place(m, s, loot, rnd, wedgeColours, progress, done, gen);
+            plugin.getLogger().info("Sky Battle: old map wiped in " + (System.nanoTime() - tBuild) / 1_000_000L + " ms");
+            place(m, s, rnd, wedgeColours, progress, done, gen);
         });
     }
 
-    private void place(MapModel m, Settings s, LootTables loot, Random rnd, Map<Integer, ChatColor> wedgeColours,
+    private void place(MapModel m, Settings s, Random rnd, Map<Integer, ChatColor> wedgeColours,
                        DoubleConsumer progress, Runnable done, int gen) {
         World w = world;
+        final long tPlace = System.nanoTime();
         queue = new McmBuild.BuildQueue(plugin, s.blocksPerTick);
         final McmBuild.BuildQueue q = queue;
         List<int[]> fluids = new ArrayList<>();
-        List<int[]> stands = new ArrayList<>();
         final int by = baseY;
         m.blocks.forEach((x, y, z, b) -> {
             int wy = by + y;
@@ -237,17 +209,23 @@ final class MapWorld {
             dirty.add(chunkKey(x >> 4, z >> 4));
             q.set(w, x, wy, z, data(b));
             if (b.startsWith("minecraft:water") || b.startsWith("minecraft:lava")) fluids.add(new int[]{x, wy, z});
-            else if (b.startsWith("minecraft:brewing_stand")) stands.add(new int[]{x, wy, z});
         });
         for (MapModel.TeamMarker tm : m.teamMarkers) {
             ChatColor c = wedgeColours.getOrDefault(tm.wedge(), ChatColor.WHITE);
             String dye = McmFx.dyeOf(c).name().toLowerCase(java.util.Locale.ROOT);
             q.set(w, tm.x(), by + tm.y(), tm.z(), data("minecraft:" + dye + tm.suffix()));
         }
-        q.run(() -> fillContainers(m, s, loot, rnd, stands, false));
+        q.run(() -> {
+            long t0 = System.nanoTime();
+            sbLoot.fill(w, by, m, rnd, s.randomSlots);
+            if (features != null) features.onBuilt(m, w, by, rnd);
+            plugin.getLogger().info("Sky Battle: chests + island extras in " + (System.nanoTime() - t0) / 1_000_000L + " ms ("
+                    + sbLoot.counts().values().stream().mapToInt(Integer::intValue).sum() + " chests; " + featureSummary() + ")");
+        });
         if (s.fluidPhysics && !fluids.isEmpty()) q.run(() -> kickFluids(fluids));
         q.then(() -> {
             if (gen != generation) return;
+            plugin.getLogger().info("Sky Battle: map placed " + m.blocks.size() + " blocks in " + (System.nanoTime() - tPlace) / 1_000_000L + " ms");
             if (progress != null) progress.accept(1.0);
             if (done != null) done.run();
         });
@@ -270,64 +248,10 @@ final class MapWorld {
             int i = s.indexOf('[');
             try { d = Bukkit.createBlockData(i > 0 ? s.substring(0, i) : s); }
             catch (IllegalArgumentException e2) { d = Material.STONE.createBlockData(); }
-            plugin.getLogger().warning("Sky Blockle: bad block state '" + s + "', using " + d.getAsString());
+            plugin.getLogger().warning("Sky Battle: bad block state '" + s + "', using " + d.getAsString());
         }
         dataCache.put(s, d);
         return d;
-    }
-
-    /** Fill every registered chest from its island type's table; brewing stands from "brewing_stand". */
-    void fillContainers(MapModel m, Settings s, LootTables loot, Random rnd, List<int[]> stands, boolean refill) {
-        if (world == null || m == null) return;
-        if (!refill) { chestCounts.clear(); tableCounts.clear(); }
-        int missing = 0;
-        LootDeal.Result deal = LootDeal.deal(loot.pool(), m, rnd, s.randomSlots);
-        if (!refill && !deal.unmatched.isEmpty())
-            plugin.getLogger().warning("Sky Blockle: loot areas " + deal.unmatched + " do not match the first wedge/slot; rolled on their own");
-        for (int ci = 0; ci < m.chests.size(); ci++) {
-            MapModel.ChestSpot c = m.chests.get(ci);
-            Block b = world.getBlockAt(c.x(), baseY + c.y(), c.z());
-            BlockState st = b.getState();
-            Inventory inv;
-            if (st instanceof Chest ch) inv = ch.getBlockInventory();
-            else if (st instanceof Container ct) inv = ct.getInventory();
-            else {
-                if (refill) continue;
-                missing++;
-                b.setType(Material.CHEST, false);
-                st = b.getState();
-                inv = st instanceof Chest ch2 ? ch2.getBlockInventory() : null;
-            }
-            if (inv == null) continue;
-            if (!refill) inv.clear();
-            String table = deal.tables.get(ci);
-            LootTables.put(inv, deal.rolls.get(ci), rnd);
-            if (!refill) { chestCounts.merge(c.type(), 1, Integer::sum); tableCounts.merge(table, 1, Integer::sum); }
-        }
-        if (missing > 0) plugin.getLogger().warning("Sky Blockle: " + missing + " registered chest spot(s) had no chest block; placed plain chests there");
-        if (stands != null) {
-            if (!refill) brewingStands = 0;
-            for (int[] p : stands) {
-                if (world.getBlockAt(p[0], p[1], p[2]).getState() instanceof BrewingStand bs) {
-                    if (!refill) bs.getInventory().clear();
-                    loot.fill(bs.getInventory(), "brewing_stand", rnd, false);
-                    if (!refill) brewingStands++;
-                }
-            }
-        }
-    }
-
-    /**
-     * Variant for a chest without one: MID chests on a red concrete/wool column = "pillar", on sand/sandstone/
-     * terracotta/granite = "spike", on grass/dirt/moss = "grass". Other types: null (plain table).
-     */
-    static String inferVariant(MapModel m, MapModel.ChestSpot c) { return LootDeal.inferVariant(m, c); }
-
-    Map<String, Integer> tableCounts() { return tableCounts; }
-
-    /** Refill: a fresh roll into the empty slots of every map chest (loot.refill-at). */
-    void refill(Settings s, LootTables loot, Random rnd) {
-        if (model != null) fillContainers(model, s, loot, rnd, null, true);
     }
 
     /** Re-place fluids with physics so they start flowing (cobblestone generators). */
@@ -366,7 +290,7 @@ final class MapWorld {
                     clearChunk(w, cx, cz, minH, maxH);
                     dirty.remove(k);
                 } catch (Throwable t) {
-                    plugin.getLogger().warning("Sky Blockle: failed to clear chunk " + cx + "," + cz + ": " + t);
+                    plugin.getLogger().warning("Sky Battle: failed to clear chunk " + cx + "," + cz + ": " + t);
                 }
                 doneCount[0]++;
             }
@@ -375,7 +299,7 @@ final class MapWorld {
                 if (clearTask != null) { clearTask.cancel(); clearTask = null; }
                 for (Entity e : new ArrayList<>(w.getEntities())) if (!(e instanceof Player)) e.remove();
                 if (done != null) {
-                    try { done.run(); } catch (Throwable t) { plugin.getLogger().log(Level.SEVERE, "Sky Blockle: after-clear step failed", t); }
+                    try { done.run(); } catch (Throwable t) { plugin.getLogger().log(Level.SEVERE, "Sky Battle: after-clear step failed", t); }
                 }
             }
         }, 1L, 1L);
@@ -405,6 +329,10 @@ final class MapWorld {
     /** Cancel and wipe the world (between games). */
     void wipe(Runnable done) {
         cancel();
-        clear(null, done);
+        final long t0 = System.nanoTime();
+        clear(null, () -> {
+            plugin.getLogger().info("Sky Battle: map wiped in " + (System.nanoTime() - t0) / 1_000_000L + " ms");
+            if (done != null) done.run();
+        });
     }
 }
