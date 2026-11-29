@@ -1,0 +1,8 @@
+id,lanes,place,cells,heights,what_is_there,ends
+A,both,"west side, between the two lanes x947 and x949",z467-473 (7 cells),y9,"wooden train-car prop (3 x 7 x 2: oak logs, stairs, acacia stairs, lamp, pressure plate, 4 levers, blank signs); minecart dispenser buried at (948,7,468)","outer (947,9,474)->(947,9,466); inner (949,9,474)->(949,9,466)"
+B,outer only,top-left,x955 (1 cell),y36,"air, purple wool bed below","outer (954,36,376) -> (956,36,376)"
+C,both,"top, west part",x973-975 (3 cells),y35 -> y27 (drop 8),purple wool plug at x975 (y27 and y28); air above,"outer (972,35,376)->(976,27,376); inner (972,35,378)->(976,27,378)"
+D,both,"top, middle",x1065-1067 (3 cells),y14 -> y6 (drop 8),"purple wool at (1067,6) and above it; dirt bed","outer (1064,14,376)->(1068,6,376); inner (1064,14,378)->(1068,6,378)"
+E,both,"top, middle (dip bottom)",x1073 (1 cell),y5,air,"outer (1072,5,376)->(1074,5,376); inner (1072,5,378)->(1074,5,378)"
+F,both,"top, middle (climb out)",x1095-1096 (2 cells),y14 -> y20 (rise 6),"purple wool at (1095,14) and (1095,15); air at 1096","outer (1094,14,376)->(1097,20,376); inner (1094,14,378)->(1097,20,378)"
+G,both,south-east,x1138-1148 (11 cells),y29 -> y57 (rise 28),"purple wool ramp 2 blocks thick climbing 2 per block (about 63 deg), no rails on it","outer (1137,29,660)->(1149,57,660); inner (1137,29,658)->(1149,57,658)"

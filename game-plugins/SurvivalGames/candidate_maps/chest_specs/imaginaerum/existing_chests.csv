@@ -1,0 +1,271 @@
+type,x,y,z,in_border,fate,reason
+chest,1021,45,334,False,outside border,outside the proposed 256 x 256 square
+chest,948,35,378,False,outside border,outside the proposed 256 x 256 square
+chest,964,20,375,False,outside border,outside the proposed 256 x 256 square
+chest,962,8,378,False,outside border,outside the proposed 256 x 256 square
+chest,965,8,373,False,outside border,outside the proposed 256 x 256 square
+chest,987,8,375,False,outside border,outside the proposed 256 x 256 square
+chest,1015,12,374,False,outside border,outside the proposed 256 x 256 square
+chest,948,18,396,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+trapped_chest,958,5,397,True,dropped,trapped chest
+chest,959,6,398,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,950,5,390,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,963,6,398,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,964,5,397,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,980,8,387,True,kept as good,
+chest,995,8,398,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,996,5,412,True,kept as good,
+chest,952,8,431,True,kept as normal,
+chest,987,8,419,True,kept as normal,
+chest,1019,7,424,True,kept as normal,
+chest,1014,10,427,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,897,48,447,False,outside border,outside the proposed 256 x 256 square
+chest,944,8,433,False,outside border,outside the proposed 256 x 256 square
+chest,997,10,442,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,999,20,441,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,999,20,442,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,948,7,453,True,kept as good,
+chest,986,12,454,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1012,8,454,True,kept as normal,
+chest,1019,8,453,True,kept as normal,
+chest,1023,11,457,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,983,36,476,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,980,8,472,True,kept as normal,
+chest,988,36,476,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,998,7,471,True,kept as normal,
+chest,1011,7,470,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,886,47,490,False,outside border,outside the proposed 256 x 256 square
+chest,945,8,492,False,outside border,outside the proposed 256 x 256 square
+chest,970,8,480,True,kept as normal,
+chest,988,7,492,True,kept as normal,
+chest,989,10,482,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,983,26,485,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,988,18,483,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,953,16,497,True,dropped,in water / floating
+chest,957,8,515,True,kept as good,
+chest,979,10,519,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1000,11,515,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,997,7,514,True,kept as normal,
+chest,1019,8,521,True,kept as normal,
+chest,953,24,538,True,dropped,in water / floating
+chest,949,6,540,True,kept as good,
+chest,1019,7,533,True,kept as normal,
+chest,969,7,555,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1006,6,559,True,kept as normal,
+chest,893,44,563,False,outside border,outside the proposed 256 x 256 square
+chest,1020,6,561,True,kept as normal,
+chest,948,6,579,True,kept as good,
+chest,1006,9,588,True,kept as normal,
+chest,976,9,600,True,kept as normal,
+chest,955,7,610,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,986,5,617,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1004,8,619,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1021,9,620,True,kept as normal,
+chest,1021,9,619,True,dropped,clumped (within 6 of a kept chest)
+chest,1022,23,617,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1021,9,615,True,dropped,clumped (within 6 of a kept chest)
+chest,1021,9,614,True,kept as good,
+chest,962,10,634,True,kept as good,
+chest,988,9,632,True,kept as normal,
+chest,1001,9,632,True,kept as good,
+chest,965,35,644,False,outside border,outside the proposed 256 x 256 square
+chest,1096,39,331,False,outside border,outside the proposed 256 x 256 square
+chest,1076,7,350,False,outside border,outside the proposed 256 x 256 square
+chest,1075,7,350,False,outside border,outside the proposed 256 x 256 square
+chest,1147,42,336,False,outside border,outside the proposed 256 x 256 square
+chest,1081,5,354,False,outside border,outside the proposed 256 x 256 square
+chest,1039,8,373,False,outside border,outside the proposed 256 x 256 square
+chest,1036,28,377,False,outside border,outside the proposed 256 x 256 square
+chest,1047,9,379,False,outside border,outside the proposed 256 x 256 square
+chest,1066,7,377,False,outside border,outside the proposed 256 x 256 square
+chest,1058,8,373,False,outside border,outside the proposed 256 x 256 square
+chest,1076,5,377,False,outside border,outside the proposed 256 x 256 square
+chest,1094,8,373,False,outside border,outside the proposed 256 x 256 square
+chest,1116,7,379,False,outside border,outside the proposed 256 x 256 square
+chest,1116,7,377,False,outside border,outside the proposed 256 x 256 square
+chest,1181,7,376,False,outside border,outside the proposed 256 x 256 square
+chest,1026,5,397,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1025,5,397,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1054,8,398,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1040,8,399,True,kept as good,
+chest,1077,8,397,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1076,16,399,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1075,8,397,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1072,8,398,True,kept as normal,
+chest,1077,8,399,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1075,8,399,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1107,8,392,True,kept as normal,
+chest,1174,9,396,True,kept as normal,
+chest,1189,8,394,True,kept as normal,
+chest,1206,7,387,False,outside border,outside the proposed 256 x 256 square
+chest,1200,7,399,True,kept as good,
+chest,1093,8,413,True,kept as good,
+chest,1148,8,401,True,kept as normal,
+chest,1161,8,404,True,kept as normal,
+chest,1164,7,406,True,dropped,clumped (within 6 of a kept chest)
+chest,1183,6,406,True,dropped,clumped (within 6 of a kept chest)
+chest,1180,7,408,True,kept as normal,
+chest,1192,8,412,True,kept as normal,
+chest,1206,8,411,False,outside border,outside the proposed 256 x 256 square
+chest,1030,7,419,True,kept as normal,
+chest,1038,8,425,True,kept as normal,
+chest,1036,7,424,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1053,6,420,True,kept as normal,
+chest,1061,9,427,True,kept as normal,
+chest,1076,7,427,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1073,11,422,True,kept as normal,
+chest,1086,8,424,True,kept as normal,
+chest,1075,7,427,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1073,7,427,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1072,7,427,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1099,8,425,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1099,8,426,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1111,8,424,True,kept as normal,
+chest,1171,7,427,True,kept as normal,
+chest,1178,7,417,True,kept as good,
+chest,1204,8,427,False,outside border,outside the proposed 256 x 256 square
+chest,1046,21,442,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1052,7,442,True,kept as normal,
+chest,1066,11,440,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1127,7,446,True,kept as normal,
+chest,1176,8,439,True,kept as normal,
+chest,1043,8,461,True,kept as normal,
+chest,1070,8,455,True,kept as normal,
+chest,1082,6,454,True,dropped,solid block directly above (will not open)
+chest,1081,7,461,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1095,13,450,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1122,7,448,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1139,7,456,True,kept as normal,
+chest,1165,6,456,True,kept as normal,
+chest,1189,10,458,True,kept as normal,
+chest,1027,10,464,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1027,8,475,True,kept as normal,
+chest,1033,17,479,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1053,5,472,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1070,8,470,True,kept as normal,
+chest,1084,7,478,True,kept as normal,
+chest,1104,17,470,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1122,8,470,True,kept as normal,
+chest,1141,7,477,True,kept as normal,
+chest,1199,7,475,True,kept as good,
+chest,1200,31,477,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1257,40,479,False,outside border,outside the proposed 256 x 256 square
+chest,1033,7,493,True,kept as normal,
+chest,1064,7,483,True,kept as normal,
+chest,1088,7,483,True,kept as normal,
+chest,1134,7,489,True,kept as normal,
+chest,1127,7,491,True,kept as normal,
+chest,1142,14,492,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1152,5,495,True,kept as normal,
+chest,1179,21,484,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1178,21,484,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1202,8,493,False,outside border,outside the proposed 256 x 256 square
+chest,1027,7,505,True,kept as normal,
+chest,1076,8,511,True,kept as centre,
+chest,1107,7,501,True,kept as normal,
+chest,1170,8,498,True,kept as normal,
+chest,1199,8,510,True,kept as normal,
+chest,1190,12,500,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1252,20,500,False,outside border,outside the proposed 256 x 256 square
+chest,1252,20,502,False,outside border,outside the proposed 256 x 256 square
+chest,1253,20,502,False,outside border,outside the proposed 256 x 256 square
+chest,1253,20,500,False,outside border,outside the proposed 256 x 256 square
+chest,1028,6,519,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1028,7,520,True,kept as normal,
+chest,1073,8,513,True,kept as centre,
+chest,1076,35,514,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1074,8,512,True,kept as centre,
+chest,1076,8,519,True,kept as centre,
+chest,1078,8,518,True,kept as centre,
+chest,1076,35,516,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1072,8,515,True,kept as centre,
+chest,1073,8,517,True,kept as centre,
+chest,1079,8,513,True,kept as centre,
+chest,1076,48,515,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1075,35,515,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1079,8,517,True,kept as centre,
+chest,1078,8,512,True,kept as centre,
+chest,1074,8,518,True,kept as centre,
+chest,1080,8,515,True,kept as centre,
+chest,1109,8,524,True,kept as normal,
+chest,1131,7,520,True,kept as normal,
+chest,1128,18,515,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1144,8,524,True,kept as normal,
+chest,1141,8,512,True,kept as normal,
+chest,1158,6,512,True,kept as normal,
+chest,1158,7,525,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1197,6,525,True,kept as normal,
+chest,1045,10,540,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1047,6,535,True,kept as normal,
+chest,1064,70,542,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1070,70,542,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1067,70,542,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1070,70,541,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1064,70,541,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1067,70,541,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1105,7,532,True,kept as normal,
+chest,1131,8,535,True,kept as normal,
+chest,1128,28,543,True,kept as normal,
+chest,1166,8,540,True,kept as normal,
+chest,1169,11,532,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1034,10,554,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1035,10,554,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1045,10,551,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1043,5,548,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1043,9,553,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1070,70,550,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1070,70,551,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1067,70,550,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1067,70,551,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1064,70,550,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1064,70,551,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1068,7,552,True,kept as normal,
+chest,1099,5,546,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1099,5,549,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1099,5,550,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1099,5,547,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1127,22,555,True,kept as good,
+chest,1146,14,558,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1158,22,549,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1181,7,546,True,kept as normal,
+chest,1195,9,548,True,kept as good,
+chest,1188,40,545,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1188,40,546,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1195,14,547,True,kept as normal,
+chest,1195,14,546,True,dropped,clumped (within 6 of a kept chest)
+chest,1245,36,549,False,outside border,outside the proposed 256 x 256 square
+chest,1034,7,561,True,kept as normal,
+chest,1052,6,562,True,kept as normal,
+chest,1051,7,573,True,kept as normal,
+chest,1077,7,568,True,kept as normal,
+chest,1110,6,561,True,kept as normal,
+chest,1127,7,571,True,kept as normal,
+chest,1045,8,580,True,kept as normal,
+chest,1135,8,585,True,kept as normal,
+chest,1200,32,584,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1207,8,577,False,outside border,outside the proposed 256 x 256 square
+chest,1076,8,595,True,kept as normal,
+chest,1128,16,607,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1244,37,604,False,outside border,outside the proposed 256 x 256 square
+chest,1045,18,620,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1047,13,608,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1100,10,609,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1178,9,612,True,kept as good,
+chest,1091,16,630,True,dropped,"not reachable on foot (enclosed/secret room, roof, water or fenced)"
+chest,1094,10,635,True,dropped,solid block directly above (will not open)
+chest,1155,18,636,True,kept as good,
+chest,1081,35,652,False,outside border,outside the proposed 256 x 256 square
+chest,1167,25,646,False,outside border,outside the proposed 256 x 256 square
+chest,1195,62,655,False,outside border,outside the proposed 256 x 256 square
+chest,1134,32,669,False,outside border,outside the proposed 256 x 256 square
+chest,1133,32,669,False,outside border,outside the proposed 256 x 256 square
+chest,1168,29,667,False,outside border,outside the proposed 256 x 256 square
+chest,1168,29,666,False,outside border,outside the proposed 256 x 256 square
+chest,1168,29,664,False,outside border,outside the proposed 256 x 256 square
+chest,1168,29,663,False,outside border,outside the proposed 256 x 256 square
+chest,1074,8,673,False,outside border,outside the proposed 256 x 256 square
+chest,1078,8,673,False,outside border,outside the proposed 256 x 256 square
+chest,1077,8,673,False,outside border,outside the proposed 256 x 256 square
+ender_chest,1079,78,688,False,outside border,outside the proposed 256 x 256 square
+ender_chest,1121,37,705,False,outside border,outside the proposed 256 x 256 square
+ender_chest,1122,37,705,False,outside border,outside the proposed 256 x 256 square

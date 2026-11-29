@@ -1,0 +1,5 @@
+id,place,links,steps
+NE,top-right corner,"outer (1163,25,379)->(1166,22,381); inner (1162,25,381)->(1165,22,383)","3 steps down, 25 -> 22"
+SE,"bottom, west of the slide","outer (1131,23,659)/(1131,24,660) 1 step; inner (1132,23,657)->(1133,25,658) 2 steps",1-2 steps
+SW,bottom-left corner,"outer (962,35,645)->(960,32,642); inner (962,35,643)->(960,32,640) and (957,31,640)->(956,30,640)","3-4 steps down, 35 -> 30"
+W,west side,"outer (957,19,503)->(955,17,500); inner (958,19,501)->(956,17,498)","2 steps down, 19 -> 17"

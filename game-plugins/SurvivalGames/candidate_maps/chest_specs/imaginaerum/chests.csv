@@ -1,0 +1,191 @@
+id,x,y,z,rel_x,rel_z,tier,status,note
+1,1076,8,511,2,-3,centre,kept,cornucopia podium (existing ring)
+2,1074,8,512,0,-2,centre,kept,cornucopia podium (existing ring)
+3,1078,8,512,4,-2,centre,kept,cornucopia podium (existing ring)
+4,1073,8,513,-1,-1,centre,kept,cornucopia podium (existing ring)
+5,1079,8,513,5,-1,centre,kept,cornucopia podium (existing ring)
+6,1072,8,515,-2,1,centre,kept,cornucopia podium (existing ring)
+7,1080,8,515,6,1,centre,kept,cornucopia podium (existing ring)
+8,1073,8,517,-1,3,centre,kept,cornucopia podium (existing ring)
+9,1079,8,517,5,3,centre,kept,cornucopia podium (existing ring)
+10,1074,8,518,0,4,centre,kept,cornucopia podium (existing ring)
+11,1078,8,518,4,4,centre,kept,cornucopia podium (existing ring)
+12,1076,8,519,2,5,centre,kept,cornucopia podium (existing ring)
+13,980,8,387,-94,-127,good,kept,far edge of the map; by oak log
+14,1011,8,389,-63,-125,good,added,far edge of the map; near the 'The Wisdom Tree' sign
+15,1158,8,389,84,-125,good,added,far edge of the map; by mossy cobblestone
+16,952,8,396,-122,-118,good,added,far edge of the map; near the 'Recoge Tu Recompensa' sign
+17,1040,8,399,-34,-115,good,kept,chest set flush into the ground (existing); near the 'El Arbol De La Sabiduría' sign
+18,1200,7,399,126,-115,good,kept,chest set flush into the ground (existing)
+19,996,5,412,-78,-102,good,kept,chest set flush into the ground (existing)
+20,1093,8,413,19,-101,good,kept,chest set flush into the ground (existing)
+21,1178,7,417,104,-97,good,kept,chest set flush into the ground (existing)
+22,1196,8,436,122,-78,good,added,far edge of the map; near the 'Clover Forest' sign
+23,1174,14,451,100,-63,good,added,"high spot, 6 above ground"
+24,948,7,453,-126,-61,good,kept,chest set flush into the ground (existing)
+25,1199,7,475,125,-39,good,kept,chest set flush into the ground (existing)
+26,1176,15,488,102,-26,good,added,"high spot, 7 above ground; near the 'Casa Del Gnomo' sign; by oak log"
+27,957,8,515,-117,1,good,kept,chest set flush into the ground (existing)
+28,1126,21,523,52,9,good,added,"high spot, 13 above ground; by yellow wool"
+29,949,6,540,-125,26,good,kept,chest set flush into the ground (existing)
+30,1195,9,548,121,34,good,kept,"chest set flush into the ground (existing); near the 'En Un Agujero En El Suelo, Vivia Un Hobbit.' sign; by oak log"
+31,1127,22,555,53,41,good,kept,"high spot, 14 above ground"
+32,948,6,579,-126,65,good,kept,chest set flush into the ground (existing)
+33,1196,8,584,122,70,good,added,far edge of the map; by dark oak log
+34,1178,9,612,104,98,good,kept,chest set flush into the ground (existing)
+35,1021,9,614,-53,100,good,kept,chest set flush into the ground (existing)
+36,1001,9,632,-73,118,good,kept,chest set flush into the ground (existing)
+37,962,10,634,-112,120,good,kept,chest set flush into the ground (existing)
+38,1155,18,636,81,122,good,kept,chest set flush into the ground (existing)
+39,1034,8,389,-40,-125,normal,added,open ground
+40,1056,8,389,-18,-125,normal,added,open ground
+41,1087,8,389,13,-125,normal,added,open ground
+42,1130,8,389,56,-125,normal,added,open ground
+43,1107,8,392,33,-122,normal,kept,near the 'Cerdito Guapote.' sign
+44,994,8,394,-80,-120,normal,added,by cobblestone wall
+45,1189,8,394,115,-120,normal,kept,by mossy cobblestone
+46,1174,9,396,100,-118,normal,kept,near the 'To My Bae <3' sign; by birch log
+47,1072,8,398,-2,-116,normal,kept,by redstone lamp
+48,1148,8,401,74,-113,normal,kept,near the 'El Laberinto Del Fauno' sign; by mossy cobblestone
+49,1161,8,404,87,-110,normal,kept,by mossy cobblestone
+50,1017,8,406,-57,-108,normal,added,near the 'The Wisdom Tree' sign
+51,1180,7,408,106,-106,normal,kept,open ground
+52,1128,8,412,54,-102,normal,added,by oak log
+53,1192,8,412,118,-102,normal,kept,near the 'Yay! You Made It!' sign; by mossy cobblestone
+54,952,10,413,-122,-101,normal,added,by cobblestone slab
+55,967,10,413,-107,-101,normal,added,by cobblestone slab
+56,987,8,419,-87,-95,normal,kept,by spruce log
+57,1030,7,419,-44,-95,normal,kept,near the 'La Maceta De Alvaro.' sign
+58,1053,6,420,-21,-94,normal,kept,open ground
+59,1073,11,422,-1,-92,normal,kept,near the 'Dispara Para Ganar' sign; by spruce planks
+60,1019,7,424,-55,-90,normal,kept,open ground
+61,1086,8,424,12,-90,normal,kept,near the 'Hora De Encestar!' sign; by white wool
+62,1111,8,424,37,-90,normal,kept,by oak log
+63,1038,8,425,-36,-89,normal,kept,by birch planks
+64,1145,8,426,71,-88,normal,added,by stone brick slab
+65,1061,9,427,-13,-87,normal,kept,near the 'Dispara Para Ganar' sign
+66,1171,7,427,97,-87,normal,kept,open ground
+67,952,8,431,-122,-83,normal,kept,by oak log
+68,1074,8,436,0,-78,normal,added,near the '^ I Aslam' sign; by oak fence
+69,996,10,438,-78,-76,normal,added,near the 'Xsaw90 King Of Nubs.' sign; by oak planks
+70,1176,8,439,102,-75,normal,kept,open ground
+71,1032,8,440,-42,-74,normal,added,near the '^ I Aslam' sign; by oak fence
+72,1052,7,442,-22,-72,normal,kept,near the 'La Escultura  De Cerdos' sign
+73,1110,8,442,36,-72,normal,added,near the 'Dale De Comer A Nessie!' sign
+74,1152,8,442,78,-72,normal,added,open ground
+75,975,8,444,-99,-70,normal,added,by cobblestone slab
+76,1092,8,445,18,-69,normal,added,near the 'Dale De Comer A Nessie!' sign; by oak fence
+77,1127,7,446,53,-68,normal,kept,near the 'Clover Forest' sign
+78,1019,8,453,-55,-61,normal,kept,near the 'Deensey'S Pumpkin Pie.' sign; by oak log
+79,1012,8,454,-62,-60,normal,kept,near the 'Dale De Comer A Aslam' sign; by acacia log
+80,987,8,455,-87,-59,normal,added,near the 'Dale De Comer A Aslam' sign; by acacia log
+81,1070,8,455,-4,-59,normal,kept,by oak log
+82,1139,7,456,65,-58,normal,kept,open ground
+83,1165,6,456,91,-58,normal,kept,open ground
+84,1189,10,458,115,-56,normal,kept,open ground
+85,970,8,461,-104,-53,normal,added,by oak log
+86,1043,8,461,-31,-53,normal,kept,by oak log
+87,1086,8,461,12,-53,normal,added,by oak log
+88,1070,8,470,-4,-44,normal,kept,by red terracotta
+89,1122,8,470,48,-44,normal,kept,by oak log
+90,1178,8,470,104,-44,normal,added,by lime terracotta
+91,998,7,471,-76,-43,normal,kept,open ground
+92,980,8,472,-94,-42,normal,kept,by oak log
+93,1161,8,473,87,-41,normal,added,near the 'The Four Leaves Clover Has The Truth!' sign
+94,1027,8,475,-47,-39,normal,kept,by oak planks
+95,1141,7,477,67,-37,normal,kept,open ground
+96,1041,8,478,-33,-36,normal,added,near the 'Dragon'S House' sign; by cobblestone stairs
+97,1084,7,478,10,-36,normal,kept,open ground
+98,970,8,480,-104,-34,normal,kept,near the 'Yellow Brick Road' sign; by oak log
+99,1064,7,483,-10,-31,normal,kept,open ground
+100,1088,7,483,14,-31,normal,kept,open ground
+101,954,8,485,-120,-29,normal,added,near the 'Tickets' sign; by oak fence
+102,1134,7,489,60,-25,normal,kept,open ground
+103,1196,7,489,122,-25,normal,added,open ground
+104,1011,8,490,-63,-24,normal,added,by oak log
+105,1127,7,491,53,-23,normal,kept,near the 'Dale De Comer A Nessie!' sign
+106,988,7,492,-86,-22,normal,kept,near the 'Tickets' sign
+107,1033,7,493,-41,-21,normal,kept,open ground
+108,1051,8,494,-23,-20,normal,added,by red wool
+109,1152,5,495,78,-19,normal,kept,open ground
+110,973,8,498,-101,-16,normal,added,by cobblestone slab
+111,1170,8,498,96,-16,normal,kept,by oak log
+112,1107,7,501,33,-13,normal,kept,open ground
+113,949,8,503,-125,-11,normal,added,open ground
+114,1027,7,505,-47,-9,normal,kept,open ground
+115,1043,9,507,-31,-7,normal,added,by red wool
+116,1199,8,510,125,-4,normal,kept,by dark oak log
+117,1141,8,512,67,-2,normal,kept,by brown wool
+118,1158,6,512,84,-2,normal,kept,near the 'Dale De Comer A Las Jirafas!' sign
+119,997,7,514,-77,0,normal,kept,open ground
+120,1174,8,517,100,3,normal,added,by oak log
+121,1028,7,520,-46,6,normal,kept,near the 'Intentalo Otra Vez' sign
+122,1131,7,520,57,6,normal,kept,open ground
+123,1019,8,521,-55,7,normal,kept,near the 'Intentalo Otra Vez' sign; by oak log
+124,1109,8,524,35,10,normal,kept,by red wool
+125,1144,8,524,70,10,normal,kept,near the 'Dale De Comer A Las Jirafas!' sign; by spruce slab
+126,977,8,525,-97,11,normal,added,open ground
+127,1197,6,525,123,11,normal,kept,by dark oak log
+128,1105,7,532,31,18,normal,kept,open ground
+129,1019,7,533,-55,19,normal,kept,open ground
+130,1047,6,535,-27,21,normal,kept,open ground
+131,1131,8,535,57,21,normal,kept,by oak log
+132,997,7,539,-77,25,normal,added,near the '<---- Casa Encantada' sign; by cobblestone slab
+133,1166,8,540,92,26,normal,kept,by dark oak log
+134,1100,9,542,26,28,normal,added,near the 'Exit' sign
+135,1128,28,543,54,29,normal,kept,open ground
+136,1065,8,546,-9,32,normal,added,by white wool
+137,1085,8,546,11,32,normal,added,by red wool
+138,1181,7,546,107,32,normal,kept,open ground
+139,977,8,547,-97,33,normal,added,by lime terracotta
+140,1195,14,547,121,33,normal,kept,"near the 'En Un Agujero En El Suelo, Vivia Un Hobbit.' sign"
+141,1091,7,550,17,36,normal,added,open ground
+142,1068,7,552,-6,38,normal,kept,open ground
+143,1168,8,556,94,42,normal,added,by melon
+144,1150,7,557,76,43,normal,added,open ground
+145,961,8,558,-113,44,normal,added,by lime terracotta
+146,1006,6,559,-68,45,normal,kept,by oak log
+147,1020,6,561,-54,47,normal,kept,by spruce log
+148,1034,7,561,-40,47,normal,kept,near the 'Thorin Oakenshield' sign
+149,1110,6,561,36,47,normal,kept,open ground
+150,1196,6,561,122,47,normal,added,open ground
+151,1052,6,562,-22,48,normal,kept,open ground
+152,1184,6,566,110,52,normal,added,open ground
+153,974,8,568,-100,54,normal,added,by lime terracotta
+154,1077,7,568,3,54,normal,kept,open ground
+155,1127,7,571,53,57,normal,kept,open ground
+156,1051,7,573,-23,59,normal,kept,open ground
+157,1166,8,574,92,60,normal,added,by oak log
+158,1146,8,575,72,61,normal,added,by stone brick slab
+159,1021,8,578,-53,64,normal,added,by oak log
+160,1045,8,580,-29,66,normal,kept,open ground
+161,985,7,581,-89,67,normal,added,open ground
+162,1098,9,581,24,67,normal,added,open ground
+163,960,7,582,-114,68,normal,added,open ground
+164,1135,8,585,61,71,normal,kept,open ground
+165,1006,9,588,-68,74,normal,kept,open ground
+166,1176,8,588,102,74,normal,added,open ground
+167,1117,9,590,43,76,normal,added,open ground
+168,1058,10,593,-16,79,normal,added,by ice
+169,1027,9,594,-47,80,normal,added,open ground
+170,1076,8,595,2,81,normal,kept,open ground
+171,976,9,600,-98,86,normal,kept,by spruce log
+172,1155,9,600,81,86,normal,added,by oak fence
+173,1196,10,604,122,90,normal,added,open ground
+174,1103,9,605,29,91,normal,added,by stone bricks
+175,996,9,610,-78,96,normal,added,by oak fence
+176,953,9,611,-121,97,normal,added,by spruce log
+177,1051,11,611,-23,97,normal,added,open ground
+178,1070,10,614,-4,100,normal,added,open ground
+179,1132,9,615,58,101,normal,added,by ice
+180,1160,9,617,86,103,normal,added,open ground
+181,974,9,619,-100,105,normal,added,open ground
+182,1021,9,620,-53,106,normal,kept,open ground
+183,1116,9,620,42,106,normal,added,open ground
+184,1087,10,623,13,109,normal,added,by stone brick stairs
+185,988,9,632,-86,118,normal,kept,open ground
+186,1038,11,636,-36,122,normal,added,open ground
+187,1019,10,638,-55,124,normal,added,open ground
+188,1065,10,638,-9,124,normal,added,open ground
+189,1083,10,638,9,124,normal,added,open ground
+190,1105,10,638,31,124,normal,added,open ground

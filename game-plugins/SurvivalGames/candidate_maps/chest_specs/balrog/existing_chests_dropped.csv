@@ -1,0 +1,93 @@
+x,y,z,inside_border,reason
+-117,58,-787,False,outside the 256 x 256 border
+-114,42,-788,False,outside the 256 x 256 border
+-90,6,-793,False,outside the 256 x 256 border
+-139,46,-775,False,outside the 256 x 256 border
+-143,54,-773,False,outside the 256 x 256 border
+-120,4,-775,False,outside the 256 x 256 border
+-122,29,-783,False,outside the 256 x 256 border
+-64,15,-782,False,outside the 256 x 256 border
+-30,49,-775,False,outside the 256 x 256 border
+-155,49,-750,True,drop:at border
+-65,8,-708,True,drop:unreachable
+-21,35,-716,True,drop:unreachable
+-130,46,-698,True,drop:unreachable
+-122,33,-690,True,drop:sealed under solid block
+-100,22,-689,True,drop:sealed under solid block
+-93,8,-702,True,drop:sealed under solid block
+-85,7,-691,True,drop:sealed under solid block
+-138,46,-686,True,drop:clumped (<6 from another)
+-41,4,-688,True,drop:sealed under solid block
+-7,34,-685,True,drop:unreachable
+-150,50,-657,True,drop:unreachable
+-51,2,-663,True,drop:unreachable
+-52,3,-661,True,drop:unreachable
+-57,19,-662,True,drop:unreachable
+-8,52,-663,True,drop:unreachable
+-148,50,-643,True,drop:unreachable
+-134,55,-649,True,drop:unreachable
+-129,28,-644,True,drop:sealed under solid block
+-122,4,-648,True,drop:unreachable
+-10,79,-644,True,drop:unreachable
+-3,66,-648,True,drop:unreachable
+-10,101,-646,True,drop:unreachable
+-140,59,-637,True,drop:unreachable
+-109,7,-628,True,drop:unreachable
+-109,17,-630,True,drop:unreachable
+-67,9,-625,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-71,9,-638,True,drop:on spawn disc
+-74,9,-629,True,drop:on spawn disc
+-66,9,-626,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-65,9,-625,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-63,9,-626,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-49,10,-627,True,drop:on spawn disc
+-43,12,-628,True,drop:on spawn disc
+-41,10,-633,True,drop:unreachable
+-32,55,-626,True,drop:unreachable
+-11,52,-638,True,drop:unreachable
+-9,33,-638,True,drop:sealed under solid block
+-151,75,-617,True,drop:sealed under solid block
+-66,9,-620,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-68,9,-624,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-68,9,-622,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-65,9,-621,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-70,9,-622,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-69,9,-623,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-67,9,-621,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-64,9,-624,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-63,9,-621,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-64,9,-622,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-63,9,-623,True,centre pyramid bottom step (15 of 27; the top 12 are kept as centre)
+-42,3,-621,True,drop:on spawn disc
+-135,54,-601,True,drop:unreachable
+-112,28,-601,True,drop:sealed under solid block
+-86,9,-608,True,drop:on spawn disc
+-78,51,-599,True,drop:unreachable
+-149,32,-583,True,drop:sealed under solid block
+-130,36,-582,True,drop:unreachable
+-8,31,-583,True,drop:sealed under solid block
+-9,83,-588,True,drop:unreachable
+-70,62,-564,True,drop:sealed under solid block
+-53,62,-574,True,drop:sealed under solid block
+-46,1,-563,True,drop:unreachable
+-45,16,-570,True,drop:clumped (<6 from another)
+-47,59,-571,True,drop:sealed under solid block
+-27,55,-572,True,drop:sealed under solid block
+-103,32,-559,True,drop:sealed under solid block
+-104,62,-557,True,drop:sealed under solid block
+-117,63,-542,True,drop:unreachable
+27,55,-771,False,outside the 256 x 256 border
+26,4,-774,False,outside the 256 x 256 border
+37,54,-780,False,outside the 256 x 256 border
+36,54,-780,False,outside the 256 x 256 border
+33,52,-752,True,drop:at border
+29,55,-646,True,drop:unreachable
+8,23,-633,True,drop:unreachable
+3,31,-625,True,drop:unreachable
+8,25,-623,True,drop:unreachable
+67,61,-611,False,outside the 256 x 256 border
+5,60,-586,True,drop:unreachable
+1,61,-570,True,drop:unreachable
+18,31,-562,True,drop:sealed under solid block
+20,38,-561,True,drop:unreachable
+21,63,-562,True,drop:unreachable
