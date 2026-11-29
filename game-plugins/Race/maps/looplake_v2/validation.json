@@ -27,5 +27,12 @@
   "no_ice": 10,
   "blocked": 2,
   "width_min": 1
+ },
+ "holes": {
+  "hollow_cols": 0,
+  "hollow_cells": 0,
+  "pit_cols": 0,
+  "pit_cells": 0,
+  "mouth_cells": 0
  }
 }

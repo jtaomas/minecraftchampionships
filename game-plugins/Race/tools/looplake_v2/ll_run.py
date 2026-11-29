@@ -136,7 +136,7 @@ def run(out_dir):
         # split: the first spot on each lane where the lanes are >= SEP apart (behind the nose), labelled; one more further on
         i0 = next((i for i in range(e0 + 10, e1) if d_h(i) >= SEP), e0 + 30)
         j0 = next((j for j in range(8, len(Le)) if d_e(j) >= SEP), 30)
-        for k, (di, lab) in enumerate(((2, True), (26, False))):
+        for k, (di, lab) in enumerate(((2, True),)):          # one EASY / HARD arrow pair per split (less clutter)
             i = pick_hard(i0 + di); add_arrow(HL[i], T[i], 5.0, "hard", "HARD" if lab else None)
             j = pick_easy(Le, Te, j0 + di); add_arrow(Le[j], Te[j], 6.5, "easy", "EASY" if lab else None)
         # rejoin: the last spot on each lane where the lanes are still >= SEP apart, merge arrows pointing onto the continuing course
@@ -212,7 +212,10 @@ def run(out_dir):
         cps_hard[fid] = (a, bm)
         ia, im_ = 28, len(Le) // 2
         entry = order
-        oa = branch([(fid + " hard", HL[a], T[a], float(hw[a]) + 2.5), (fid + " easy", Le[ia], Te[ia], 11.0)], "%s start" % fid)
+        # ONE decision point: the fork-start checkpoint is a single shared gate in the split plaza, exactly at the E / H gantry (hard index e0 - 5),
+        # not two overlapping per-lane gates further on (owner: signs and yellow gate together, never a second entry after the sign)
+        oa = shared(e0 - 5, "%s start" % fid)
+        cps[-1]["gates"][0]["gate"] = gate(HL[e0 - 5][0] + 0.5, HL[e0 - 5][1] + 0.5, T[e0 - 5], 14.0)
         ob = branch([(fid + " hard", HL[bm], T[bm], float(hw[bm]) + 2.5), (fid + " easy", Le[im_], Te[im_], 11.0)], "%s middle" % fid)
         rej = None
         for s in shared_after[fid]:
@@ -252,6 +255,13 @@ def run(out_dir):
     rep["lanes"] = {"hard": {"pts": rep["hard_line"], "rad": [round(float(r_), 2) for r_ in rad]}}
     for fid in FORK_ORDER:
         rep["lanes"][fid + " easy"] = {"pts": [[round(float(x), 2), round(float(z), 2)] for x, z in by[fid]["easy"]], "rad": [9.0] * len(by[fid]["easy"])}
+
+    # ------------------------------------------------------------------ 5b. void / cave patrol (ll_holes.py): solid ground under the whole course
+    import ll_holes
+    hres = ll_holes.fix(g, rep["lanes"])
+    rep["holes"] = hres
+    b.log.append("void patrol: found %s, filled %s, remaining %s" % (hres["before"], hres["filled"], hres["after"]))
+    assert not any(hres["after"].values()), hres
 
     # ------------------------------------------------------------------ 6. write
     os.makedirs(out_dir, exist_ok=True)

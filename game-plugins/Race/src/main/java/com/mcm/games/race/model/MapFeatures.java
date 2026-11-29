@@ -345,7 +345,8 @@ public final class MapFeatures {
             return u / p;
         }
 
-        private static double smooth(double x) { return x * x * (3 - 2 * x); }
+        /** Sine ease: zero speed AND zero acceleration at both ends (smoothstep jerks at the turnaround). */
+        private static double smooth(double x) { return 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x))); }
 
         /** Local (mover frame) -> map: rotation (about axis) then slide. Returns {x, y, z}. */
         public double[] toMap(double t, double lx, double ly, double lz) {

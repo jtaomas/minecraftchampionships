@@ -129,7 +129,7 @@ class Parts:
         return [round(x0, 3), round(y0, 3), round(z0, 3), round(x1, 3), round(y1, 3), round(z1, 3), "air", True]
 
     def hitkeys(self, d, hit, shove=0.7, warn=20, warn_sound=None):
-        d["hit"] = hit
+        d["hit"] = "kill"                            # owner: any obstacle hit sends the boat back to the START of its checkpoint (no shove / slow-down)
         d["shove"] = shove
         d["slow-factor"] = 0.90                     # owner tuning: slow-factor 0.90 for 50 ticks
         d["slow-ticks"] = 50

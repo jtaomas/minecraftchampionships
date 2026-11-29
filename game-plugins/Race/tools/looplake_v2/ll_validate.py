@@ -57,6 +57,11 @@ def main(map_dir):
         bi, bc, w = scan(hl, "hard line (whole lap)", 9)
         out["hard"] = {"no_ice": len(bi), "blocked": len(bc), "width_min": int(w.min())}
         print("   hard samples blocked above (chicane islands, expected):", len(bc), "no-ice samples at", bi[:10])
+    import ll_holes
+    hc = ll_holes.analyse(g, rep["lanes"])
+    out["holes"] = hc
+    print("void / cave patrol (hollow under the lanes, open pits, cave mouths):", hc)
+    if any(hc.values()): print("   FAIL: holes remain"); out["holes_fail"] = True
     json.dump(out, open(os.path.join(map_dir, "validation.json"), "w"), indent=1)
 
     # every checkpoint spawn sits on ice with free air above; every mover pivot lies on / next to the lane

@@ -278,7 +278,8 @@
   "F1 lane dividers: 376 wall cells, nose at hard 149 (d_e 5.5), end at 342",
   "F2 lane dividers: 359 wall cells, nose at hard 542 (d_e 5.0), end at 672",
   "F3 lane dividers: 266 wall cells, nose at hard 759 (d_e 5.6), end at 809",
-  "F4 lane dividers: 313 wall cells, nose at hard 878 (d_e 5.1), end at 964"
+  "F4 lane dividers: 313 wall cells, nose at hard 878 (d_e 5.1), end at 964",
+  "void patrol: found {'hollow_cols': 43207, 'hollow_cells': 233888, 'pit_cols': 3370, 'pit_cells': 20561, 'mouth_cells': 381}, filled {'hollow_cells': 233888, 'plug_cells': 253, 'pit_cells': 20561}, remaining {'hollow_cols': 0, 'hollow_cells': 0, 'pit_cols': 0, 'pit_cells': 0, 'mouth_cells': 0}"
  ],
  "arrows": [
   {
@@ -306,30 +307,6 @@
    "size": 6.5,
    "style": "easy",
    "label": "EASY"
-  },
-  {
-   "at": [
-    -12.22,
-    431.97
-   ],
-   "dir": [
-    0.3851,
-    0.9229
-   ],
-   "size": 5.0,
-   "style": "hard"
-  },
-  {
-   "at": [
-    -24.26,
-    363.17
-   ],
-   "dir": [
-    -0.0234,
-    -0.9997
-   ],
-   "size": 6.5,
-   "style": "easy"
   },
   {
    "at": [
@@ -410,30 +387,6 @@
   },
   {
    "at": [
-    -165.59,
-    368.55
-   ],
-   "dir": [
-    0.9998,
-    -0.0216
-   ],
-   "size": 5.0,
-   "style": "hard"
-  },
-  {
-   "at": [
-    -206.17,
-    334.38
-   ],
-   "dir": [
-    -0.5216,
-    -0.8532
-   ],
-   "size": 6.5,
-   "style": "easy"
-  },
-  {
-   "at": [
     -95.29,
     337.36
    ],
@@ -498,30 +451,6 @@
   },
   {
    "at": [
-    -91.59,
-    201.21
-   ],
-   "dir": [
-    -0.027,
-    -0.9996
-   ],
-   "size": 5.0,
-   "style": "hard"
-  },
-  {
-   "at": [
-    -127.45,
-    226.15
-   ],
-   "dir": [
-    -0.8683,
-    -0.496
-   ],
-   "size": 6.5,
-   "style": "easy"
-  },
-  {
-   "at": [
     -91.43,
     194.14
    ],
@@ -583,30 +512,6 @@
    "size": 6.5,
    "style": "easy",
    "label": "EASY"
-  },
-  {
-   "at": [
-    0.04,
-    141.39
-   ],
-   "dir": [
-    0.9999,
-    0.0133
-   ],
-   "size": 5.0,
-   "style": "hard"
-  },
-  {
-   "at": [
-    -19.96,
-    178.37
-   ],
-   "dir": [
-    -0.1321,
-    0.9912
-   ],
-   "size": 6.5,
-   "style": "easy"
   },
   {
    "at": [
@@ -19038,5 +18943,26 @@
    ]
   }
  },
- "blocks": 863654
+ "holes": {
+  "before": {
+   "hollow_cols": 43207,
+   "hollow_cells": 233888,
+   "pit_cols": 3370,
+   "pit_cells": 20561,
+   "mouth_cells": 381
+  },
+  "filled": {
+   "hollow_cells": 233888,
+   "plug_cells": 253,
+   "pit_cells": 20561
+  },
+  "after": {
+   "hollow_cols": 0,
+   "hollow_cells": 0,
+   "pit_cols": 0,
+   "pit_cells": 0,
+   "mouth_cells": 0
+  }
+ },
+ "blocks": 1118346
 }

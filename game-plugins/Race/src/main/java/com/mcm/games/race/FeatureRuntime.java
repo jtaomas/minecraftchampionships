@@ -61,7 +61,14 @@ final class FeatureRuntime {
     /** One display of a mover: a plain box (block display) or a custom-model part (item display). */
     private static final class Vis {
         final Display d; final Box box; final Part part;
+        Transformation sent;                    // last pose sent: a stationary object gets NO update (no interpolation restart)
         Vis(Display d, Box box, Part part) { this.d = d; this.box = box; this.part = part; }
+    }
+
+    /** Poses equal to within 1e-5 (float noise must not restart the client's interpolation of a held object). */
+    private static boolean sameXf(Transformation a, Transformation b) {
+        return a.getTranslation().distanceSquared(b.getTranslation()) < 1e-10f && a.getScale().distanceSquared(b.getScale()) < 1e-10f
+                && Math.abs(a.getLeftRotation().dot(b.getLeftRotation())) > 1f - 1e-9f && Math.abs(a.getRightRotation().dot(b.getRightRotation())) > 1f - 1e-9f;
     }
 
     /** Result of a mover hit test: the mover and the nearest hazard point (map-local), if known. */
@@ -213,11 +220,14 @@ final class FeatureRuntime {
                 double warnTicks = m.fx().warnTicks();
                 boolean warn = fxOn && m.ticksToBite(t) <= warnTicks;
                 boolean extended = m.motion() == MapFeatures.Motion.SLIDER && m.extension(tt) > 0.02;
-                double grow = warn ? 1.0 - Math.max(0, Math.min(1, m.ticksToBite(tt) / warnTicks)) : (extended ? 1.0 : 0.0);
+                double grow = Math.max(warn ? 1.0 - Math.max(0, Math.min(1, m.ticksToBite(tt) / warnTicks)) : 0.0, m.extension(tt));   // continuous: no snap at the ends of the travel
                 for (Vis v : l) {
                     if (!v.d.isValid()) continue;
+                    Transformation nt = transform(m, v, tt, true, v.part != null && v.part.warnOnly() ? grow : 1.0);
+                    if (v.sent != null && sameXf(v.sent, nt)) continue;        // held pose: send nothing
+                    v.sent = nt;
                     v.d.setInterpolationDelay(0);
-                    v.d.setTransformation(transform(m, v, tt, true, v.part != null && v.part.warnOnly() ? grow : 1.0));
+                    v.d.setTransformation(nt);
                 }
                 if (fxOn) telegraphFx(i, m, near, l, warn, extended);
                 else telegraph(i, m, near, l);
@@ -324,6 +334,35 @@ final class FeatureRuntime {
         Vector3f half = new Vector3f(sc).mul(0.5f);
         q.transform(half);
         return new Transformation(new Vector3f((float) cx - half.x, -half.y, (float) cz - half.z), q, sc, new Quaternionf());
+    }
+
+    /** Per racer: which arrows they have already driven past (hidden for them only). */
+    private final Map<UUID, boolean[]> arrowHidden = new HashMap<>();
+
+    private void arrowShow(Player p, ArrowVis av, boolean show) {
+        for (BlockDisplay[] c : av.arms) for (BlockDisplay d : c) if (d != null && d.isValid()) { if (show) p.showEntity(plugin, d); else p.hideEntity(plugin, d); }
+        if (av.label != null && av.label.isValid()) { if (show) p.showEntity(plugin, av.label); else p.hideEntity(plugin, av.label); }
+    }
+
+    /** Hide every arrow this racer has driven past (map-local position lx, lz): along the arrow beyond 1.5 blocks, within 16 sideways, 22 blocks. */
+    void arrowsStep(Player p, double lx, double lz) {
+        if (arrowVis.isEmpty()) return;
+        boolean[] h = arrowHidden.computeIfAbsent(p.getUniqueId(), k -> new boolean[arrowVis.size()]);
+        for (int i = 0; i < arrowVis.size(); i++) {
+            if (h[i]) continue;
+            MapFeatures.Arrow a = arrowVis.get(i).a;
+            double dx = lx - a.x(), dz = lz - a.z();
+            if (dx * dx + dz * dz > 22 * 22) continue;
+            double along = dx * a.dx() + dz * a.dz(), lat = Math.abs(-dx * a.dz() + dz * a.dx());
+            if (along > 1.5 && lat < 16) { h[i] = true; arrowShow(p, arrowVis.get(i), false); }
+        }
+    }
+
+    /** Show every arrow again (new lap / respawn: the ones already behind the racer are hidden again on the next step). */
+    void arrowsReset(Player p) {
+        boolean[] h = arrowHidden.get(p.getUniqueId());
+        if (h == null) return;
+        for (int i = 0; i < h.length && i < arrowVis.size(); i++) if (h[i]) { h[i] = false; arrowShow(p, arrowVis.get(i), true); }
     }
 
     /** Marching chevrons: each chevron travels along the arrow direction and fades in / out (scale) so the wrap is invisible. */
@@ -440,9 +479,7 @@ final class FeatureRuntime {
             e.setPersistent(false);
             e.setBlock(bd);
             e.setVisibleByDefault(false);
-            e.setViewRange(6f);
-            e.setGlowing(true);
-            e.setGlowColorOverride(glow);
+            e.setViewRange(6f);                                    // owner: no glow outline on checkpoint markers
             e.setBrightness(new Display.Brightness(15, 15));
             e.setTransformation(new Transformation(new Vector3f(-half.x, 0f, -half.z), rot, new Vector3f((float) sx, (float) sy, (float) sz), new Quaternionf()));
         });
@@ -584,6 +621,7 @@ final class FeatureRuntime {
         for (List<Display> l : markers) for (Display d : l) if (d.isValid()) d.remove();
         markers.clear();
         markerShown.clear();
+        arrowHidden.clear();
         for (ArrowVis av : arrowVis) {
             for (BlockDisplay[] c : av.arms) for (BlockDisplay d : c) if (d != null && d.isValid()) d.remove();
             if (av.label != null && av.label.isValid()) av.label.remove();
@@ -673,7 +711,6 @@ final class FeatureRuntime {
                 boolean warn = toClose > 0 && toClose <= 20;
                 if (warn != lastClosedWarn[i]) {
                     lastClosedWarn[i] = warn;
-                    for (Vis v : l) v.d.setGlowing(warn);
                     if (!warn) sound(m.px(), m.py(), m.pz(), m.sound(), near, 1.0f);
                 }
             }
@@ -702,8 +739,7 @@ final class FeatureRuntime {
             if (fx.sound2() != null) sound(cx, cy, cz, fx.sound2(), near, 1.0f);
         }
         if (!warn && was) sound(cx, cy, cz, m.sound(), near, m.motion() == MapFeatures.Motion.ROTOR ? 0.8f : 1.0f);
-        if ((m.motion() == MapFeatures.Motion.SLIDER || m.motion() == MapFeatures.Motion.ROTOR) && (warn != (was)))
-            for (Vis v : l) if (v.part == null || !v.part.warnOnly()) v.d.setGlowing(warn);
+        // owner: no glowing outline on obstacles (the warn sound, the decal and the dust still telegraph a bite)
         if (warn && t % 4 == 0) {
             boolean any = false;
             Location at = new Location(w, ox + cx, oy + cy + 1.0, oz + cz);

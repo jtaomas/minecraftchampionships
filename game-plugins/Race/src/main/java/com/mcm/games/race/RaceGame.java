@@ -684,7 +684,10 @@ final class RaceGame implements McmGame {
             double sy = b.getBoundingBox().getMaxY();
             if (sy <= 0) continue;
             Location out = l.clone();
-            out.setY(sy + 0.02);
+            // Vanilla boats only get FLOOR friction (ice 0.98) when their bottom is within 0.001 of the block top (Boat#getStatus ON_LAND);
+            // otherwise status IN_AIR = 0.9 drag, i.e. "ice feels like water". Boats here have gravity OFF (boatNoCollide) so they never settle:
+            // the old +0.02 hover therefore stayed in the air for good. Sit 0.0004 above the surface, inside the 0.001 window.
+            out.setY(sy + 0.0004);
             return out;
         }
         return l;
@@ -840,6 +843,7 @@ final class RaceGame implements McmGame {
         if (tick - r.lastRespawnTick < 5) return;
         r.lastRespawnTick = tick;
         r.rings.clear();                        // a new attempt: refills can be taken again
+        if (fx != null) fx.arrowsReset(p);
         r.slowUntil = 0;
         MapFeatures.Checkpoint cp = phase == Phase.RUNNING ? checkpointOf(r) : null;
         MapFeatures.Course course = fx != null ? fx.features().course : null;
@@ -960,6 +964,7 @@ final class RaceGame implements McmGame {
         if (prev != null && prev.getWorld() == now.getWorld() && prev.distanceSquared(now) < 100) {
             x0 = lx(prev.getX()); y0 = ly(prev.getY()) + off; z0 = lz(prev.getZ());
         }
+        fx.arrowsStep(p, x1, z1);
         if (mf.crashKills && s.crashKills && !p.isInsideVehicle()) {
             boolean fresh = prev == null || tick - r.lastRespawnTick < 10 || tick - goTick < 10;
             String why = crash.step(p, r.vel, fresh, s, mf, new double[]{x1, ly(now.getY()), z1});
@@ -1186,6 +1191,7 @@ final class RaceGame implements McmGame {
                 if (plugin.getConfig().getBoolean("debug-hits", false)) plugin.getLogger().info("Race lap: " + p.getName() + " starts lap " + r.lap + " tick " + (tick - goTick));
                 r.checkpoint = 0; r.cpIdx = -1; r.branch = null;
                 r.lapStartMs = now2;
+                fx.arrowsReset(p);
                 McmFx.title(p, "§e§lLAP " + r.lap + "/" + mf.laps, "§7Last lap: §f" + time(lapMs), 2, 35, 10);
                 McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
                 temp(r, "§e§lLAP " + r.lap + "/" + mf.laps);
