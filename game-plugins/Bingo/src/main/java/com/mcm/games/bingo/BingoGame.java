@@ -324,6 +324,11 @@ public final class BingoGame implements McmGame, Listener {
         RECENT_CARDS.addLast(used);
         while (RECENT_CARDS.size() > 2) RECENT_CARDS.removeFirst();
         plugin.getLogger().info("Bingo card env " + env);
+        if (cfg.debugTiming) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < card.size(); i++) sb.append(i).append('=').append(card.get(i).icon).append("(T").append(card.get(i).tier).append(") ");
+            plugin.getLogger().info("[debug-timing] card: " + sb);
+        }
 
         world.setTime(cfg.startTime);
         world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, cfg.daylightCycle);
@@ -721,7 +726,7 @@ public final class BingoGame implements McmGame, Listener {
         int place = completions[cell];
         BingoItem item = card.get(cell);
         int pts = bingoPoints(item.tier, place);
-        awardSide(ctx, side, pts, "Bingo: " + item.name);
+        double each = awardSide(ctx, side, pts, "Bingo: " + item.name);
         for (Player m : members(side)) {
             m.sendMessage(txt("§a✔ " + (m.equals(finder) ? "You" : finder.getName()) + " got " + BingoItem.TIER_COLORS[item.tier]
                     + item.name + " §7(" + ordinal(place) + ", +" + pts + " team coins)"));
@@ -769,14 +774,30 @@ public final class BingoGame implements McmGame, Listener {
             if (!all) continue;
             done.add(li);
             int pts = lockout ? cfg.lockoutLine : (done.size() <= 4 ? cfg.bingoLineFirst4 : cfg.bingoLineLater);
-            awardSide(ctx, side, pts, "Bingo line");
-            ctx.broadcast("§6§lBINGO! " + ctx.sideLabel(side) + " §6completed " + BingoItem.lineName(li)
-                    + " §7(" + done.size() + (done.size() == 1 ? " line" : " lines") + ")");
-            for (Player m : members(side)) {
-                m.showTitle(Title.title(txt("§6§lBINGO!"), txt("§f" + BingoItem.lineName(li) + " §7+" + pts),
-                        Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1800), Duration.ofMillis(400))));
-                m.playSound(m.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
-            }
+            double each = awardSide(ctx, side, pts, "Bingo line: " + BingoItem.lineName(li));
+            lineCelebration(side, li, done.size(), pts, each);
+        }
+    }
+
+    /** Makes a completed line impossible to miss: title, sound and chat for the team, chat, action bar and a soft sound for everyone else. */
+    private void lineCelebration(String side, int li, int lineNo, int pool, double each) {
+        String name = BingoItem.lineName(li);
+        String label = ctx.sideLabel(side);
+        String count = lineNo + (lineNo == 1 ? " line" : " lines");
+        for (Player m : members(side)) {
+            m.showTitle(Title.title(txt("§6§l★ LINE! ★"), txt("§f" + name + " §7- §a+" + pool + " team coins"),
+                    Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2600), Duration.ofMillis(600))));
+            m.sendMessage(txt("§6§l★ LINE! §e" + name + " §7complete - §a+" + pool + " team coins §7(each member's share is in the coins line; "
+                    + count + " so far)"));
+            m.playSound(m.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.1f);
+            m.playSound(m.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.8f, 1f);
+            m.spawnParticle(Particle.TOTEM_OF_UNDYING, m.getLocation().add(0, 1.2, 0), 40, 0.5, 0.8, 0.5, 0.3);
+        }
+        for (Player o : ctx.participants()) {
+            if (side.equals(sideOf.get(o.getUniqueId()))) continue;
+            o.sendMessage(txt("§6§l★ LINE! " + label + " §6completed " + name + " §7(" + count + ")"));
+            o.sendActionBar(txt("§6★ " + label + " §6completed " + name));
+            o.playSound(o.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.3f);
         }
     }
 
@@ -800,13 +821,17 @@ public final class BingoGame implements McmGame, Listener {
     // ================================================================ scoring / HUD helpers
 
     /** MCC team pool ("1st team to complete: 50"): each online member gets the MCC per-member share. */
-    private void awardSide(McmGameContext c, String side, int pts, String reason) {
-        if (c == null || pts <= 0) return;
+    private double awardSide(McmGameContext c, String side, int pts, String reason) {
+        if (c == null || pts <= 0) return 0;
         List<Player> on = new ArrayList<>();
         for (Player p : new ArrayList<>(c.participants())) if (side.equals(sideOf.get(p.getUniqueId()))) on.add(p);
         double each = c.teamShare(pts, on.size());
         for (Player p : on) c.addCoins(p.getUniqueId(), each, reason);
+        return each;
     }
+
+    /** Coins as shown to players: whole numbers without a decimal point. */
+    private static String coins(double v) { return v == Math.rint(v) ? String.valueOf((long) v) : String.format(Locale.ROOT, "%.1f", v); }
 
     private List<Player> members(String side) {
         List<Player> out = new ArrayList<>();
@@ -886,7 +911,7 @@ public final class BingoGame implements McmGame, Listener {
         ItemStack it = new ItemStack(Material.COMPASS);
         ItemMeta meta = it.getItemMeta();
         meta.displayName(txt("§b§lCave Finder §7(right-click)"));
-        meta.lore(List.of(txt("§7Points to the nearest big cave"), txt("§7under the ground around you."),
+        meta.lore(List.of(txt("§7Points to the nearest entrance of a big cave"), txt("§7around you (distance, direction, depth)."),
                 txt("§8Does not count as a Compass for the card.")));
         meta.getPersistentDataContainer().set(plugin.toolKey(), PersistentDataType.BYTE, (byte) 1);
         it.setItemMeta(meta);
@@ -916,7 +941,8 @@ public final class BingoGame implements McmGame, Listener {
         finder.find(p, cfg.finderRadiusChunks, (res, ms) -> {
             finderBusy.remove(id);
             if (gen != prepGen || !isPlayer(p) || !p.getWorld().equals(world)) return;
-            if (cfg.debugTiming) plugin.getLogger().info(String.format("[debug-timing] cave finder scan %.1f ms (async)", ms));
+            if (cfg.debugTiming) plugin.getLogger().info(String.format("[debug-timing] cave finder scan %.1f ms (async), from %s result %s", ms,
+                    p.getLocation().toVector().toBlockVector(), res));
             if (res == null) {
                 int r = cfg.finderRadiusChunks * 16 + 8;
                 p.sendActionBar(txt("§7No big cave within about " + r + " blocks. Walk about 100 blocks and try again."));
@@ -1111,11 +1137,12 @@ public final class BingoGame implements McmGame, Listener {
         scoring.add("§7Team coins per square (shared):");
         for (int t = 1; t <= 4; t++) scoring.add("  " + BingoItem.TIER_COLORS[t] + BingoItem.TIER_NAMES[t] + "§7: §f+" + tp[t]);
         if (lockout) {
-            scoring.add("§7Own a full line: §f+" + cfg.lockoutLine);
+            scoring.add("§6★ Own a full line: §f+" + cfg.lockoutLine);
             scoring.add("§7Final placement: §f+" + join(cfg.lockoutPlacement, " / +"));
         } else {
             scoring.add("§7Later finders get " + join(cfg.placementPercent, "% / ") + "%");
-            scoring.add("§7Line (first 4): §f+" + cfg.bingoLineFirst4 + "§7, later §f+" + cfg.bingoLineLater);
+            scoring.add("§6★ Line §7(row, column, diagonal): first 4 §f+" + cfg.bingoLineFirst4 + "§7, then §f+" + cfg.bingoLineLater);
+            scoring.add("  §8team pool, each member gets a quarter");
             if (cfg.bingoFullCard > 0) scoring.add("§7Full card: §f+" + cfg.bingoFullCard);
         }
         scoring.add("§7Items count while in your inventory.");
@@ -1156,6 +1183,30 @@ public final class BingoGame implements McmGame, Listener {
         }
         inv.setItem(27, simple(Material.GRASS_BLOCK, "§eBiomes in this area", bl));
 
+        // Completed lines: gold markers beside rows and under columns, a summary item, and a star on every square of a line.
+        Set<Integer> myLines = side == null ? Set.of() : linesDone.getOrDefault(side, Set.of());
+        boolean[] inLine = new boolean[25];
+        List<List<String>> lineNamesOf = new ArrayList<>();
+        for (int i = 0; i < 25; i++) lineNamesOf.add(new ArrayList<>());
+        for (int li : new TreeSet<>(myLines)) for (int c : BingoItem.LINES[li]) { inLine[c] = true; lineNamesOf.get(c).add(BingoItem.lineName(li)); }
+        List<String> lineLore = new ArrayList<>();
+        for (int li = 0; li < BingoItem.LINES.length; li++) {
+            boolean[] g = side == null ? new boolean[25] : got.getOrDefault(side, new boolean[25]);
+            int have = 0;
+            for (int c : BingoItem.LINES[li]) if (g[c]) have++;
+            boolean fin = myLines.contains(li);
+            lineLore.add((fin ? "§6★ §e" : "§8  §7") + BingoItem.lineName(li) + (fin ? " §a✔" : " §8" + have + "/5"));
+            if (li < 5) {
+                inv.setItem(li * 9 + 1, fin ? simple(Material.GOLD_BLOCK, "§6§l★ " + BingoItem.lineName(li) + " complete", List.of("§7+" + (lockout ? cfg.lockoutLine : cfg.bingoLineFirst4) + " team coins (or later value)"))
+                        : frame);
+            } else if (li < 10) {
+                inv.setItem(47 + (li - 5), fin ? simple(Material.GOLD_BLOCK, "§6§l★ " + BingoItem.lineName(li) + " complete", List.of("§7Gold squares are part of a finished line"))
+                        : simple(Material.GRAY_STAINED_GLASS_PANE, " ", List.of()));
+            }
+        }
+        inv.setItem(36, simple(myLines.isEmpty() ? Material.IRON_INGOT : Material.GOLD_INGOT,
+                "§6★ Lines: §e" + myLines.size() + "§7/12", lineLore));
+
         // Cells
         for (int i = 0; i < 25 && i < card.size(); i++) {
             BingoItem item = card.get(i);
@@ -1173,7 +1224,8 @@ public final class BingoGame implements McmGame, Listener {
                     icon = simple(item.icon, "§f" + item.name + " §7(+" + lockoutPoints(item.tier) + ")", lore);
                 } else if (owner.equals(side)) {
                     lore.add("§aClaimed by your side");
-                    icon = simple(item.icon, "§a✔ " + item.name, lore);
+                    if (inLine[i]) lore.add("§6★ In line: §e" + String.join(", ", lineNamesOf.get(i)));
+                    icon = simple(item.icon, (inLine[i] ? "§6★ " : "") + "§a✔ " + item.name, lore);
                     glint(icon);
                 } else {
                     lore.add("§cClaimed by " + (ctx != null ? ctx.sideLabel(owner) : owner));
@@ -1184,7 +1236,8 @@ public final class BingoGame implements McmGame, Listener {
                 lore.add("§7Sides with it: §f" + n);
                 if (mine) {
                     lore.add("§aObtained by your side");
-                    icon = simple(item.icon, "§a✔ " + item.name, lore);
+                    if (inLine[i]) lore.add("§6★ In line: §e" + String.join(", ", lineNamesOf.get(i)));
+                    icon = simple(item.icon, (inLine[i] ? "§6★ " : "") + "§a✔ " + item.name, lore);
                     glint(icon);
                 } else {
                     int worth = bingoPoints(item.tier, n + 1);
@@ -1199,10 +1252,12 @@ public final class BingoGame implements McmGame, Listener {
         inv.setItem(45, simple(Material.ENDER_PEARL, "§bTeleport to the start point",
                 List.of("§7Cooldown: " + cfg.teleportCooldown + "s")));
         if (side != null) {
-            int slot = 47;
+            int[] mateSlots = {46, 52, 53};
+            int mi = 0;
             for (Player mate : members(side)) {
-                if (slot > 53) break;
+                if (mi >= mateSlots.length) break;
                 if (mate.equals(viewer)) continue;
+                int slot = mateSlots[mi++];
                 ItemStack head = new ItemStack(Material.PLAYER_HEAD);
                 SkullMeta sm = (SkullMeta) head.getItemMeta();
                 sm.setOwningPlayer(mate);
@@ -1211,7 +1266,6 @@ public final class BingoGame implements McmGame, Listener {
                 head.setItemMeta(sm);
                 inv.setItem(slot, head);
                 m.tpTargets.put(slot, mate.getUniqueId());
-                slot++;
             }
         }
     }

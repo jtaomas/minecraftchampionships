@@ -31,7 +31,7 @@ final class Settings {
     long startTime = 0;
 
     boolean placeStructures = true;
-    double caveSystems = 0.05;
+    double caveSystems = 0.06;
     double caveEntrances = 1.4;
     double caveOre = 1.0;
 

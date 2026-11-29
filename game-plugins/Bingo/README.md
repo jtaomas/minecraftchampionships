@@ -22,7 +22,8 @@ Design research (item pools, card weighting, world generation): `../research/bin
   - a ruined portal 80 to 220 blocks from the start
   - a beached shipwreck and a buried treasure, if a beach exists; otherwise a shipwreck in the ocean
   Vanilla adds mineshafts, and sometimes more structures. The card menu shows each placed structure as its own item in the second column, nearest first: an icon, a bold name, an arrow relative to where you face plus a compass word and the distance, and the coordinates on a separate line. The buried treasure is never listed; it is found the vanilla way, with a shipwreck's treasure map. That map probably leads to a vanilla-generated treasure rather than the one we place, because `/place` does not register a structure start (not verified).
-- **More caves.** Extra worm tunnels are dug as chunks generate. About 6 % of chunks start one, and 30 % of those open to the surface as cave entrances. They only replace natural ground blocks, and are never dug next to water or lava.
+- **Big caves everywhere.** Cave systems are dug as chunks generate (`ExtraCaves`, a world populator). About 6 % of chunks (one in 17) start one, so there is always one within a minute or two of walking. Each system is a big cavern room (5 to 8 overlapping ellipsoids of 10 to 17 blocks of radius, flat floor), 2 to 4 long wide tunnels (3 to 5.5 blocks of radius, 110 to 180 blocks long, some branching, most ending in a second room) and on average 1.4 surface entrances: ramps about 8 blocks wide that follow the terrain down and end in the cavern, so every entrance this generator makes leads into a big cavern. Vanilla caves are still there. Only natural ground blocks are replaced (never trees, structures or ore), and a block is left alone when water or lava is in or next to it. Measured on 1024 chunks (seed 1234): 1.9x the cave air of before (3464 against 1821 blocks per chunk), 1.95x the surface entrances per land chunk (10.7 against 5.5 per 100), and 44 % of all entrances lead into a cave of 8000+ blocks (15 % before). The populator costs about 6.4 ms per chunk on a world-gen thread (0.65 ms before); preloading a game area takes about 3 s longer.
+- **Ore on the walls.** Vanilla ore that the new caves cut open is thinned (about half of the iron, copper, coal, redstone and gold is turned back into stone, 3 in 4 of the diamonds), and a few veins are added on the walls (iron most, then coal and copper, a little gold, redstone, lapis, and diamonds only below y -8). The result is about 1.5 to 2x vanilla's exposed ore per cave wall (`world.cave-ore-scale` scales it). Iron is found within a minute or two of walking in any big cave, not a stack at once, and diamonds stay rare and deep.
 - Preparing: the chunks around the start and the structure sites load asynchronously while players wait in the lobby. The structures are then placed and the card is drawn. After that everyone is teleported and the countdown starts. The area plan (biome census and sites) is computed in the background before the game, from noise only.
 
 ## How it plays
@@ -34,8 +35,9 @@ Design research (item pools, card weighting, world generation): `../research/bin
   - the **Cave Finder** (a compass)
   - the **Bingo Card** (a knowledge book)
 - **Card:** every side has the same 5x5 card.
-  - Bingo: 9 easy, 10 medium, 5 hard and 1 very hard item.
-  - Lockout: 6 easy, 10 medium, 6 hard and 3 very hard items.
+  - Bingo: 13 easy, 7 medium, 4 hard and 1 very hard item (tuned for about 15 squares for a normal team and 20 to 22 for the best, see `BINGO_ITEM_POOL.md`).
+  - Lockout: 6 easy, 10 medium, 6 hard and 3 very hard items (disabled; not retuned).
+  - Tiers are honest for a 10-minute game with 4 players pooling items. A biome item (a flower, a sapling, sand) is easy only when its biome is within about 220 blocks of the start, and one tier harder otherwise.
   - At most one item per group appears on a card (Fetchr-style categories, for example one village item and one jungle item).
   - At most 2 squares can be made from wood alone.
   - Biome-, structure- and mob-specific items are twice as likely to be picked as generic ones.
@@ -43,7 +45,7 @@ Design research (item pools, card weighting, world generation): `../research/bin
 - **Obtainability:** every pool item declares what it needs, such as biomes, a structure or the mobs of a biome. A card only uses items whose needs are met by this area's actual biomes and placed structures. Nether and End items are never used, because portals are disabled. Each card square shows its difficulty, its point value and where to find the item.
 - An item counts as soon as it is in a side member's inventory (checked every 0.5 s).
 - **Card menu:** right-click the card in your hand, or click it anywhere in your inventory. The card cannot be moved, dropped or swapped. The menu shows the scoring, the structures, the biomes in the area, teleports to the start and to teammates (45 s cooldown; only while the game is running, blocked for 8 s after PvP damage, and every refusal says why in chat), and every square's status and value.
-- **Cave Finder:** right-click it to scan the 5x5 loaded chunks around you for a sizeable underground air pocket. The result shows in the action bar (distance, direction and depth), with a short particle trail, and the compass needle points to the cave. Cooldown 20 s. It does not count as a Compass for the card, and it cannot be crafted into a map.
+- **Cave Finder:** right-click it to scan the loaded chunks around you (13x13 chunks, about 200 blocks across, off the main thread) for **big** caves only: a connected cave of at least 6000 air blocks. It points to the nearest *entrance* of a big cave (a ramp, sinkhole or cliff mouth), or to the cave itself if none has an entrance in range; standing inside a big cave it shows the nearest way out. The action bar shows the distance, the direction, how far above or below you the target is and how deep the cave lies below the surface; the compass needle points there and a short particle trail leads the way. Cooldown 20 s. It does not count as a Compass for the card, and it cannot be crafted into a map.
 - **`/top`:** teleports you to the highest block above you, but only when something is above your head. Cooldown 30 s. It is blocked for 8 s after you take PvP damage, and teleports from the card are blocked during that time too.
 - **Rules:**
   - PvP is on between sides; friendly fire is off; no damage during the countdown.
@@ -61,7 +63,7 @@ Values per tier: easy, medium, hard, very hard.
 
 **Bingo but Fast**
 - Square: 3 / 5 / 8 / 12 points for the first side to get it, then 80 %, 60 % and 40 % of that for the 2nd, 3rd and 4th side onwards.
-- Line (row, column or diagonal; 12 in total): +12 each for your first 4 lines, then +6.
+- Line (row, column or diagonal; 12 in total): +12 each for your first 4 lines, then +6 (the config pays the MCC values: 200 for each of the first 4 lines, 100 for the others, as team pools of which each member gets a quarter). Completing a line is announced: a gold **LINE!** title with the coins each member gets, a sound and a particle burst for the team, a chat line for everyone, and the card menu marks it (gold blocks beside the row or under the column, a star on every square of the line, and a Lines item listing all 12 with their progress).
 - Full card: +30. The game ends early once every remaining side has a full card. A side with a full card becomes spectators (above the start, kept within 320 blocks) until the game ends.
 - A typical card is worth 138 points if a side finds every square first. The old flat scale (6 for first) gave 150. A realistic top run is about 15 squares plus 1 or 2 lines, roughly 70 to 100 points.
 
@@ -76,12 +78,13 @@ These are sensible defaults chosen by us, not values taken from research. Adjust
 - card mixes, the wood-only cap and the card teleport cooldown
 - tier points, placement percentages, line, full-card and placement bonuses, and kill points (0)
 - `/top` cooldown (30 s), the combat block on or off, and the combat time (8 s)
-- Cave Finder cooldown (20 s) and scan radius (2 chunks)
+- Cave Finder cooldown (20 s) and scan radius (`cave-finder.scan-radius-chunks`, 6)
+- cave systems per chunk (0.06), entrances per system (1.4), ore scale (1.0); these three apply at the next server start
 - steak count (64)
 - mob spawning on/off, day-night cycle on/off, and the start time of day (default 0 = sunrise)
 - whether to place structures, the extra-cave chance (0.06 per chunk) and the entrance share (0.3); these two take effect at the next server start
 - `debug-timing`: logs the preload, card, teleport and cave-scan timings
-- Also chosen by us: the biome families, the 13-cell layout, the cave-biome placement, structure distances, 4x4x4 cave cells with ≥36 air and ≥6 cells for the Cave Finder, and all item tier assignments (checked against Extremelyd1's tier list).
+- Also chosen by us: the biome families, the 13-cell layout, the cave-biome placement, structure distances, 4x4x4 cave cells with ≥36 air and 6000 air blocks for a big cave in the Cave Finder, the cave system sizes and ore thinning shares, and all item tier assignments (checked against Extremelyd1's tier list).
 
 ## Offline check
 `com.mcm.games.bingo.CardCheck` (in the jar) plans 500 random areas on synthetic terrain and generates 4 cards for each. It verifies that every card has 25 distinct squares, that every requirement is met by that area's biomes and structures, that no group repeats, that the wood cap holds, that the tier mix is right and that every site is inside the border. Last run: 500 areas, 2000 cards, 0 failures; all 251 pool items appeared; 9 to 13 surface biomes present per area (13 in 68 % of areas).

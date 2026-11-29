@@ -112,7 +112,7 @@ def catmull(P, n=14):
     out.append(P[-2])
     return resample(np.array(out), 1.0)
 
-def build():
+def build_rev1():
     g = load()
     land, org = land_mask(g)
     HL, half = hard_line()
@@ -177,3 +177,19 @@ if __name__ == "__main__":
     for f in o["forks"]:
         print(f["id"], f["kind"], "hard", round(f["Lh"]), "easy", round(length(f["easy_line"])), round(f["easy_line_land"], 2),
               "med", None if f["med_line"] is None else (round(length(f["med_line"])), round(f["med_line_land"], 2)))
+
+
+# ---- revision 2: the fork set comes from rev2_forks.json (ll_select.py) ------------------------------------------------------
+R2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rev2_forks.json")
+
+def build():
+    if not os.path.exists(R2): return build_rev1()
+    o = build_rev1(); HL = o["hard"]; o["forks"] = []
+    d = json.load(open(R2))
+    for r in d["forks"]:
+        ff = dict(id=r["id"], name=r["name"], where=r["where"], i0=r["e0"], i1=r["e1"], Lh=length(HL[r["e0"]:r["e1"] + 1]), kind="three-way" if r["med"] else "two-way")
+        ff["easy_line"] = np.array(r["easy"]); ff["med_line"] = np.array(r["med"]) if r["med"] else None; ff["med_peel"] = r.get("med_peel")
+        ff["traps_hard"] = r["traps_hard"]; ff["traps_med"] = r.get("traps_med") or []; ff["chicanes"] = r.get("chicanes", 0)
+        ff["easy_R"] = r["easy_R"]; ff["easy_land"] = r["easy_land"]; ff["med_R"] = r.get("med_R")
+        o["forks"].append(ff)
+    return o

@@ -1,8 +1,0 @@
-Traceback (most recent call last):
-  File "C:\Users\LeonS\Desktop\Mcc\game-plugins\Race\tools\looplake_v2\ll_arcs.py", line 120, in <module>
-    res, C = search(fid, [f['i0'] + x for x in a], [f['i1'] + x for x in b], ratio, (Rlo, Rhi), n, 5, wmin, clear_min, extra, kind=kind, templates=TEMPLATES[tpl], tol=float(os.environ.get('TOL', '0.06')), jitter=float(os.environ.get('JIT', '25')))
-             ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\LeonS\Desktop\Mcc\game-plugins\Race\tools\looplake_v2\ll_arcs.py", line 54, in search
-    E, X = HL[e0], HL[e1]
-                   ~~^^^^
-IndexError: index 1430 is out of bounds for axis 0 with size 1410

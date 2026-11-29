@@ -49,3 +49,7 @@ game-plugins/research/decision_dome_vod/
 # Live feedback traffic (player names, UUIDs, positions) stays local; live.yml (the allow list) is tracked
 plugins/MinecraftMondayCore/feedback/*.jsonl
 plugins/MinecraftMondayCore/feedback/live-next-id.txt
+
+# Championship results: mcc<N>.json + index.html are committed on purpose; scratch files are not
+plugins/MinecraftMondayCore/results/in_progress.json
+plugins/MinecraftMondayCore/results/*.tmp

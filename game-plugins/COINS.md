@@ -71,6 +71,17 @@ API (core 3.3 additions, all default methods so older games still load):
 | PvP kill | **OURS** 0 (off) | OURS |
 | Lockout Bingo (`lockout`, disabled) | **OURS**: claim 100, line 200. MCC 7–P23 lockout paid 45/30/20/10/5 per person for the 1st-5th team. | W "Past Scorings" |
 
+Lines are paid by the code (rows, columns and diagonals, in `BingoGame.checkLines`) and the live jar does it too; the old card only gave a normal team about 10 squares, so a line (5 squares in a row) almost never happened (about 0.1 lines per team). The values are unchanged. Expected coins per player (team pool ÷ 4, base x1.0), 10-minute game:
+
+| Team | Squares | Lines | Square coins (pool) | Line coins (pool) | Per player |
+|---|---|---|---|---|---|
+| Normal, old card and caves | about 10 | 0.1 | 170 (about 17 a square: 4th-5th team) | 20 | about 47 |
+| Normal, new card | about 16 | 1.3 | 279 | 260 | about 135 |
+| Top, old card | about 13 | 0.4 | 585 (45 a square: 1st-2nd) | 80 | about 166 |
+| Top, new card | about 20 | 3.4 | 887 | 680 | about 390 |
+
+Other games, per player, a normal team and a top team (from the values in this file; rounds from each game's config; estimates): Ace Race 215 / 450, TGTTOS (7 rounds) 175 / 700, Battle Box (9 rounds) 300 / 540, Survival Games 200 / 430, Grid Runners 250 / 445, Railroad Rush 440 / 700, Build Mart 175 / 310, Meltdown 120 / 250, Hole in the Wall 100 / 200. Bingo on the new card (135 / 390 in 10 minutes) sits in that range and per minute is level with Survival Games; the old card (47 / 166) was the lowest of all. The MCC values (50 a square, 200 / 100 a line) are kept. About half of a top team's Bingo coins now come from lines, as in MCC.
+
 ### Build Mart (`buildmart`): old Build Mart, MCC 3-13, plus the P25 Blueprint Gallery and Gold Builds
 | Action | Coins | Source |
 |---|---|---|

@@ -45,6 +45,10 @@ public class TeamScoring {
     /** Players that never count as a side (staff, unteamed spectators): hidden from standings. */
     private java.util.function.Predicate<UUID> excluded = id -> false;
     private java.io.File file;
+    /** Results log hook: told every whole-coin change of a player's score (see ChampionshipResults). */
+    public interface CoinListener { void onCoins(UUID id, int coins, String reason); }
+    private volatile CoinListener coinListener;
+    public void setCoinListener(CoinListener l) { coinListener = l; }
 
     // ------------------------------------------------------------------ configuration / persistence
 
@@ -419,6 +423,8 @@ public class TeamScoring {
         playerPoints.put(id, after);
         Player p = Bukkit.getServer() == null ? null : Bukkit.getPlayer(id);
         if (p != null) CoinFeedback.award(p, coins, reason);
+        CoinListener cl = coinListener;
+        if (cl != null && after != before) cl.onCoins(id, after - before, reason);
         return after - before;
     }
 
@@ -433,6 +439,8 @@ public class TeamScoring {
         playerPoints.merge(id, pts, Integer::sum);
         Player p = Bukkit.getServer() == null ? null : Bukkit.getPlayer(id);
         if (p != null) CoinFeedback.award(p, pts, reason);
+        CoinListener cl = coinListener;
+        if (cl != null) cl.onCoins(id, pts, reason);
     }
 
     /**

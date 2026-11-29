@@ -71,6 +71,17 @@ final class CaveFinder {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
+    /** The terrain height of a column: the highest block that is not a leaf, log, plant, snow layer, water or air (tree canopies are not ground). */
+    private static int ground(ChunkSnapshot s, int x, int z, int minY) {
+        int y = s.getHighestBlockYAt(x, z);
+        while (y > minY) {
+            Material m = s.getBlockType(x, y, z);
+            if (m.isAir() || !m.isSolid() || m == Material.SNOW || Tag.LEAVES.isTagged(m) || Tag.LOGS.isTagged(m)) y--;
+            else break;
+        }
+        return y;
+    }
+
     private static final int[][] NB = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
     /** The nearest big cave entrance (or cave); pure, safe off the main thread. Null when no big cave is in the snapshots. */
@@ -90,8 +101,8 @@ final class CaveFinder {
             int bx = (s.getX() - cx0) * 4, bz = (s.getZ() - cz0) * 4;
             for (int gx = 0; gx < 16; gx += 4)
                 for (int gz = 0; gz < 16; gz += 4) {
-                    int g = Math.max(Math.max(s.getHighestBlockYAt(gx, gz), s.getHighestBlockYAt(gx + 3, gz)),
-                            Math.max(Math.max(s.getHighestBlockYAt(gx, gz + 3), s.getHighestBlockYAt(gx + 3, gz + 3)), s.getHighestBlockYAt(gx + 2, gz + 2)));
+                    int g = Math.max(Math.max(ground(s, gx, gz, worldMinY), ground(s, gx + 3, gz, worldMinY)),
+                            Math.max(Math.max(ground(s, gx, gz + 3, worldMinY), ground(s, gx + 3, gz + 3, worldMinY)), ground(s, gx + 2, gz + 2, worldMinY)));
                     int ix = bx + gx / 4, iz = bz + gz / 4;
                     ground[ix * nz + iz] = (short) g;
                     int topCell = Math.min(ny - 1, (g + 4 - yBase) / 4);

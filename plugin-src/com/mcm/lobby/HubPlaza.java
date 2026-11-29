@@ -1,6 +1,9 @@
 package com.mcm.lobby;
 
-/** Arrival plaza (emblem mosaic, rings, hedges, lamps), leaderboard wall, team pads, banner gate, red-carpet approach, statues. */
+import java.util.ArrayList;
+import java.util.List;
+
+/** Arrival plaza (emblem mosaic, rings, hedges, lamps), player rankings riser, team pads with their column frame, sign gantries, banner gate, red-carpet approach, statues. */
 final class HubPlaza {
     final HubGenerator g;
     final Draw d;
@@ -28,15 +31,16 @@ final class HubPlaza {
 
     void build() {
         plaza();
-        leaderboard();
+        playerRiser();
         teamPads();
+        gantries();
         approach();
         gate();
         statues();
         mascot();
         L.spawnX = PX; L.spawnY = Y + 1; L.spawnZ = PZ + 28; L.spawnYaw = 180f;
         L.label(PX + 0.5, Y + 5.2, PZ + 17.5, 0,
-                "§6§l✦ MINECRAFT CHAMPIONSHIPS ✦\n§e← LEADERBOARD   §8┃   §d↑ DECISION DOME   §8┃   §bTEAM SELECTION →");
+                "§6§l✦ MINECRAFT CHAMPIONSHIPS ✦\n§e← PLAYER RANKINGS   §8┃   §d↑ DECISION DOME   §8┃   §bTEAMS →");
         L.fireworkSpots.add(new double[]{PX + 0.5, Y + 40, PZ + 0.5});
         L.fireworkSpots.add(new double[]{PX - 25.5, Y + 35, GATE_Z});
         L.fireworkSpots.add(new double[]{PX + 25.5, Y + 35, GATE_Z});
@@ -131,34 +135,191 @@ final class HubPlaza {
         return d.pick(x, Y, z, 65, "smooth_sandstone", 2, "cut_sandstone", 2, "stone_bricks", 1);
     }
 
-    // ------------------------------------------------------------------------------------------------ leaderboard
-    void leaderboard() {
-        int wx = PX - 32; // wall plane, facing +X
-        int z0 = PZ - 10, z1 = PZ + 10;
-        for (int z = z0; z <= z1; z++) for (int y = Y + 1; y <= Y + 13; y++) {
-            boolean frame = z == z0 || z == z1 || y == Y + 1 || y == Y + 13;
-            boolean frame2 = z == z0 + 1 || z == z1 - 1 || y == Y + 2 || y == Y + 12;
-            d.set(wx, y, z, frame ? "gold_block" : frame2 ? "polished_blackstone" : "black_concrete");
-            d.set(wx - 1, y, z, frame ? "quartz_block" : "white_concrete");
-            d.set(wx - 2, y, z, "stone_bricks");
+    // ------------------------------------------------------------------------------------------------ player rankings riser
+    /** One riser plinth: radial band, centre angle (deg, +z = south; 180 = west), half width (blocks), height above the floor. */
+    record PSlot(double r0, double r1, double aDeg, double halfW, int h, int tier) {}
+
+    static final PSlot[] RISER = {
+            new PSlot(29.5, 33.5, 180.0, 2.4, 5, 0),     // 1st
+            new PSlot(29.5, 33.5, 169.5, 2.4, 4, 0),     // 2nd (south = left, seen from inside the ring)
+            new PSlot(29.5, 33.5, 190.5, 2.4, 3, 0),     // 3rd (north)
+            new PSlot(25.0, 28.5, 166.5, 2.0, 2, 1),     // 4th..7th, south to north
+            new PSlot(25.0, 28.5, 175.5, 2.0, 2, 1),
+            new PSlot(25.0, 28.5, 184.5, 2.0, 2, 1),
+            new PSlot(25.0, 28.5, 193.5, 2.0, 2, 1),
+            new PSlot(21.0, 24.5, 167.4, 2.4, 1, 2),     // 8th..10th
+            new PSlot(21.0, 24.5, 180.0, 2.4, 1, 2),
+            new PSlot(21.0, 24.5, 192.6, 2.4, 1, 2)};
+    /** "Your Placement" pillar: polar position (r, deg) on the brick field at the south end of the wing. */
+    static final double PLACE_R = 27.5, PLACE_A = 146.0;
+
+    private final java.util.Set<Long> colSet = new java.util.HashSet<>();
+
+    /** Set a block and record its column for the in-place patch (HubPatches.STANDINGS). */
+    private void s(int x, int y, int z, String b) {
+        d.set(x, y, z, b);
+        if (colSet.add(((long) x << 32) ^ (z & 0xffffffffL))) L.standingsCols.add(new int[]{x, z});
+    }
+
+    private static double angDiff(double a, double b) { return ((a - b) % 360 + 540) % 360 - 180; }
+
+    private static boolean inSlot(PSlot ps, double r, double a) {
+        if (r < ps.r0() || r >= ps.r1()) return false;
+        return Math.abs(r * Math.sin(Math.toRadians(angDiff(a, ps.aDeg())))) <= ps.halfW();
+    }
+
+    /** Arc riser for the top-10 players on the west wing (r 21..33.5: never touches the black or the gold ring). */
+    void playerRiser() {
+        double cx = PX + 0.5, cz = PZ + 0.5;
+        String[] metal = {"gold_block", "iron_block", "copper_block"};
+        for (int k = 0; k < RISER.length; k++) {
+            PSlot ps = RISER[k];
+            List<int[]> cells = new ArrayList<>();
+            for (int x = PX - 36; x <= PX - 16; x++) for (int z = PZ - 28; z <= PZ + 28; z++) {
+                double dx = x + 0.5 - cx, dz = z + 0.5 - cz;
+                double r = Math.hypot(dx, dz);
+                double a = Math.toDegrees(Math.atan2(dz, dx)); if (a < 0) a += 360;
+                if (!inSlot(ps, r, a)) continue;
+                boolean taken = false;
+                for (int j = 0; j < k; j++) if (inSlot(RISER[j], r, a)) { taken = true; break; }
+                if (!taken) cells.add(new int[]{x, z});
+            }
+            for (int[] c : cells) {
+                double r = Math.hypot(c[0] + 0.5 - cx, c[1] + 0.5 - cz);
+                boolean edge = r < ps.r0() + 1.0;
+                for (int y = Y + 1; y <= Y + ps.h(); y++) {
+                    String b = y == Y + ps.h() ? (edge ? "gold_block" : "smooth_quartz") : "cut_sandstone";
+                    s(c[0], y, c[1], b);
+                }
+            }
+            if (k < 3) {   // medal on the plaza-facing wall: a plus of metal around a chiselled quartz heart
+                int[] f0 = faceCell(cells, ps, 0.0), fl = faceCell(cells, ps, -1.2), fr = faceCell(cells, ps, 1.2);
+                for (int y = Y + 1; y <= Y + Math.min(ps.h(), 3); y++) s(f0[0], y, f0[1], y == Y + 2 ? "chiseled_quartz_block" : metal[k]);
+                s(fl[0], Y + 2, fl[1], metal[k]);
+                s(fr[0], Y + 2, fr[1], metal[k]);
+            }
+            double rc = (ps.r0() + ps.r1()) / 2;
+            double sx = cx + Math.cos(Math.toRadians(ps.aDeg())) * rc, sz = cz + Math.sin(Math.toRadians(ps.aDeg())) * rc;
+            L.playerSlots.add(new double[]{sx, Y + ps.h() + 1, sz, yawToward(sx, sz, cx, cz), ps.tier()});
         }
-        // crest with emblem on top
-        for (int c = 0; c < 11; c++) for (int r = 0; r < 11; r++) {
-            String e = HubVenue.emblem(c, r, 11);
-            d.set(wx, Y + 24 - r, PZ - 5 + c, e != null ? e : null);
+        // Your Placement: quartz pillar with a yellow cap on a 3x3 gold plate
+        double pa = Math.toRadians(PLACE_A);
+        int bx = (int) Math.floor(cx + Math.cos(pa) * PLACE_R), bz = (int) Math.floor(cz + Math.sin(pa) * PLACE_R);
+        for (int x = bx - 1; x <= bx + 1; x++) for (int z = bz - 1; z <= bz + 1; z++)
+            s(x, Y, z, (x == bx || z == bz) ? "gold_block" : "polished_blackstone");
+        s(bx, Y + 1, bz, "quartz_pillar[axis=y]");
+        s(bx, Y + 2, bz, "quartz_pillar[axis=y]");
+        s(bx, Y + 3, bz, "chiseled_quartz_block");
+        s(bx, Y + 4, bz, "yellow_concrete");
+        L.placementSlot[0] = bx + 0.5; L.placementSlot[1] = Y + 5; L.placementSlot[2] = bz + 0.5;
+        L.placementSlot[3] = yawToward(bx + 0.5, bz + 0.5, cx, cz);
+        // the old wall's text board is gone: a zero anchor makes HubManager skip it
+        L.leaderboard[0] = 0; L.leaderboard[1] = 0; L.leaderboard[2] = 0; L.leaderboard[3] = 0;
+    }
+
+    /** The cell of a slot on its inner (plaza-facing) edge nearest to tangential offset {@code t}. */
+    private int[] faceCell(List<int[]> cells, PSlot ps, double t) {
+        double cx = PX + 0.5, cz = PZ + 0.5;
+        int[] best = cells.get(0);
+        double bs = 1e9;
+        for (int[] c : cells) {
+            double dx = c[0] + 0.5 - cx, dz = c[1] + 0.5 - cz, r = Math.hypot(dx, dz);
+            double a = Math.toDegrees(Math.atan2(dz, dx)); if (a < 0) a += 360;
+            double tt = r * Math.sin(Math.toRadians(angDiff(a, ps.aDeg())));
+            double sc = Math.abs(r - (ps.r0() + 0.5)) * 2 + Math.abs(tt - t);
+            if (sc < bs) { bs = sc; best = c; }
         }
-        for (int z = PZ - 6; z <= PZ + 6; z++) d.set(wx, Y + 14, z, "gold_block");
-        // pilasters + lights
-        for (int z : new int[]{z0 - 1, z1 + 1}) for (int y = Y + 1; y <= Y + 15; y++) {
-            d.set(wx, y, z, y % 3 == 0 ? "ochre_froglight" : "quartz_pillar[axis=y]");
-            d.set(wx - 1, y, z, "quartz_block");
+        return best;
+    }
+
+    /** Minecraft yaw (0 = south, 90 = west) of a statue at (x, z) looking at (tx, tz). */
+    static float yawToward(double x, double z, double tx, double tz) {
+        return (float) Math.toDegrees(Math.atan2(-(tx - x), tz - z));
+    }
+
+    // ------------------------------------------------------------------------------------------------ sign gantries
+    /** 3x5 letters for PLAYER RANKINGS (the N is 5 wide); 5x5 letters for TEAMS. '#' = lit. */
+    static final java.util.Map<Character, String[]> F3 = new java.util.HashMap<>();
+    static final java.util.Map<Character, String[]> F5 = new java.util.HashMap<>();
+    static {
+        F3.put('P', new String[]{"###", "#.#", "###", "#..", "#.."});
+        F3.put('L', new String[]{"#..", "#..", "#..", "#..", "###"});
+        F3.put('A', new String[]{"###", "#.#", "###", "#.#", "#.#"});
+        F3.put('Y', new String[]{"#.#", "#.#", ".#.", ".#.", ".#."});
+        F3.put('E', new String[]{"###", "#..", "###", "#..", "###"});
+        F3.put('R', new String[]{"###", "#.#", "##.", "#.#", "#.#"});
+        F3.put('N', new String[]{"#...#", "##..#", "#.#.#", "#..##", "#...#"});
+        F3.put('K', new String[]{"#.#", "#.#", "##.", "#.#", "#.#"});
+        F3.put('I', new String[]{"###", ".#.", ".#.", ".#.", "###"});
+        F3.put('G', new String[]{"###", "#..", "#.#", "#.#", "###"});
+        F3.put('S', new String[]{"###", "#..", "###", "..#", "###"});
+        F5.put('T', new String[]{"#####", "..#..", "..#..", "..#..", "..#.."});
+        F5.put('E', new String[]{"#####", "#....", "####.", "#....", "#####"});
+        F5.put('A', new String[]{".###.", "#...#", "#####", "#...#", "#...#"});
+        F5.put('M', new String[]{"#...#", "##.##", "#.#.#", "#...#", "#...#"});
+        F5.put('S', new String[]{".####", "#....", ".###.", "....#", "####."});
+    }
+
+    /**
+     * Write a word in the plane x = {@code plane}: glyph columns run along z (from the reader's left to right),
+     * rows from {@code yTop} downwards. {@code dz} is +1 when the reader's left is the low-z side.
+     */
+    private void word(String w, java.util.Map<Character, String[]> font, int plane, int zc, int yTop, int dz, String block) {
+        int width = w.length() - 1;
+        for (char ch : w.toCharArray()) width += font.get(ch)[0].length();
+        int z0 = zc - dz * ((width - 1) / 2);
+        int at = 0;
+        for (int ci = 0; ci < w.length(); ci++) {
+            String[] g = font.get(w.charAt(ci));
+            int gw = g[0].length();
+            for (int row = 0; row < g.length; row++) for (int col = 0; col < gw; col++) {
+                if (g[row].charAt(col) != '#') continue;
+                s(plane, yTop - row, z0 + dz * (at + col), block);
+            }
+            at += gw + 1;
         }
-        d.set(wx, Y + 16, z0 - 1, "gold_block"); d.set(wx, Y + 16, z1 + 1, "gold_block");
-        // light bar in front at floor
-        for (int z = z0; z <= z1; z++) d.set(wx + 1, Y, z, Math.floorMod(z, 3) == 0 ? "sea_lantern" : "polished_blackstone");
-        L.leaderboard[0] = wx + 1.2; L.leaderboard[1] = Y + 7.5; L.leaderboard[2] = PZ + 0.5; L.leaderboard[3] = -90;
-        L.label(wx + 1.35, Y + 13.7, PZ + 0.5, -90, "§6§l★ MCC LEADERBOARD ★");
-        for (int x = wx - 2; x <= wx + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) g.reserve(x, z);
+    }
+
+    /**
+     * A sign gantry just outside the hedge: two 3-wide posts from the ground, a board of {@code board} with a gold border and
+     * white letters on the plaza side, and a gold crown on top. {@code face} is +1 when the letters face +x (the west gantry).
+     */
+    private void gantry(int xBoard, int face, int zHalf, int y0, int y1, String board, String[] words, boolean big) {
+        int zc = PZ;
+        int xBack = xBoard - face, xLetters = xBoard + face;
+        for (int z = zc - zHalf; z <= zc + zHalf; z++) for (int y = y0; y <= y1; y++) {
+            boolean border = z == zc - zHalf || z == zc + zHalf || y == y0 || y == y1;
+            s(xBack, y, z, "polished_blackstone");
+            s(xBoard, y, z, border ? "gold_block" : board);
+        }
+        // letters (rows listed top to bottom, 5 high, 1 gap)
+        int y = y1 - 2;
+        int dz = face > 0 ? -1 : 1;
+        for (String w : words) {
+            word(w, big ? F5 : F3, xLetters, zc, y, dz, "white_concrete");
+            y -= 6;
+        }
+        // posts: from the terrain up to the board
+        for (int sgn : new int[]{-1, 1}) for (int dx = 0; dx <= 1; dx++) for (int dzp = -1; dzp <= 1; dzp++) {
+            int x = xBoard - face * dx, z = zc + sgn * (zHalf + 2) + dzp;
+            int ground = Math.max(g.hAt(x, z), Y - 8);
+            for (int yy = ground - 1; yy < y0; yy++) s(x, yy, z, (yy % 5 == 4) ? "gold_block" : "polished_blackstone_bricks");
+            for (int yy = y0; yy <= y1; yy++) s(x, yy, z, "polished_blackstone_bricks");
+            g.reserve(x, z);
+        }
+        for (int z = zc - zHalf; z <= zc + zHalf; z++) for (int x = xBoard - 2; x <= xBoard + 2; x++) g.reserve(x, z);
+        // crown
+        for (int z = zc - 4; z <= zc + 4; z++) s(xBoard, y1 + 1, z, "gold_block");
+        for (int z = zc - 4; z <= zc + 4; z += 2) s(xBoard, y1 + 2, z, "gold_block");
+        for (int z = zc - 4; z <= zc + 4; z += 4) s(xBoard, y1 + 3, z, "sea_lantern");
+        s(xBoard, y1 + 3, zc, "yellow_concrete");
+    }
+
+    /** PLAYER RANKINGS over the west hedge, TEAMS over the east one; the posts stand outside the hedge (r about 43). */
+    void gantries() {
+        gantry(-39, +1, 19, 86, 100, "red_concrete", new String[]{"PLAYER", "RANKINGS"}, false);
+        gantry(39, -1, 16, 92, 100, "cyan_concrete", new String[]{"TEAMS"}, true);
+        L.teamsSignText[0] = 38.5; L.teamsSignText[1] = 90.3; L.teamsSignText[2] = PZ + 0.5; L.teamsSignText[3] = 90;
     }
 
     // ------------------------------------------------------------------------------------------------ team pads
@@ -173,28 +334,21 @@ final class HubPlaza {
                 boolean edge = x == bx || z == bz;
                 d.set(x, Y, z, center ? "sea_lantern" : edge ? dye + "_concrete" : "gold_block");
             }
-            // Framed glowing team booth behind each pad
+            // Neutral frame behind each pad: base plate + invisible 3x3x15 sleeve. The booth (state 1) and the
+            // column (state 2) are BlockDisplays driven by HubStandings, so no team colour is built in here.
             int ox = (int) Math.floor(PX + 0.5 + Math.cos(a) * 32.8), oz = (int) Math.floor(PZ + 0.5 + Math.sin(a) * 32.8);
-            int tx = Math.abs(Math.cos(a)) >= Math.abs(Math.sin(a)) ? 0 : 1;
-            int tz = 1 - tx;
-            for (int s = -1; s <= 1; s++) {
-                int px = ox + s * tx, pz = oz + s * tz;
-                if (s == 0) {
-                    d.set(px, Y + 1, pz, dye + "_wool");
-                    d.set(px, Y + 2, pz, dye + "_stained_glass");
-                    d.set(px, Y + 3, pz, dye + "_stained_glass");
-                    d.set(px, Y + 4, pz, dye + "_wool");
-                    d.set(px, Y + 5, pz, "gold_block");
-                    d.set(px, Y + 6, pz, "end_rod[facing=up]");
-                } else {
-                    for (int y = Y + 1; y <= Y + 4; y++) d.set(px, y, pz, dye + "_concrete");
-                    d.set(px, Y + 5, pz, "gold_block");
-                    d.set(px, Y + 6, pz, "lantern[hanging=false]");
-                }
+            int orient = Math.abs(Math.cos(a)) >= Math.abs(Math.sin(a)) ? 0 : 1;
+            for (int x = ox - 1; x <= ox + 1; x++) for (int z = oz - 1; z <= oz + 1; z++) {
+                boolean corner = x != ox && z != oz;
+                s(x, Y, z, corner ? "gold_block" : "polished_blackstone");
+                for (int y = Y + 1; y <= Y + 15; y++) s(x, y, z, "barrier");
+                s(x, Y + 16, z, null);
+                s(x, Y + 17, z, null);
             }
+            L.teamSlots.add(new int[]{ox - 1, oz - 1, orient, i});
             L.teamPads.add(new double[]{bx + 0.5, Y + 1, bz + 0.5});
         }
-        L.label(PX + 29.5, Y + 9.2, PZ + 0.5, 90, "§b§l▼ JOIN A TEAM ▼\n§fStep onto any booth or type §e/team");
+        L.teamsJoinHint[0] = PX + 29.5; L.teamsJoinHint[1] = Y + 9.2; L.teamsJoinHint[2] = PZ + 0.5; L.teamsJoinHint[3] = 90;
     }
 
     // ------------------------------------------------------------------------------------------------ approach

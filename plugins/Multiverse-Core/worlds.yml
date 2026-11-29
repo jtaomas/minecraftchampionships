@@ -1144,7 +1144,7 @@ minecraft:mcc_parkourwarrior:
     environment: normal
     generator-settings: ''
     legacy-world-name: mcc_parkourwarrior
-    seed: -6551900135871577988
+    seed: 9111933790503040868
   version: 1.3
 minecraft:mcc_rocketspleef:
   adjust-spawn: true
@@ -1390,7 +1390,7 @@ minecraft:mcc_skyblockle:
     environment: normal
     generator-settings: ''
     legacy-world-name: mcc_skyblockle
-    seed: 4277358560739324517
+    seed: -545122320863610224
   version: 1.3
 minecraft:mcc_spacerace:
   adjust-spawn: true
@@ -1554,7 +1554,7 @@ minecraft:mcc_tgttos:
     environment: normal
     generator-settings: ''
     legacy-world-name: mcc_tgttos
-    seed: -2196692061159561008
+    seed: -5398415097457853429
   version: 1.3
 minecraft:mcc_tgttos_badlands:
   adjust-spawn: true

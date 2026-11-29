@@ -64,6 +64,10 @@ final class FeedbackLog {
         String mapName = plugin.feedbackMapName();
         String event = plugin.feedbackEvent();
         boolean championship = plugin.feedbackChampionship();
+        String[] editing = plugin.mapEditContext(p);
+        if (editing != null) {                      // in Map Edit: name the edited map, not the lobby
+            gameId = editing[0]; gameName = editing[0]; mapId = editing[1]; mapName = editing[1]; event = "mapedit";
+        }
         Location loc = p.getLocation().clone();
 
         Map<String, Object> row = new LinkedHashMap<>();

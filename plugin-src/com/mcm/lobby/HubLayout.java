@@ -22,6 +22,18 @@ public final class HubLayout {
     public final List<double[]> teamPads = new ArrayList<>(); // x, y(standing), z per team (TeamScoring order)
     public int teamPadRadius = 1;
 
+    // ---- plaza standings (HubPlaza.playerRiser / teamFrame; runtime in HubStandings)
+    /** Player Rankings riser, rank 1..10: statue feet x, y, z, yaw (facing the plaza centre), tier (0 back, 1 middle, 2 front). */
+    public final List<double[]> playerSlots = new ArrayList<>();
+    /** "Your Placement" pillar top: statue feet x, y, z, yaw. */
+    public final double[] placementSlot = new double[4];
+    /** Team column slots 0..9 (north to south): footprint min corner x, z; booth orientation (0 runs along z, 1 along x); pad index. */
+    public final List<int[]> teamSlots = new ArrayList<>();
+    /** Text anchors: under the TEAMS sign (x, y, z, yaw) and the "join a team" hint over the pads (x, y, z, yaw). */
+    public final double[] teamsSignText = new double[4], teamsJoinHint = new double[4];
+    /** Every world column (x, z) the standings build touches (riser, plates, sleeves, gantries); the patch re-places exactly these. */
+    public final List<int[]> standingsCols = new ArrayList<>();
+
     // ---- venue
     public int domeX, domeZ;                   // dome centre
     public int stageY;                          // stage floor block y (players stand at stageY+1)

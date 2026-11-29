@@ -49,6 +49,7 @@ import com.mcm.dropper.ImportedDropper;
 import com.mcm.dropper.ImportedDroppers;
 import org.bukkit.event.server.PluginDisableEvent;
 import com.mcm.lobby.HubManager;
+import com.mcm.lobby.HubStandings;
 
 public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
@@ -215,9 +216,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     private String forcedSgMap;
     private AdminTools adminTools;
     void openMapEdit(Player p) { if (mapEdit != null) mapEdit.openMenu(p); }
+    String[] mapEditContext(Player p) { try { return mapEdit == null ? null : mapEdit.editingWhat(p); } catch (Throwable t) { return null; } }
     private com.mcm.mapedit.MapEditManager mapEdit;
     private FeedbackLog feedback;
     private FeedbackBridge feedbackBridge;
+    private ChampionshipResults results;
+    int feedbackRound() { return roundNumber; }
     FeedbackBridge feedbackBridge() { return feedbackBridge; }
     private final Map<Location, BlockData> podiumOriginal = new LinkedHashMap<>();
     private final List<UUID> podiumPlayers = new ArrayList<>();
@@ -394,6 +398,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().addDefault("hud.event-name", "MINECRAFT CHAMPIONSHIPS");
         getConfig().addDefault("dropper.stage-count", 5);
         getConfig().addDefault("dropper.imported-stages", "always");
+        getConfig().addDefault("results.enabled", true);
+        getConfig().addDefault("results.min-players", 24);
+        getConfig().addDefault("results.first-number", 2);
+        getConfig().addDefault("results.include-minecraft-monday", false);
         getConfig().addDefault("coins.event-multiplier.enabled", true);
         getConfig().addDefault("coins.event-multiplier.eight-games", Arrays.asList(1.0, 1.5, 1.5, 2.0, 2.0, 2.5, 2.5, 3.0));
         getConfig().addDefault("coins.event-multiplier.six-games", Arrays.asList(1.0, 1.5, 2.0, 2.0, 2.5, 3.0));
@@ -478,6 +486,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         mapEdit = new com.mcm.mapedit.MapEditManager(this);
         mapEdit.enable();
         feedback = new FeedbackLog(this);
+        results = new ChampionshipResults(this, scoring);
+        scoring.setCoinListener(results::onCoins);
         try { feedbackBridge = new FeedbackBridge(this); feedbackBridge.start(); }
         catch (Throwable t) { getLogger().warning("live feedback bridge failed to start: " + t); feedbackBridge = null; }
         Bukkit.getPluginManager().registerEvents(new FishHookFix(this), this);
@@ -493,6 +503,25 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 hub = new HubManager(this, this::hubBoardLines, this::joinTeamFromPad,
                         () -> currentGame == GameType.LOBBY, this::hubTeamPadLabel);
                 hub.setActiveTeams(scoring::getActiveTeams);
+                hub.setStandingsSource(new HubStandings.Source() {
+                    @Override public boolean championshipRunning() { return championshipMode; }
+                    @Override public int activeTeams() { return scoring.getActiveTeams(); }
+                    @Override public int teamCoins(int idx) { return idx < 0 || idx >= TeamScoring.TEAM_NAMES.length ? 0 : scoring.getTeamPoints(TeamScoring.TEAM_NAMES[idx]); }
+                    @Override public int teamMembers(int idx) { return idx < 0 || idx >= TeamScoring.TEAM_NAMES.length ? 0 : scoring.registeredCount(TeamScoring.TEAM_NAMES[idx]); }
+                    @Override public List<HubStandings.Row> players() {
+                        Map<UUID, HubStandings.Row> rows = new LinkedHashMap<>();
+                        for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) {
+                            UUID id = e.getKey();
+                            rows.put(id, new HubStandings.Row(id, scoring.nameOf(id), e.getValue(), standingsTeamIndex(id), Bukkit.getPlayer(id) != null));
+                        }
+                        for (Player op : Bukkit.getOnlinePlayers()) {
+                            UUID id = op.getUniqueId();
+                            if (rows.containsKey(id) || scoring.isExcluded(id) || isStaff(op)) continue;
+                            rows.put(id, new HubStandings.Row(id, op.getName(), scoring.getPlayerPoints(id), standingsTeamIndex(id), true));
+                        }
+                        return new ArrayList<>(rows.values());
+                    }
+                });
                 hub.enable();
             } catch (Throwable t) {
                 getLogger().log(Level.SEVERE, "MCC hub failed to start", t);
@@ -540,6 +569,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (feedbackBridge != null) feedbackBridge.stop();
+        if (results != null) results.shutdown();
         scoring.save();
         CoinFeedback.shutdown();
         if (packServer != null) packServer.stop();
@@ -1615,6 +1645,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         playlistIndex = 0;
         declaredChampionSide = null;
         scoring.resetScores();
+        if (results != null) results.begin(mcc);
         broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + (mcc ? "=== MINECRAFT CHAMPIONSHIPS (MCC) STARTING! ===" : "=== MINECRAFT MONDAY CHAMPIONSHIP STARTING! ==="));
         broadcast(ChatColor.YELLOW + "" + playlist.size() + " Events | Holistic Team Split Scoring | Highest Team Total Wins!");
         // MCC: the first game is chosen in the Decision Dome too (continueChampionship runs the vote when a vote
@@ -1903,6 +1934,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     }
 
     private void endCurrentEvent(String reason) {
+        if (results != null) results.gameEnded();
         String finishedName = finishedNameOverride != null ? finishedNameOverride : currentDisplay();
         finishedNameOverride = null;
         stopExternalIfActive();
@@ -1924,6 +1956,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             if (playlistIndex >= playlist.size()) championshipMode = false;
         }
         final boolean championshipOver = wasChampionship && !championshipMode;
+        if (championshipOver && results != null) results.championshipEnding();
         final int idxAfter = playlistIndex;
         List<String> placeKeys = new ArrayList<>();
         List<String> placeDetails = new ArrayList<>();
@@ -2031,6 +2064,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     }
 
     private void announceChampion() {
+        if (results != null) results.finish(declaredChampionSide);
         List<Map.Entry<String, Integer>> teamStandings = scoring.getStandings();
         List<Map.Entry<UUID, Integer>> indStandings = scoring.getIndividualStandings();
 
@@ -4776,6 +4810,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     }
 
     private final Map<UUID, Long> padLockNotice = new HashMap<>();
+
+    /** Pad index (TeamScoring order) of a player's registered team, -1 for none. */
+    private int standingsTeamIndex(UUID id) {
+        String t = scoring.getTeam(id);
+        return t == null ? -1 : scoring.teamIndex(t);
+    }
 
     /** Multi-line TextDisplay content above each East team booth in the MCC hub. */
     private String hubTeamPadLabel(int idx) {

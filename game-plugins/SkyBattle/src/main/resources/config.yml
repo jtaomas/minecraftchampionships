@@ -1,0 +1,8 @@
+# Sky Battle view-only Map Edit (no game logic in this plugin yet).
+view:
+  seed: 20261125          # generator seed of the "generated" Map Edit entry and of every island template
+  teams: 10               # 40 players / teams of 4
+  base-y: 100             # world y of local y = 0 in the generated map
+  blocks-per-tick: 40000  # paste budget per tick (also capped at ~30 ms of work per tick)
+  flat-y: 64              # top (grass) y of the superflat "islands" world
+  lift: 8                 # blocks between the flat and the lowest block of each island

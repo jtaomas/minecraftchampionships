@@ -149,6 +149,12 @@ public final class MapEditManager implements Listener {
 
     public boolean isEditing(Player p) { return byPlayer.containsKey(p.getUniqueId()); }
 
+    /** {game id, map id} of the map this player is editing, or null. Used by /pfb so feedback names the edited map. */
+    public String[] editingWhat(Player p) {
+        Session s = byPlayer.get(p.getUniqueId());
+        return s == null ? null : new String[] { s.gameId, s.mapId };
+    }
+
     /** A game is about to start: save and send every editor back (their blocks are saved in the background). */
     public void evictAll(String reason) {
         for (Session s : new ArrayList<>(byMap.values())) {
@@ -236,7 +242,13 @@ public final class MapEditManager implements Listener {
 
     private String gameName(String id) {
         McmGame g = McmApi.game(id);
-        return g != null ? g.displayName() : id;
+        if (g != null) return g.displayName();
+        try {                                       // edit-only games (no McmGame registered) may name themselves
+            com.mcm.api.McmMapEditable me = McmApi.mapEditable(id);
+            String n = me == null ? null : me.editableGameName();
+            if (n != null && !n.isBlank()) return n;
+        } catch (Throwable ignored) { }
+        return id;
     }
 
     private Material gameIcon(String id) {

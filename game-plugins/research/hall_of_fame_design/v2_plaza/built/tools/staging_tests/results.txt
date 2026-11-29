@@ -1,0 +1,3 @@
+control (state 1): joined line false
+held (final standings on show): Bot02 joined line false
+after reset: Bot02 joined line false

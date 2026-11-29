@@ -1,160 +1,181 @@
-"""Time balance of the Loop Lake shortcut design: clean times from the boat speed model, hit penalties from a tick simulation,
-expected times for three skill levels, lap and race totals. Writes 03_time_balance.png and balance.json."""
+"""Loop Lake revision 2 time balance. Clean times come from the boat speed model on the real drawn lines (smooth easy arcs lose little speed in
+corners, the hard line's tight turns lose a lot). Traps on the hard / medium cuts cost time per hit (tick simulation of the hit modes) and a small
+clean-pass delay. Three skill levels. Writes 03_time_balance.png and balance.json."""
 import sys, os, json, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.expanduser("~") + "/AppData/Roaming/Python/Python313/site-packages")
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 import ll_forks as F
+from ll_plan import font
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "previews", "looplake_v2", "schematics")
-CRUISE = 0.93          # a decent player drives ~93 % of the model's ideal speed (line wobble, small wall scrapes)
+SKILLS = ("skilled", "decent", "novice")
 
-# ---- hit penalties: tick simulation of a boat on packed ice (accel 0.04, friction 0.98) -------------------------------
-def sim_hit(kind, v0=1.15, sf=0.93, sn=25):
-    """Seconds lost versus carrying on at v0 b/tick (the clean cruise on a trap cut)."""
-    v = v0; lost_dist = 0.0; t = 0
-    if kind == "shove":   # engine: velocity = push (0.7 b/tick sideways) + 25 % of old; then 25 ticks of x0.93 damping
-        v = 0.25 * v0; slow = sn
-    elif kind == "slow":  # velocity halved, then 25 ticks of x0.93
-        v = 0.5 * v0; slow = sn
-    elif kind == "kill":  # back to the checkpoint (avg 60 blocks behind), boat at rest, 1 s of respawn
-        lost_dist = 60.0; v = 0.0; slow = 0; t0 = 20
-    ticks = 0
-    if kind == "kill": ticks = 20
-    dist = 0.0
-    # wall clock until the boat has regained v0 (within 3 %), travelled distance compared with v0 * time
+# ---- how well each skill drives each kind of line (share of the model's ideal speed) -----------------------------------------
+EFF = {"skilled": {"hard": 0.97, "med": 0.98, "easy": 0.99, "shared": 0.98},
+       "decent":  {"hard": 0.92, "med": 0.94, "easy": 0.96, "shared": 0.94},
+       "novice":  {"hard": 0.84, "med": 0.88, "easy": 0.93, "shared": 0.90}}
+BASEP = {"skilled": 0.08, "decent": 0.20, "novice": 0.40}      # chance to take a hit from one trap on the hard cut (times the trap's weight)
+MEDF = 0.5                                                      # medium traps are half as nasty
+DELAY = {"skilled": 0.05, "decent": 0.18, "novice": 0.40}      # seconds lost per trap even when you dodge (line jogs, throttle lifts)
+WIDTH = {"hard": 12, "med": 17, "easy": 19}
+START = 5.0
+CHIC_T = 0.7      # clean seconds lost per built chicane (slalom of +-5 blocks, radius about 12, at cruise speed)
+
+# trap table: letter -> (name, hit mode, weight = how likely a given player is to be caught)
+TRAP = {"S": ("shutter chicane", "slow", 0.8), "L": ("rolling log", "shove", 0.9), "T": ("falling timber", "kill", 1.0), "C": ("crusher pair", "shove", 1.2),
+        "B": ("sweeping boom", "shove", 0.9), "P": ("paddle wheel", "shove", 1.3), "G": ("drifting barge", "slow", 0.7)}
+
+
+def sim_hit(kind, v0=1.15, sf=0.90, sn=50):
+    """Seconds lost against carrying on at v0 b/tick (clean cruise on a trap cut), boat on packed ice (accel 0.04, friction 0.98)."""
+    v = v0; lost_dist = 0.0; ticks = 0; dist = 0.0
+    if kind == "shove": v = 0.25 * v0; slow = sn
+    elif kind == "slow": v = 0.5 * v0; slow = sn
+    else: lost_dist = 60.0; v = 0.0; slow = 0; ticks = 20
     while True:
         if kind != "kill" and ticks < slow: v *= sf
-        v = (v + 0.04) * 0.98 if v < v0 * 0.99 + 0 else v0
-        v = min(v, v0)
-        dist += v; ticks += 1
+        v = (v + 0.04) * 0.98 if v < v0 * 0.99 else v0
+        v = min(v, v0); dist += v; ticks += 1
         if v >= v0 * 0.97 or ticks > 600: break
-    lost = (ticks * v0 - dist + lost_dist) / v0 / 20.0
-    return lost + {"slow": 0.3, "shove": 0.8, "kill": 1.5}[kind]       # + steering recovery / respawn countdown
+    return (ticks * v0 - dist + lost_dist) / v0 / 20.0 + {"slow": 0.3, "shove": 0.8, "kill": 1.5}[kind]
 
-PEN_DEFAULT = {k: sim_hit(k) for k in ("slow", "shove", "kill")}
-PEN = {k: sim_hit(k, sf=0.90, sn=50) for k in ("slow", "shove")}; PEN["kill"] = sim_hit("kill")    # proposed hit tuning: x0.90 for 2.5 s
-MIX_HARD = (0.55, 0.35, 0.10)      # shove / slow / kill share of hits on a hard cut ("kill is rare")
-MIX_MED = (0.60, 0.40, 0.0)
-def mix_pen(m): return m[0] * PEN["shove"] + m[1] * PEN["slow"] + m[2] * PEN["kill"]
+PEN = {k: sim_hit(k) for k in ("slow", "shove", "kill")}
+PEN_DEFAULT = {k: sim_hit(k, sf=0.93, sn=25) for k in ("slow", "shove", "kill")}
 
-# traps per line (hits are attempted per trap) and chance to hit a trap, per skill
-TRAPS = {"F1": (5, 2, 0), "F2": (4, 2, 0), "F3": (4, 2, 0), "F4": (4, 2, 0), "F5": (5, 2, 0)}   # hard, medium, easy traps
-PHIT = {"skilled": {"hard": 0.12, "med": 0.05, "easy": 0.02}, "decent": {"hard": 0.28, "med": 0.13, "easy": 0.05}, "novice": {"hard": 0.48, "med": 0.25, "easy": 0.10}}
+
+def cut_cost(traps, skill, factor=1.0):
+    """expected seconds lost on a cut: hits (p x penalty) plus the clean-pass delay per trap"""
+    t = 0.0
+    for c in traps:
+        nm, mode, w = TRAP[c]
+        p = min(0.9, BASEP[skill] * w * factor)
+        t += p * PEN[mode] + DELAY[skill] * factor
+    return t
+
+
+def mix_of(traps):
+    n = len(traps); c = {"slow": 0, "shove": 0, "kill": 0}
+    for t in traps: c[TRAP[t][1]] += 1
+    return {k: v / n for k, v in c.items()} if n else c
+
 
 def main():
-    o = F.build(); HL = o["hard"]; scale = 1530.0 / F.length(HL)    # report lengths on the map note's 1,530 (smoothing shortens the line)
-    clo = F.closure()
+    o = F.build(); HL = o["hard"]; clo = F.closure(); scale = 1530.0 / F.length(HL)
     rows = []
     for f in o["forks"]:
-        tH, vH = F.line_time(HL[f["i0"]:f["i1"] + 1], 12)
-        r = dict(id=f["id"], kind=f["kind"], LH=F.length(HL[f["i0"]:f["i1"] + 1]) * scale, tH=tH / CRUISE)
-        for key, nm, w in (("med_line", "med", 17), ("easy_line", "easy", 19)):
-            L = f.get(key)
-            if L is None: r["L" + nm] = None; r["t" + nm] = None; continue
-            t, v = F.line_time(L, w); r["L" + nm] = F.length(L) * scale; r["t" + nm] = t / CRUISE
-        r["traps"] = TRAPS[f["id"]]
+        i0, i1 = f["i0"], f["i1"]
+        r = dict(id=f["id"], name=f["name"], where=f["where"], i0=i0, i1=i1, traps_hard=f["traps_hard"], traps_med=f["traps_med"], easy_R=f["easy_R"], easy_land=f["easy_land"])
+        tH, _ = F.line_time(HL[i0:i1 + 1], WIDTH["hard"]); r["LH"] = F.length(HL[i0:i1 + 1]); r["chicanes"] = f["chicanes"]; r["tH0"] = tH; r["tH"] = tH + CHIC_T * f["chicanes"]
+        if f["med_line"] is not None:
+            tm, _ = F.line_time(f["med_line"], WIDTH["med"]); r["Lmed"] = F.length(f["med_line"]); r["tmed"] = tm
+        else: r["Lmed"] = None; r["tmed"] = None
+        te, _ = F.line_time(f["easy_line"], WIDTH["easy"]); r["Leasy"] = F.length(f["easy_line"]); r["teasy"] = te
         rows.append(r)
-    # shared course time: everything outside the forks + closure
     shared = []; prev = 36
     for f in o["forks"]: shared.append(HL[prev:f["i0"] + 1]); prev = f["i1"]
     shared.append(HL[prev:]); shared.append(clo)
-    t_shared = sum(F.line_time(S, 17)[0] for S in shared if len(S) > 20) / CRUISE
-    L_shared = sum(F.length(S) for S in shared) * 1.0
-    for r in rows: r["pen_h"] = mix_pen(MIX_HARD); r["pen_m"] = mix_pen(MIX_MED)
-    def exp_time(r, line, skill):
-        n = r["traps"][{"hard": 0, "med": 1, "easy": 2}[line]]
+    t_shared = sum(F.line_time(S, 17)[0] for S in shared if len(S) > 20); L_shared = sum(F.length(S) for S in shared)
+    res = dict(pen=PEN, pen_default=PEN_DEFAULT, shared_t=t_shared, shared_L=L_shared, scale=scale, eff=EFF, basep=BASEP, delay=DELAY, rows=rows)
+
+    def line_time_s(r, line, skill, expected=True):
         base = r["t" + {"hard": "H", "med": "med", "easy": "easy"}[line]]
         if base is None: return None
-        pen = mix_pen(MIX_HARD) if line == "hard" else mix_pen(MIX_MED)
-        return base + n * PHIT[skill][line] * pen
-    res = dict(pen=PEN, pen_default=PEN_DEFAULT, mixpen=dict(hard=mix_pen(MIX_HARD), med=mix_pen(MIX_MED)), shared_t=t_shared, shared_L=L_shared, rows=rows)
-    # lap totals
-    def lap(sel, skill=None):
-        t = t_shared; Lt = L_shared
+        t = base / EFF[skill][line]
+        if expected:
+            if line == "hard": t += cut_cost(r["traps_hard"], skill)
+            if line == "med": t += cut_cost(r["traps_med"], skill, MEDF)
+        return t
+
+    def lap(pick, skill, expected=True):
+        t = t_shared / EFF[skill]["shared"]; Lt = L_shared
         for r in rows:
-            line = sel(r)
-            if line == "med" and r["tmed"] is None: line = "hard"
-            base = r["t" + {"hard": "H", "med": "med", "easy": "easy"}[line]]
-            t += (exp_time(r, line, skill) if skill else base)
-            Lt += r["L" + {"hard": "H", "med": "med", "easy": "easy"}[line]]
+            ln = pick(r)
+            if ln == "med" and r["tmed"] is None: ln = "hard"
+            t += line_time_s(r, ln, skill, expected); Lt += r["L" + {"hard": "H", "med": "med", "easy": "easy"}[ln]]
         return t, Lt
+
     for nm in ("hard", "med", "easy"):
-        res["lap_" + nm] = lap(lambda r, nm=nm: nm)
-        for sk in PHIT: res["lap_%s_%s" % (nm, sk)] = lap(lambda r, nm=nm: nm, sk)[0]
-    # best mix per skill: the line with the smaller expected time at each fork
-    for sk in PHIT:
-        t = t_shared; picks = []
+        res["lap_" + nm] = lap(lambda r, nm=nm: nm, "skilled", expected=False)            # ideal driving, no hits: "clean"
+        res["clean_lap_" + nm] = res["lap_" + nm][0]
+        for sk in SKILLS: res["lap_%s_%s" % (nm, sk)] = lap(lambda r, nm=nm: nm, sk)[0]
+    # ideal clean (100 % of the model speed, no traps) times for the plan table
+    def ideal(nm):
+        t = t_shared
         for r in rows:
-            c = {ln: exp_time(r, ln, sk) for ln in ("hard", "med", "easy") if exp_time(r, ln, sk) is not None}
-            ln = min(c, key=c.get); picks.append(ln); t += c[ln]
-        res["mix_" + sk] = (t, picks)
-    start = 5.0   # standing start: 5 s to cruise
-    res["race"] = {nm: 2 * res["lap_" + nm][0] + start for nm in ("hard", "med", "easy")}
-    for sk in PHIT:
-        res["race_" + sk] = {nm: 2 * res["lap_%s_%s" % (nm, sk)] + start for nm in ("hard", "med", "easy")}
-        res["race_mix_" + sk] = 2 * res["mix_" + sk][0] + start
+            ln = nm if not (nm == "med" and r["tmed"] is None) else "hard"
+            t += r["t" + {"hard": "H", "med": "med", "easy": "easy"}[ln]]
+        return t
+    for nm in ("hard", "med", "easy"): res["ideal_lap_" + nm] = ideal(nm); res["ideal_race_" + nm] = 2 * ideal(nm) + START
+    for sk in SKILLS:
+        picks = []; t = t_shared / EFF[sk]["shared"]; detail = []
+        for r in rows:
+            c = {ln: line_time_s(r, ln, sk) for ln in ("hard", "med", "easy") if line_time_s(r, ln, sk) is not None}
+            ln = min(c, key=c.get); picks.append(ln); t += c[ln]; detail.append({k: round(v, 2) for k, v in c.items()})
+        res["mix_" + sk] = (t, picks, detail); res["race_mix_" + sk] = 2 * t + START
+        for nm in ("hard", "med", "easy"): res["race_%s_%s" % (nm, sk)] = 2 * res["lap_%s_%s" % (nm, sk)] + START
     json.dump(res, open(os.path.join(OUT, "balance.json"), "w"), indent=1, default=float)
     render(res)
     return res
 
+
 def fmt(t): return "%d:%04.1f" % (int(t // 60), t % 60)
 
+
 def render(R):
-    try:
-        fb = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 22); fm = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 17); fs = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 14); ft = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 30)
-    except Exception: fb = fm = fs = ft = ImageFont.load_default()
-    W = 1500; im = Image.new("RGB", (W, 1130), (20, 24, 36)); d = ImageDraw.Draw(im)
-    d.text((20, 14), "LOOP LAKE - TIME BALANCE PER FORK AND PER LAP (model, not measured in game)", font=ft, fill=(255, 255, 255))
-    d.text((20, 54), "Boat model: accel 0.04 b/tick^2, packed ice friction 0.98 (39 b/s terminal), corner cap sqrt(0.04 R); a decent player drives 93 % of it. Lengths on the 1,530 block map-note scale.", font=fs, fill=(190, 200, 220))
-    d.text((20, 74), "Hit = engine shove (0.7 b/tick push, 25 % of speed kept, 25 ticks of x0.93) / slow (half speed, 25 ticks of x0.93) / kill (back ~60 blocks, standing restart).", font=fs, fill=(190, 200, 220))
-    # --- penalties
-    y = 108
-    d.text((20, y), "Cost of one hit (seconds lost against a clean run) - PROPOSED tuning: slow-factor 0.90 for 50 ticks", font=fb, fill=(255, 205, 60)); y += 32
-    for i, (k, tx) in enumerate((("slow", "SLOW"), ("shove", "SHOVE"), ("kill", "KILL"))):
-        d.text((30 + i * 300, y), "%s  %.1f s" % (tx, R["pen"][k]), font=fm, fill=(235, 235, 240))
-    d.text((20, y + 24), "engine defaults (x0.93 for 25 ticks) would cost: slow %.1f s, shove %.1f s, kill %.1f s" % (R["pen_default"]["slow"], R["pen_default"]["shove"], R["pen_default"]["kill"]), font=fs, fill=(190, 200, 220))
-    d.text((930, y), "hard-cut mix 55/35/10 -> %.1f s per hit | medium mix 60/40/0 -> %.1f s" % (R["mixpen"]["hard"], R["mixpen"]["med"]), font=fm, fill=(235, 235, 240)); y += 62
-    # --- fork table
-    d.text((20, y), "Per fork (clean time, then expected time with typical mistakes for a decent player)", font=fb, fill=(255, 205, 60)); y += 34
-    cols = [20, 120, 330, 520, 720, 930, 1130, 1320]
-    hdr = ["fork", "kind", "HARD  len / clean / decent", "MEDIUM  len / clean / decent", "EASY  len / clean / decent", "traps H/M/E", "easy costs extra (clean)", "hits to break even"]
-    for c, h in zip(cols, hdr): d.text((c, y), h, font=fs, fill=(150, 170, 210))
+    ft = font(30, True); fb = font(21, True); fm = font(17); fs = font(14)
+    W = 1700; im = Image.new("RGB", (W, 1500), (20, 24, 36)); d = ImageDraw.Draw(im)
+    WH = (235, 235, 240); GR = (190, 200, 220); YE = (255, 205, 60); BL = (150, 170, 210)
+    d.text((20, 12), "LOOP LAKE, revision 2 - TIME BALANCE (model, not measured in game)", font=ft, fill=(255, 255, 255))
+    d.text((20, 54), "Boat: accel 0.04 b/tick^2, packed ice friction 0.98 (39 b/s top), corner cap sqrt(0.04 R_eff). Lengths are drawn centre-line blocks (the map note's 1,530 is x%.2f of the drawn hard line)." % R["scale"], font=fs, fill=GR)
+    rr = [r["easy_R"] for r in R["rows"]]
+    d.text((20, 74), "Easy lines: arcs of one radius, R %d to %d, nothing tricky. Hard: F1's S-bend is R 14, but F2 to F4 are gentle curves (R 40 to 50), so they get 1 to 3 built chicanes (slalom, R about 12, %.1f s each). Traps cost delay + hits." % (round(min(rr)), round(max(rr)), CHIC_T), font=fs, fill=GR)
+    y = 106
+    d.text((20, y), "Cost of one hit (seconds lost) - tuning: slow-factor 0.90 for 50 ticks (was 0.93 for 25)", font=fb, fill=YE); y += 32
+    d.text((30, y), "SLOW (shutters, barge)  %.1f s     SHOVE (log, boom, crusher, paddle)  %.1f s     KILL (falling timber: back to the branch checkpoint)  %.1f s" % (R["pen"]["slow"], R["pen"]["shove"], R["pen"]["kill"]), font=fm, fill=WH); y += 26
+    d.text((30, y), "engine defaults (x0.93, 25 ticks) would cost slow %.1f, shove %.1f s: far too cheap. Chance of being caught by one trap: skilled %d %%, decent %d %%, novice %d %% (x trap weight); plus %.2f / %.2f / %.2f s clean-pass delay per trap." % (R["pen_default"]["slow"], R["pen_default"]["shove"], round(100 * R["basep"]["skilled"]), round(100 * R["basep"]["decent"]), round(100 * R["basep"]["novice"]), R["delay"]["skilled"], R["delay"]["decent"], R["delay"]["novice"]), font=fs, fill=GR); y += 40
+    d.text((20, y), "Per fork: length and time (seconds). 'exp' = expected with typical hits and delays for that skill", font=fb, fill=YE); y += 34
+    cols = [20, 90, 330, 800, 1130, 1450]
+    hdr = ["fork", "traps on hard cut", "HARD  len | clean | exp skilled / decent / novice", "(no medium lines in rev 2)", "EASY  len | clean | exp s / d / n", "easy minus hard, clean"]
+    for c, h in zip(cols, hdr): d.text((c, y), h, font=fs, fill=BL)
     y += 24
     for r in R["rows"]:
-        def cell(ln, L, t):
-            if L is None: return "-"
-            n = r["traps"][{"hard": 0, "med": 1, "easy": 2}[ln]]
-            e = t + n * PHIT["decent"][ln] * (R["mixpen"]["hard"] if ln == "hard" else R["mixpen"]["med"])
-            return "%d / %.1f s / %.1f s" % (round(L), t, e)
-        eh = r["tH"] + r["traps"][0] * PHIT["decent"]["hard"] * R["mixpen"]["hard"]
-        ee = r["teasy"] + r["traps"][2] * PHIT["decent"]["easy"] * R["mixpen"]["med"]
-        vals = [r["id"], r["kind"], cell("hard", r["LH"], r["tH"]), cell("med", r["Lmed"], r["tmed"] if r["tmed"] else 0), cell("easy", r["Leasy"], r["teasy"]),
-                "%d / %d / %d" % r["traps"], "+%.1f s" % (r["teasy"] - r["tH"]), "%.1f hits (%.1f s each)" % ((r["teasy"] - r["tH"]) / R["mixpen"]["hard"], R["mixpen"]["hard"])]
-        for c, v in zip(cols, vals): d.text((c, y), v, font=fm, fill=(235, 235, 240))
-        y += 28
-    y += 18
-    # --- lap table
-    d.text((20, y), "Whole lap and the 2-lap race (shared course %.0f blocks incl. the loop back, %.0f s)" % (R["shared_L"], R["shared_t"]), font=fb, fill=(255, 205, 60)); y += 34
-    cols2 = [20, 300, 560, 800, 1060, 1280]
-    hdr2 = ["pick at every fork", "lap length", "lap clean", "2 laps clean", "2 laps, skilled", "2 laps, decent / novice"]
-    for c, h in zip(cols2, hdr2): d.text((c, y), h, font=fs, fill=(150, 170, 210))
+        eh = {sk: r["tH"] / EFF[sk]["hard"] + cut_cost(r["traps_hard"], sk) for sk in SKILLS}
+        em = {sk: (r["tmed"] / EFF[sk]["med"] + cut_cost(r["traps_med"], sk, MEDF)) if r["tmed"] else None for sk in SKILLS}
+        ee = {sk: r["teasy"] / EFF[sk]["easy"] for sk in SKILLS}
+        vals = [r["id"], "".join(r["traps_hard"]) + "  (%d)" % len(r["traps_hard"]) + (" +%d chic." % r["chicanes"] if r["chicanes"] else ""),
+                "%d | %.1f | %.1f / %.1f / %.1f" % (round(r["LH"]), r["tH"], eh["skilled"], eh["decent"], eh["novice"]),
+                "-" if r["tmed"] is None else "%d | %.1f | %.1f / %.1f / %.1f" % (round(r["Lmed"]), r["tmed"], em["skilled"], em["decent"], em["novice"]),
+                "%d | %.1f | %.1f / %.1f / %.1f" % (round(r["Leasy"]), r["teasy"], ee["skilled"], ee["decent"], ee["novice"]),
+                "+%.1f s  (%.2fx length)" % (r["teasy"] - r["tH"], r["Leasy"] / r["LH"])]
+        for c, v in zip(cols, vals): d.text((c, y), v, font=fm, fill=WH)
+        y += 30
+    d.text((20, y + 2), "trap letters: S shutter chicane, L rolling log, T falling timber (kill), C crusher pair, B sweeping boom, P paddle wheel, G drifting barge", font=fs, fill=GR); y += 38
+    d.text((20, y), "Whole lap and the 2-lap race (shared course %.0f blocks incl. the loop back, %.0f s at ideal speed)" % (R["shared_L"], R["shared_t"]), font=fb, fill=YE); y += 34
+    cols2 = [20, 330, 560, 800, 1050, 1300]
+    hdr2 = ["pick at every fork", "lap length", "2 laps, ideal line, no traps", "2 laps skilled", "2 laps decent", "2 laps novice"]
+    for c, h in zip(cols2, hdr2): d.text((c, y), h, font=fs, fill=BL)
     y += 24
-    for nm, lab in (("hard", "always HARD"), ("med", "always MEDIUM*"), ("easy", "always EASY")):
-        t, L = R["lap_" + nm]
-        vals = [lab, "%d blocks" % round(L), fmt(t), fmt(R["race"][nm]), fmt(R["race_skilled"][nm]), "%s / %s" % (fmt(R["race_decent"][nm]), fmt(R["race_novice"][nm]))]
-        for c, v in zip(cols2, vals): d.text((c, y), v, font=fm, fill=(235, 235, 240))
-        y += 28
-    for sk in ("skilled", "decent", "novice"):
-        t, picks = R["mix_" + sk]
-        d.text((20, y), "best pick for a %s player: %s -> 2 laps %s" % (sk, " ".join(p[0].upper() for p in picks), fmt(R["race_mix_" + sk])), font=fm, fill=(120, 230, 150)); y += 26
-    d.text((20, y), "* forks F1 and F4 have no medium line, they stay hard.", font=fs, fill=(150, 170, 210)); y += 28
-    d.text((20, y), "Reading it: a clean hard run beats a clean easy run at every fork, by design. But easy costs 14-16 s extra per fork while a hard cut costs a decent player ~4 s", font=fm, fill=(235, 235, 240)); y += 22
-    d.text((20, y), "in expected hits, so at 2x length nobody should ever pick easy. To make easy fair: shrink the gap (easy ~1.5x, gentle wide curves) and/or raise hit cost (SHORTCUTS_DESIGN.md).", font=fm, fill=(235, 235, 240))
-    im.crop((0, 0, W, y + 50)).save(os.path.join(OUT, "03_time_balance.png"))
+    for nm, lab in (("hard", "always HARD"), ("easy", "always EASY")):
+        vals = [lab, "%d blocks" % round(R["lap_" + nm][1]), fmt(R["ideal_race_" + nm]), fmt(R["race_%s_skilled" % nm]), fmt(R["race_%s_decent" % nm]), fmt(R["race_%s_novice" % nm])]
+        for c, v in zip(cols2, vals): d.text((c, y), v, font=fm, fill=WH)
+        y += 30
+    y += 8
+    for sk in SKILLS:
+        t, picks, det = R["mix_" + sk]
+        d.text((20, y), "best picks for a %s player: %s  ->  2 laps %s   (lap %s)" % (sk, "  ".join("%s:%s" % (r["id"], p[0].upper()) for r, p in zip(R["rows"], picks)), fmt(R["race_mix_" + sk]), fmt(t)), font=fb, fill=(120, 230, 150)); y += 32
+    y += 8
+    for ln in ("Reading it: at every fork the easy line is slower than a clean hard run (that is the point), by the figure in the last column (clean, ideal driving).",
+               "A skilled player loses less to traps than that gap, so skilled = all hard. A decent player loses about as much as the gap on the busier cuts (F1, F4): he mixes, hard on F2 and F3, easy on F1 and F4.",
+               "A novice loses a lot on the hard cuts and takes easy everywhere: %s for 2 laps, only %d s behind the decent player (easy is trap free, wide and smooth), but %s if he insists on hard." % (fmt(R["race_mix_novice"]), round(R["race_mix_novice"] - R["race_mix_decent"]), fmt(R["race_hard_novice"])),
+               "Race length (2 laps incl. a 5 s standing start): skilled %s, decent %s, novice %s. A hard-only run with no mistakes (ideal line) is %s." % (fmt(R["race_mix_skilled"]), fmt(R["race_mix_decent"]), fmt(R["race_mix_novice"]), fmt(R["ideal_race_hard"]))):
+        d.text((20, y), ln, font=fm, fill=WH); y += 26
+    im.crop((0, 0, W, y + 20)).save(os.path.join(OUT, "03_time_balance.png"))
+
 
 if __name__ == "__main__":
     R = main()
-    print(json.dumps({k: v for k, v in R.items() if k != "rows"}, indent=1, default=float))
-    for r in R["rows"]: print(r)
+    for r in R["rows"]: print({k: (round(v, 1) if isinstance(v, float) else v) for k, v in r.items() if k not in ("traps_hard", "traps_med")})
+    for sk in SKILLS: print(sk, R["mix_" + sk][1], fmt(R["race_mix_" + sk]), "hard", fmt(R["race_hard_" + sk]), "easy", fmt(R["race_easy_" + sk]))
+    print("ideal", {nm: fmt(R["ideal_race_" + nm]) for nm in ("hard", "med", "easy")})

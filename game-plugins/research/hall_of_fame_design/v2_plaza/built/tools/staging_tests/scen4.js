@@ -1,0 +1,32 @@
+'use strict';
+const fs = require('fs'), path = require('path');
+const c = require('./ctl');
+const mineflayer = require('../bot-harness/node_modules/mineflayer');
+const sleep = c.sleep;
+(async () => {
+  c.startServer();
+  await c.waitFor(/Done \(/);
+  for (let i = 0; i < 60; i++) { const from = c.lines.length; c.cmd('mcm lobby'); try { await c.waitFor(/MCC hub \(mcc_lobby\).*ready/, 4000, from); break; } catch (e) {} }
+  await sleep(3000);
+  c.cmd('mcm team clear');
+  const b = mineflayer.createBot({ host: '127.0.0.1', port: 25570, username: 'Bot01', version: '1.21.1', auth: 'offline' });
+  b.on('error', () => {});
+  const attrs = [];
+  b._client.on('entity_update_attributes', d => { attrs.push(JSON.parse(JSON.stringify(d, (k, v) => typeof v === 'bigint' ? Number(v) : v))); });
+  await new Promise(r => b.once('spawn', r));
+  c.cmd('mcm team set Bot01 Red');
+  await sleep(3000);
+  c.cmd('mcm start mcc');
+  const keep = setInterval(() => c.cmd('execute in mcc_lobby run tp Bot01 0.5 71 100.5'), 1000);
+  await sleep(3000);
+  c.cmd('mcm cointest Bot01 add 100 test');
+  await sleep(7000);
+  clearInterval(keep);
+  const stands = Object.values(b.entities).filter(e => e.name === 'armor_stand').map(e => e.id);
+  const mine = attrs.filter(a => stands.includes(a.entityId));
+  fs.writeFileSync(path.join(__dirname, 'results4.txt'), 'stands ' + stands.length + String.fromCharCode(10) + JSON.stringify(mine.slice(0, 3)));
+  console.log('stands', stands.length, 'attribute packets for stands', mine.length, JSON.stringify(mine.slice(0, 2)));
+  b.quit(); await sleep(1000);
+  await c.stopServer();
+  process.exit(0);
+})().catch(async e => { console.log('FAIL', e); try { await c.stopServer(); } catch (x) {} process.exit(1); });

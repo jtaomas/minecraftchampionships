@@ -1,0 +1,6 @@
+name: McmSkyBattle
+version: 1.0.0
+main: com.mcm.games.skybattle.view.SkyBattleViewPlugin
+api-version: '1.21'
+depend: [MinecraftMondayCore]
+description: Sky Battle view-only Map Edit entries (generated map and every island). No game logic yet.

@@ -18,8 +18,8 @@ import java.util.SplittableRandom;
  * Vanilla cave density lives in the noise settings, which only a datapack can change, so this world populator digs
  * additional systems after vanilla decoration. Every system is:
  * <ul>
- *   <li>one large cavern room (a cluster of 4 to 7 overlapping ellipsoids, 8 to 14 blocks of radius, flat floor),</li>
- *   <li>2 to 4 long wide tunnels (3 to 5 blocks of radius, 110 to 180 blocks, some branching, many ending in a second room),</li>
+ *   <li>one large cavern room (a cluster of 5 to 8 overlapping ellipsoids, 10 to 17 blocks of radius, flat floor),</li>
+ *   <li>2 to 4 long wide tunnels (3 to 5.5 blocks of radius, 110 to 180 blocks, some branching, many ending in a second room),</li>
  *   <li>on average {@code entrances} surface entrances: a ramp (about 8 blocks wide) that follows the terrain down from the
  *       surface and ends inside the cavern, so every entrance this populator makes leads into a big cavern,</li>
  *   <li>ore veins on the walls (iron most, then coal, copper, a little gold, redstone, lapis and, deep down, diamonds).</li>
@@ -30,7 +30,7 @@ import java.util.SplittableRandom;
  * itself, so results agree across chunk borders whatever order chunks generate in. All random draws of a system are made
  * whether or not the chunk is touched, and positions only depend on the seed (and, for entrance ramps, on the terrain
  * height under the ramp, read from the region). Only natural ground blocks are replaced, never logs, leaves, structure
- * blocks or geodes, and an ellipsoid is skipped when water or lava is next to it. Runs on world-gen threads; holds no state.
+ * blocks or geodes, and a block is left alone when water or lava is in or next to it. Runs on world-gen threads; holds no state.
  */
 final class ExtraCaves extends BlockPopulator {
     /** Farthest a system reaches from its start chunk (ramp 130 + room 16, or tunnel 10 + 180 + end room 12), in blocks. */
@@ -119,11 +119,48 @@ final class ExtraCaves extends BlockPopulator {
         final LimitedRegion region;
         final int minX, minZ, minY, maxY;
         final List<Vein> veins = new ArrayList<>();
+        /** Blocks this chunk turned into cave air, packed as ((y - minY) << 8) | (z << 4) | x. */
+        int[] carved = new int[4096];
+        int nCarved;
+        void addCarved(int x, int y, int z) {
+            if (nCarved == carved.length) carved = java.util.Arrays.copyOf(carved, nCarved * 2);
+            carved[nCarved++] = ((y - minY) << 8) | ((z - minZ) << 4) | (x - minX);
+        }
         Ctx(LimitedRegion region, int minX, int minZ, int minY, int maxY) {
             this.region = region; this.minX = minX; this.minZ = minZ; this.minY = minY; this.maxY = maxY;
         }
         boolean touches(double x, double z, double r) {
             return x + r + 1 >= minX && x - r - 1 < minX + 16 && z + r + 1 >= minZ && z - r - 1 < minZ + 16;
+        }
+
+        /** Blocks with liquid in or next to them (this chunk plus a 1-block margin, up to y 100), built once per chunk on first use. */
+        private boolean[] unsafe;
+        private static final int TOP = 100;
+
+        private void buildUnsafe() {
+            int h = TOP - minY + 1;
+            unsafe = new boolean[18 * 18 * h];
+            for (int x = -1; x <= 16; x++)
+                for (int z = -1; z <= 16; z++)
+                    for (int y = minY; y <= TOP; y++) {
+                        int wx = minX + x, wz = minZ + z;
+                        if (!region.isInRegion(wx, y, wz)) continue;
+                        if (!LIQUID.contains(region.getType(wx, y, wz))) continue;
+                        mark(x, y, z, h);
+                        mark(x + 1, y, z, h); mark(x - 1, y, z, h); mark(x, y + 1, z, h); mark(x, y - 1, z, h); mark(x, y, z + 1, h); mark(x, y, z - 1, h);
+                    }
+        }
+
+        private void mark(int x, int y, int z, int h) {
+            if (x < -1 || x > 16 || z < -1 || z > 16 || y < minY || y > TOP) return;
+            unsafe[((x + 1) * 18 + (z + 1)) * h + (y - minY)] = true;
+        }
+
+        /** True if there is water or lava in or next to the block (x, y, z), which must lie in this chunk. */
+        boolean nearLiquid(int x, int y, int z) {
+            if (y > TOP) return false;
+            if (unsafe == null) buildUnsafe();
+            return unsafe[((x - minX + 1) * 18 + (z - minZ + 1)) * (TOP - minY + 1) + (y - minY)];
         }
 
         /** Highest natural ground block of the column, or {@link #NO_GROUND} (outside the region, water or lava on top). */
@@ -153,6 +190,7 @@ final class ExtraCaves extends BlockPopulator {
                 system(c, r, sx, sz);
             }
         }
+        thinWalls(c, seed);
         for (Vein v : c.veins) placeVein(c, v);
     }
 
@@ -169,7 +207,7 @@ final class ExtraCaves extends BlockPopulator {
         double cy = -12 + r.nextInt(28);
         SplittableRandom rc = new SplittableRandom(r.nextLong());   // main cavern
         SplittableRandom ro = new SplittableRandom(r.nextLong());   // ore rolls
-        cavern(c, rc, ro, cx, cy, cz, 4 + rc.nextInt(4), 8, 14, 14);
+        cavern(c, rc, ro, cx, cy, cz, 5 + rc.nextInt(4), 10, 17, 18);
         int nt = 2 + r.nextInt(3);
         for (int t = 0; t < nt; t++) tunnel(c, new SplittableRandom(r.nextLong()), ro, cx, cy, cz, true);
         double n = entrances;
@@ -186,11 +224,11 @@ final class ExtraCaves extends BlockPopulator {
                 bx += StrictMath.cos(a) * d; bz += StrictMath.sin(a) * d; by += (r.nextDouble() - 0.5) * 7;
             }
             double rh = rhMin + r.nextDouble() * (rhMax - rhMin);
-            double rv = rh * (0.5 + 0.15 * r.nextDouble());
+            double rv = rh * (0.5 + 0.2 * r.nextDouble());
             double phase = r.nextDouble() * 6.283;
             carve(c, bx, by, bz, rh, rv, rv * 0.7, phase);
             int veinRolls = 5 + (int) (rh / 3);
-            for (int k = 0; k < veinRolls; k++) wallVein(c, ro, bx, by, bz, rh, rv, 0.5);
+            for (int k = 0; k < veinRolls; k++) wallVein(c, ro, bx, by, bz, rh, rv, 0.3);
         }
     }
 
@@ -198,7 +236,7 @@ final class ExtraCaves extends BlockPopulator {
     private void tunnel(Ctx c, SplittableRandom r, SplittableRandom ro, double cx, double cy, double cz, boolean mayBranch) {
         double yaw = r.nextDouble() * Math.PI * 2, pitch = (r.nextDouble() - 0.5) * 0.3;
         int len = 110 + r.nextInt(70);
-        double baseR = 3.0 + r.nextDouble() * 1.8;
+        double baseR = 3.3 + r.nextDouble() * 2.0;
         double phase = r.nextDouble() * 6.283;
         int branchAt = mayBranch && r.nextDouble() < 0.5 ? len / 6 + r.nextInt(len / 6) : -1;
         long branchSeed = r.nextLong();
@@ -216,7 +254,7 @@ final class ExtraCaves extends BlockPopulator {
             if (y < c.minY + 10) pitch = Math.abs(pitch) + 0.04;
             if (y > 30) pitch = -Math.abs(pitch) - 0.04;
             carve(c, x, y, z, rad, rad * 0.8, rad * 0.65, 0);
-            wallVein(c, ro, x, y, z, rad, rad * 0.8, 0.16);
+            wallVein(c, ro, x, y, z, rad, rad * 0.8, 0.10);
             if (i == branchAt) {
                 SplittableRandom br = new SplittableRandom(branchSeed);
                 sideTunnel(c, br, ro, x, y, z, yaw + (br.nextBoolean() ? 1.2 : -1.2));
@@ -242,7 +280,7 @@ final class ExtraCaves extends BlockPopulator {
             if (y < c.minY + 10) pitch = Math.abs(pitch) + 0.04;
             if (y > 30) pitch = -Math.abs(pitch) - 0.04;
             carve(c, x, y, z, rad, rad * 0.8, rad * 0.65, 0);
-            wallVein(c, ro, x, y, z, rad, rad * 0.8, 0.16);
+            wallVein(c, ro, x, y, z, rad, rad * 0.8, 0.10);
         }
     }
 
@@ -273,7 +311,7 @@ final class ExtraCaves extends BlockPopulator {
             double s = Math.max(0, Math.min(1, (t - 0.08) / 0.85));
             double y = (g + 1) + (endY - (g + 1)) * s;
             carve(c, x, y, z, rad, rad * 0.8, rad * 0.65, 0);
-            if (veinRoll < 0.10 * oreScale && s > 0.15) wallVeinAt(c, veinSeed, veinDir, x, y, z, rad, rad * 0.8);
+            if (veinRoll < 0.06 * oreScale && s > 0.15) wallVeinAt(c, veinSeed, veinDir, x, y, z, rad, rad * 0.8);
         }
     }
 
@@ -301,6 +339,49 @@ final class ExtraCaves extends BlockPopulator {
         if (x >= c.minX - 6 && x < c.minX + 22 && z >= c.minZ - 6 && z < c.minZ + 22) c.veins.add(new Vein(x, y, z, ore, vr.nextLong(), size));
     }
 
+    /**
+     * Vanilla ore that the new caves cut open would be about 4x what vanilla caves show (they have twice the wall of vanilla's);
+     * the owner wants 1.5 to 2x. So a share of the ore blocks that touch cave air this chunk dug is turned back into stone:
+     * the share is 1 - keep x oreScale for each ore type (iron kept most, diamonds least), decided by a hash of the block.
+     */
+    private void thinWalls(Ctx c, long seed) {
+        if (c.nCarved == 0 || oreScale >= 2) return;
+        for (int i = 0; i < c.nCarved; i++) {
+            int p = c.carved[i];
+            int x = c.minX + (p & 15), z = c.minZ + ((p >> 4) & 15), y = c.minY + (p >> 8);
+            for (int d = 0; d < 6; d++) {
+                int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), ny = y + (d == 2 ? 1 : d == 3 ? -1 : 0), nz = z + (d == 4 ? 1 : d == 5 ? -1 : 0);
+                if (nx < c.minX || nx >= c.minX + 16 || nz < c.minZ || nz >= c.minZ + 16 || ny < c.minY || ny >= c.maxY) continue;
+                Material t = c.region.getType(nx, ny, nz);
+                double keep = keepShare(t);
+                if (keep < 0) continue;
+                double thin = Math.max(0, 1 - keep * oreScale);
+                if (thin <= 0 || hash01(seed, nx, ny, nz) >= thin) continue;
+                c.region.setType(nx, ny, nz, t.name().startsWith("DEEPSLATE_") ? Material.DEEPSLATE : Material.STONE);
+            }
+        }
+    }
+
+    /** Share of exposed vanilla ore of this type that is kept at ore scale 1 (-1 = not an ore we thin). */
+    private static double keepShare(Material t) {
+        return switch (t) {
+            case IRON_ORE, DEEPSLATE_IRON_ORE -> 0.50;
+            case COAL_ORE, DEEPSLATE_COAL_ORE -> 0.58;
+            case COPPER_ORE, DEEPSLATE_COPPER_ORE -> 0.48;
+            case GOLD_ORE, DEEPSLATE_GOLD_ORE -> 0.40;
+            case REDSTONE_ORE, DEEPSLATE_REDSTONE_ORE -> 0.50;
+            case LAPIS_ORE, DEEPSLATE_LAPIS_ORE -> 0.36;
+            case DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE -> 0.22;
+            default -> -1;
+        };
+    }
+
+    private static double hash01(long seed, int x, int y, int z) {
+        long h = seed ^ (x * 0x9E3779B97F4A7C15L) ^ (y * 0xC2B2AE3D27D4EB4FL) ^ (z * 0x165667B19E3779F9L);
+        h ^= h >>> 32; h *= 0xBF58476D1CE4E5B9L; h ^= h >>> 29;
+        return (h >>> 11) * 0x1.0p-53;
+    }
+
     private void placeVein(Ctx c, Vein v) {
         SplittableRandom vr = new SplittableRandom(v.seed);
         int x = v.x, y = v.y, z = v.z;
@@ -318,8 +399,8 @@ final class ExtraCaves extends BlockPopulator {
 
     /**
      * Carves an ellipsoid (horizontal radius rh, vertical radius rvUp above and rvDown below the centre, so floors are flatter than
-     * roofs; {@code wobble} 0 for tunnels or a phase for the lumpy outline of a room) inside this chunk. Skipped when water or
-     * lava is within 2 blocks of it. Only natural ground blocks are replaced.
+     * roofs; {@code wobble} 0 for tunnels or a phase for the lumpy outline of a room) inside this chunk. Blocks with water or
+     * lava in or next to them stay. Only natural ground blocks are replaced.
      */
     private void carve(Ctx c, double cx, double cy, double cz, double rh, double rvUp, double rvDown, double wobble) {
         double rhMax = rh * 1.15;
@@ -329,16 +410,6 @@ final class ExtraCaves extends BlockPopulator {
         int y0 = Math.max(c.minY, (int) Math.floor(cy - rvDown)), y1 = Math.min(c.maxY, (int) Math.ceil(cy + rvUp));
         if (x0 > x1 || z0 > z1 || y0 > y1) return;
         LimitedRegion region = c.region;
-        // Liquid check, every second block, two blocks beyond the carved part (the 16-block margin of the region bounds it).
-        int lx0 = Math.max(c.minX - 16, x0 - 2), lx1 = Math.min(c.minX + 31, x1 + 2);
-        int lz0 = Math.max(c.minZ - 16, z0 - 2), lz1 = Math.min(c.minZ + 31, z1 + 2);
-        int ly0 = Math.max(c.minY - 4, y0 - 2), ly1 = Math.min(c.maxY - 1, y1 + 2);
-        for (int x = lx0; x <= lx1; x += 2)
-            for (int z = lz0; z <= lz1; z += 2)
-                for (int y = ly0; y <= ly1; y += 2) {
-                    if (!region.isInRegion(x, y, z)) continue;
-                    if (LIQUID.contains(region.getType(x, y, z))) return;
-                }
         for (int x = x0; x <= x1; x++) {
             double dx = x + 0.5 - cx;
             for (int z = z0; z <= z1; z++) {
@@ -352,7 +423,10 @@ final class ExtraCaves extends BlockPopulator {
                     double ry = dy >= 0 ? rvUp : rvDown;
                     if (h + (dy * dy) / (ry * ry) >= 1) continue;
                     if (!region.isInRegion(x, y, z)) continue;
-                    if (CARVABLE.contains(region.getType(x, y, z))) region.setType(x, y, z, y > 50 ? Material.AIR : Material.CAVE_AIR);
+                    if (CARVABLE.contains(region.getType(x, y, z)) && !c.nearLiquid(x, y, z)) {
+                        region.setType(x, y, z, y > 50 ? Material.AIR : Material.CAVE_AIR);
+                        c.addCarved(x, y, z);
+                    }
                 }
             }
         }

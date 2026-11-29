@@ -212,7 +212,7 @@ def main():
         y = wrap(d, x + 8, y, b, font(14), WHITE, 66, 20) + 6
     y += 2
     d.text((x, y), "WHAT CHANGED FROM REVISION 1", font=font(19, True), fill=(255, 130, 130)); y += 28
-    wrap(d, x + 8, y, "Revision 1 had four blades turning every 5 s. The timing sim gives a safe window of %d %% for it at cruise speed (no gap is ever wide enough for a 1.4 wide boat through a 10 block disc). Now: 2 paddles, 8 s per turn, a bank slot and lamps. Window %d %% of the time." % (round(100 * N["rev1_four_blades"] / 1.25), round(100 * w / per)), font(14), WHITE, 66, 20)
+    wrap(d, x + 8, y, "Revision 1 had four blades turning every 5 s. At cruise speed the timing sim gives a safe window of 0 %% on every line through the disc except one scraping the wall (20 %%): no gap is ever wide enough for a 1.4 wide boat. Now: 2 paddles, 8 s per turn, a bank slot and lamps. Window %d %% of the time." % round(100 * w / per), font(14), WHITE, 66, 20)
     os.makedirs(OUT, exist_ok=True); im.save(os.path.join(OUT, "05_paddle_wheel_gate.png"))
     json.dump({"blades": N_BLADES, "radius": R, "period_s": PERIOD_S, "lane": LANE, "aim_d": D_AIM, "window_s_28": w, "gap_period_s": per,
                "window_s_20": N[(V_SLOW, D_AIM)][0], "window_by_aim_28": {str(d_): N[(V_CRUISE, d_)][0] for d_ in (3.8, 4.4, 4.8, 5.0)}}, open(os.path.join(OUT, "wheel_timing.json"), "w"), indent=1)

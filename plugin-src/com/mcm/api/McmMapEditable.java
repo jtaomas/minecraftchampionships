@@ -21,6 +21,9 @@ public interface McmMapEditable {
 
     default String editableMapName(String mapId) { return mapId; }
 
+    /** Display name of the game in the Map Edit menu, for edit-only games with no registered McmGame. Null = game id. */
+    default String editableGameName() { return null; }
+
     default Material editableMapIcon(String mapId) { return null; }
 
     /**

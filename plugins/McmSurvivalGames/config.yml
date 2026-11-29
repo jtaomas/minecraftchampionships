@@ -2,17 +2,16 @@
 # Wiki-researched MCC rules vs configurable defaults are documented in README.md.
 
 prefer-imported-maps: true
-default-map: turbulence
+default-map: ""  # empty = random generated map (2026-11-29)
 
 timings:
-  countdown-seconds: 10
+  countdown-seconds: 15
   grace-seconds: 25                    # MCC 16+: 25s grace period
   game-seconds: 660                    # MCC 17+: 11 minutes
-  refill-at-elapsed-seconds: 270       # Configurable default (0 to disable)
+  refill-at-elapsed-seconds: 0         # MCC has no refill (2026-11-29)
   crate-count: 4                       # MCC 18+: 4 Coin Crates per game
   crate-drop-seconds: 20               # Configurable drop countdown (MCC 19+: longer descent)
   crate-break-seconds: 6               # Configurable fixed break duration (tools do not speed up)
-  last-stand-at-remaining-seconds: 90  # MCC 25+: Last Stand phase
   last-stand-decay-interval-seconds: 3 # MCC 25+: -0.5 heart every 3s down to 1 heart
 
 border:

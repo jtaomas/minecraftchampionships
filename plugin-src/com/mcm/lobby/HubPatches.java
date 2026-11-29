@@ -30,7 +30,13 @@ final class HubPatches {
     static final String FILE = "mcm_hub_patches.txt";
     /** The dome ring: the 6-7 block deep moat around the drum and the notches beside the gatehouse are filled in. */
     static final String RING_FILL = "ring-fill-v1";
-    private static final String[] ALL = {RING_FILL};
+    /**
+     * The plaza standings: the old leaderboard wall is removed, the player riser (with Your Placement), the ten team base
+     * plates with their invisible 3x3x15 sleeves (the old booths go) and both sign gantries are placed. Only the columns the
+     * generator recorded in {@link HubLayout#standingsCols} plus the old wall's footprint are re-placed.
+     */
+    static final String STANDINGS = "standings-v1";
+    private static final String[] ALL = {RING_FILL, STANDINGS};
 
     static boolean applied(File worldFolder, String id) {
         try {
@@ -64,15 +70,37 @@ final class HubPatches {
         return cols;
     }
 
+    /** Old leaderboard wall footprint (x -34..-31, z 69..91, crest up to y 94) plus the new standings columns. */
+    static List<int[]> standingsColumns(HubLayout layout) {
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        List<int[]> cols = new ArrayList<>();
+        for (int x = HubPlaza.PX - 34; x <= HubPlaza.PX - 31; x++) for (int z = HubPlaza.PZ - 11; z <= HubPlaza.PZ + 11; z++)
+            if (seen.add(((long) x << 32) ^ (z & 0xffffffffL))) cols.add(new int[]{x, z});
+        for (int[] c : layout.standingsCols) if (seen.add(((long) c[0] << 32) ^ (c[1] & 0xffffffffL))) cols.add(c);
+        return cols;
+    }
+
+    private record Job(String id, String what, List<int[]> cols) {}
+
     /**
-     * Run every patch that this world has not had yet. {@code vox} is the generator output for the current version
-     * (identical to what built the world, apart from the patched columns).
+     * Run every patch that this world has not had yet, one after the other. {@code vox} is the generator output for the
+     * current version (identical to what built the world, apart from the patched columns).
      */
-    static void applyPending(JavaPlugin plugin, World world, Vox vox, int minY, int maxY, Function<String, BlockData> data) {
+    static void applyPending(JavaPlugin plugin, World world, Vox vox, HubLayout layout, int minY, int maxY, Function<String, BlockData> data) {
         File folder = world.getWorldFolder();
-        if (applied(folder, RING_FILL)) return;
-        List<int[]> cols = ringColumns();
-        plugin.getLogger().info("[hub] patch " + RING_FILL + ": re-placing " + cols.size() + " columns around the Decision Dome");
+        List<Job> jobs = new ArrayList<>();
+        if (!applied(folder, RING_FILL)) jobs.add(new Job(RING_FILL, "around the Decision Dome", ringColumns()));
+        if (!applied(folder, STANDINGS)) jobs.add(new Job(STANDINGS, "for the plaza standings", standingsColumns(layout)));
+        if (jobs.isEmpty()) return;
+        runJob(plugin, world, vox, minY, maxY, data, jobs, 0);
+    }
+
+    private static void runJob(JavaPlugin plugin, World world, Vox vox, int minY, int maxY, Function<String, BlockData> data, List<Job> jobs, int idx) {
+        if (idx >= jobs.size()) return;
+        final Job job = jobs.get(idx);
+        final File folder = world.getWorldFolder();
+        final List<int[]> cols = job.cols();
+        plugin.getLogger().info("[hub] patch " + job.id() + ": re-placing " + cols.size() + " columns " + job.what());
         final int y0 = Math.max(minY, world.getMinHeight()), y1 = Math.min(maxY, world.getMaxHeight() - 1);
         final BlockData air = Material.AIR.createBlockData();
         final int[] cursor = {0};
@@ -92,12 +120,13 @@ final class HubPatches {
                 }
                 if (cursor[0] >= cols.size()) {
                     task[0].cancel();
-                    markApplied(folder, RING_FILL);
-                    plugin.getLogger().info("[hub] patch " + RING_FILL + " done: " + changed[0] + " blocks changed");
+                    markApplied(folder, job.id());
+                    plugin.getLogger().info("[hub] patch " + job.id() + " done: " + changed[0] + " blocks changed");
+                    runJob(plugin, world, vox, minY, maxY, data, jobs, idx + 1);
                 }
             } catch (Throwable t) {
                 task[0].cancel();
-                plugin.getLogger().log(Level.WARNING, "[hub] patch " + RING_FILL + " failed", t);
+                plugin.getLogger().log(Level.WARNING, "[hub] patch " + job.id() + " failed", t);
             }
         }, 20L, 1L);
     }

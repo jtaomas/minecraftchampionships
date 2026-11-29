@@ -43,7 +43,7 @@ public final class HubManager implements Listener, McmLobby.Venue {
     private static final String TAG = "mcm_hub";
     private static final String MARKER = "mcm_hub_built.txt";
 
-    private static final Color[] PAD_COLORS = {
+    static final Color[] PAD_COLORS = {
             Color.fromRGB(255, 65, 65), Color.fromRGB(255, 155, 45), Color.fromRGB(255, 225, 55),
             Color.fromRGB(115, 240, 65), Color.fromRGB(35, 175, 55), Color.fromRGB(35, 185, 195),
             Color.fromRGB(85, 210, 255), Color.fromRGB(65, 105, 255), Color.fromRGB(175, 70, 240),
@@ -53,8 +53,8 @@ public final class HubManager implements Listener, McmLobby.Venue {
             ChatColor.RED, ChatColor.GOLD, ChatColor.YELLOW, ChatColor.GREEN, ChatColor.DARK_GREEN,
             ChatColor.DARK_AQUA, ChatColor.AQUA, ChatColor.BLUE, ChatColor.DARK_PURPLE, ChatColor.LIGHT_PURPLE
     };
-    private static final String[] TEAM_NAMES = {"Red", "Orange", "Yellow", "Lime", "Green", "Cyan", "Aqua", "Blue", "Purple", "Pink"};
-    private static final String[] TEAM_CODES = {"§c", "§6", "§e", "§a", "§2", "§3", "§b", "§9", "§5", "§d"};
+    static final String[] TEAM_NAMES = {"Red", "Orange", "Yellow", "Lime", "Green", "Cyan", "Aqua", "Blue", "Purple", "Pink"};
+    static final String[] TEAM_CODES = {"§c", "§6", "§e", "§a", "§2", "§3", "§b", "§9", "§5", "§d"};
 
     private final JavaPlugin plugin;
     private final Supplier<List<String>> leaderboardLines;
@@ -75,6 +75,7 @@ public final class HubManager implements Listener, McmLobby.Venue {
     private final String[] podState = new String[10];
     private final Map<UUID, Long> padCooldown = new HashMap<>();
     private final Map<String, BlockData> dataCache = new HashMap<>();
+    private final HubStandings standings;
 
     public HubManager(JavaPlugin plugin, Supplier<List<String>> leaderboardLines, BiConsumer<Player, Integer> teamJoin, BooleanSupplier intermission) {
         this(plugin, leaderboardLines, teamJoin, intermission, null);
@@ -88,7 +89,11 @@ public final class HubManager implements Listener, McmLobby.Venue {
         this.intermission = intermission;
         this.teamPadText = teamPadText;
         java.util.Arrays.fill(podState, "normal");
+        this.standings = new HubStandings(plugin, TAG);
     }
+
+    /** Where the plaza standings (player riser, team columns) get their data; set before {@link #enable()}. */
+    public void setStandingsSource(HubStandings.Source source) { standings.setSource(source); }
 
     private java.util.function.IntSupplier activeTeams = () -> 10;
 
@@ -133,6 +138,7 @@ public final class HubManager implements Listener, McmLobby.Venue {
         for (BukkitTask t : tasks) t.cancel();
         tasks.clear();
         if (queue != null) queue.cancel();
+        standings.shutdown();
         removeTagged();
         ready = false;
     }
@@ -216,7 +222,7 @@ public final class HubManager implements Listener, McmLobby.Venue {
                     building = false;
                     finishReady();
                     // an already-built hub of this generator version: apply the one-off in-place fixes it lacks
-                    try { HubPatches.applyPending(plugin, world, vox, layout.minY, layout.maxY, this::data); }
+                    try { HubPatches.applyPending(plugin, world, vox, layout, layout.minY, layout.maxY, this::data); }
                     catch (Throwable t) { plugin.getLogger().log(Level.WARNING, "[hub] patches", t); }
                     return;
                 }
@@ -272,6 +278,7 @@ public final class HubManager implements Listener, McmLobby.Venue {
             progress.cancel();
             building = false;
             mark();
+            HubPatches.markAll(world.getWorldFolder());
             plugin.getLogger().info("[hub] MCC hub built (" + total[0] + " blocks).");
             finishReady();
         });
@@ -342,6 +349,7 @@ public final class HubManager implements Listener, McmLobby.Venue {
         if (!ready) return;
         updateBoard();
         updateTeamDisplays();
+        standings.refresh();
     }
 
     private void spawnDisplays() {
@@ -353,9 +361,11 @@ public final class HubManager implements Listener, McmLobby.Venue {
             lbl.setLineWidth(380);
         }
         double[] lb = layout.leaderboard;
-        board = text(lb[0] + 0.15, lb[1] - 0.5, lb[2], "§7Loading standings...", 1.3f, Display.Billboard.FIXED, (float) lb[3]);
-        board.setBackgroundColor(Color.fromARGB(190, 10, 14, 34));
-        board.setLineWidth(460);
+        if (lb[1] != 0) {   // v8 and older had a leaderboard wall; the plaza standings replace it
+            board = text(lb[0] + 0.15, lb[1] - 0.5, lb[2], "§7Loading standings...", 1.3f, Display.Billboard.FIXED, (float) lb[3]);
+            board.setBackgroundColor(Color.fromARGB(190, 10, 14, 34));
+            board.setLineWidth(460);
+        }
         for (int i = 0; i < layout.teamPads.size() && i < TEAM_NAMES.length; i++) {
             double[] p = layout.teamPads.get(i);
             String label = teamPadLabelText(i);
@@ -364,6 +374,7 @@ public final class HubManager implements Listener, McmLobby.Venue {
             td.setLineWidth(240);
             teamDisplays.add(td);
         }
+        standings.build(world, layout);
         refreshDisplays();
     }
 
@@ -382,7 +393,8 @@ public final class HubManager implements Listener, McmLobby.Venue {
         for (int i = 0; i < teamDisplays.size(); i++) {
             TextDisplay td = teamDisplays.get(i);
             if (td != null && td.isValid()) {
-                td.text(McmFx.text(teamPadLabelText(i)));
+                if (standings.standingsActive()) { td.text(net.kyori.adventure.text.Component.empty()); td.setViewRange(0f); }
+                else { td.text(McmFx.text(teamPadLabelText(i))); td.setViewRange(4.0f); }
             }
         }
     }
@@ -408,7 +420,7 @@ public final class HubManager implements Listener, McmLobby.Venue {
                 if (world.getPlayers().isEmpty() || layout == null) return;
                 phase += 0.45;
                 for (int i = 0; i < layout.teamPads.size() && i < PAD_COLORS.length; i++) {
-                    if (!padActive(i)) continue;
+                    if (!padActive(i) || standings.standingsActive()) continue;
                     double[] p = layout.teamPads.get(i);
                     Particle.DustOptions dust = new Particle.DustOptions(PAD_COLORS[i], 1.15f);
                     for (int k = 0; k < 2; k++) {
@@ -466,6 +478,7 @@ public final class HubManager implements Listener, McmLobby.Venue {
                 && e.getFrom().getBlockY() == e.getTo().getBlockY()) return;
         Location to = e.getTo();
         if (rescueFromPit(e.getPlayer(), to)) return;
+        if (standings.heldOnly()) return;     // the final standings are on show: the pads are plates until the next start / reset
         for (int i = 0; i < layout.teamPads.size(); i++) {
             if (!padActive(i)) continue;
             double[] p = layout.teamPads.get(i);

@@ -57,10 +57,10 @@ world:
   # Place a village, temples, a ruined portal, a shipwreck and buried treasure in each game area
   place-structures: true
   # Cave systems (a big cavern, 2-4 long wide tunnels, ramps up to the surface), dug as chunks generate.
-  # Chance per chunk that a system starts there (0.05 = one per 20 chunks), average surface entrances per system
+  # Chance per chunk that a system starts there (0.06 = one per 17 chunks), average surface entrances per system
   # (each ramp ends in the system's big cavern), and a multiplier on the ore veins on the cave walls (1 = about
   # 1.5-2x vanilla exposed ore, 0 = none). Applied at the next server start.
-  cave-systems-per-chunk: 0.05
+  cave-systems-per-chunk: 0.06
   cave-entrances-per-system: 1.4
   cave-ore-scale: 1.0
 

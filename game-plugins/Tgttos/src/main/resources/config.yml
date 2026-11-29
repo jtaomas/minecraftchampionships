@@ -40,8 +40,8 @@ knockback:                   # (default) vanilla-like values; no damage is ever 
   punch-horizontal: 0.42
   punch-vertical: 0.36
   sprint-bonus: 0.35
-  snowball-back: 0.52        # owner (2026-11-29): horizontal push when hit from behind = 1.3x vanilla (vanilla 0.4)
-  snowball-front: 0.80       # owner (2026-11-29): horizontal push when hit from the front = 2x vanilla; sides blend smoothly
+  snowball-back: 0.64        # owner (2026-11-29): horizontal push when hit from behind = 1.6x vanilla (vanilla 0.4)
+  snowball-front: 1.00       # owner (2026-11-29): horizontal push when hit from the front = 2.5x vanilla; sides blend smoothly
   snowball: 1.375            # (unused since 2026-11-29; kept for reference) the old flat push
   snowball-vertical: 0.45    # owner (playtest 2): was 0.30; upward part of a snowball hit (on-foot vertical push is capped at 0.45)
   log-snowball-hits: true    # log every snowball hit on a player and why it was accepted / rejected
