@@ -167,6 +167,7 @@ final class FeedbackBridge {
                 unshow(pr);
                 if (sub.equals("approve")) {
                     int ran = runCommands(pr, p);
+                    if (!pr.ghosts().isEmpty()) applied.put(id, pr.ghosts());
                     ev.put("commandsRun", ran);
                     broadcast(ChatColor.LIGHT_PURPLE + "[Claude #" + id + "] " + ChatColor.GREEN + p.getName() + " approved"
                             + (pr.commands().isEmpty() ? "" : " (" + ran + " block command" + (ran == 1 ? "" : "s") + " applied)")
@@ -240,7 +241,11 @@ final class FeedbackBridge {
         String tag = ChatColor.LIGHT_PURPLE + "[Claude" + (id > 0 ? " #" + id : "") + "] " + ChatColor.WHITE;
         switch (type) {
             case "say" -> broadcast(tag + str(o, "text"));
-            case "done" -> { broadcast(tag + ChatColor.GREEN + "Done: " + ChatColor.WHITE + str(o, "text")); status(""); }
+            case "done" -> {
+                broadcast(tag + ChatColor.GREEN + "Done: " + ChatColor.WHITE + str(o, "text"));
+                status("");
+                doneEffects(id, o);
+            }
             case "status" -> status(str(o, "text"));
             case "propose" -> {
                 List<String> cmds = new ArrayList<>();
@@ -330,6 +335,73 @@ final class FeedbackBridge {
         }, 1L, 1L);
         for (Player v : viewers) v.sendMessage(ChatColor.GRAY + "   Preview: " + pr.ghosts().size()
                 + " block(s) shown only to the feedback list. Nothing is changed until someone approves.");
+    }
+
+    // ------------------------------------------------------------------ "Claude is done!" + highlight
+
+    /** Approved proposals' block positions, so "done" can highlight what changed. */
+    private final Map<Integer, List<Ghost>> applied = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final int MAX_HIGHLIGHT = 600, HIGHLIGHT_TICKS = 20 * 40;
+
+    /**
+     * Owner request: a big on-screen "Claude is done!" and the changed blocks glowing for a while. Blocks come from the
+     * approved proposal with the same id, plus an optional {@code "highlight":[[x,y,z],...]} (+ {@code "world"}) in the
+     * done message for changes made another way (e.g. code). Only the live-feedback list sees the glow.
+     */
+    private void doneEffects(int id, JsonObject o) {
+        String text = str(o, "text");
+        net.kyori.adventure.title.Title title = net.kyori.adventure.title.Title.title(
+                Component.text("Claude is done!", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD),
+                Component.text(text.length() > 60 ? text.substring(0, 57) + "..." : text, NamedTextColor.WHITE),
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(250), java.time.Duration.ofMillis(3000), java.time.Duration.ofMillis(700)));
+        for (Player p : allowedOnline()) {
+            p.showTitle(title);
+            p.playSound(p.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
+        }
+        List<int[]> pos = new ArrayList<>();
+        org.bukkit.World world = null;
+        List<Ghost> gs = applied.remove(id);
+        if (gs != null) for (Ghost g : gs) { pos.add(new int[] {g.x(), g.y(), g.z()}); world = g.world(); }
+        if (o.has("highlight") && o.get("highlight").isJsonArray()) {
+            org.bukkit.World w = o.has("world") ? Bukkit.getWorld(org.bukkit.NamespacedKey.fromString(str(o, "world"))) : null;
+            if (w == null && o.has("world")) w = Bukkit.getWorld(str(o, "world"));
+            if (w != null) world = w;
+            for (JsonElement el : o.getAsJsonArray("highlight")) {
+                try { JsonArray a = el.getAsJsonArray(); pos.add(new int[] {a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt()}); } catch (Exception ignored) { }
+            }
+        }
+        if (world == null || pos.isEmpty()) return;
+        highlight(world, pos);
+    }
+
+    private void highlight(org.bukkit.World w, List<int[]> pos) {
+        List<org.bukkit.entity.Entity> spawned = new ArrayList<>();
+        List<Player> viewers = allowedOnline();
+        org.bukkit.block.data.BlockData marker = Bukkit.createBlockData(org.bukkit.Material.LIME_STAINED_GLASS);
+        for (int i = 0; i < pos.size() && i < MAX_HIGHLIGHT; i++) {
+            int[] b = pos.get(i);
+            if (!w.isChunkLoaded(b[0] >> 4, b[2] >> 4)) continue;
+            org.bukkit.block.Block blk = w.getBlockAt(b[0], b[1], b[2]);
+            boolean air = blk.getType().isAir();
+            org.bukkit.block.data.BlockData data = air ? marker : blk.getBlockData();
+            float s = air ? 0.5f : 1.04f, off = air ? 0.25f : -0.02f;
+            org.bukkit.entity.BlockDisplay d = w.spawn(new org.bukkit.Location(w, b[0], b[1], b[2]), org.bukkit.entity.BlockDisplay.class, e -> {
+                e.setBlock(data);
+                e.setPersistent(false);
+                e.setVisibleByDefault(false);
+                e.setGlowing(true);
+                e.setGlowColorOverride(org.bukkit.Color.LIME);
+                e.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+                e.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(off, off, off),
+                        new org.joml.Quaternionf(), new org.joml.Vector3f(s, s, s), new org.joml.Quaternionf()));
+            });
+            for (Player v : viewers) v.showEntity(plugin, d);
+            spawned.add(d);
+        }
+        if (spawned.isEmpty()) return;
+        for (Player v : viewers) v.sendMessage(ChatColor.LIGHT_PURPLE + "[Claude] " + ChatColor.GRAY + "Changed blocks glow green for " + HIGHLIGHT_TICKS / 20 + " s"
+                + (pos.size() > MAX_HIGHLIGHT ? " (first " + MAX_HIGHLIGHT + " of " + pos.size() + ")" : "") + ".");
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { for (org.bukkit.entity.Entity e : spawned) if (e.isValid()) e.remove(); }, HIGHLIGHT_TICKS);
     }
 
     /** Puts the real blocks back on every listed player's screen. */

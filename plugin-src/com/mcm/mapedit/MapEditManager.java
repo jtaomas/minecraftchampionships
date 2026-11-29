@@ -610,9 +610,14 @@ public final class MapEditManager implements Listener {
         return sv;
     }
 
-    private void joinAsGuest(Player p, Session s, String anchor) {
+    private void joinAsGuest(Player p, Session s, String anchor) { joinAsGuest(p, s, anchor, null); }
+
+    /** @param arrivedFrom non-null = the player teleported into the edit world themselves: keep them where they are and
+     *                     send them back to that world's spawn when they leave. */
+    private void joinAsGuest(Player p, Session s, String anchor, org.bukkit.World arrivedFrom) {
         if (s.space == null) { p.sendMessage(ChatColor.YELLOW + "[Map Edit] " + s.key + " is not ready yet."); return; }
         Saved sv = capture(p);
+        if (arrivedFrom != null) sv.loc = arrivedFrom.getSpawnLocation();
         persistState(p, sv);
         s.guests.put(p.getUniqueId(), sv);
         byPlayer.put(p.getUniqueId(), s);
@@ -632,7 +637,7 @@ public final class MapEditManager implements Listener {
         p.setHealth(p.getMaxHealth());
         if (s.bar != null) s.bar.addPlayer(p);
         giveTools(p);
-        p.teleport(target);
+        if (arrivedFrom == null) p.teleport(target);
         Bukkit.getScheduler().runTaskLater(plugin, () -> { if (s.guests.containsKey(p.getUniqueId()) && p.isOnline()) { p.setGameMode(GameMode.CREATIVE); p.setAllowFlight(true); } }, 5L);
         p.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "[Map Edit] " + ChatColor.GREEN + "Joined " + s.key + ChatColor.GRAY + " with " + String.join(", ", names(s))
                 + ". Everyone's changes are saved together. " + ChatColor.YELLOW + "/mcm mapedit save" + ChatColor.GRAY + " saves, " + ChatColor.YELLOW + "leave" + ChatColor.GRAY + " saves and exits, "
@@ -863,7 +868,18 @@ public final class MapEditManager implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onWorldChange(PlayerChangedWorldEvent e) {
         Session s = byPlayer.get(e.getPlayer().getUniqueId());
-        if (s == null || s.space == null) return;
+        if (s == null) {                            // an op teleported into someone's open edit world: join them
+            Player p = e.getPlayer();
+            if (!p.isOp()) return;
+            for (Session o : byMap.values()) {
+                if (o.space != null && (o.phase == Phase.EDITING || o.phase == Phase.SAVING) && p.getWorld().equals(o.space.world)) {
+                    joinAsGuest(p, o, null, e.getFrom());
+                    break;
+                }
+            }
+            return;
+        }
+        if (s.space == null) return;
         if (e.getPlayer().getWorld().equals(s.space.world)) return;
         if (!isHost(s, e.getPlayer())) {
             if (s.phase == Phase.EDITING || s.phase == Phase.SAVING) guestLeave(s, e.getPlayer(), true, false);

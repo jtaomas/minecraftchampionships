@@ -432,49 +432,255 @@ public final class Islands {
         return t;
     }
 
+    private static void box(Tpl t, int x0, int y0, int z0, int x1, int y1, int z1, String b) {
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) t.set(x, y, z, b);
+    }
+
+    private static final String CHAIN = "chain[axis=y,waterlogged=false]";
+    private static final String SOUL_HANG = "soul_lantern[hanging=true,waterlogged=false]";
+
     /**
-     * Crypt: a roofed stone-brick crypt (9x9 inside walls) on a rock. One doorway at the front; mobs wait inside;
-     * the reward chest sits at the back on a raised step, locked until the crypt is cleared.
+     * Crypt "The Hanging Ossuary" (r ~17): a ruined mausoleum cut into a floating rock. A skull facade whose mouth is the
+     * gate (stairs descend through a sunken forecourt), a pillared nave open to the sky through an oculus and collapsed
+     * roof holes (the fight room, 8 mob spots), a broken bell tower with a ladder as the lookout, and in the back wall a
+     * doorway into a spiral stair that winds down a chain-hung tube to the reward vault: a lantern-lit pod dangling under
+     * the island. The vault is visible from outside but only reachable through the nave.
      */
     public static Tpl dungeonCrypt(long seed) {
         Tpl t = new Tpl("dungeon_crypt");
-        t.radius = 7;
-        Noise.Pal top = new Noise.Pal("stone", 3, "cobblestone", 2, "moss_block", 1);
-        Noise.Pal rock = new Noise.Pal("stone", 3, "cobblestone", 2, "andesite", 2, "tuff", 1);
-        body(t, 7, round(7.0, 7.0, 0.1, seed), 0, 8, seed, top, rock, 1, rock);
-        Noise.Pal wallP = new Noise.Pal("stone_bricks", 4, "mossy_stone_bricks", 2, "cracked_stone_bricks", 1.5, "cobblestone", 0.5);
-        for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) {
-            boolean edge = Math.abs(x) == 4 || Math.abs(z) == 4;
-            t.set(x, 0, z, edge ? "stone_bricks" : (x + z & 1) == 0 ? "polished_andesite" : "andesite");
-            for (int y = 1; y <= 4; y++) {
-                if (!edge) { t.set(x, y, z, null); continue; }
-                boolean corner = Math.abs(x) == 4 && Math.abs(z) == 4;
-                t.set(x, y, z, corner ? "chiseled_stone_bricks" : wallP.at(x, y, z, seed));
-            }
-            t.set(x, 5, z, edge ? Bs.slab("stone_brick", false) : "stone_bricks");
+        t.radius = 17;
+        Noise.Pal rock = new Noise.Pal("deepslate", 3, "tuff", 2, "cobbled_deepslate", 2, "stone", 1, "cracked_deepslate_bricks", 0.4);
+        Noise.Pal soil = new Noise.Pal("tuff", 2, "cobbled_deepslate", 2, "mossy_cobblestone", 1);
+        Noise.Pal plaza = new Noise.Pal("stone_bricks", 3, "mossy_stone_bricks", 2, "cracked_stone_bricks", 1.5, "cobblestone", 1, "moss_block", 0.8, "gravel", 0.5);
+        Noise.Pal ground = new Noise.Pal("stone", 3, "moss_block", 2, "mossy_cobblestone", 2, "coarse_dirt", 1, "gravel", 1, "tuff", 1);
+        Noise.Pal bricks = new Noise.Pal("deepslate_bricks", 4, "cracked_deepslate_bricks", 1.5, "stone_bricks", 1, "mossy_stone_bricks", 1);
+        Noise.Pal tiles = new Noise.Pal("deepslate_tiles", 4, "cracked_deepslate_tiles", 1.5, "polished_deepslate", 1.5, "cobbled_deepslate", 0.5);
+        Noise.Pal bone = new Noise.Pal("bone_block[axis=y]", 5, "calcite", 1.2);
+        Noise.Pal dark = new Noise.Pal("polished_blackstone_bricks", 4, "cracked_polished_blackstone_bricks", 2, "deepslate_bricks", 1.5, "blackstone", 1);
+        String wall = "deepslate_brick_wall";
+        String bslab = "deepslate_brick_slab[type=bottom,waterlogged=false]";
+
+        // ---- the floating rock: bulgy bowl, deep centre, ragged underside
+        Mask mk = round(15.0, 15.4, 0.12, seed);
+        for (int x = -18; x <= 18; x++) for (int z = -18; z <= 18; z++) {
+            double m = mk.m(x, z);
+            if (m >= 1) continue;
+            int thick = 1 + (int) Math.round(9 * Math.pow(1 - Math.pow(m, 2.4), 0.9) + (Noise.value2(x * 0.6 + 3, z * 0.6, seed + 5) - 0.5) * 2.5);
+            if (m > 0.35 && Noise.hash01(x, 7, z, seed + 9) < 0.2 * m) thick += 1 + (int) (Noise.hash01(x, 8, z, seed) * 3);
+            for (int y = 0; y >= -thick; y--)
+                t.set(x, y, z, y == 0 ? (m < 0.6 ? plaza.at(x, y, z, seed) : ground.at(x, y, z, seed)) : y >= -2 ? soil.at(x, y, z, seed + 1) : rock.at(x, y, z, seed + 2));
         }
-        // doorway at the front (-z), 3 wide x 3 tall, with a broken lintel
-        for (int x = -1; x <= 1; x++) for (int y = 1; y <= 3; y++) t.set(x, y, -4, null);
-        t.set(-1, 3, -4, Bs.stairs("stone_brick", "east", true));
-        t.set(1, 3, -4, Bs.stairs("stone_brick", "west", true));
-        // windows (slits) on the sides
-        t.set(-4, 2, 0, null);
-        t.set(4, 2, 0, null);
-        // inside: tombs (slabs on stone), cobwebs, hanging lanterns
-        for (int x = -2; x <= 2; x += 4) for (int z = -1; z <= 0; z++) t.set(x, 1, z, "stone_brick_slab[type=bottom,waterlogged=false]");
-        t.set(-3, 4, -3, "cobweb");
-        t.set(3, 4, 2, "cobweb");
-        t.set(0, 4, 0, HANG_LANTERN);
-        t.set(0, 1, 3, "chiseled_stone_bricks");
-        t.chest(0, 2, 3, "north", "dungeon_random");
+        // forecourt apron in front of the gate
+        for (int x = -5; x <= 5; x++) for (int z = -16; z <= -11; z++) for (int y = 0; y >= -3; y--) if (!t.has(x, y, z)) t.set(x, y, z, y == 0 ? plaza.at(x, 0, z, seed) : rock.at(x, y, z, seed));
+
+        // ---- nave shell, interior, floor, roof deck
+        for (int x = -8; x <= 8; x++) for (int z = -11; z <= 6; z++) for (int y = -8; y <= -1; y++) t.set(x, y, z, bricks.at(x, y, z, seed + 20));
+        for (int x = -6; x <= 6; x++) for (int z = -9; z <= 5; z++) {
+            for (int y = -6; y <= -2; y++) t.set(x, y, z, null);
+            t.set(x, -7, z, x == 0 ? "smooth_basalt" : tiles.at(x, -7, z, seed + 21));
+        }
+        for (int x = -8; x <= 8; x++) for (int z = -9; z <= 6; z++) t.set(x, 0, z, plaza.at(x, 0, z, seed + 22));
+        // pillars, sarcophagi, ossuary niches, chandeliers
+        for (int sx : new int[]{-4, 4}) for (int z : new int[]{-6, -2, 2}) {
+            for (int y = -6; y <= -3; y++) t.set(sx, y, z, "deepslate_bricks");
+            t.set(sx, -2, z, "chiseled_deepslate");
+        }
+        for (int sx : new int[]{-6, 6}) for (int[] zr : new int[][]{{-7, -5}, {-1, 1}, {3, 5}}) {
+            for (int z = zr[0]; z <= zr[1]; z++) { t.set(sx, -6, z, "deepslate_bricks"); t.set(sx, -5, z, z == zr[0] ? "chiseled_deepslate" : bslab); }
+        }
+        int ni = 0;
+        for (int sx : new int[]{-7, 7}) for (int z = -7; z <= 3; z += 2) {
+            t.set(sx, -5, z, null);
+            t.set(sx, -4, z, null);
+            if ((ni++ & 1) == 0) t.set(sx, -5, z, "skeleton_skull[rotation=" + (sx > 0 ? 4 : 12) + "]");
+            else { t.set(sx, -5, z, "candle[candles=3,lit=true,waterlogged=false]"); t.set(sx, -4, z, "bone_block[axis=y]"); }
+        }
+        for (int sx : new int[]{-4, 4}) for (int z : new int[]{-4, 0, 4}) {
+            t.set(sx, -2, z, CHAIN); t.set(sx, -3, z, CHAIN); t.set(sx, -4, z, SOUL_HANG);
+        }
+        t.set(-5, -2, -8, "cobweb"); t.set(5, -2, 4, "cobweb"); t.set(-5, -6, 5, "cobweb");
+        // oculus and collapsed roof (open to the sky)
+        double[][] holes = {{0, -2, 2.7}, {-5, -6, 1.7}, {5, -6, 2.1}, {4.5, 2, 2.4}, {-5, 3, 1.5}};
+        for (double[] h : holes) for (int x = -8; x <= 8; x++) for (int z = -10; z <= 6; z++) {
+            double d = Math.hypot(x - h[0], z - h[1]);
+            if (d <= h[2] + (Noise.hash01(x, 2, z, seed) - 0.5) * 0.8) {
+                t.set(x, -1, z, null); t.set(x, 0, z, null);
+                if (Noise.hash01(x, 5, z, seed + 3) < 0.35 && Math.abs(x) <= 6 && z >= -9 && z <= 5) t.set(x, -6, z, "cobbled_deepslate");
+            }
+        }
+        for (int x = -4; x <= 4; x++) for (int z = -6; z <= 2; z++) {
+            double d = Math.hypot(x, z + 2);
+            if (d > 2.9 && d < 3.9 && t.has(x, 0, z) && Noise.hash01(x, 11, z, seed) > 0.25) t.set(x, 1, z, wall);
+        }
+        t.set(-3, -6, 4, "cobbled_deepslate_slab[type=bottom,waterlogged=false]");
+        t.set(2, -6, -8, "bone_block[axis=x]");
+
+        // back wall doorway (to the spiral) with a frame and lamps
+        for (int y = -6; y <= -4; y++) t.set(0, y, 6, null);
+        for (int y = -6; y <= -3; y++) { t.set(-1, y, 6, "chiseled_deepslate"); t.set(1, y, 6, "chiseled_deepslate"); }
+        t.set(0, -3, 6, "chiseled_deepslate");
+        t.set(-2, -6, 5, SOUL_LANTERN); t.set(2, -6, 5, SOUL_LANTERN);
+
+        // ---- skull facade; the mouth is the gate
+        for (int x = -8; x <= 8; x++) for (int z = -11; z <= -10; z++) for (int y = 0; y <= 3; y++) {
+            t.set(x, y, z, Math.abs(x) >= 5 || y <= 1 ? bricks.at(x, y, z, seed + 30) : null);
+        }
+        for (int sx : new int[]{-8, 8}) { box(t, sx, 4, -11, sx, 5, -10, "deepslate_bricks"); t.set(sx, 6, -11, SOUL_LANTERN); }
+        int[][] rows = {{0, 3}, {1, 3}, {2, 4}, {3, 4}, {4, 4}, {5, 4}, {6, 4}, {7, 3}, {8, 2}};
+        for (int[] r : rows) for (int x = -r[1]; x <= r[1]; x++) {
+            int y = r[0];
+            boolean eye = y >= 4 && y <= 6 && Math.abs(x) >= 2 && Math.abs(x) <= 3;
+            boolean nose = x == 0 && (y == 2 || y == 3);
+            t.set(x, y, -10, "deepslate_bricks");
+            if (eye || nose) { t.set(x, y, -11, eye && y == 4 ? SOUL_LANTERN : null); continue; }
+            String b = bone.at(x, y, -11, seed);
+            if (y == 1) b = Math.abs(x) == 3 ? "bone_block[axis=y]" : "deepslate_tiles";
+            if (y == 0) b = (x & 1) == 0 ? "bone_block[axis=y]" : "polished_deepslate";
+            t.set(x, y, -11, b);
+        }
+        // forecourt trench: stairs descend towards the skull's mouth
+        for (int z = -14; z <= -9; z++) {
+            int sy = -1 - (z + 14);
+            for (int x = -2; x <= 2; x++) {
+                for (int y = sy + 1; y <= 3; y++) if (!(y >= -1 && z >= -11)) t.set(x, y, z, null);
+                t.set(x, sy, z, Bs.stairs("deepslate_brick", "north", false));
+            }
+        }
+        for (int x = -2; x <= 2; x++) {
+            t.set(x, -1, -11, x == 0 || Math.abs(x) == 2 ? "bone_block[axis=y]" : "deepslate_bricks");
+            t.set(x, -1, -10, "deepslate_bricks");
+        }
+        for (int z = -14; z <= -12; z++) for (int sx : new int[]{-3, 3}) {
+            for (int y = 0; y >= -4; y--) if (!t.has(sx, y, z)) t.set(sx, y, z, "deepslate_bricks");
+            t.set(sx, 0, z, "deepslate_bricks");
+            if (z != -13) { t.set(sx, 1, z, wall); t.set(sx, 2, z, SOUL_LANTERN); }
+        }
+        // graveyard (slabs + headstones) either side
+        for (int sx : new int[]{-1, 1}) for (int gx = 9; gx <= 13; gx += 2) for (int gz = -12; gz <= 0; gz += 3) {
+            int x = sx * gx;
+            if (Noise.hash01(x, 12, gz, seed) < 0.25 || !t.has(x, 0, gz) || !t.has(x, 0, gz + 1)) continue;
+            t.set(x, 1, gz, "cobbled_deepslate_slab[type=bottom,waterlogged=false]");
+            t.set(x, 1, gz + 1, Noise.hash01(x, 13, gz, seed) < 0.5 ? "cobbled_deepslate_wall" : "mossy_cobblestone_wall");
+            if (Noise.hash01(x, 14, gz, seed) < 0.3) t.set(x, 2, gz + 1, "skeleton_skull[rotation=" + (int) (Noise.hash01(x, 15, gz, seed) * 16) + "]");
+        }
+        t.set(-10, 1, -9, "cobweb"); t.set(-12, 1, 6, "cobweb");
+        // broken arch ruin (left)
+        for (int y = 1; y <= 5; y++) t.set(-11, y, 3, y == 5 ? "chiseled_stone_bricks" : "mossy_stone_bricks");
+        for (int y = 1; y <= 3; y++) t.set(-11, y, 8, "cracked_stone_bricks");
+        for (int z = 4; z <= 6; z++) t.set(-11, 5, z, Bs.slab("stone_brick", false));
+        t.set(-11, 6, 3, SOUL_LANTERN);
+
+        // ---- broken bell tower (10, 4): ladder up the inside
+        final int cx = 10, cz = 4;
+        for (int x = cx - 2; x <= cx + 2; x++) for (int z = cz - 2; z <= cz + 2; z++) {
+            for (int y = -1; y >= -5; y--) if (!t.has(x, y, z)) t.set(x, y, z, bricks.at(x, y, z, seed));
+            t.set(x, 0, z, bricks.at(x, 0, z, seed + 5));
+            boolean ring = Math.max(Math.abs(x - cx), Math.abs(z - cz)) == 2;
+            for (int y = 1; y <= 11; y++) {
+                if (!ring) { t.set(x, y, z, null); continue; }
+                boolean broken = y >= 8 && Noise.hash01(x, y, z, seed + 8) < 0.16;
+                t.set(x, y, z, broken ? null : y <= 2 ? "mossy_stone_bricks" : bricks.at(x, y, z, seed + 6));
+            }
+            for (int y = 12; y <= 21; y++) t.set(x, y, z, null);
+            t.set(x, 12, z, bricks.at(x, 12, z, seed + 7));
+        }
+        for (int y = 1; y <= 2; y++) t.set(cx - 2, y, cz, null);
+        for (int y = 5; y <= 9; y += 4) { t.set(cx, y, cz - 2, null); t.set(cx, y, cz + 2, null); }
+        t.set(cx + 2, 12, cz + 2, null); t.set(cx + 1, 12, cz + 2, null);
+        for (int y = 1; y <= 13; y++) { t.set(cx + 1, y, cz, "ladder[facing=west,waterlogged=false]"); t.set(cx + 2, y, cz, "deepslate_bricks"); }
+        t.set(cx - 1, 1, cz + 1, SOUL_LANTERN);
+        int[][] pil = {{-2, -2, 19}, {2, -2, 15}, {-2, 2, 16}, {2, 2, 14}};
+        for (int[] p : pil) for (int y = 13; y <= p[2]; y++) t.set(cx + p[0], y, cz + p[1], y == p[2] ? "chiseled_stone_bricks" : "deepslate_bricks");
+        for (int i = -1; i <= 1; i++) {
+            t.set(cx + i, 13, cz - 2, "deepslate_bricks"); t.set(cx + i, 13, cz + 2, "deepslate_bricks"); t.set(cx + 2, 13, cz + i, "deepslate_bricks");
+            if (i != 0) t.set(cx - 2, 13, cz + i, Bs.slab("deepslate_brick", false));
+            t.set(cx + i, 16, cz - 2, "deepslate_bricks");
+        }
+        t.set(cx - 2, 16, cz + 1, "deepslate_bricks");
+        t.set(cx, 16, cz - 1, "deepslate_bricks"); t.set(cx, 16, cz, "deepslate_bricks");
+        t.set(cx, 15, cz, "bell[attachment=ceiling,facing=north]");
+        t.set(cx - 2, 17, cz - 1, Bs.slab("deepslate_brick", false)); t.set(cx - 2, 17, cz, Bs.slab("deepslate_brick", false));
+        t.set(cx - 2, 20, cz - 2, wall); t.set(cx - 2, 21, cz - 2, wall);
+
+        // ---- spiral stair tube and the hanging vault pod, centred (0, 8)
+        final int px = 0, pz = 8;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            int ch = Math.max(Math.abs(dx), Math.abs(dz));
+            for (int y = -22; y <= -2; y++) {
+                if (ch <= 1) t.set(px + dx, y, pz + dz, y == -3 || y == -2 ? "deepslate_bricks" : null);
+                else if (y >= -15) t.set(px + dx, y, pz + dz, dark.at(px + dx, y, pz + dz, seed + 40));
+            }
+        }
+        int[][] ring = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};
+        // pod hull, floor, hall, roof
+        for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) {
+            double d = Math.hypot(dx, dz);
+            if (d > 6.4) continue;
+            int x = px + dx, z = pz + dz, ch = Math.max(Math.abs(dx), Math.abs(dz));
+            int bot = -22 - (int) Math.round((6.4 - d) * 0.9 + (d < 1.5 ? 2 : 0) + Noise.hash01(x, 9, z, seed) * 1.5);
+            for (int y = -23; y >= bot; y--) t.set(x, y, z, y > bot + 1 ? dark.at(x, y, z, seed + 3) : "blackstone");
+            t.set(x, -22, z, d <= 5.2 ? tiles.at(x, -22, z, seed + 41) : "deepslate_bricks");
+            for (int y = -21; y <= -17; y++) t.set(x, y, z, d <= 5.2 || ch <= 1 ? null : dark.at(x, y, z, seed + 42));
+            if (ch >= 2) t.set(x, -16, z, dark.at(x, -16, z, seed + 43));
+            else t.set(x, -16, z, null);
+        }
+        for (int y = -21; y <= -4; y++) t.set(px, y, pz, (y & 3) == 0 ? "chiseled_deepslate" : "deepslate_bricks");
+        for (int k = 0; k <= 14; k++) {
+            int[] c = ring[k % 8], pv = ring[(k + 7) % 8];
+            int x = px + c[0], z = pz + c[1], y = -7 - k;
+            if (k == 0) { t.set(x, y, z, "polished_deepslate"); continue; }
+            String f = pv[1] < c[1] ? "north" : pv[1] > c[1] ? "south" : pv[0] > c[0] ? "east" : "west";
+            t.set(x, y, z, Bs.stairs("deepslate_brick", f, false));
+            if (k % 3 == 1 && k <= 8) {
+                String tf = c[0] == -1 ? "east" : c[0] == 1 ? "west" : c[1] == -1 ? "south" : "north";
+                t.set(x, y + 2, z, "soul_wall_torch[facing=" + tf + "]");
+            }
+        }
+        for (int sx : new int[]{-4, 4}) { for (int y = -21; y <= -17; y++) t.set(px + sx, y, pz, "deepslate_bricks"); t.set(px + sx, -17, pz, "chiseled_deepslate"); }
+        for (int sx : new int[]{-3, 3}) for (int sz : new int[]{-3, 3}) t.set(px + sx, -17, pz + sz, SOUL_HANG);
+        // vault dais, chest, lamps
+        for (int x = -1; x <= 1; x++) {
+            t.set(px + x, -21, pz + 3, Bs.stairs("deepslate_brick", "south", false));
+            t.set(px + x, -21, pz + 4, "chiseled_deepslate");
+        }
+        t.set(px - 2, -21, pz + 4, SOUL_LANTERN); t.set(px + 2, -21, pz + 4, SOUL_LANTERN);
+        t.chest(px, -20, pz + 4, "north", "dungeon_random");
         t.rewardChest = t.chests.size() - 1;
-        t.set(-1, 1, 3, Bs.stairs("stone_brick", "east", false));
-        t.set(1, 1, 3, Bs.stairs("stone_brick", "west", false));
-        // roof dressing: skull and moss
-        t.set(0, 6, 0, "skeleton_skull[rotation=8]");
-        int[][] mobs = {{-2, 1, 2}, {2, 1, 2}, {-2, 1, -2}, {2, 1, -2}};
-        for (int[] m : mobs) t.mobSpots.add(m);
+        t.set(px - 3, -21, pz + 3, "skeleton_skull[rotation=4]"); t.set(px + 3, -21, pz + 3, "skeleton_skull[rotation=12]");
+        // glowing slits all around the pod
+        for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) {
+            double d = Math.hypot(dx, dz);
+            if (d <= 5.3 || d > 6.4) continue;
+            double a = (Math.toDegrees(Math.atan2(dz, dx)) % 45 + 45) % 45;
+            if ((a < 4 || a > 41) && !(dx == 0 && dz > 0)) {
+                t.set(px + dx, -20, pz + dz, null); t.set(px + dx, -19, pz + dz, null);
+                int ix = (int) Math.round(dx * 4.6 / d), iz = (int) Math.round(dz * 4.6 / d);
+                t.set(px + ix, -21, pz + iz, SOUL_LANTERN);
+            }
+        }
+        // chains from the pod roof up to the rock
+        int[][] chains = {{-4, -4}, {4, -4}, {-4, 4}, {4, 4}, {0, -5}, {0, 5}, {-5, 0}, {5, 0}};
+        for (int[] c : chains) {
+            int x = px + c[0], z = pz + c[1], y = -15;
+            while (y < -1 && !t.has(x, y, z)) y++;
+            if (y >= -1) continue;
+            for (int yy = -15; yy < y; yy++) t.set(x, yy, z, CHAIN);
+        }
+
+        // ---- floating debris around the rim
+        int[][] chunks = {{-16, -8, -3, 2}, {15, -9, -2, 2}, {-13, 12, -5, 2}, {14, 11, -4, 1}};
+        for (int[] c : chunks) for (int x = -3; x <= 3; x++) for (int y = -3; y <= 3; y++) for (int z = -3; z <= 3; z++) {
+            double d = Math.sqrt(x * x + z * z + y * y * 1.8) + (Noise.hash01(x + c[0], y, z + c[1], seed) - 0.5) * 1.3;
+            if (d > c[3] + 0.3 || t.has(c[0] + x, c[2] + y, c[1] + z)) continue;
+            t.set(c[0] + x, c[2] + y, c[1] + z, y == 0 ? plaza.at(x, 0, z, seed + 50) : rock.at(c[0] + x, y, c[1] + z, seed + 51));
+        }
+        t.set(-16, -2, -8, "skeleton_skull[rotation=6]");
+
+        // ---- mobs: eight spread around the nave
+        int[][] mobs = {{-5, -7}, {5, -7}, {-2, -5}, {2, -5}, {-2, 1}, {2, 1}, {-5, 3}, {5, 3}};
+        for (int[] m : mobs) t.mobSpots.add(new int[]{m[0], -6, m[1]});
         t.roster = "random";
+        Walk.connect(t);
         return t;
     }
 
@@ -561,7 +767,7 @@ public final class Islands {
         t.radius = 5;
         Noise.Pal top = new Noise.Pal("sand", 1);
         Noise.Pal soil = new Noise.Pal("sandstone", 4, "smooth_sandstone", 1);
-        Noise.Pal rock = new Noise.Pal("sandstone", 4, "terracotta", 1, "stone", 1);
+        Noise.Pal rock = new Noise.Pal("sandstone", 4, "terracotta", 1, "smooth_sandstone", 1); // stone -> smooth sandstone (skibertum, /pfb 2026-11-29)
         body(t, 5, round(5.2, 5.2, 0.18, seed), 0, 6, seed, top, soil, 2, rock);
         for (int y = 1; y <= 5; y++) t.set(-2, y, 2, y == 3 ? "chiseled_sandstone" : y == 5 ? "sandstone_slab[type=bottom,waterlogged=false]" : "cut_sandstone");
         t.set(-1, 1, 2, "sandstone_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]");
