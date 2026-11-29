@@ -29,6 +29,7 @@ game-plugins/research/acerace/
 game-plugins/research/dome/
 game-plugins/research/*.log
 game-plugins/ParkourWarrior/tools/out_old/
+game-plugins/SkyBattle/tools/out/
 
 # Imported third-party arenas, worlds, and preview renders stay server-local
 plugins/McmBattleBox/imported-arenas/
