@@ -20,12 +20,12 @@
  "F4 easy": {
   "no_ice": 0,
   "blocked": 0,
-  "width_min": 10,
+  "width_min": 17,
   "width_median": 19.0
  },
  "hard": {
-  "no_ice": 11,
-  "blocked": 36,
+  "no_ice": 10,
+  "blocked": 2,
   "width_min": 1
  }
 }

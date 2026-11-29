@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), mineflayer = require('mineflayer');
 const SP = path.resolve(__dirname, '..');
-const BASE = path.join(SP, 'looplake_test');
+const BASE = process.env.LLBASE || 'C:/Users/LeonS/AppData/Local/Temp/claude/3ce71e194a20101d/adb21d58-93cf-493d-abe5-7c5a160bc899/scratchpad/looplake_test';
 const CMD = path.join(BASE, 'cmd.txt');
 const LOG = path.join(BASE, 'logs', 'latest.log');
 const MAPDIR = 'C:/Users/LeonS/Desktop/Mcc/game-plugins/Race/maps/looplake_v2';

@@ -93,6 +93,8 @@ final class RaceGame implements McmGame {
         boolean goodSet;
         double goodX, goodY, goodZ; float goodYaw;
         long slowUntil; double slowFactor = 1;
+        /** Respawn / put-back immunity: no mover hit, lane guard or wrong-way check until this tick. */
+        long immuneUntil;
         long[] zoneCd = new long[0];
         final Map<String, Long> hitCd = new HashMap<>();
         long lapNoticeUntil;
@@ -654,20 +656,68 @@ final class RaceGame implements McmGame {
         fx.showMarkers(p, fx.markersFor(Math.max(0, r.checkpoint) + 1));       // every alternate of the next order (or the lap line)
     }
 
-    /** Fresh boat at {@code b}, racer seated in it (their previous boat is removed). */
+    /** Respawn immunity (ticks): no mover hit, lane guard or wrong-way check right after a respawn / put-back. */
+    private static final int IMMUNE_TICKS = 60;
+
+    /** Course heading (Minecraft yaw) of the nearest map route point within 12 blocks of the local position, else {@code fallback}. */
+    float courseYaw(double lxp, double lzp, float fallback) {
+        MapFeatures mf = cur == null ? null : cur.map.features();
+        if (mf == null) return fallback;
+        double best = 1e9; float yaw = fallback;
+        for (MapFeatures.Route rt : mf.routes) {
+            double[] h = rt.heading(lxp, lzp, 12.0);
+            if (h != null && h[1] < best) { best = h[1]; yaw = (float) h[0]; }
+        }
+        return yaw;
+    }
+
+    /**
+     * Where a boat may sit at {@code l}: the top of the highest solid block within 3 blocks below / 2 above (+ a hair), so a boat
+     * is never spawned inside or below the floor and never hovers. Same x / z / yaw.
+     */
+    private Location onSurface(Location l) {
+        int bx = l.getBlockX(), bz = l.getBlockZ();
+        int top = (int) Math.floor(l.getY()) + 2;
+        for (int y = top; y >= top - 5; y--) {
+            Block b = world.getBlockAt(bx, y, bz);
+            if (b.isPassable() || b.isLiquid()) continue;
+            double sy = b.getBoundingBox().getMaxY();
+            if (sy <= 0) continue;
+            Location out = l.clone();
+            out.setY(sy + 0.02);
+            return out;
+        }
+        return l;
+    }
+
+    /** Fresh boat at {@code b} (on the surface block there, facing along the course), racer seated in it (their previous boat is removed). */
     private void seatInBoat(Player p, Racer r, TgMapData.Spawn b) {
+        Location bl = plugin.placer().loc(world, cur.slot, b);
+        bl.setYaw(phase == Phase.RUNNING ? courseYaw(b.x(), b.z(), b.yaw()) : b.yaw());
+        bl.setPitch(0f);
+        seatInBoatAt(p, r, bl);
+    }
+
+    /** Boat at the world location {@code at} (surface-corrected), yaw as given; the racer is placed with the same yaw, then mounted. */
+    private void seatInBoatAt(Player p, Racer r, Location at) {
         if (p.isInsideVehicle()) p.leaveVehicle();
         removeBoat(r);
-        Location bl = plugin.placer().loc(world, cur.slot, b);
-        p.teleport(bl);
+        Location bl = onSurface(at);
+        bl.setYaw(at.getYaw()); bl.setPitch(0f);
+        p.teleport(bl);                                           // client gets position and yaw first
         Boat boat = world.spawn(bl, Boat.class, e -> {
             e.addScoreboardTag(ENT_TAG);
             e.setPersistent(false);
+            e.setRotation(bl.getYaw(), 0f);
             boatNoCollide(e);
         });
         spawned.add(boat);
         r.boat = boat;
         boat.addPassenger(p);
+        r.immuneUntil = tick + IMMUNE_TICKS;
+        r.offTicks = 0; r.noBoatTicks = 0;
+        if (plugin.getConfig().getBoolean("debug-hits", false))
+            plugin.getLogger().info(String.format("Race seat: %s boat at local (%.1f, %.2f, %.1f) yaw %.0f", p.getName(), lx(bl.getX()), ly(bl.getY()), lz(bl.getZ()), bl.getYaw()));
     }
 
     /** Scoreboard team (main scoreboard: the server's entity push logic reads it) with collision rule NEVER: boats pass through each other. */
@@ -676,7 +726,11 @@ final class RaceGame implements McmGame {
     private void boatNoCollide(Boat b) {
         MapFeatures mf = cur == null ? null : cur.map.features();
         if (mf != null && mf.boatCollision) return;                    // map switch boat-collision: true
-        b.setNoPhysics(true);                                          // server side: the boat's own movement is not blocked by (or blocks) other boats
+        // Pass-through needs setNoPhysics(true) (without it the server-side boats bump: bot test T8). But a no-physics boat on the SERVER keeps
+        // applying gravity (-0.04 / tick) with no floor collision: it sinks into the ice while the passenger's client drives its own copy, then the
+        // server's "moved wrongly" check snaps the client's boat down into the floor ("boat glitches into the floor"). So gravity is off too.
+        b.setNoPhysics(true);
+        b.setGravity(false);
         org.bukkit.scoreboard.Scoreboard sb = Bukkit.getScoreboardManager().getMainScoreboard();
         org.bukkit.scoreboard.Team t = sb.getTeam(BOAT_TEAM);
         if (t == null) {
@@ -917,7 +971,8 @@ final class RaceGame implements McmGame {
                 return true;
             }
         }
-        if (!mf.movers.isEmpty()) {
+        boolean immune = tick < r.immuneUntil;
+        if (!mf.movers.isEmpty() && !immune) {
             double rad = p.isGliding() ? 0.35 : 0.4;
             FeatureRuntime.HitResult hr = fx.hit(x0, y0, z0, x1, y1, z1, rad);
             if (hr == null && !p.isGliding()) hr = fx.hit(x0, y0 + 0.8, z0, x1, y1 + 0.8, z1, rad);
@@ -950,13 +1005,14 @@ final class RaceGame implements McmGame {
                 }
             }
         }
-        for (MapFeatures.Gate g : mf.noReverse)
+        if (!immune) for (MapFeatures.Gate g : mf.noReverse)
             if (g.through(x0, y0, z0, x1, y1, z1) && !g.forward(x0, z0, x1, z1)) {
                 McmFx.soundAt(now, Sound.ENTITY_VILLAGER_NO, 1f, 0.9f);
                 respawn(p, false, null, "§c§lWRONG WAY", "§7Do not drive back into a branch - back to your last checkpoint");
                 return true;
             }
-        if (mf.laneGuard != null && cur.map.kit() == Kit.BOAT && laneGuardStep(p, r, now, x1, ly(now.getY()), z1)) return true;
+        if (immune) { r.offTicks = 0; r.noBoatTicks = 0; }
+        else if (mf.laneGuard != null && cur.map.kit() == Kit.BOAT && laneGuardStep(p, r, now, x1, ly(now.getY()), z1)) return true;
         for (int i = 0; i < mf.refills.size(); i++) {
             MapFeatures.Refill rf = mf.refills.get(i);
             if (r.rings.contains(i) || !through(rf.box(), x0, y0, z0, x1, y1, z1)) continue;
@@ -1000,25 +1056,61 @@ final class RaceGame implements McmGame {
         if (until != null && tick < until) return;
         r.hitCd.put(m.name(), tick + 14);
         MapFeatures.Fx f = m.fx();
-        org.bukkit.entity.Entity ve = p.getVehicle() != null ? p.getVehicle() : p;
         double vx = r.vel.getX(), vz = r.vel.getZ();
+        double dx = 0, dz = 0;
         if (f.hit() == MapFeatures.HitMode.SHOVE) {
-            double dx, dz;
             if (hr.point() != null) { dx = x1 - hr.point()[0]; dz = z1 - hr.point()[2]; } else { dx = -vx; dz = -vz; }
             double len = Math.sqrt(dx * dx + dz * dz);
             if (len < 0.05) { double sp = Math.sqrt(vx * vx + vz * vz); dx = sp > 0.01 ? -vx / sp : 0; dz = sp > 0.01 ? -vz / sp : 1; len = 1; }
-            Vector push = new Vector(dx / len * f.shove() + vx * 0.25, 0.0, dz / len * f.shove() + vz * 0.25);
-            ve.setVelocity(push);
-        } else {
-            ve.setVelocity(r.vel.clone().multiply(0.5));
+            dx /= len; dz /= len;
         }
-        r.slowUntil = tick + f.slowTicks();
-        r.slowFactor = f.slowFactor();
+        if (p.getVehicle() instanceof Boat boat) {
+            // A boat with a player at the helm is client-authoritative: server velocity is ignored (and a server teleport of the boat
+            // is not applied by the client). What the client does honour is a player teleport: so a hit puts the racer into a FRESH
+            // boat (speed 0) at the shoved position: SHOVE = knocked back about 3.5 blocks away from the hazard, SLOW = stopped dead.
+            Location bl = boat.getLocation();
+            Location dest = bl;
+            if (f.hit() == MapFeatures.HitMode.SHOVE) {
+                double vl = Math.sqrt(vx * vx + vz * vz);
+                // directions to try, best first: away from the hazard, against the travel direction, then sideways either way
+                double[][] dirs = {{dx, dz}, vl > 0.01 ? new double[]{-vx / vl, -vz / vl} : new double[]{dx, dz}, {-dz, dx}, {dz, -dx}};
+                search:
+                for (double d : new double[]{3.5, 2.2, 1.2})
+                    for (double[] dir : dirs) {
+                        Location c = bl.clone().add(dir[0] * d, 0, dir[1] * d);
+                        if (boatSpotOk(c)) { dest = c; break search; }
+                    }
+            }
+            float yaw = bl.getYaw();
+            dest.setYaw(yaw);
+            seatInBoatAt(p, r, dest);
+            r.immuneUntil = tick + 25;                    // the shove must not chain into the same / the next trap at once
+            r.vel = new Vector();
+            r.lastLoc = null;
+        } else {
+            org.bukkit.entity.Entity ve = p;
+            if (f.hit() == MapFeatures.HitMode.SHOVE) ve.setVelocity(new Vector(dx * f.shove() + vx * 0.25, 0.0, dz * f.shove() + vz * 0.25));
+            else ve.setVelocity(r.vel.clone().multiply(0.5));
+        }
+        r.slowUntil = 0;
         McmFx.soundAt(now, f.hit() == MapFeatures.HitMode.SHOVE ? Sound.BLOCK_WOOD_BREAK : Sound.BLOCK_SLIME_BLOCK_HIT, 1.4f, 0.7f);
         McmFx.burst(now.clone().add(0, 0.6, 0), Color.ORANGE, 12);
-        temp(r, (f.hit() == MapFeatures.HitMode.SHOVE ? "§6Bump! §7You hit the " : "§6Slowed! §7You touched the ") + "§f" + m.name());
+        temp(r, (f.hit() == MapFeatures.HitMode.SHOVE ? "\u00a76Bump! \u00a77You hit the " : "\u00a76Slowed! \u00a77You touched the ") + "\u00a7f" + m.name());
         if (plugin.getConfig().getBoolean("debug-hits", false))
             plugin.getLogger().info("Race hit: " + p.getName() + " " + f.hit() + " by " + m.name() + " tick " + (tick - goTick));
+    }
+
+    /** Is there room for a boat at {@code c}: solid floor under it, nothing solid in the 3 x 3 cells at boat height. */
+    private boolean boatSpotOk(Location c) {
+        Location s = onSurface(c);
+        if (Math.abs(s.getY() - c.getY()) > 0.6) return false;
+        int bx = c.getBlockX(), bz = c.getBlockZ(), by = (int) Math.floor(s.getY() + 0.01);
+        MapFeatures.LaneGuard g = fx.features().laneGuard;
+        Block under = world.getBlockAt(bx, by - 1, bz);
+        if (g != null && !g.blocks().contains(under.getType().getKey().toString())) return false;
+        for (int ddx = -1; ddx <= 1; ddx++) for (int ddz = -1; ddz <= 1; ddz++)
+            for (int yy = by; yy <= by + 1; yy++) if (!world.getBlockAt(bx + ddx, yy, bz + ddz).isPassable()) return false;
+        return true;
     }
 
     /** Boost / slow zones. Returns true when a zone consumed this tick (nothing else uses it). */
@@ -1143,7 +1235,7 @@ final class RaceGame implements McmGame {
     private boolean lanePutBack(Player p, Racer r, String title) {
         TgMapData.Spawn sp = new TgMapData.Spawn(r.goodX, r.goodY, r.goodZ, r.goodYaw);
         r.offTicks = 0; r.noBoatTicks = 0;
-        seatInBoat(p, r, sp);
+        seatInBoat(p, r, sp);                 // yaw = course heading at that point (map routes), else the travel direction
         r.vel = new Vector();
         McmFx.title(p, title, "§7Stay on the ice - back on the lane", 0, 30, 10);
         McmFx.sound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1.1f);

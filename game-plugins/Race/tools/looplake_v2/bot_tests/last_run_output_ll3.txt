@@ -1,0 +1,70 @@
+== ll3 movers (client-driven boat)
+slot origin x = 1200  A at 118.5 0.6075000000000017 397.5 vehicle true
+PASS F1 161 shutter a: visible true, moving true, hit SLOW -> client sees effect  | {"name":"F1 161 shutter a","want":"SLOW","hit":"hit: BotA SLOW by F1 161 shutter a","after_s":"0.2","displays":9,"meta_updates_per_s":"144.0","client_pos_packets":2,"shove_dist
+PASS F1 161 shutter b: visible true, moving true, hit SLOW -> client sees effect  | {"name":"F1 161 shutter b","want":"SLOW","hit":"hit: BotA SLOW by F1 161 shutter b","after_s":"0.2","displays":2,"meta_updates_per_s":"36.0","client_pos_packets":4,"shove_dist"
+PASS F1 186 log: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F1 186 log","want":"SHOVE","hit":"hit: BotA SHOVE by F1 186 log","after_s":"0.3","displays":8,"meta_updates_per_s":"160.0","client_pos_packets":4,"shove_dist":"3.5","new_bo
+PASS F1 209 crusher a: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F1 209 crusher a","want":"SHOVE","hit":"hit: BotA SHOVE by F1 209 crusher a","after_s":"1.1","displays":2,"meta_updates_per_s":"33.1","client_pos_packets":2,"shove_di
+PASS F1 209 crusher b: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F1 209 crusher b","want":"SHOVE","hit":"hit: BotA SHOVE by F1 209 crusher b","after_s":"0.0","displays":2,"meta_updates_per_s":"28.0","client_pos_packets":6,"shove_di
+PASS F1 233 timber: visible true, moving true, hit KILL -> client sees effect  | {"name":"F1 233 timber","want":"KILL","hit":"hit: BotA KILL by F1 233 timber","after_s":"0.0","displays":3,"meta_updates_per_s":"42.0","client_pos_packets":2,"shove_dist":"111.4",
+PASS F1 259 paddle wheel: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F1 259 paddle wheel","want":"SHOVE","hit":"hit: BotA SHOVE by F1 259 paddle wheel","after_s":"1.7","displays":5,"meta_updates_per_s":"69.9","client_pos_packets":2,
+PASS F1 288 boom: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F1 288 boom","want":"SHOVE","hit":"hit: BotA SHOVE by F1 288 boom","after_s":"3.0","displays":3,"meta_updates_per_s":"36.4","client_pos_packets":4,"shove_dist":"3.5","new_
+PASS F1 315 log: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F1 315 log","want":"SHOVE","hit":"hit: BotA SHOVE by F1 315 log","after_s":"1.9","displays":2,"meta_updates_per_s":"27.8","client_pos_packets":2,"shove_dist":"3.5","new_boa
+PASS F1 339 timber: visible true, moving true, hit KILL -> client sees effect  | {"name":"F1 339 timber","want":"KILL","hit":"hit: BotA KILL by F1 339 timber","after_s":"1.1","displays":10,"meta_updates_per_s":"90.4","client_pos_packets":2,"shove_dist":"139.5"
+PASS F2 551 shutter a: visible true, moving true, hit SLOW -> client sees effect  | {"name":"F2 551 shutter a","want":"SLOW","hit":"hit: BotA SLOW by F2 551 shutter a","after_s":"0.8","displays":9,"meta_updates_per_s":"154.0","client_pos_packets":2,"shove_dist
+PASS F2 551 shutter b: visible true, moving true, hit SLOW -> client sees effect  | {"name":"F2 551 shutter b","want":"SLOW","hit":"hit: BotA SLOW by F2 551 shutter b","after_s":"0.2","displays":9,"meta_updates_per_s":"128.0","client_pos_packets":4,"shove_dist
+PASS F2 590 paddle wheel: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F2 590 paddle wheel","want":"SHOVE","hit":"hit: BotA SHOVE by F2 590 paddle wheel","after_s":"2.0","displays":5,"meta_updates_per_s":"66.6","client_pos_packets":4,
+FAIL F2 629 timber: visible true, moving false, hit KILL -> client sees effect  | {"name":"F2 629 timber","want":"KILL","hit":"hit: BotA KILL by F2 629 timber","after_s":"0.2","displays":3,"meta_updates_per_s":"0.0","client_pos_packets":4,"shove_dist":"165.6",
+PASS F2 665 crusher a: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F2 665 crusher a","want":"SHOVE","hit":"hit: BotA SHOVE by F2 665 crusher a","after_s":"1.4","displays":9,"meta_updates_per_s":"120.0","client_pos_packets":2,"shove_d
+PASS F2 665 crusher b: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F2 665 crusher b","want":"SHOVE","hit":"hit: BotA SHOVE by F2 665 crusher b","after_s":"0.0","displays":9,"meta_updates_per_s":"112.0","client_pos_packets":2,"shove_d
+PASS F3 760 log: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F3 760 log","want":"SHOVE","hit":"hit: BotA SHOVE by F3 760 log","after_s":"0.2","displays":9,"meta_updates_per_s":"144.0","client_pos_packets":4,"shove_dist":"3.5","new_bo
+PASS F3 788 timber: visible true, moving true, hit KILL -> client sees effect  | {"name":"F3 788 timber","want":"KILL","hit":"hit: BotA KILL by F3 788 timber","after_s":"0.9","displays":9,"meta_updates_per_s":"77.0","client_pos_packets":2,"shove_dist":"227.6",
+PASS F3 806 boom: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F3 806 boom","want":"SHOVE","hit":"hit: BotA SHOVE by F3 806 boom","after_s":"3.4","displays":3,"meta_updates_per_s":"35.7","client_pos_packets":2,"shove_dist":"3.5","new_
+PASS F4 877 shutter a: visible true, moving true, hit SLOW -> client sees effect  | {"name":"F4 877 shutter a","want":"SLOW","hit":"hit: BotA SLOW by F4 877 shutter a","after_s":"0.0","displays":2,"meta_updates_per_s":"28.0","client_pos_packets":2,"shove_dist"
+PASS F4 877 shutter b: visible true, moving true, hit SLOW -> client sees effect  | {"name":"F4 877 shutter b","want":"SLOW","hit":"hit: BotA SLOW by F4 877 shutter b","after_s":"0.0","displays":11,"meta_updates_per_s":"140.0","client_pos_packets":4,"shove_dis
+PASS F4 888 log: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F4 888 log","want":"SHOVE","hit":"hit: BotA SHOVE by F4 888 log","after_s":"0.0","displays":11,"meta_updates_per_s":"140.0","client_pos_packets":2,"shove_dist":"3.5","new_b
+PASS F4 905 crusher a: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F4 905 crusher a","want":"SHOVE","hit":"hit: BotA SHOVE by F4 905 crusher a","after_s":"0.0","displays":2,"meta_updates_per_s":"28.0","client_pos_packets":2,"shove_di
+PASS F4 905 crusher b: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F4 905 crusher b","want":"SHOVE","hit":"hit: BotA SHOVE by F4 905 crusher b","after_s":"0.0","displays":2,"meta_updates_per_s":"28.0","client_pos_packets":4,"shove_di
+PASS F4 915 timber: visible true, moving true, hit KILL -> client sees effect  | {"name":"F4 915 timber","want":"KILL","hit":"hit: BotA KILL by F4 915 timber","after_s":"2.7","displays":9,"meta_updates_per_s":"87.9","client_pos_packets":2,"shove_dist":"247.5",
+PASS F4 936 paddle wheel: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F4 936 paddle wheel","want":"SHOVE","hit":"hit: BotA SHOVE by F4 936 paddle wheel","after_s":"3.0","displays":5,"meta_updates_per_s":"61.0","client_pos_packets":2,
+PASS F4 952 boom: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F4 952 boom","want":"SHOVE","hit":"hit: BotA SHOVE by F4 952 boom","after_s":"0.8","displays":3,"meta_updates_per_s":"57.6","client_pos_packets":2,"shove_dist":"3.5","new_
+PASS F4 973 log: visible true, moving true, hit SHOVE -> client sees effect  | {"name":"F4 973 log","want":"SHOVE","hit":"hit: BotA SHOVE by F4 973 log","after_s":"0.6","displays":2,"meta_updates_per_s":"41.3","client_pos_packets":2,"shove_dist":"3.5","new_boa
+PASS F4 983 timber: visible true, moving true, hit KILL -> client sees effect  | {"name":"F4 983 timber","want":"KILL","hit":"hit: BotA KILL by F4 983 timber","after_s":"0.0","displays":3,"meta_updates_per_s":"42.0","client_pos_packets":2,"shove_dist":"237.3",
+RESULT 28/29 passed
+== ll3 respawn / laneguard / arrows
+slot origin x = 1200  A at 118.5 0.6075000000000017 397.5 vehicle true
+PASS respawn at cp 1 shared: boat on the ice surface (y 1.02), client yaw 90 (want 90), one respawn, no death cycle  | seat 62.5,1.02,395.5,90 boatYawSeen 90 respawns 1
+PASS respawn at cp 2 F1 hard: boat on the ice surface (y 1.02), client yaw 83 (want 83), one respawn, no death cycle  | seat -7.5,1.02,396.5,83 boatYawSeen 83 respawns 1
+PASS respawn at cp 3 F1 hard: boat on the ice surface (y 1.02), client yaw 83 (want 84), one respawn, no death cycle  | seat -35.5,1.02,473.5,83 boatYawSeen 82 respawns 1
+PASS respawn at cp 4 shared: boat on the ice surface (y 1.02), client yaw 67 (want 68), one respawn, no death cycle  | seat -132.5,1.02,412.5,67 boatYawSeen 294 respawns 1
+PASS respawn at cp 5 F2 hard: boat on the ice surface (y 1.02), client yaw -91 (want -92), one respawn, no death cycle  | seat -181.5,1.02,368.5,-91 boatYawSeen 269 respawns 1
+PASS respawn at cp 6 F2 hard: boat on the ice surface (y 1.02), client yaw -96 (want -96), one respawn, no death cycle  | seat -140.5,1.02,367.5,-96 boatYawSeen 264 respawns 1
+PASS respawn at cp 7 shared: boat on the ice surface (y 1.02), client yaw -180 (want 180), one respawn, no death cycle  | seat -91.5,1.02,291.5,-180 boatYawSeen 180 respawns 1
+PASS respawn at cp 8 F3 hard: boat on the ice surface (y 1.02), client yaw -180 (want -180), one respawn, no death cycle  | seat -91.5,1.02,228.5,-180 boatYawSeen 180 respawns 1
+PASS respawn at cp 9 F3 hard: boat on the ice surface (y 1.02), client yaw -180 (want 180), one respawn, no death cycle  | seat -91.5,1.02,215.5,-180 boatYawSeen 180 respawns 1
+PASS respawn at cp 10 shared: boat on the ice surface (y 1.02), client yaw -131 (want -132), one respawn, no death cycle  | seat -70.5,1.02,156.5,-131 boatYawSeen 229 respawns 1
+PASS respawn at cp 11 F4 hard: boat on the ice surface (y 1.02), client yaw -95 (want -95), one respawn, no death cycle  | seat -23.5,1.02,142.5,-95 boatYawSeen 266 respawns 1
+PASS respawn at cp 12 F4 hard: boat on the ice surface (y 1.02), client yaw -90 (want -90), one respawn, no death cycle  | seat 13.5,1.02,141.5,-90 boatYawSeen 270 respawns 1
+PASS respawn at cp 13 shared: boat on the ice surface (y 1.02), client yaw -12 (want -12), one respawn, no death cycle  | seat 83.5,1.02,174.5,-12 boatYawSeen 11 respawns 1
+PASS respawn at cp 14 shared: boat on the ice surface (y 1.02), client yaw -98 (want -98), one respawn, no death cycle  | seat 98.5,1.02,273.5,-98 boatYawSeen 263 respawns 1
+PASS respawn at cp 15 shared: boat on the ice surface (y 1.02), client yaw 91 (want 90), one respawn, no death cycle  | seat 87.5,1.02,333.5,91 boatYawSeen 90 respawns 1
+PASS respawn at cp 16 shared: boat on the ice surface (y 1.02), client yaw -89 (want -88), one respawn, no death cycle  | seat 48.5,1.02,385.5,-89 boatYawSeen 273 respawns 1
+PASS lane guard put-back near hard idx 320: back on the ice, client yaw 170 vs course 170, boat y 1.02
+PASS lane guard put-back near hard idx 520: back on the ice, client yaw -125 vs course -137, boat y 1.02
+PASS lane guard put-back near hard idx 680: back on the ice, client yaw -176 vs course -176, boat y 1.02
+PASS lane guard put-back near hard idx 840: back on the ice, client yaw -135 vs course -135, boat y 1.02
+PASS lane guard put-back near hard idx 1040: back on the ice, client yaw 31 vs course 31, boat y 1.02
+PASS lane guard put-back near hard idx 1280: back on the ice, client yaw 89 vs course 89, boat y 1.02
+PASS all 30 arrows spawn (6 chevron arms) and animate (+ label text where set)  | 30/30
+RESULT 23/23 passed
+== ll2 regression (server-side)
+PASS T1 map loaded without problems  | slot origin x=1200
+PASS T1 race started, bots seated in boats at the start strip  | A 143.5,395 B 153.5,395
+PASS T8 a moving boat passes through a parked one (no collision): B ends WEST of A  | B 40 vs A 60.50
+RESULT 3/3 passed
+FINALDONE
+=== stage cp,respawn,norev
+RESULT 14/14 passed
+=== stage wheel,collide
+RESULT 6/7 passed
+=== stage finish
+RESULT 4/4 passed

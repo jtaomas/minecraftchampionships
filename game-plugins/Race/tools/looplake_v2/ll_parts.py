@@ -41,6 +41,12 @@ class Parts:
                 x, z = self.plane(P, T, 0, v)
                 self.g.set(x, y, z, blk)
 
+    def near_other_lane(self, P, T, v, i, clear=4.0, skip=40):
+        x, z = self.plane(P, T, 0, v)
+        d = np.hypot(self.HLc[:, 0] - x, self.HLc[:, 1] - z)
+        idx = np.nonzero(d < clear)[0]
+        return bool(np.any(np.abs(idx - i) > skip))
+
     def pillar(self, P, T, v, h, blk=None, w=2):
         blk = blk or C("black")
         for dv in range(w):
@@ -64,11 +70,14 @@ class Parts:
         mid = side * 3.0                                  # E bay (16 wide, board 14) and H bay (11 wide, board 9)
         if side > 0: eb, hb = (lo, mid), (mid, hi)
         else: eb, hb = (mid, hi), (lo, mid)
-        for v in (lo - 1, mid, hi): self.pillar(P, T, v, 18)
+        for v in (lo - 1, mid, hi):
+            if self.near_other_lane(P, T, v, i): continue          # a pillar that would stand on a later / earlier part of the course is left out
+            self.pillar(P, T, v, 18)
         self.beam(P, T, lo - 1, hi + 1, 17)
         self.board(P, T, eb[0] + 1.0, eb[1] - 1.0, 6, 16, "E", "E")
         self.board(P, T, hb[0] + 1.0, hb[1] - 1.0, 6, 16, "H", "H")
         for v in (mid, hi):                       # hazard panels (yellow / black) low on the H bay pillars
+            if self.near_other_lane(P, T, v, i): continue
             for y in range(1, 6):
                 x, z = self.plane(P, T, -1.0, v)
                 self.g.set(x, y, z, C("yellow") if (y % 2) else C("black"))
@@ -84,10 +93,14 @@ class Parts:
             self.g.set(x, 11, z, C("black")); self.g.set(x, 12, z, C("black"))
 
     # ---- islands (chicanes) ------------------------------------------------------------------------------------------
-    def island(self, i, side, radius=2.6):
+    def island(self, i, side, radius=2.0, lane=7.0):
+        """Slalom island on `side`, in a lane widened to radius `lane` (inner edge 2.4 from the centre line, outer edge at the bank)."""
         P = self.HLc[i]; T = self.T[i]; R = right(T)
-        hw = float(self.hw[i])
-        c = P + R * side * (hw - 2.0)
+        def clear_of_easy(sd):
+            c_ = P + R * sd * (lane - 2.6)
+            return min(float(np.hypot(*(np.array(e) - c_).T).min()) for e in (np.array(f["easy"], float) for f in self.forks))
+        if clear_of_easy(-side) > clear_of_easy(side) and clear_of_easy(side) < radius + 3.0: side = -side    # keep the island off the easy lanes' centre lines
+        c = P + R * side * (lane - 2.6)
         r = radius
         for x in range(int(c[0] - r - 1), int(c[0] + r + 2)):
             for z in range(int(c[1] - r - 1), int(c[1] + r + 2)):

@@ -52,6 +52,10 @@ public final class MapFeatures {
     public final List<Lamp> lamps = new ArrayList<>();
     /** Gates that send a racer back when crossed against their direction (rejoin rings: no re-entering a branch). */
     public final List<Gate> noReverse = new ArrayList<>();
+    /** Animated direction arrows on the lane surface (generic map.yml feature {@code arrows}); see {@link Arrow}. */
+    public final List<Arrow> arrows = new ArrayList<>();
+    /** Course centre lines in driving direction (map.yml {@code routes}): respawns face along the nearest one. */
+    public final List<Route> routes = new ArrayList<>();
     /** Boat-boat collision (boat maps): default false = boats pass through each other (scoreboard team, collision rule never). */
     public boolean boatCollision = false;
     /** Number of laps (1 = point-to-point, the default). With 2+ the lap line must be crossed after the last checkpoint. */
@@ -76,7 +80,7 @@ public final class MapFeatures {
     public int lastOrder() { int m = 0; for (Checkpoint c : checkpoints) m = Math.max(m, c.order()); return m; }
 
     public boolean isEmpty() {
-        return movers.isEmpty() && toggles.isEmpty() && gates.isEmpty() && checkpoints.isEmpty() && refills.isEmpty() && depots.isEmpty() && traps.isEmpty() && zones.isEmpty() && lamps.isEmpty() && noReverse.isEmpty() && course == null && laneGuard == null;
+        return movers.isEmpty() && toggles.isEmpty() && gates.isEmpty() && checkpoints.isEmpty() && refills.isEmpty() && depots.isEmpty() && traps.isEmpty() && zones.isEmpty() && lamps.isEmpty() && noReverse.isEmpty() && arrows.isEmpty() && routes.isEmpty() && course == null && laneGuard == null;
     }
 
     // ================================================================== bonus, checkpoints, refills, depots
@@ -103,6 +107,29 @@ public final class MapFeatures {
      * {@code amber} ticks after arrival, amber = open on arrival but closing within {@code amber} ticks, red = closed.
      * {@code cells} = the red / amber / green lamp regions; the lit one gets {@code lit[i]}, the others the generator's (dark) blocks.
      */
+    /**
+     * Direction arrow: a marching group of chevrons on the lane surface at (x, z) pointing along (dx, dz), {@code size} blocks wide,
+     * optionally with a floating label. Styles pick the colour: easy (green), hard (red), merge (cyan), turn (amber), other (white).
+     */
+    public record Arrow(double x, double z, double dx, double dz, double size, String style, String label) {}
+
+    /** A course centre line (map-local x, z) in driving direction. */
+    public record Route(String name, double[][] pts) {
+        /** Nearest point's heading as {yawDegrees, distance} (Minecraft yaw), or null when none is within {@code maxDist}. */
+        public double[] heading(double x, double z, double maxDist) {
+            int best = -1; double bd = maxDist * maxDist;
+            for (int i = 0; i < pts.length; i++) {
+                double d = (pts[i][0] - x) * (pts[i][0] - x) + (pts[i][1] - z) * (pts[i][1] - z);
+                if (d < bd) { bd = d; best = i; }
+            }
+            if (best < 0) return null;
+            int a = Math.max(0, best - 2), b = Math.min(pts.length - 1, best + 2);
+            double dx = pts[b][0] - pts[a][0], dz = pts[b][1] - pts[a][1];
+            if (dx * dx + dz * dz < 1e-9) return null;
+            return new double[]{-Math.toDegrees(Math.atan2(dx, dz)), Math.sqrt(bd)};
+        }
+    }
+
     public record Lamp(String name, String mover, double dirX, double dirZ, double window, int lead, int amber, List<Region> cells, List<String> lit) {}
 
     /**

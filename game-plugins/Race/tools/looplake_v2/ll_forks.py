@@ -6,7 +6,9 @@ sys.path.append(os.path.expanduser("~") + "/AppData/Roaming/Python/Python313/sit
 import numpy as np
 import llgrid
 
-BLOCKS = r"C:\Users\LeonS\Desktop\Mcc\plugins\McmRace\imported\looplake_inner\blocks.mcmi.gz"
+BLOCKS = next((p for p in (r"C:\Users\LeonS\Desktop\Mcc\_candidates\imports\looplake_inner\blocks.mcmi.gz",
+                           r"C:\Users\LeonS\Desktop\Mcc\plugins\McmRace\_retired\looplake_inner\blocks.mcmi.gz",
+                           r"C:\Users\LeonS\Desktop\Mcc\plugins\McmRace\imported\looplake_inner\blocks.mcmi.gz") if os.path.exists(p)), None)
 OLD = r"C:\Users\LeonS\Desktop\Mcc\_candidates\imports\work\ll_path.png.path.json"
 
 def load():

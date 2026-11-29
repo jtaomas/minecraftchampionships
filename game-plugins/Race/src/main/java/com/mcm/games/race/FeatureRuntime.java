@@ -24,6 +24,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
@@ -82,6 +83,14 @@ final class FeatureRuntime {
     private final boolean[] lastClosedWarn;
     private final List<Entity> entities;
     private long t;
+    /** Direction arrows: [chevron][arm] block displays plus the optional label. */
+    private final List<ArrowVis> arrowVis = new ArrayList<>();
+    private static final int CHEV = 3;
+    private static final int ARROW_PERIOD = 48;
+    private static final class ArrowVis {
+        final MapFeatures.Arrow a; final BlockDisplay[][] arms = new BlockDisplay[CHEV][2]; TextDisplay label;
+        ArrowVis(MapFeatures.Arrow a) { this.a = a; }
+    }
     /** Traps: tick the trap was set off (-1 idle), tick it dropped (-1 standing). */
     private final long[] trapArmed, trapDropped;
     private final List<FallingBlock> falling = new ArrayList<>();
@@ -150,6 +159,7 @@ final class FeatureRuntime {
             lastAngle[i] = m.angle(0);
             if (m.solid()) placeBarrier(i, 0);
         }
+        buildArrows();
         for (Zone z : f.zones) {
             List<Display> l = new ArrayList<>();
             for (Part p : z.parts()) {
@@ -228,6 +238,7 @@ final class FeatureRuntime {
                 if (z.kind() == MapFeatures.ZoneKind.BOOST && t % 10 == 0) boostParticles(z, near);
             }
         }
+        if (t % EVERY == 0) animateArrows(near);
         for (int i = 0; i < f.toggles.size(); i++) {
             Toggle g = f.toggles.get(i);
             int fr = g.frameAt(t);
@@ -244,6 +255,99 @@ final class FeatureRuntime {
         }
         lamps(t);
         traps(near, occupied);
+    }
+
+    // ------------------------------------------------------------------ direction arrows
+
+    private static String arrowBlock(String style) {
+        return switch (style) { case "easy" -> "minecraft:lime_concrete"; case "hard" -> "minecraft:red_concrete"; case "merge" -> "minecraft:cyan_concrete";
+            case "turn" -> "minecraft:orange_concrete"; default -> "minecraft:white_concrete"; };
+    }
+
+    private static Color arrowGlow(String style) {
+        return switch (style) { case "easy" -> Color.fromRGB(80, 255, 80); case "hard" -> Color.fromRGB(255, 60, 60); case "merge" -> Color.fromRGB(60, 240, 255);
+            case "turn" -> Color.fromRGB(255, 170, 0); default -> Color.WHITE; };
+    }
+
+    private static String arrowText(String style) {
+        return switch (style) { case "easy" -> "§a§l"; case "hard" -> "§c§l"; case "merge" -> "§b§l"; case "turn" -> "§6§l"; default -> "§f§l"; };
+    }
+
+    private void buildArrows() {
+        for (MapFeatures.Arrow a : f.arrows) {
+            ArrowVis av = new ArrowVis(a);
+            BlockData bd = placer.data(arrowBlock(a.style()));
+            Location at = new Location(w, ox + a.x(), oy + 1.03, oz + a.z(), 0f, 0f);
+            for (int k = 0; k < CHEV; k++)
+                for (int arm = 0; arm < 2; arm++) {
+                    BlockDisplay d = w.spawn(at, BlockDisplay.class, e -> {
+                        e.addScoreboardTag(RaceGame.ENT_TAG);
+                        e.setPersistent(false);
+                        e.setBlock(bd);
+                        e.setViewRange(GLOW_RANGE);
+                        e.setBrightness(new Display.Brightness(15, 15));
+                        e.setGlowing(true);
+                        e.setGlowColorOverride(arrowGlow(a.style()));
+                        e.setInterpolationDelay(0);
+                        e.setInterpolationDuration(EVERY);
+                    });
+                    d.setTransformation(arrowArm(a, 0, 0.0, arm == 0 ? 1 : -1));
+                    av.arms[k][arm] = d;
+                    entities.add(d);
+                }
+            if (a.label() != null && !a.label().isEmpty()) {
+                av.label = w.spawn(new Location(w, ox + a.x(), oy + 3.4, oz + a.z()), TextDisplay.class, e -> {
+                    e.addScoreboardTag(RaceGame.ENT_TAG);
+                    e.setPersistent(false);
+                    e.setText(arrowText(a.style()) + a.label());
+                    e.setBillboard(Display.Billboard.CENTER);
+                    e.setViewRange(GLOW_RANGE);
+                    e.setBrightness(new Display.Brightness(15, 15));
+                    e.setBackgroundColor(Color.fromARGB(150, 0, 0, 0));
+                    e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(3f, 3f, 3f), new Quaternionf()));
+                });
+                entities.add(av.label);
+            }
+            arrowVis.add(av);
+        }
+    }
+
+    /** One arm of a chevron: tip at {@code offset} along the arrow direction, scale 0..1 (0 = invisible), sgn = left / right arm. */
+    private static Transformation arrowArm(MapFeatures.Arrow a, double offset, double scale, int sgn) {
+        double L = Math.max(0.01, a.size() * 0.8 * scale), th = Math.max(0.01, 0.7 * scale), hgt = 0.09;
+        double ang = Math.toRadians(38);
+        double dx = a.dx(), dz = a.dz(), px = -dz, pz = dx;
+        double ux = -Math.cos(ang) * dx + sgn * Math.sin(ang) * px, uz = -Math.cos(ang) * dz + sgn * Math.sin(ang) * pz;
+        double cx = dx * offset + ux * L / 2, cz = dz * offset + uz * L / 2;
+        Quaternionf q = new Quaternionf().rotateY((float) Math.atan2(-uz, ux));
+        Vector3f sc = new Vector3f((float) L, (float) hgt, (float) th);
+        Vector3f half = new Vector3f(sc).mul(0.5f);
+        q.transform(half);
+        return new Transformation(new Vector3f((float) cx - half.x, -half.y, (float) cz - half.z), q, sc, new Quaternionf());
+    }
+
+    /** Marching chevrons: each chevron travels along the arrow direction and fades in / out (scale) so the wrap is invisible. */
+    private void animateArrows(List<Location> near) {
+        if (arrowVis.isEmpty()) return;
+        for (ArrowVis av : arrowVis) {
+            MapFeatures.Arrow a = av.a;
+            Location c = new Location(w, ox + a.x(), oy + 1, oz + a.z());
+            boolean any = false;
+            for (Location p : near) if (p.getWorld() == w && p.distanceSquared(c) < 120 * 120) { any = true; break; }
+            if (!any) continue;
+            double spacing = a.size() * 1.15, span = spacing * CHEV;
+            for (int k = 0; k < CHEV; k++) {
+                double frac = (((t + EVERY) / (double) ARROW_PERIOD) + k / (double) CHEV) % 1.0;
+                double scale = Math.min(1.0, Math.sin(Math.PI * frac) * 1.6);
+                double tip = -span / 2.0 + frac * span;
+                for (int arm = 0; arm < 2; arm++) {
+                    BlockDisplay d = av.arms[k][arm];
+                    if (d == null || !d.isValid()) continue;
+                    d.setInterpolationDelay(0);
+                    d.setTransformation(arrowArm(a, tip, scale, arm == 0 ? 1 : -1));
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ signal lamps
@@ -480,6 +584,11 @@ final class FeatureRuntime {
         for (List<Display> l : markers) for (Display d : l) if (d.isValid()) d.remove();
         markers.clear();
         markerShown.clear();
+        for (ArrowVis av : arrowVis) {
+            for (BlockDisplay[] c : av.arms) for (BlockDisplay d : c) if (d != null && d.isValid()) d.remove();
+            if (av.label != null && av.label.isValid()) av.label.remove();
+        }
+        arrowVis.clear();
         for (Set<Long> s : barrier)
             for (long k : s) {
                 Block b = w.getBlockAt(TgMapData.SparseBlocks.kx(k), TgMapData.SparseBlocks.ky(k), TgMapData.SparseBlocks.kz(k));

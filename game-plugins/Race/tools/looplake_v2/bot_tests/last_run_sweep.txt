@@ -1,0 +1,5 @@
+hard      samples 1483  centre-blocked   0  corridor<3:   0  solid-on-centre:  0  start->end connected: True  => PASS
+F1 easy   samples  419  centre-blocked   0  corridor<3:   0  solid-on-centre:  0  start->end connected: True  => PASS
+F2 easy   samples  288  centre-blocked   0  corridor<3:   0  solid-on-centre:  0  start->end connected: True  => PASS
+F3 easy   samples  157  centre-blocked   0  corridor<3:   0  solid-on-centre:  0  start->end connected: True  => PASS
+F4 easy   samples  244  centre-blocked   0  corridor<3:   0  solid-on-centre:  0  start->end connected: True  => PASS

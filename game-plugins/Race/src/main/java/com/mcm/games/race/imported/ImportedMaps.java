@@ -206,6 +206,19 @@ public final class ImportedMaps {
                     m.containsKey("entry") ? ((Number) m.get("entry")).intValue() : 0, m.containsKey("rejoin") ? ((Number) m.get("rejoin")).intValue() : 0, lines));
         }
         for (Map<?, ?> m : y.getMapList("no-reverse")) f.noReverse.add(gate(m));
+        for (Map<?, ?> m : y.getMapList("arrows")) {
+            List<?> at = (List<?>) m.get("at"), dv = (List<?>) m.get("dir");
+            double ddx = dbl(dv.get(0)), ddz = dbl(dv.get(1)), dl = Math.sqrt(ddx * ddx + ddz * ddz);
+            if (dl < 1e-6) throw new IOException("arrow dir is zero");
+            f.arrows.add(new MapFeatures.Arrow(dbl(at.get(0)), dbl(at.get(1)), ddx / dl, ddz / dl, m.containsKey("size") ? dbl(m.get("size")) : 5.0,
+                    m.containsKey("style") ? String.valueOf(m.get("style")) : "plain", m.get("label") == null ? null : String.valueOf(m.get("label"))));
+        }
+        for (Map<?, ?> m : y.getMapList("routes")) {
+            List<?> pl = (List<?>) m.get("pts");
+            double[][] pp = new double[pl.size()][2];
+            for (int i = 0; i < pp.length; i++) { List<?> q = (List<?>) pl.get(i); pp[i][0] = dbl(q.get(0)); pp[i][1] = dbl(q.get(1)); }
+            f.routes.add(new MapFeatures.Route(String.valueOf(m.get("name")), pp));
+        }
         for (Map<?, ?> m : y.getMapList("lamps")) {
             List<?> dv = (List<?>) m.get("dir");
             double ddx = dbl(dv.get(0)), ddz = dbl(dv.get(1)), dl = Math.sqrt(ddx * ddx + ddz * ddz);

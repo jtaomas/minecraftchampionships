@@ -72,6 +72,8 @@ def run(out_dir):
         candB = sorted(cand, key=lambda gp: abs(gp[0] - tB))
         cps_hard[fid] = ([int(round(gp[0])) for gp in candA], [int(round(gp[0])) for gp in candB])
         for kind, s in fk["_items"]:
+            if kind == "Z":                       # chicane: widen the lane so the slalom islands never close it (sweep: ll_sweep.py)
+                widen(s - 6, s - 3, float(hw[s - 6]), 7.0, "%s %d chicane" % (fid, s)); widen(s - 3, s + 3, 7.0, 7.0, "%s %d chicane" % (fid, s)); widen(s + 3, s + 6, 7.0, float(hw[s + 6]), "%s %d chicane" % (fid, s))
             if kind == "P":
                 hws = float(hw[s])
                 widen(s - 14, s - 6, hws, 6.2, "%s %d wheel" % (fid, s)); widen(s - 6, s + 6, 6.2, 6.2, "%s %d wheel" % (fid, s)); widen(s + 6, s + 14, 6.2, float(hw[s + 14]), "%s %d wheel" % (fid, s))
@@ -88,9 +90,71 @@ def run(out_dir):
             elif kind == "B": b.add_boom(tag, Pp, Tt, hws, rnd.randint(0, 119), 1 if rnd.random() < 0.5 else -1)
             elif kind == "P": b.add_paddle(tag, Pp, Tt, 6.2, rnd.randint(0, 159), s)
             elif kind == "Z":
-                for k, off in enumerate((-3, 3)): b.island(s + off, 1 if k == 0 else -1)
+                for k, off in enumerate((-2, 2)): b.island(s + off, 1 if k == 0 else -1)
         fk["_gantry"] = b.gantry(fk["e0"] - 5, fk["_side"])
         b.ring(fk["e1"] + 1, 12.5)
+
+    # lane dividers (after all carving and items): see ll_walls.py
+    windows = {}
+    for fid in FORK_ORDER:
+        windows[fid] = [(s - ITEM_W[k] // 2 - 2, s + ITEM_W[k] // 2 + 2) for k, s in by[fid]["_items"] if k in "SLCBP"]
+    import ll_walls
+    ll_walls.build(b, HL, rad, hw, FORK_ORDER, by, windows)
+
+    # direction arrows at every split and rejoin, and before the first sharp turn after each rejoin (map.yml arrows:, animated by the engine)
+    g = b.g
+    arrows = []
+
+    def solid_free(cx, cz, r=3):
+        return all(g.inb(cx + dx, 0, cz + dz) and "ice" in (g.get(cx + dx, 0, cz + dz) or "") and all(g.get(cx + dx, yy, cz + dz) is None for yy in (1, 2, 3))
+                   for dx in range(-r, r + 1) for dz in range(-r, r + 1))
+
+    def add_arrow(P, Tt, size, style, label=None):
+        arrows.append({"at": [round(float(P[0]) + 0.5, 2), round(float(P[1]) + 0.5, 2)], "dir": [round(float(Tt[0]), 4), round(float(Tt[1]), 4)],
+                       "size": size, "style": style, **({"label": label} if label else {})})
+
+    def pick_hard(i0, step=1, tries=14, r=3):
+        for k in range(tries):
+            for sg in (1, -1):
+                i = i0 + sg * k * step
+                if 0 <= i < n and solid_free(int(round(HL[i][0])), int(round(HL[i][1])), r): return i
+        return i0
+
+    def pick_easy(Le, Te, j0, tries=14, r=3):
+        for k in range(tries):
+            for sg in (1, -1):
+                j = j0 + sg * k
+                if 0 <= j < len(Le) and solid_free(int(round(Le[j][0])), int(round(Le[j][1])), r): return j
+        return j0
+    for fid in FORK_ORDER:
+        fk = by[fid]; e0, e1 = fk["e0"], fk["e1"]
+        Le = np.array(fk["easy"]); Te = np.array([tangent_at(Le, i) for i in range(len(Le))])
+        Hf = HL[e0 - 2:e1 + 3]
+        d_h = lambda i: float(np.hypot(*(Le - HL[i]).T).min())            # hard point -> easy lane
+        d_e = lambda j: float(np.hypot(*(Hf - Le[j]).T).min())            # easy point -> hard lane
+        SEP = 11.0
+        # split: the first spot on each lane where the lanes are >= SEP apart (behind the nose), labelled; one more further on
+        i0 = next((i for i in range(e0 + 10, e1) if d_h(i) >= SEP), e0 + 30)
+        j0 = next((j for j in range(8, len(Le)) if d_e(j) >= SEP), 30)
+        for k, (di, lab) in enumerate(((2, True), (26, False))):
+            i = pick_hard(i0 + di); add_arrow(HL[i], T[i], 5.0, "hard", "HARD" if lab else None)
+            j = pick_easy(Le, Te, j0 + di); add_arrow(Le[j], Te[j], 6.5, "easy", "EASY" if lab else None)
+        # rejoin: the last spot on each lane where the lanes are still >= SEP apart, merge arrows pointing onto the continuing course
+        i1 = next((i for i in range(e1 - 4, e0, -1) if d_h(i) >= SEP), e1 - 30)
+        j1 = next((j for j in range(len(Le) - 6, 0, -1) if d_e(j) >= SEP), len(Le) - 30)
+        i = pick_hard(i1 - 2); add_arrow(HL[i], T[i], 5.0, "merge", "MERGE")
+        j = pick_easy(Le, Te, j1 - 2); add_arrow(Le[j], Te[j], 6.5, "merge", "MERGE")
+        i = pick_hard(e1 + 14, r=4); add_arrow(HL[i], T[i], 6.0, "merge")
+        # first sharp turn after the rejoin (heading change > 50 degrees within 24 blocks)
+        for i in range(e1 + 18, min(n - 30, e1 + 170)):
+            a0 = math.atan2(T[i][1], T[i][0]); a1 = math.atan2(T[i + 24][1], T[i + 24][0])
+            dh = abs((math.degrees(a1 - a0) + 180) % 360 - 180)
+            if dh > 50:
+                k = pick_hard(i - 6, r=3); add_arrow(HL[k], T[k], 6.0, "turn", "TURN"); break
+    rep_routes = [{"name": "hard", "pts": [[round(float(x), 1), round(float(z), 1)] for x, z in HL[::2]]}]
+    for fid in FORK_ORDER:
+        rep_routes.append({"name": fid + " easy", "pts": [[round(float(x), 1), round(float(z), 1)] for x, z in by[fid]["easy"][::2]]})
+    rep["arrows"] = arrows
 
     # ------------------------------------------------------------------ 3. east end: U-turn, lap line, lap arch
     g = b.g
@@ -185,12 +249,15 @@ def run(out_dir):
     views.append({"name": "east U-turn basin (finish lane in, start lane out)", "cam": [100.5, 3.0, 385.5], "dir": [1, 0], "pitch": 4.0})
     rep["views"] = views
     rep["hard_line"] = [[round(float(x), 2), round(float(z), 2)] for x, z in HL]
+    rep["lanes"] = {"hard": {"pts": rep["hard_line"], "rad": [round(float(r_), 2) for r_ in rad]}}
+    for fid in FORK_ORDER:
+        rep["lanes"][fid + " easy"] = {"pts": [[round(float(x), 2), round(float(z), 2)] for x, z in by[fid]["easy"]], "rad": [9.0] * len(by[fid]["easy"])}
 
     # ------------------------------------------------------------------ 6. write
     os.makedirs(out_dir, exist_ok=True)
     pts = g.to_pts()
     llgrid.write_mcmi(os.path.join(out_dir, "blocks.mcmi.gz"), pts, g.names)
-    write_yaml(os.path.join(out_dir, "map.yml"), b, cps, forks_meta, no_rev, lap_gate)
+    write_yaml(os.path.join(out_dir, "map.yml"), b, cps, forks_meta, no_rev, lap_gate, arrows, rep_routes)
     rep["blocks"] = int(len(pts))
     json.dump(rep, open(os.path.join(out_dir, "build_report.json"), "w"), indent=1)
     print("\n".join(b.log))
@@ -207,7 +274,7 @@ def tangent_at(L, i, k=3):
 def yml(o): return json.dumps(o, separators=(", ", ": "))
 
 
-def write_yaml(path, b, cps, forks, no_rev, lap_gate):
+def write_yaml(path, b, cps, forks, no_rev, lap_gate, arrows=(), routes=()):
     L = []
     L.append("# Loop Lake revision 2 (generated by game-plugins/Race/tools/looplake_v2/ll_run.py from the imported original). Private use only.")
     L.append("id: looplake")
@@ -249,6 +316,10 @@ def write_yaml(path, b, cps, forks, no_rev, lap_gate):
     for f in forks: L.append("  - " + yml(f))
     L.append("no-reverse:")
     for g in no_rev: L.append("  - " + yml(g))
+    L.append("arrows:")
+    for a in arrows: L.append("  - " + yml(a))
+    L.append("routes:")
+    for r_ in routes: L.append("  - " + yml(r_))
     L.append("movers:")
     for m in b.items:
         m = dict(m)
