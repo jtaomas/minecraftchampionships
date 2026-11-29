@@ -371,7 +371,9 @@ public final class SkyBlockleGame implements McmGame {
         if (state != State.LIVE || ctx == null) return;
         elapsed++;
         int left = Math.max(0, settings.gameSeconds - elapsed);
-        ctx.setTimer(left, settings.gameSeconds, McmGameContext.TIME_LEFT);
+        if (settings.graceSeconds > 0 && elapsed < settings.graceSeconds)
+            ctx.setTimer(settings.graceSeconds - elapsed, settings.graceSeconds, "PVP ENABLED IN");   // was on the action bar
+        else ctx.setTimer(left, settings.gameSeconds, McmGameContext.TIME_LEFT);
 
         if (settings.graceSeconds > 0) {
             if (elapsed == settings.graceSeconds) {
@@ -492,8 +494,7 @@ public final class SkyBlockleGame implements McmGame {
             } else if (out > -settings.warnDistance) {
                 McmFx.actionBar(p, ChatColor.GOLD + "⚠ Border " + (int) Math.ceil(-out) + " blocks away" + ChatColor.GRAY + "  |  Kills: " + ChatColor.WHITE + kills.getOrDefault(u, 0));
             } else {
-                McmFx.actionBar(p, ChatColor.GRAY + "Kills: " + ChatColor.WHITE + kills.getOrDefault(u, 0)
-                        + (pvpOn() ? "" : ChatColor.GRAY + "  |  " + ChatColor.GREEN + "PvP in " + fmt(settings.graceSeconds - elapsed)));
+                McmFx.actionBar(p, ChatColor.GRAY + "Kills: " + ChatColor.WHITE + kills.getOrDefault(u, 0));
             }
         }
     }

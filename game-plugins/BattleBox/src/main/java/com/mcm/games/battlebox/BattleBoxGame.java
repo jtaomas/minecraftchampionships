@@ -647,7 +647,6 @@ public final class BattleBoxGame implements McmGame {
                 if (untimedFight) break;   // no limit: only the win conditions (endMatch) end the round
                 if (secondsLeft == 30 || secondsLeft == 10) {
                     for (Player p : inMatches()) {
-                        McmFx.actionBar(p, ChatColor.YELLOW + "" + secondsLeft + " seconds left!");
                         McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1f);
                     }
                 }
@@ -1528,8 +1527,8 @@ public final class BattleBoxGame implements McmGame {
             if (!roster.contains(u)) continue;
             Match m = matchOf.get(u);
             String bar;
-            if (phase == Phase.INTRO || phase == Phase.BUILDING) bar = ChatColor.YELLOW + "Battle Box - get ready!";
-            else if (watching.contains(u)) bar = ChatColor.GRAY + "You joined during this round - watching, you play next round";
+            if (phase == Phase.INTRO || phase == Phase.BUILDING) continue;   // top bar already shows the phase
+            if (watching.contains(u)) bar = ChatColor.GRAY + "You joined during this round - watching, you play next round";
             else if (m == null) bar = ChatColor.GRAY + "Bye round - spectating";
             else if (m.benched.contains(u)) bar = ChatColor.GRAY + "Sitting out this round (team size " + m.bigSize + " vs " + m.smallSize
                     + ") - watching " + m.opponent(m.sideOf(u)).label;

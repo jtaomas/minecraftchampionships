@@ -960,9 +960,7 @@ public final class MeltdownGame implements McmGame {
         lines.add("§fRooms frozen: §b" + frozenRooms + "§7/" + total);
         if (nextFreeze != Integer.MAX_VALUE && phase == Phase.RUNNING) {
             lines.add("§fNext freeze: §e" + Math.max(0, nextFreeze - elapsed) + "s");
-        } else if (phase == Phase.COUNTDOWN) {
-            lines.add("§fStarting in: §e" + Math.max(0, countdown) + "s");
-        }
+        }   // countdown lives on the top bar only
         lines.add("§fCoin crates: §6" + Math.max(0, cratesLeft));
         ctx.setSidebarLines(lines);
     }

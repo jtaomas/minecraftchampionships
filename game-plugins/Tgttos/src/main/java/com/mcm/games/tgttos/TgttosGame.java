@@ -1751,7 +1751,7 @@ final class TgttosGame implements McmGame {
                 msg = "§7Preparing the next map" + (cur == null ? "" : " §e" + cur.map.displayName()) + "§7... §f"
                         + (j == null ? "0" : String.valueOf(Math.round(j.progress() * 100))) + "%";
             }
-            else if (phase == Phase.PRE) msg = "§eStarting round in §f" + clock(Math.max(0, preLeft)) + " §8| §7" + cur.map.displayName();
+            else if (phase == Phase.PRE) msg = "§7Map: §f" + cur.map.displayName();   // countdown lives on the top bar only
             else if (phase == Phase.RUNNING && r.finished) msg = "§aFinished " + ordinal(r.places[round - 1]) + " §8| §7Rounds: " + placesText(r);
             else if (phase == Phase.RUNNING) msg = (s.kEnabled ? "§7Karma: " + karmaText(r) + " §8| " : "")
                     + (fx != null && !fx.features().gates.isEmpty() && s.bonusEnabled ? "§6Line bonus §f" + bonusTotal(r) + "§7/" + s.bonusCap + " §8| " : "")

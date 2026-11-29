@@ -582,7 +582,7 @@ public final class RailroadRushGame implements McmGame, Listener {
             Lane l = laneOf.get(p.getUniqueId());
             if (l == null) continue;
             String bar;
-            if (inRush) bar = "§6§lGOLD RUSH §e" + (rushEndSec - sec) + "s left §7| §6Team gold: §e" + l.gold;
+            if (inRush) bar = "§6§lGOLD RUSH §7| §6Team gold: §e" + l.gold;
             else bar = "§6Gold: §e" + l.gold + " §7| §bCheckpoints: §f" + l.doorsOpened + "/3 §7| §eCart reach: §f" + l.reach
                     + "m §7| §fTrack: " + l.rawProgress + "m";
             p.sendActionBar(legacy(bar));

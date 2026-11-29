@@ -1365,19 +1365,12 @@ public final class ParkourTagGame implements McmGame, Listener {
         List<String> lines = new ArrayList<>();
         lines.add("§bMap: §f" + (map == null ? "-" : map.displayName()));
         if (phase == Phase.BUILDING || phase == Phase.INTRO) {
-            int left = phase == Phase.INTRO ? Math.max(0, phaseTicks / 20) : INTRO_SECONDS;
             lines.add("§bRounds: §f" + schedule.size() + " §7| §bSides: §f" + sides.size());
-            lines.add("§bGame begins: §f" + clock(left));
             ctx.setSidebarLines(lines);
             return;
         }
         lines.add("§bRound: §f" + (roundIndex + 1) + "/" + schedule.size());
-        switch (phase) {
-            case SELECT -> lines.add("§dSelect Hunter: §f" + clock(Math.max(0, phaseTicks / 20)));
-            case PREP -> lines.add("§dStarting in: §f" + clock(Math.max(0, phaseTicks / 20)));
-            case LIVE -> lines.add("§cTime left: §f" + clock(Math.max(0, ROUND_SECONDS - liveElapsed)));
-            default -> lines.add("§dNext Round: §f" + clock(Math.max(0, phaseTicks / 20)));
-        }
+        // phase name + countdown are on the top bar only
         lines.add("§bRunners alive:");
         int shown = 0;
         for (Match m : matches) {

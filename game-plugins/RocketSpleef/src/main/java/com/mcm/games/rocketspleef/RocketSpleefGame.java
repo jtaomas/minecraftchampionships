@@ -766,13 +766,10 @@ public final class RocketSpleefGame implements McmGame, Listener {
             if (phase == Phase.ACTIVE) {
                 int s = Math.max(0, cfg.tntTimeAtSeconds - roundTick / 20);
                 lines.add("§cTNT Time starts in: §f" + (s / 60) + ":" + String.format("%02d", s % 60));
-            } else {
-                lines.add("§cTime left: §f" + (left / 60) + ":" + String.format("%02d", left % 60));
             }
         } else {
             left = Math.max(0, (phaseTicksLeft + 19) / 20);
             total = Math.max(1, phase == Phase.COUNTDOWN ? cfg.countdownSeconds : cfg.intermissionSeconds);
-            lines.add((phase == Phase.COUNTDOWN ? "§eGame begins: §f" : "§eNext Round: §f") + String.format("00:%02d", left));
         }
         // MCC top bar per phase; the last 10 s before TNT Time is MCC's "TNT Time starts in" bar [RSRold-tnt]
         String label = switch (phase) {

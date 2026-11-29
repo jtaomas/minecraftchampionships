@@ -1362,9 +1362,6 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             } else if (stageShrinking && targetEdge < 0) {
                 barText = ChatColor.RED + "" + ChatColor.BOLD + "BORDER SHRINKING!" + ChatColor.YELLOW + " Move "
                         + (int) Math.ceil(-targetEdge) + "m inward";
-            } else if (phase == Phase.GRACE) {
-                barText = ChatColor.GREEN + "GRACE PERIOD: " + ChatColor.WHITE + phaseSecondsLeft + "s"
-                        + ChatColor.GRAY + " • Loot & enchant (infinite levels)";
             } else if (focusCrate != null) {
                 int dist = (int) Math.round(pl.distance(focusCrate.center()));
                 if (focusCrate.state == CrateState.INCOMING) {
@@ -1383,8 +1380,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 AttributeInstance attr = p.getAttribute(Attribute.GENERIC_MAX_HEALTH);
                 double hearts = attr != null ? attr.getBaseValue() / 2.0 : 10.0;
                 int borderR = (int) (half);
-                barText = ChatColor.DARK_RED + "⚔ LAST STAND" + ChatColor.GRAY + " • "
-                        + ChatColor.RED + String.format(Locale.ROOT, "Max %.1f❤", hearts)
+                barText = ChatColor.RED + String.format(Locale.ROOT, "Max %.1f❤", hearts)
                         + ChatColor.GRAY + " • Border " + ChatColor.AQUA + borderR + "m";
             } else {
                 int borderR = (int) half;
