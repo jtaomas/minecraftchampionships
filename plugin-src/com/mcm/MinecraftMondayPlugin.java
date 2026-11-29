@@ -3883,31 +3883,48 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             String title = lobby
                     ? ChatColor.YELLOW + "" + ChatColor.BOLD + ev
                     : (timerLabel != null && !timerShowTime ? ChatColor.YELLOW + timerLabel
-                    : ChatColor.YELLOW + (timerLabel != null ? timerLabel : "TIME LEFT") + ": " + ChatColor.WHITE + String.format(Locale.ROOT, "%02d:%02d", Math.max(0, timeLeft) / 60, Math.max(0, timeLeft) % 60));
+                    // MCC: white label, yellow time (frames BB21519, SoTbar)
+                    : ChatColor.WHITE + (timerLabel != null ? timerLabel : "TIME LEFT") + ": " + ChatColor.YELLOW + String.format(Locale.ROOT, "%02d:%02d", Math.max(0, timeLeft) / 60, Math.max(0, timeLeft) % 60));
             bossBar.setTitle(title);
+            if (!lobby) bossBar.setColor(barFill() == net.kyori.adventure.text.format.NamedTextColor.RED ? BarColor.RED : barFill() == net.kyori.adventure.text.format.NamedTextColor.GREEN ? BarColor.GREEN : BarColor.YELLOW);
             bossBar.setProgress(lobby ? 1.0 : Math.max(0.0, Math.min(1.0, (double) timeLeft / Math.max(1, totalDuration))));
         }
         boolean externalOwnBoard = currentGame == GameType.EXTERNAL && activeExternal != null && !activeExternal.useCoreScoreboard();
-        if (externalOwnBoard && bossBar != null) bossBar.removeAll();
+        // setTimerLabel("", false): no top bar at all (MCC Sands of Time shows no timer while the hourglass runs)
+        boolean noBar = !lobby && timerLabel != null && timerLabel.isEmpty() && !timerShowTime;
+        if ((externalOwnBoard || noBar) && bossBar != null) bossBar.removeAll();
         McmHud.State state = hudState();
         float progress = lobby ? 1f : (float) Math.max(0.0, Math.min(1.0, (double) timeLeft / Math.max(1, totalDuration)));
         boolean tabNames = (++hudTicks % 5) == 1;
         for (Player p : Bukkit.getOnlinePlayers()) {
             hud.tab(p, state);
             if (tabNames) hud.tabName(p);
-            if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f); continue; }
+            if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f, null); continue; }
+            if (noBar) { hud.bossBar(p, false, "", 0, 0f, null); hud.sidebar(p, state); continue; }
             boolean pack = McmFx.hasPack(p);
             if (bossBar != null) {
                 if (pack) bossBar.removePlayer(p);
                 else if (!bossBar.getPlayers().contains(p)) bossBar.addPlayer(p);
             }
             hud.bossBar(p, true, lobby ? state.event() : (timerLabel != null ? timerLabel : "TIME LEFT"),
-                    lobby || (timerLabel != null && !timerShowTime) ? -1 : Math.max(0, timeLeft), progress);
+                    lobby || (timerLabel != null && !timerShowTime) ? -1 : Math.max(0, timeLeft), lobby ? -1f : progress, barFill());
             hud.sidebar(p, state);
         }
     }
 
     private int hudTicks;
+
+    /**
+     * Colour of the top timer's fill line: yellow while a game or round is about to start (MCC "GAME STARTING IN"
+     * bar, BB21519), red for the last 10 seconds of play, green otherwise (TGTTOS "Time left" bar).
+     */
+    private net.kyori.adventure.text.format.TextColor barFill() {
+        String l = timerLabel == null ? "" : timerLabel.toUpperCase(Locale.ROOT);
+        if (l.startsWith("SAND TIMER")) return net.kyori.adventure.text.format.NamedTextColor.GREEN;   // ANIMATIONS G5a: second stage green
+        if (l.contains("STARTING") || l.contains("STARTS") || l.contains("NEXT") || l.contains("BEGINS") || l.contains("VOTING")
+                || l.contains("HUB") || l.contains("GRACE")) return net.kyori.adventure.text.format.NamedTextColor.YELLOW;
+        return timeLeft <= 10 ? net.kyori.adventure.text.format.NamedTextColor.RED : net.kyori.adventure.text.format.NamedTextColor.GREEN;
+    }
 
     /** Snapshot of the event for the MCC-style HUD (sidebar, tab, boss bar). */
     private McmHud.State hudState() {
@@ -3917,7 +3934,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         List<String> lines = new ArrayList<>();
         if (!lobby) {
             if (currentGame == GameType.EXTERNAL && activeExternal != null) {
-                map = activeExternal.currentMap();
+                map = activeExternal.currentMapTitle();
                 lines.addAll(externalSidebar);
             } else {
                 map = feedbackMapId();
@@ -4382,6 +4399,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             addCoins(player, coins, reason);   // 0 coins: no chat line, no ding, but the banner still shows
             Player p = Bukkit.getPlayer(player);
             if (p != null && banner != null && !banner.isBlank()) CoinFeedback.objective(p, banner, reason);
+        }
+
+        @Override public void showObjectiveBanner(UUID player, String banner, String line2) {
+            if (done || player == null) return;
+            Player p = Bukkit.getPlayer(player);
+            if (p != null && banner != null && !banner.isBlank()) CoinFeedback.objective(p, banner, line2);
         }
 
         @Override public void addTeamCoins(String sideKey, double pool, String reason) {

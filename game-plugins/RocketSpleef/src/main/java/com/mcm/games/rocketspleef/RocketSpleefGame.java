@@ -1,5 +1,6 @@
 package com.mcm.games.rocketspleef;
 
+import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmGameContext;
 import com.mcm.games.rocketspleef.map.MapGen;
@@ -406,7 +407,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
                 for (UUID id : alive) {
                     Player p = Bukkit.getPlayer(id);
                     if (p == null) continue;
-                    p.showTitle(Title.title(Component.text("Dropping in", NamedTextColor.AQUA),
+                    McmFx.title(p, Title.title(Component.text("Dropping in", NamedTextColor.AQUA),
                             Component.text("> " + sec + " <", sec <= 3 ? NamedTextColor.RED : NamedTextColor.WHITE),
                             Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ZERO)));
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, sec <= 3 ? 1.6f : 1.0f);
@@ -459,7 +460,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
             Player p = Bukkit.getPlayer(id);
             if (p == null) continue;
             p.getInventory().remove(Material.FIREWORK_ROCKET);
-            p.showTitle(Title.title(Component.text("TNT Time!", NamedTextColor.RED, TextDecoration.BOLD),
+            McmFx.title(p, Title.title(Component.text("TNT Time!", NamedTextColor.RED, TextDecoration.BOLD),
                     Component.text("Fireworks removed", NamedTextColor.YELLOW),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(400))));
             p.playSound(p.getLocation(), Sound.ENTITY_TNT_PRIMED, 1f, 0.8f);
@@ -475,7 +476,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
             Player p = Bukkit.getPlayer(id);
             if (a >= cfg.clip) {
                 reloadLeft.put(id, 0);
-                if (p != null) { p.setLevel(a); p.setExp(0f); }
+                if (p != null) { p.setLevel(a); p.setExp(0f); reloadBar(p, a, 0); }
                 continue;
             }
             int left = reloadLeft.getOrDefault(id, 0);
@@ -490,8 +491,30 @@ public final class RocketSpleefGame implements McmGame, Listener {
             if (p != null) {
                 p.setLevel(a);
                 p.setExp(a >= cfg.clip ? 0f : Math.min(0.99f, 1f - (float) left / cfg.reloadTicks));
+                reloadBar(p, a, left);
             }
         }
+    }
+
+    private final Map<UUID, String> lastReloadBar = new HashMap<>();
+
+    /**
+     * MCC's reload action bar [RSRold-reload]: "Reloading (2/3): ██████░░░░" (the filled part red, then yellow, then
+     * green as it fills) and "✦ Reloaded! (3/3) ✦" once the clip is full. Sent when it changes (and every second
+     * while reloading, so it does not fade).
+     */
+    private void reloadBar(Player p, int a, int left) {
+        String text;
+        if (a >= cfg.clip) {
+            text = "§a§l✦ §aReloaded! (" + a + "/" + cfg.clip + ") §a§l✦";
+        } else {
+            int filled = Math.max(0, Math.min(10, Math.round(10f * (1f - (float) left / Math.max(1, cfg.reloadTicks)))));
+            String col = filled < 4 ? "§c" : filled < 8 ? "§e" : "§a";
+            text = "§fReloading (" + a + "/" + cfg.clip + "): " + col + "█".repeat(filled) + "§8" + "█".repeat(10 - filled);
+        }
+        String prev = lastReloadBar.put(p.getUniqueId(), text);
+        if (text.equals(prev) && (a >= cfg.clip || tickCounter % 20 != 0)) return;
+        McmFx.actionBar(p, text);
     }
 
     private void fire(Player p) {
@@ -712,7 +735,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
         if (timeRanOut) ctx.broadcast("§6[Rocket Spleef] §eThe time ran out! Last players standing: §a" + String.join(", ", names));
         ctx.broadcast("§e§lRound Over!" + (names.isEmpty() ? "" : " §7Survivors: §a" + names.size()));
         for (Player p : ctx.participants()) {
-            p.showTitle(Title.title(Component.text("Round Over!", NamedTextColor.RED, TextDecoration.BOLD), Component.empty(),
+            McmFx.title(p, Title.title(Component.text("Round Over!", NamedTextColor.RED, TextDecoration.BOLD), Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(2500), Duration.ofMillis(400))));
         }
         for (UUID id : alive) {
@@ -751,8 +774,20 @@ public final class RocketSpleefGame implements McmGame, Listener {
             total = Math.max(1, phase == Phase.COUNTDOWN ? cfg.countdownSeconds : cfg.intermissionSeconds);
             lines.add((phase == Phase.COUNTDOWN ? "§eGame begins: §f" : "§eNext Round: §f") + String.format("00:%02d", left));
         }
-        ctx.setTimer(left, total);
+        // MCC top bar per phase; the last 10 s before TNT Time is MCC's "TNT Time starts in" bar [RSRold-tnt]
+        String label = switch (phase) {
+            case COUNTDOWN -> round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN;
+            case INTERMISSION -> McmGameContext.NEXT_ROUND_IN;
+            default -> McmGameContext.TIME_LEFT;
+        };
+        if (phase == Phase.ACTIVE) {
+            int tntIn = Math.max(0, cfg.tntTimeAtSeconds - roundTick / 20);
+            ctx.setTimer(tntIn, Math.max(1, cfg.tntTimeAtSeconds), "TNT TIME STARTS IN");
+        } else ctx.setTimer(left, total, label);
         lines.add("§aPlayers Alive: §f" + alive.size() + "/" + startCount);
+        java.util.Set<String> teamsAlive = new java.util.HashSet<>();
+        for (UUID id : alive) teamsAlive.add(String.valueOf(ctx.teamOf(id) != null ? ctx.teamOf(id) : id));
+        lines.add("§aTeams Alive: §f" + teamsAlive.size() + "/" + Math.max(teamsAlive.size(), ctx.sides().size()));
         ctx.setSidebarLines(lines);
     }
 

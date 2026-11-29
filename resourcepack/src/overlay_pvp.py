@@ -10,8 +10,11 @@ Everything drawn or synthesised here is original (own pixels, own samples).
 Adds:
   * mcc:item/dodgebolt/*   bow (4 states, MCC event-bow palette), bolt (violet), arrow-holder badge
   * minecraft:entity/projectiles/spectral_arrow.png   violet bolt in flight (Dodgebolt is the only user)
+  * vanilla bow / bow_pulling_0-2 / arrow item textures and the arrow entity = the Dodgebolt art (every bow, MCC)
+  * minecraft:items/spectral_arrow.json  CMD 7302/7303 for 1.21.4+ clients (models/item overrides are 1.21.1 only)
   * font glyphs in minecraft:default  U+E0A0.. (round pips, crown medallion, bolt badge, player pip)
   * sounds  mcc.kill (killer), mcc.teammate_down (teammates)  ->  assets/mcmshow/sounds/kill*.ogg
+  * font mcc:bar  top-timer plate + fill line pieces and spaces (McmHud.plated, HUD audit 2026-11-29)
 """
 import hashlib
 import io
@@ -278,6 +281,38 @@ def ogg(x):
     return b.getvalue()
 
 
+# ------------------------------------------------------------------ top timer plate (HUD audit #5)
+# MCC's top timer [BB21519, BB22106, SoTbar] is a dark translucent plate behind "LABEL: 00:20" with a thin coloured
+# fill line along its bottom edge. McmHud.plated() builds it from these mcc:bar glyphs inside the boss bar name:
+# plate pieces U+E100+k and line pieces U+E110+k are 2^k px wide (k = 0..8), U+E120+k / U+E130+k are -2^k / +2^k
+# px spaces; U+E140+k are near-opaque strip pieces. Plate/strip: 14 px tall, ascent 10 (3 px above the cap line to 4 px under the baseline). Line: 1 px, white
+# (tinted by the text colour), ascent -3 = the row just above the plate's bottom edge.
+PLATE_RGBA = (255, 255, 255, 110)   # white: McmFx tints it (black for the timer)
+STRIP_RGBA = (255, 255, 255, 235)   # near-opaque strip pieces U+E140+k (Dodgebolt's red FINAL DUEL banner)
+
+
+def bar_font():
+    files, provs = {}, []
+    adv = {}
+    for k in range(9):
+        adv[chr(0xE120 + k)] = -(1 << k)
+        adv[chr(0xE130 + k)] = 1 << k
+    provs.append({'type': 'space', 'advances': adv})
+    for k in range(9):
+        w = 1 << k
+        files[f'assets/mcc/textures/font/bar/plate_{w}.png'] = png(Image.new('RGBA', (w, 14), PLATE_RGBA))
+        provs.append({'type': 'bitmap', 'file': f'mcc:font/bar/plate_{w}.png', 'ascent': 10, 'height': 14,
+                      'chars': [chr(0xE100 + k)]})
+        files[f'assets/mcc/textures/font/bar/strip_{w}.png'] = png(Image.new('RGBA', (w, 14), STRIP_RGBA))
+        provs.append({'type': 'bitmap', 'file': f'mcc:font/bar/strip_{w}.png', 'ascent': 10, 'height': 14,
+                      'chars': [chr(0xE140 + k)]})
+        files[f'assets/mcc/textures/font/bar/line_{w}.png'] = png(Image.new('RGBA', (w, 1), (255, 255, 255, 255)))
+        provs.append({'type': 'bitmap', 'file': f'mcc:font/bar/line_{w}.png', 'ascent': -3, 'height': 1,
+                      'chars': [chr(0xE110 + k)]})
+    files['assets/mcc/font/bar.json'] = jdump({'providers': provs})
+    return files
+
+
 # ------------------------------------------------------------------ assemble
 def jdump(o):
     return (json.dumps(o, indent=1, ensure_ascii=True) + '\n').encode()
@@ -301,7 +336,26 @@ def build_additions(data):
     ent = 'assets/minecraft/textures/entity/projectiles/spectral_arrow.png'
     new[ent] = png(spectral_entity(Image.open(io.BytesIO(data[ent]))))
 
+    # Owner 2026-11-30: the Dodgebolt look on EVERY bow and arrow, as in MCC, not only on the CMD items. The vanilla
+    # texture paths get the same art, so the bow looks right whatever the client's item-model path is (1.21.4+
+    # clients through ViaVersion ignore models/item/*.json custom_model_data overrides: that is why the CMD 7301 bow
+    # still looked vanilla). The CMD overrides stay for 1.21.1 clients; items/spectral_arrow.json adds them for 1.21.4+.
+    for n in ('bow', 'bow_pulling_0', 'bow_pulling_1', 'bow_pulling_2'):
+        new[f'assets/minecraft/textures/item/{n}.png'] = new[base + n + '.png']
+    new['assets/minecraft/textures/item/arrow.png'] = new[base + 'bolt.png']
+    new['assets/minecraft/textures/entity/projectiles/arrow.png'] = new[ent]   # same UV layout as spectral_arrow
+    assert 'assets/minecraft/items/spectral_arrow.json' not in data
+    new['assets/minecraft/items/spectral_arrow.json'] = jdump({'model': {
+        'type': 'minecraft:range_dispatch', 'property': 'minecraft:custom_model_data',
+        'fallback': {'type': 'minecraft:model', 'model': 'minecraft:item/spectral_arrow'},
+        'entries': [
+            {'threshold': float(CMD_BOLT), 'model': {'type': 'minecraft:model', 'model': 'mcc:item/dodgebolt/bolt'}},
+            {'threshold': float(CMD_HOLDER), 'model': {'type': 'minecraft:model', 'model': 'mcc:item/dodgebolt/holder'}},
+        ]}})
+
     fnt = json.loads(data['assets/minecraft/font/default.json'])
+    # idempotent: the live zip may already be an earlier build of this overlay (deployed 2026-11-30) -> drop our glyphs
+    fnt['providers'] = [p for p in fnt['providers'] if not str(p.get('file', '')).startswith('mcmshow:font/dodgebolt/')]
     used = set()
     for p in fnt['providers']:
         for row in p.get('chars', []):
@@ -317,6 +371,9 @@ def build_additions(data):
         provs.insert(pos, {'type': 'bitmap', 'file': f'mcmshow:font/dodgebolt/{name}.png', 'ascent': asc,
                            'height': img.height, 'chars': [chr(cp)]})
     new['assets/minecraft/font/default.json'] = jdump(fnt)
+
+    assert 'assets/mcc/font/bar.json' not in data
+    new.update(bar_font())
 
     new['assets/mcmshow/sounds/kill.ogg'] = ogg(kill_sound())
     new['assets/mcmshow/sounds/kill_team.ogg'] = ogg(teammate_down())

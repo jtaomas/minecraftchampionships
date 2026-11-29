@@ -1,5 +1,6 @@
 package com.mcm.games.decisiondome;
 
+import com.mcm.api.McmFx;
 import com.mcm.api.McmApi;
 import com.mcm.api.McmVoteRequest;
 import net.kyori.adventure.text.Component;
@@ -393,7 +394,7 @@ final class DomeSession {
         Title title = Title.title(c("§6§l" + name), c("§eTeleporting soon..."),
                 Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(3), Duration.ofMillis(500)));
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (isVenueWorld(p.getWorld())) p.showTitle(title);
+            if (isVenueWorld(p.getWorld())) McmFx.title(p, title);
         }
         fireworkAt = engine.totalTick();
         log.winner(winner, tally);
@@ -455,7 +456,7 @@ final class DomeSession {
         double progress = total <= 0 ? 0 : Math.max(0.0, Math.min(1.0, seconds / (double) total));
         bar.setProgress(progress);
         if (label != null) {
-            bar.setTitle("§e§l" + label + ": §f" + mmss(seconds));
+            bar.setTitle("§f" + label + ": §e" + mmss(seconds));   // MCC [HoFdd]: white label, yellow time
             bar.setColor(seconds <= 5 && p == Phase.VOTING ? BarColor.RED : BarColor.YELLOW);
         }
         if (force || seconds != lastHudSecond) {

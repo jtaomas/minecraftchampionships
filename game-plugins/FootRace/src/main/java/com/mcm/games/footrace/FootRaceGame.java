@@ -1,5 +1,6 @@
 package com.mcm.games.footrace;
 
+import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmCoins;
 import com.mcm.api.McmGameContext;
@@ -288,13 +289,12 @@ public final class FootRaceGame implements McmGame, Listener {
             @Override
             public void run() {
                 if (state != State.COUNTDOWN || ctx == null) { cancel(); return; }
-                ctx.setTimer(left, total);
+                ctx.setTimer(left, total, McmGameContext.GAME_STARTING_IN);
                 for (Player p : new ArrayList<>(ctx.participants())) {
                     if (left == total) {
-                        p.sendTitle("§6§lFoot Race", "§7" + Track.LAPS + " laps • checkpoints in order", 5, 50, 10);
+                        McmFx.title(p, "§6§lFoot Race", "§7" + Track.LAPS + " laps • checkpoints in order", 5, 50, 10);
                     } else if (left <= 5 && left > 0) {
-                        String col = left <= 3 ? (left == 1 ? "§a" : left == 2 ? "§e" : "§c") : "§f";
-                        p.sendTitle(col + "§l" + left, "§7Get ready to run!", 0, 22, 2);
+                        McmFx.countdownTitle(List.of(p), "Starting in", left);   // shared MCC countdown style
                         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                     }
                 }
@@ -349,11 +349,11 @@ public final class FootRaceGame implements McmGame, Listener {
         secondsLeft = RACE_SECONDS;
         for (Runner r : runners.values()) r.lapStartMs = raceStartMs;
         for (Player p : new ArrayList<>(ctx.participants())) {
-            p.sendTitle("§a§lGO!", "§7Lap 1/" + Track.LAPS, 0, 25, 8);
+            p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
             p.playSound(p.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1f, 1f);
             p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.8f);
         }
-        ctx.setTimer(secondsLeft, RACE_SECONDS);
+        ctx.setTimer(secondsLeft, RACE_SECONDS, McmGameContext.TIME_LEFT);
         updateHud();
 
         tasks.add(new BukkitRunnable() {
@@ -365,7 +365,7 @@ public final class FootRaceGame implements McmGame, Listener {
                 ticks++;
                 if (ticks % 20 == 0 && state == State.RACING) {
                     secondsLeft--;
-                    ctx.setTimer(Math.max(0, secondsLeft), RACE_SECONDS);
+                    ctx.setTimer(Math.max(0, secondsLeft), RACE_SECONDS, McmGameContext.TIME_LEFT);
                     if (secondsLeft == 60 || secondsLeft == 30 || (secondsLeft <= 10 && secondsLeft > 0))
                         ctx.broadcast("§6Foot Race §7ends in §e" + secondsLeft + "s§7!");
                     if (secondsLeft <= 0) { timeUp(); return; }
@@ -415,7 +415,7 @@ public final class FootRaceGame implements McmGame, Listener {
             Runner r = runners.get(p.getUniqueId());
             if (r != null && !r.finished) {
                 dnf.add(p.getName());
-                p.sendTitle("§c§lTime's up!", "§7You completed §f" + r.lap + "§7/" + Track.LAPS + " laps", 0, 50, 10);
+                McmFx.title(p, "§c§lTime's up!", "§7You completed §f" + r.lap + "§7/" + Track.LAPS + " laps", 0, 50, 10);
             }
         }
         ctx.broadcast("§6Foot Race §7— §cTime's up!" + (dnf.isEmpty() ? "" : " §7Did not finish: §f" + String.join("§7, §f", dnf)));
@@ -513,7 +513,7 @@ public final class FootRaceGame implements McmGame, Listener {
             if (cp.index == 0 && r.lastCp < 0) continue; // leaving the grid on lap 1
             if (cp.crossed(from, to) && now - r.lastWarnTick > 40) {
                 r.lastWarnTick = now;
-                p.sendTitle("", "§cMissed a checkpoint! §7Go back to §f" + Track.CPS[next].name, 0, 40, 10);
+                McmFx.title(p, "", "§cMissed a checkpoint! §7Go back to §f" + Track.CPS[next].name, 0, 40, 10);
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
             }
         }
@@ -539,7 +539,7 @@ public final class FootRaceGame implements McmGame, Listener {
             return;
         }
         boolean finalLap = r.lap == Track.LAPS - 1;
-        p.sendTitle(finalLap ? "§c§lFINAL LAP" : "§e§lLap " + (r.lap + 1) + "/" + Track.LAPS,
+        McmFx.title(p, finalLap ? "§c§lFINAL LAP" : "§e§lLap " + (r.lap + 1) + "/" + Track.LAPS,
                 "§7Last lap §f" + fmtMs(lapMs), 0, 35, 8);
         p.sendMessage("§6Foot Race §7» Lap " + r.lap + " in §f" + fmtMs(lapMs));
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
@@ -553,7 +553,7 @@ public final class FootRaceGame implements McmGame, Listener {
         if (bonus > 0) ctx.addObjectiveCoins(r.id, bonus, null, "Finished in " + ordinal(r.place) + " place");
         ctx.broadcast("§6Foot Race §7» " + coloredName(p) + " §7finished §e" + ordinal(r.place)
                 + " §7in §f" + fmtMs(r.finishMs) + " §7(best lap §f" + fmtMs(r.bestLapMs) + "§7)");
-        p.sendTitle("§a§lFINISHED " + ordinal(r.place), "§f" + fmtMs(r.finishMs), 0, 60, 15);
+        McmFx.title(p, "§a§lFINISHED " + ordinal(r.place), "§f" + fmtMs(r.finishMs), 0, 60, 15);
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         SpectatorGuard.makeSpectator(p, Track.spectatorSpot(world));
     }
@@ -569,7 +569,7 @@ public final class FootRaceGame implements McmGame, Listener {
         p.setVelocity(new Vector());
         p.setFallDistance(0);
         p.setFireTicks(0);
-        p.sendActionBar(LEGACY.deserialize(msg));
+        McmFx.actionBar(p, LEGACY.deserialize(msg));
         p.playSound(loc, Sound.ENTITY_ENDERMAN_TELEPORT, 0.6f, 1.2f);
     }
 
@@ -653,7 +653,7 @@ public final class FootRaceGame implements McmGame, Listener {
             }
             lines.add("§e" + (i + 1) + ". " + teamColor(p) + name + " " + info);
         }
-        lines.add("§7Finished: §a" + finishCount + "§7/§f" + ranked.size());
+        lines.add("§7Players Finished: §a" + finishCount + "§7/§f" + ranked.size());
         ctx.setSidebarLines(lines);
 
         long now = System.currentTimeMillis();
@@ -669,7 +669,7 @@ public final class FootRaceGame implements McmGame, Listener {
                         + "  §8|  §6CP §f" + r.seq + "§7/" + Track.CPS.length
                         + "  §8|  §f" + fmtMs(now - r.lapStartMs);
             }
-            p.sendActionBar(LEGACY.deserialize(bar));
+            McmFx.actionBar(p, LEGACY.deserialize(bar));
         }
     }
 

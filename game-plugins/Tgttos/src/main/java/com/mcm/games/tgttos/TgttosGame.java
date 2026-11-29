@@ -321,7 +321,7 @@ final class TgttosGame implements McmGame {
         timeSkipped = false;
         loadStarted = System.currentTimeMillis();
         ctx.setSidebarLines(sidebar());
-        ctx.setTimer(s.preRoundSeconds, s.preRoundSeconds);
+        ctx.setTimer(s.preRoundSeconds, s.preRoundSeconds, preLabel());
         Prebuilt pb = prebuilt;
         prebuilt = null;
         if (pb != null && pb.entry == cur && !pb.job.cancelled) {
@@ -405,7 +405,7 @@ final class TgttosGame implements McmGame {
         } else McmFx.titleCard(online, "§6§l" + cur.map.displayName(), "§7Round " + round + "/" + s.rounds + " §8- §e" + cur.map.type().label());
         ctx.broadcast("§6Round " + round + "/" + s.rounds + ": §e§l" + cur.map.displayName() + " §7(" + cur.map.type().label() + ") §8- §7" + kitText(kit, online.isEmpty() ? null : online.get(0))
                 + (cur.map.credit() != null ? " §8(Map by §7" + cur.map.credit() + "§8)" : ""));
-        ctx.setTimer(preLeft, s.preRoundSeconds);
+        ctx.setTimer(preLeft, s.preRoundSeconds, preLabel());
         ctx.setSidebarLines(sidebar());
     }
 
@@ -495,7 +495,7 @@ final class TgttosGame implements McmGame {
         } else if (data.startBarrier.isEmpty() && data.dropFloor.isEmpty()) {
             plugin.getLogger().warning("TGTTOS map " + cur.map.id() + " has no start barrier; players were only held by the strip check.");
         }
-        ctx.setTimer(timeLeft, roundSecs());
+        ctx.setTimer(timeLeft, roundSecs(), McmGameContext.TIME_LEFT);
         ctx.setSidebarLines(sidebar());
         prebuildNext();
     }
@@ -512,7 +512,7 @@ final class TgttosGame implements McmGame {
         phase = Phase.INTERMISSION;
         if (countdownTask != null) { countdownTask.cancel(); countdownTask = null; }
         List<Player> online = participants();
-        McmFx.title(online, "§e§lRound over", "§7" + why, 5, 40, 10);
+        McmFx.title(online, "§c§lRound Over!", "§7" + why, 5, 40, 10);
         McmFx.sound(online, Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 0.7f);
         StringBuilder sb = new StringBuilder("§6Round " + round + " results §8(" + cur.map.displayName() + ")§7:");
         for (int i = 0; i < Math.min(5, finishOrder.size()); i++) {
@@ -1668,7 +1668,7 @@ final class TgttosGame implements McmGame {
         switch (phase) {
             case PRE -> {
                 preLeft--;
-                ctx.setTimer(Math.max(0, preLeft), s.preRoundSeconds);
+                ctx.setTimer(Math.max(0, preLeft), s.preRoundSeconds, preLabel());
                 if (preLeft == 3 && countdownTask == null) {
                     countdownTask = McmFx.countdown(plugin, on, 3, "§7Chaos begins in...", () -> { countdownTask = null; go(); });
                 }
@@ -1687,7 +1687,7 @@ final class TgttosGame implements McmGame {
                         McmFx.sound(on, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.5f);
                     }
                 }
-                ctx.setTimer(Math.max(0, timeLeft), roundSecs());
+                ctx.setTimer(Math.max(0, timeLeft), roundSecs(), McmGameContext.TIME_LEFT);
                 if (timeLeft <= 5 && timeLeft > 0) McmFx.sound(on, Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.5f);
                 karmaSecond(on);
                 checkChickens();
@@ -1761,22 +1761,23 @@ final class TgttosGame implements McmGame {
         }
     }
 
+    /** MCC top-bar label before a round (HUD audit #1). */
+    private String preLabel() { return round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN; }
+
     private List<String> sidebar() {
         List<String> l = new ArrayList<>();
         l.add("§7Round §f" + Math.max(1, round) + "§7/§f" + s.rounds);
         l.add("§7Map: §b" + (cur == null ? "-" : cur.map.displayName()));
         int n = participants().size();
-        l.add("§7Finished: §a" + finishOrder.size() + "§7/§f" + n);
+        // MCC (tg-1 notes): Round, Map, Players Finished. The countdown is the top bar; the extra
+        // "Starting in" / "First:" / "Top:" lines are gone (HUD audit, TGTTOS).
+        l.add("§7Players Finished: §a" + finishOrder.size() + "§7/§f" + n);
         switch (phase) {
             case LOADING -> l.add("§7Building map...");
-            case PRE -> l.add("§eStarting in §f" + clock(Math.max(0, preLeft)));
-            case RUNNING -> l.add(timeSkipped ? "§6Time skip!" : "§7First: §f" + (finishOrder.isEmpty() ? "-" : racers.get(finishOrder.get(0)).name));
+            case RUNNING -> { if (timeSkipped) l.add("§6Time skip!"); }
             case INTERMISSION -> l.add(round < plan.size() ? "§7Next map soon..." : "§7Final results soon...");
-            default -> l.add("§7Results");
+            default -> { }
         }
-        Racer best = null;
-        for (Racer r : racers.values()) if (best == null || r.points > best.points) best = r;
-        if (best != null && best.points > 0) l.add("§7Top: §e" + best.name + " §7(" + best.points + ")");
         return l;
     }
 

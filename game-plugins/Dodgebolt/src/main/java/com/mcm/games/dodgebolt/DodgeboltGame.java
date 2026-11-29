@@ -191,6 +191,7 @@ public final class DodgeboltGame implements McmGame, Listener {
 
     /** Cancel everything, remove our entities. Safe to call repeatedly. Never calls finish. */
     private void cleanup() {
+        hideBanner();
         for (BukkitTask t : tasks) t.cancel();
         tasks.clear();
         removeIndicators();
@@ -448,7 +449,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         } else {
             for (int i = 0; i < arrowsInPlay; i++) spawnArrow(i % 2);
         }
-        McmFx.title(world.getPlayers(), ChatColor.GREEN + "" + ChatColor.BOLD + "GO!", ChatColor.GRAY + "Grab the arrows!", 0, 20, 10);
+        for (Player p : world.getPlayers()) p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5/G8)
         playAll("mcc.go", Sound.ENTITY_ENDER_DRAGON_GROWL, 0.8f, 1.6f);
     }
 
@@ -457,20 +458,16 @@ public final class DodgeboltGame implements McmGame, Listener {
         switch (state) {
             case COUNTDOWN -> {
                 if (phaseSeconds <= 0) { goLive(); break; }
-                McmFx.title(world.getPlayers(), ChatColor.AQUA + "" + ChatColor.BOLD + phaseSeconds,
-                        ChatColor.GRAY + "Starting in...", 0, 22, 0);
+                McmFx.countdownTitle(world.getPlayers(), "Starting in", phaseSeconds);   // MCC: cyan "Starting in" + number
                 playAll("mcc.countdown", Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1f);
-                ctx.setTimer(phaseSeconds, countdownSeconds);
+                ctx.setTimer(phaseSeconds, countdownSeconds, round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN);
                 phaseSeconds--;
             }
             case LIVE -> liveSecond();
             case ROUND_END -> {
                 if (phaseSeconds > intermissionSeconds) break; // match decided, celebration pending
-                ctx.setTimer(Math.max(0, phaseSeconds), intermissionSeconds);
-                if (phaseSeconds > 0 && phaseSeconds <= intermissionSeconds) {
-                    McmFx.actionBar(world.getPlayers(), ChatColor.WHITE + "NEXT ROUND IN: " + ChatColor.YELLOW
-                            + String.format("00:%02d", phaseSeconds));
-                }
+                // MCC: "NEXT ROUND IN: 00:17" is the top bar under the banner (frame 032733), not an action bar
+                ctx.setTimer(Math.max(0, phaseSeconds), intermissionSeconds, McmGameContext.NEXT_ROUND_IN);
                 if (phaseSeconds-- <= 0) startRound();
             }
             default -> { }
@@ -480,7 +477,7 @@ public final class DodgeboltGame implements McmGame, Listener {
 
     private void liveSecond() {
         elapsed++;
-        ctx.setTimer(Math.max(0, roundSeconds - elapsed), roundSeconds);
+        ctx.setTimer(Math.max(0, roundSeconds - elapsed), roundSeconds, McmGameContext.TIME_LEFT);
         // Not an MCC rule (labelled default): if nothing has shrunk the arena for a while, it shrinks anyway,
         // so a round where nobody shoots still closes in.
         if (idleShrinkSeconds > 0 && elapsed - lastShrinkRequest >= idleShrinkSeconds) requestShrink(1);
@@ -765,7 +762,7 @@ public final class DodgeboltGame implements McmGame, Listener {
             ctx.broadcast(ChatColor.DARK_GRAY + "☠ " + vName + ChatColor.GRAY + (fell ? " fell into the lava" : " is out"));
         }
         if (!McmFx.packSound(victim, "mcc.death", 1f, 1f)) victim.playSound(victim.getLocation(), Sound.ENTITY_PLAYER_HURT, 1f, 0.8f);
-        McmFx.title(victim, ChatColor.RED + "" + ChatColor.BOLD + "ELIMINATED", ChatColor.GRAY + "Watch from the stands until the next round", 0, 40, 10);
+        // MCC has no victim title (HUD audit, Dodgebolt "Elimination title"): the chat line + sound are the feedback
         victim.setFireTicks(0);
         toCrowd(victim, arena.rimSpot(g, seatCounter++));
 
@@ -1060,9 +1057,13 @@ public final class DodgeboltGame implements McmGame, Listener {
     private void updateSidebar() {
         if (ctx == null || groups[0] == null) return;
         List<String> lines = new ArrayList<>();
-        lines.add(ChatColor.WHITE + "" + ChatColor.BOLD + "THE FINAL DUEL" + ChatColor.GRAY + "  Round " + Math.max(1, round));
-        lines.add(groups[0].color + short12(groups[0].name) + " " + pips(0) + ChatColor.GOLD + " ♛ " + pips(1) + " " + groups[1].color + short12(groups[1].name));
-        lines.add(heads(0) + ChatColor.GRAY + "  vs  " + heads(1));
+        // The FINAL DUEL banner, round pips and heads are MCC's red top strip (updateBanner, frame DBtop); players
+        // without the pack still get them here.
+        lines.add(ChatColor.WHITE + "Round " + Math.max(1, round) + "/" + maxRounds);
+        if (!allHavePack()) {
+            lines.add(groups[0].color + short12(groups[0].name) + " " + pips(0) + ChatColor.GOLD + " ♛ " + pips(1) + " " + groups[1].color + short12(groups[1].name));
+            lines.add(heads(0) + ChatColor.GRAY + "  vs  " + heads(1));
+        }
         if (state == State.LIVE) {
             lines.add(ChatColor.YELLOW + "Arrows in play: " + ChatColor.WHITE + countArrows());
             if (arena.shrunk() > 0 || ringMarked) lines.add(ChatColor.RED + "Arena shrunk: " + ChatColor.WHITE + arena.shrunk() + "/" + maxShrink);
@@ -1070,6 +1071,81 @@ public final class DodgeboltGame implements McmGame, Listener {
             lines.add(ChatColor.GOLD + "" + ChatColor.BOLD + "CHAMPIONS DECIDED");
         }
         ctx.setSidebarLines(lines);
+        updateBanner();
+    }
+
+    // ------------------------------------------------------------------ MCC top banner (HUD audit #4, frame DBtop)
+    private final net.kyori.adventure.bossbar.BossBar bannerBar = net.kyori.adventure.bossbar.BossBar.bossBar(Component.empty(), 0f,
+            net.kyori.adventure.bossbar.BossBar.Color.RED, net.kyori.adventure.bossbar.BossBar.Overlay.PROGRESS);
+    private final net.kyori.adventure.bossbar.BossBar pipsBar = net.kyori.adventure.bossbar.BossBar.bossBar(Component.empty(), 0f,
+            net.kyori.adventure.bossbar.BossBar.Color.RED, net.kyori.adventure.bossbar.BossBar.Overlay.PROGRESS);
+    private final Set<UUID> bannerViewers = new HashSet<>();
+    /** Pack glyphs in minecraft:default (resourcepack/src/overlay_pvp.py): round pips, crown medallion, player pip. */
+    private static final char PIP_EMPTY = '\ue0a0', PIP_WON = '\ue0a1', CROWN = '\ue0a2', PLAYER_PIP = '\ue0a4';
+
+    private boolean allHavePack() {
+        if (world == null) return true;
+        for (Player p : world.getPlayers()) if (!McmFx.hasPack(p)) return false;
+        return true;
+    }
+
+    private static String eventName() {
+        org.bukkit.plugin.Plugin core = Bukkit.getPluginManager().getPlugin("MinecraftMondayCore");
+        String ev = core == null ? null : core.getConfig().getString("hud.event-name");
+        return (ev == null || ev.isBlank() ? "MCC" : ev).toUpperCase(Locale.ROOT);
+    }
+
+    /**
+     * MCC's red strip at the top: "<EVENT>: THE FINAL DUEL" in yellow on red, and under it each side's players
+     * (team colour, grey when out), round-win pips (won pips fill from the outside in) and the gold crown in the
+     * middle. Two boss bars above the core's timer bar ("NEXT ROUND IN" sits under the banner in frame 032733).
+     */
+    private void updateBanner() {
+        if (world == null || groups[0] == null || state == State.IDLE) { hideBanner(); return; }
+        String title = eventName() + ": THE FINAL DUEL";
+        Component t = Component.text(title, NamedTextColor.YELLOW).font(McmFx.HUD_FONT);
+        bannerBar.name(McmFx.plate(t, McmFx.hudWidth(title), net.kyori.adventure.text.format.TextColor.color(0xC8202A), true, 14, -1f, null));
+        Component row = Component.empty();
+        for (int g = 0; g < 2; g++) {
+            Component heads = Component.empty(), pip = Component.empty();
+            int tot = onlineMembers(g).size();
+            int al = (state == State.LIVE || state == State.COUNTDOWN || state == State.ROUND_END) ? aliveCount(g) : tot;
+            for (int i = 0; i < tot; i++) heads = heads.append(Component.text(String.valueOf(PLAYER_PIP),
+                    i < al ? net.kyori.adventure.text.format.TextColor.color(McmFx.colorOf(groups[g].color).asRGB()) : NamedTextColor.DARK_GRAY));
+            for (int i = 0; i < roundsToWin; i++) {
+                boolean won = g == 0 ? i < score[0] : i >= roundsToWin - score[1];
+                pip = pip.append(Component.text(String.valueOf(won ? PIP_WON : PIP_EMPTY), NamedTextColor.WHITE));
+            }
+            row = g == 0 ? row.append(heads).append(Component.text("  ")).append(pip).append(Component.text(" "))
+                    .append(Component.text(String.valueOf(CROWN), NamedTextColor.WHITE)).append(Component.text(" "))
+                    : row.append(pip).append(Component.text("  ")).append(heads);
+        }
+        pipsBar.name(row);
+        for (Player p : world.getPlayers()) {
+            if (!McmFx.hasPack(p) || bannerViewers.contains(p.getUniqueId())) continue;
+            // boss bars stack in the order they were shown: re-show the core's timer after the banner so it sits below
+            List<net.kyori.adventure.bossbar.BossBar> before = new ArrayList<>();
+            for (net.kyori.adventure.bossbar.BossBar b : p.activeBossBars()) before.add(b);
+            for (net.kyori.adventure.bossbar.BossBar b : before) p.hideBossBar(b);
+            p.showBossBar(bannerBar);
+            p.showBossBar(pipsBar);
+            for (net.kyori.adventure.bossbar.BossBar b : before) p.showBossBar(b);
+            bannerViewers.add(p.getUniqueId());
+        }
+        bannerViewers.removeIf(u -> {
+            Player p = Bukkit.getPlayer(u);
+            if (p != null && p.getWorld() == world) return false;
+            if (p != null) { p.hideBossBar(bannerBar); p.hideBossBar(pipsBar); }
+            return true;
+        });
+    }
+
+    private void hideBanner() {
+        for (UUID u : bannerViewers) {
+            Player p = Bukkit.getPlayer(u);
+            if (p != null) { p.hideBossBar(bannerBar); p.hideBossBar(pipsBar); }
+        }
+        bannerViewers.clear();
     }
 
     private static String short12(String s) { return s.length() > 12 ? s.substring(0, 12) : s; }

@@ -79,6 +79,18 @@ public final class ParkourWarriorGame implements McmGame {
 
     @Override public String currentMap() { return running() ? course.mapId() : null; }
 
+    /** Sidebar map line: the map's title ("MCC 6 Replica (full)"), not its id ("mcc6_full"). Core 3.7+. */
+    @Override public String currentMapTitle() { return running() ? mapTitle(course.mapId()) : null; }
+
+    /** "mcc6_full" -> "MCC 6 Replica (full)", "classic" -> "Classic". */
+    static String mapTitle(String id) {
+        if (id == null || id.isBlank()) return id;
+        java.util.regex.Matcher mm = java.util.regex.Pattern.compile("(?i)mcc(\\d+)(?:[_ -](.+))?").matcher(id);
+        if (mm.matches()) return "MCC " + mm.group(1) + " Replica" + (mm.group(2) != null ? " (" + mm.group(2).replace('_', ' ') + ")" : "");
+        String t = id.replace('_', ' ');
+        return Character.toUpperCase(t.charAt(0)) + t.substring(1);
+    }
+
     /** The map the next game uses: the forced one, else the planned one, else a random one of the pool. */
     String pickMap(Settings st, boolean consumePlanned) {
         List<String> av = course.availableMaps(st);
@@ -94,6 +106,8 @@ public final class ParkourWarriorGame implements McmGame {
     final NamespacedKey itemKey;
     Settings s;
     McmGameContext ctx;
+    private long countdownEndTick;
+    private int countdownTotal;
     Phase phase = Phase.IDLE;
     Progress prog;
 
@@ -177,7 +191,8 @@ public final class ParkourWarriorGame implements McmGame {
         phase = Phase.PREPARING;
         final int mySession = ++session;
         ctx.setTimer(s.time, s.time);
-        ctx.setSidebarLines(List.of(ChatColor.GRAY + "Preparing the course..."));
+        ctx.setTimerLabel("PREPARING THE COURSE...", false);   // label-only top bar while the course builds
+        ctx.setSidebarLines(List.of());
         if (course.world() == null) course.ensureWorld();
         if (!course.ready()) McmFx.actionBar(ctx.participants(), ChatColor.YELLOW + "Building the Parkour Warrior course...");
         final String mapId = pickMap(s, true);
@@ -217,8 +232,11 @@ public final class ParkourWarriorGame implements McmGame {
                 ChatColor.YELLOW + (m.linear != null ? "Coins for every checkpoint" : "Coins for every challenge, bonus paths, three endings"));
         sendRules(all);
         if (m.credit != null && !m.credit.isEmpty())
-            for (Player p : all) p.sendMessage(ChatColor.GRAY + "Map: " + ChatColor.WHITE + m.mapId + ChatColor.GRAY + (m.linear != null ? " - " : " - course sections built by ") + ChatColor.WHITE + m.credit);
+            for (Player p : all) p.sendMessage(ChatColor.GRAY + "Map: " + ChatColor.WHITE + mapTitle(m.mapId) + ChatColor.GRAY + (m.linear != null ? " - " : " - course sections built by ") + ChatColor.WHITE + m.credit);
         int cd = fastTest() ? 1 : s.countdown;
+        countdownEndTick = tick + cd * 20L;
+        countdownTotal = cd;
+        ctx.setTimer(cd, cd, McmGameContext.GAME_STARTING_IN);
         countdownTask = McmFx.countdown(plugin, all, cd, ChatColor.YELLOW + "Get ready to run!", this::go);
         updateHud();
     }
@@ -233,7 +251,7 @@ public final class ParkourWarriorGame implements McmGame {
             Player p = Bukkit.getPlayer(r.id);
             if (p != null && r.online) giveItems(p, r);
         }
-        ctx.setTimer(s.time, s.time);
+        ctx.setTimer(s.time, s.time, McmGameContext.TIME_LEFT);
         updateHud();
     }
 
@@ -468,6 +486,7 @@ public final class ParkourWarriorGame implements McmGame {
                 if (s.hideWithin > 0 && tick % 5 == 0) updateHiding();
                 if ((tick - goTick) % 20 == 0) secondTick();
             } else if (phase == Phase.COUNTDOWN && tick % 20 == 0) {
+                ctx.setTimer((int) Math.max(0, (countdownEndTick - tick + 19) / 20), Math.max(1, countdownTotal), McmGameContext.GAME_STARTING_IN);
                 updateHud();
             }
         } catch (Throwable t) {
@@ -611,7 +630,7 @@ public final class ParkourWarriorGame implements McmGame {
         int fc = Scoring.finish(s, m.mapId);
         r.coins += fc;
         if (fc > 0) ctx.addObjectiveCoins(r.id, fc, null, "Course completed");
-        McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "FINISHED!", ChatColor.WHITE + "You finished the entire course", 5, 50, 15);
+        ctx.showObjectiveBanner(p.getUniqueId(), "COURSE COMPLETED!", "Entire course");
         McmFx.teamFirework(p.getLocation().add(0, 1, 0), McmFx.sideColor(ctx, r.sideKey), true);
         McmFx.sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         makeSpectator(p);
@@ -733,7 +752,7 @@ public final class ParkourWarriorGame implements McmGame {
 
     private void spawnUpdated(Player p, Run r) {
         r.lastMessageMs = System.currentTimeMillis();
-        McmFx.actionBar(p, ChatColor.GREEN + "Spawn point updated");
+        McmFx.actionBar(p, ChatColor.GOLD + "Spawn point updated");   // MCC: gold
         McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.6f, 1.5f);
     }
 
@@ -749,7 +768,7 @@ public final class ParkourWarriorGame implements McmGame {
         int ec = Scoring.ending(s, d);
         r.coins += ec;
         if (ec > 0) ctx.addObjectiveCoins(r.id, ec, null, "You finished the " + CourseWorld.cap(d.name()) + " ending");
-        McmFx.title(p, c + "" + ChatColor.BOLD + "FINISHED!", ChatColor.WHITE + CourseWorld.cap(d.name()) + " ending", 5, 50, 15);
+        ctx.showObjectiveBanner(p.getUniqueId(), "COURSE COMPLETED!", d.name() + " ENDING");
         McmFx.teamFirework(p.getLocation().add(0, 1, 0), McmFx.sideColor(ctx, r.sideKey), true);
         McmFx.sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         makeSpectator(p);
@@ -885,22 +904,10 @@ public final class ParkourWarriorGame implements McmGame {
 
     void updateHud() {
         if (ctx == null) return;
-        List<Run> sorted = new ArrayList<>(runs.values());
-        sorted.sort(Comparator.comparingInt((Run r) -> r.coins).reversed());
-        List<String> lines = new ArrayList<>();
-        lines.add(ChatColor.GOLD + "" + ChatColor.BOLD + "COINS");
-        for (int i = 0; i < Math.min(3, sorted.size()); i++) {
-            Run r = sorted.get(i);
-            lines.add(ChatColor.YELLOW + "" + (i + 1) + ". " + McmFx.sideColor(ctx, r.sideKey) + trim(r.name, 12) + ChatColor.GRAY + " " + r.coins
-                    + (r.status == Run.Status.FINISHED ? ChatColor.GREEN + " ✔" : r.status == Run.Status.OUT ? ChatColor.RED + " ✖" : ""));
-        }
-        int mainTotalAll = prog == null ? 15 : prog.mainCount;
-        int bestDone = 0;
-        for (Run r : runs.values()) bestDone = Math.max(bestDone, mainDone(r));
-        lines.add(ChatColor.GRAY + "Challenges left " + ChatColor.WHITE + Math.max(0, mainTotalAll - bestDone) + ChatColor.GRAY + "/" + ChatColor.WHITE + mainTotalAll);
-        long fin = runs.values().stream().filter(r -> r.status == Run.Status.FINISHED).count();
-        lines.add(ChatColor.GRAY + "Finished " + ChatColor.WHITE + fin + ChatColor.GRAY + "/" + ChatColor.WHITE + runs.size());
-        ctx.setSidebarLines(lines);
+        // owner 2026-11-30: the sidebar keeps only the core's header, map title and the shared Game Coins block (no own
+        // COINS list, "Challenges left" or "Finished" rows: "you just don't need that"); the player's own coins and
+        // challenges left are the persistent action bar below (other action-bar feedback takes over for 2.5 s).
+        ctx.setSidebarLines(List.of());
 
         int left = phase == Phase.COUNTDOWN ? s.time : secondsLeft();
         boolean ot = phase == Phase.OVERTIME;
@@ -921,8 +928,8 @@ public final class ParkourWarriorGame implements McmGame {
             if (r.status == Run.Status.ACTIVE && inPlay() && now - r.lastMessageMs > 2500) {
                 int mainDone = 0;
                 for (String id : r.completed) if (id.startsWith("M")) mainDone++;
-                McmFx.actionBar(p, ChatColor.GOLD + "Coins " + ChatColor.WHITE + r.coins
-                        + ChatColor.DARK_GRAY + "  |  " + ChatColor.GRAY + "Challenges left " + ChatColor.WHITE + (mainTotal - mainDone) + "/" + mainTotal);
+                McmFx.actionBar(p, ChatColor.GOLD + "Your Coins: " + ChatColor.WHITE + String.format(Locale.ROOT, "%,d", Math.round(r.coins * ctx.coinMultiplier() * ctx.teamCoinFactor(r.id)))
+                        + ChatColor.DARK_GRAY + "   |   " + ChatColor.GRAY + "Challenges Left: " + ChatColor.WHITE + (mainTotal - mainDone) + ChatColor.GRAY + "/" + ChatColor.WHITE + mainTotal);
             }
         }
         for (Map.Entry<UUID, BossBar> e : bars.entrySet()) {

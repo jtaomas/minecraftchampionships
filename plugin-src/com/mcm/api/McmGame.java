@@ -64,4 +64,10 @@ public interface McmGame {
 
     /** Id or name of the map/arena/course being played right now, for the chat feedback log; null if the game has only one. */
     default String currentMap() { return null; }
+
+    /**
+     * Display title of the current map for the sidebar's map line ("MCC 6 Replica (full)" instead of the id
+     * "mcc6_full"); default = {@link #currentMap()}. The feedback log keeps using the id. @since 3.7.0
+     */
+    default String currentMapTitle() { return currentMap(); }
 }

@@ -206,7 +206,7 @@ public final class BattleBoxGame implements McmGame {
         secondsLeft = phaseTotal = FastTest.secs(INTRO_SECONDS);
         if (totalRounds > 0) prepareRound();
         intro();
-        ctx.setTimer(secondsLeft, phaseTotal);
+        ctx.setTimer(secondsLeft, phaseTotal, barLabel());
         updateHud();
         secondTask = Bukkit.getScheduler().runTaskTimer(plugin, this::secondTick, 20L, 20L);
         fastTask = Bukkit.getScheduler().runTaskTimer(plugin, this::fastTick, 5L, 5L);
@@ -621,10 +621,10 @@ public final class BattleBoxGame implements McmGame {
         boolean untimedFight = phase == Phase.FIGHT && fightSeconds <= 0;
         if (untimedFight) {
             fightElapsed++;
-            ctx.setTimer(fightElapsed, Math.max(1, fightElapsed));   // boss bar counts up, bar stays full
+            ctx.setTimer(fightElapsed, Math.max(1, fightElapsed), barLabel());   // boss bar counts up, bar stays full
         } else {
             if (phase != Phase.BUILDING) secondsLeft--;
-            ctx.setTimer(Math.max(0, secondsLeft), Math.max(1, phaseTotal));
+            ctx.setTimer(Math.max(0, secondsLeft), Math.max(1, phaseTotal), barLabel());
         }
         switch (phase) {
             case INTRO -> {
@@ -636,9 +636,8 @@ public final class BattleBoxGame implements McmGame {
             }
             case KIT -> {
                 if (secondsLeft > 0 && secondsLeft <= 3) {
-                    ChatColor c = secondsLeft == 1 ? ChatColor.GREEN : secondsLeft == 2 ? ChatColor.YELLOW : ChatColor.RED;
+                    McmFx.countdownTitle(inMatches(), "Starting in", secondsLeft);   // MCC countdown style
                     for (Player p : inMatches()) {
-                        McmFx.title(p, c + "" + ChatColor.BOLD + secondsLeft, ChatColor.GRAY + "Gates open soon", 0, 22, 0);
                         McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.4f - 0.2f * (secondsLeft - 1));
                     }
                 }
@@ -786,7 +785,7 @@ public final class BattleBoxGame implements McmGame {
             }
         }
         secondsLeft = phaseTotal = FastTest.secs((round == 0) ? firstKitSeconds : kitSeconds);
-        ctx.setTimer(secondsLeft, phaseTotal);
+        ctx.setTimer(secondsLeft, phaseTotal, barLabel());
         updateHud();
     }
 
@@ -794,8 +793,8 @@ public final class BattleBoxGame implements McmGame {
         phase = Phase.FIGHT;
         fightElapsed = 0;
         secondsLeft = phaseTotal = fightSeconds;
-        if (fightSeconds > 0) ctx.setTimer(secondsLeft, phaseTotal);
-        else ctx.setTimer(0, 1);
+        if (fightSeconds > 0) ctx.setTimer(secondsLeft, phaseTotal, barLabel());
+        else ctx.setTimer(0, 1, barLabel());
         Set<UUID> online = activeIds();   // benched players stay spectators: no kit, no fight
         for (Match m : matches) {
             openGates(m);
@@ -930,7 +929,7 @@ public final class BattleBoxGame implements McmGame {
         if (phase == Phase.END || !running) return;
         phase = Phase.END;
         secondsLeft = phaseTotal = FastTest.secs(endSeconds);
-        ctx.setTimer(secondsLeft, phaseTotal);
+        ctx.setTimer(secondsLeft, phaseTotal, barLabel());
         for (Match m : new ArrayList<>(matches)) {
             if (m.done) continue;
             int[] c = centreCounts(m);
@@ -1479,6 +1478,16 @@ public final class BattleBoxGame implements McmGame {
         p.setFallDistance(0);
     }
 
+    /** MCC top-bar label per phase (HUD audit #1): GAME STARTING IN, KIT SELECTION, TIME LEFT, NEXT ROUND IN. */
+    private String barLabel() {
+        return switch (phase) {
+            case IDLE, INTRO, BUILDING -> McmGameContext.GAME_STARTING_IN;
+            case KIT -> "KIT SELECTION";
+            case FIGHT -> fightSeconds > 0 ? McmGameContext.TIME_LEFT : "ROUND TIME";
+            case END -> round + 1 >= totalRounds ? McmGameContext.BACK_TO_HUB_IN : McmGameContext.NEXT_ROUND_IN;
+        };
+    }
+
     private void updateHud() {
         if (ctx == null) return;
         List<String> lines = new ArrayList<>();
@@ -1489,8 +1498,8 @@ public final class BattleBoxGame implements McmGame {
                 if (theme != null) lines.add(ChatColor.WHITE + "Next: " + ChatColor.AQUA + theme.displayName());
             }
             default -> {
-                lines.add(ChatColor.WHITE + "Round " + ChatColor.YELLOW + (round + 1) + ChatColor.GRAY + "/" + ChatColor.YELLOW + totalRounds
-                        + ChatColor.DARK_GRAY + " | " + ChatColor.AQUA + (theme == null ? "" : theme.displayName()));
+                // MCC: "ROUNDS [1/9]" on its own row; the theme is the MAP row (core, currentMap())
+                lines.add(ChatColor.WHITE + "Round " + (round + 1) + "/" + totalRounds);
                 lines.add(switch (phase) {
                     case KIT -> ChatColor.AQUA + "Kit select";
                     case FIGHT -> ChatColor.RED + "" + ChatColor.BOLD + "Fight!" + (fightSeconds > 0 ? ""

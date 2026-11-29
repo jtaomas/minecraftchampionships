@@ -1,5 +1,6 @@
 package com.mcm.games.sandsoftime;
 
+import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmGameContext;
 import com.mcm.games.sandsoftime.Layout.Room;
@@ -183,7 +184,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
             p.teleport(hold);
         }
         ctx.broadcast("§6§lSands of Time §7— the dungeons are being excavated...");
-        ctx.setTimer(HARD_CAP, HARD_CAP);
+        ctx.setTimer(FastTest.secs(COUNTDOWN), FastTest.secs(COUNTDOWN), McmGameContext.GAME_STARTING_IN);
         ctx.setSidebarLines(List.of("§7Generating dungeons..."));
 
         final int g = gen;
@@ -341,9 +342,8 @@ public final class SandsOfTimeGame implements McmGame, Listener {
         if (!running) return;
         if (phase == Phase.COUNTDOWN) {
             if (countdown > 0) {
+                McmFx.countdownTitle(onlinePlayers(), "Starting in", countdown);   // MCC: giant "Starting in" (G5a)
                 for (Player p : onlinePlayers()) {
-                    p.showTitle(Title.title(Items.legacy("§6" + countdown), Items.legacy("§7Get ready to raid the dungeon"),
-                            Title.Times.times(Duration.ZERO, Duration.ofMillis(900), Duration.ofMillis(100))));
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                 }
                 countdown--;
@@ -352,12 +352,12 @@ public final class SandsOfTimeGame implements McmGame, Listener {
                 playSec = 0;
                 for (Dungeon d : dungeons) { d.setHubBarriers(false); d.started = true; }
                 for (Player p : onlinePlayers()) {
-                    p.showTitle(Title.title(Items.legacy("§6§lGO!"), Items.legacy("§7The hourglass starts draining in " + GRACE + "s"),
-                            Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ofMillis(300))));
+                    p.clearTitle();   // MCC: no GO!; the top bar turns into "SAND TIMER STARTS: 00:20" [SoTbar]
                     p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.6f);
                 }
             }
-            ctx.setTimer(HARD_CAP, HARD_CAP);
+            if (phase == Phase.COUNTDOWN) ctx.setTimer(Math.max(0, countdown), FastTest.secs(COUNTDOWN), McmGameContext.GAME_STARTING_IN);
+            else ctx.setTimer(GRACE, GRACE, "SAND TIMER STARTS");
             hud();
             return;
         }
@@ -365,11 +365,14 @@ public final class SandsOfTimeGame implements McmGame, Listener {
 
         playSec++;
         int left = HARD_CAP - playSec;
-        ctx.setTimer(Math.max(0, left), HARD_CAP);
+        // MCC [SoTbar, ANIMATIONS G5a]: "SAND TIMER STARTS: 00:16" during the grace, then no timer at all (the
+        // hourglass is the clock); the hard cap is announced by the 60/30/10 s titles below.
+        if (playSec < GRACE) ctx.setTimer(GRACE - playSec, GRACE, "SAND TIMER STARTS");
+        else { ctx.setTimer(Math.max(0, left), HARD_CAP); ctx.setTimerLabel("", false); }
         boolean draining = playSec > GRACE;
         if (playSec == GRACE) {
             for (Player p : onlinePlayers()) {
-                p.sendActionBar(Items.legacy("§e⌛ The hourglasses have begun to drain!"));
+                McmFx.actionBar(p, Items.legacy("§e⌛ The hourglasses have begun to drain!"));
                 p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 0.6f);
             }
         }
@@ -410,7 +413,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
             for (Player p : onlinePlayers()) {
                 PS s = states.get(p.getUniqueId());
                 if (s != null && s.inside()) {
-                    p.showTitle(Title.title(Items.legacy("§c" + left + "s"), Items.legacy("§7until the whole dungeon seals shut!"),
+                    McmFx.title(p, Title.title(Items.legacy("§c" + left + "s"), Items.legacy("§7until the whole dungeon seals shut!"),
                             Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ofMillis(300))));
                 }
             }
@@ -440,8 +443,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1.2f, pitch);
             if (t <= 10) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 0.8f);
             if (t == 30 || t == 10) {
-                p.showTitle(Title.title(Items.legacy("§e⌛ " + t + "s"), Items.legacy("§7left on your hourglass!"),
-                        Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(300))));
+                McmFx.actionBar(p, Items.legacy("§e⌛ " + t + "s §7left on your hourglass!"));   // ANIMATIONS G5b: no title
             }
         }
     }
@@ -522,7 +524,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
         }
         d.husks.put(idx, list);
         world.playSound(p.getLocation(), Sound.ENTITY_HUSK_AMBIENT, 1.2f, 0.7f);
-        p.showTitle(Title.title(Items.legacy(""), Items.legacy(r == Room.MOB_KEY ? "§cThe key's guardians awaken!" : "§cHusks rise from the sand!"),
+        McmFx.title(p, Title.title(Items.legacy(""), Items.legacy(r == Room.MOB_KEY ? "§cThe key's guardians awaken!" : "§cHusks rise from the sand!"),
                 Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(300))));
     }
 
@@ -551,13 +553,13 @@ public final class SandsOfTimeGame implements McmGame, Listener {
                 s.carried += val;
                 it.remove();
                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.3f);
-                p.sendActionBar(Items.legacy("§6+" + val + " coins §7(carrying §6" + s.carried + "§7)"));
+                McmFx.actionBar(p, Items.legacy("§6+" + val + " coins §7(carrying §6" + s.carried + "§7)"));
             }
             case Items.SAND -> {
                 giveOrDrop(p, Items.sand(st.getAmount()));
                 it.remove();
                 p.playSound(p.getLocation(), Sound.BLOCK_SAND_PLACE, 1f, 1.2f);
-                p.sendActionBar(Items.legacy("§e+" + st.getAmount() + " Sand of Time"));
+                McmFx.actionBar(p, Items.legacy("§e+" + st.getAmount() + " Sand of Time"));
             }
             case Items.KEY -> {
                 KeyColor c = Items.color(st);
@@ -603,13 +605,13 @@ public final class SandsOfTimeGame implements McmGame, Listener {
     private void depositSand(Player p, Dungeon d) {
         ItemStack hand = p.getInventory().getItemInMainHand();
         if (!Items.SAND.equals(Items.kind(hand))) {
-            p.sendActionBar(Items.legacy("§7Hold §eSand of Time §7to refill the hourglass. §e⌛ " + fmt(d.time)));
+            McmFx.actionBar(p, Items.legacy("§7Hold §eSand of Time §7to refill the hourglass. §e⌛ " + fmt(d.time)));
             return;
         }
         int need = (int) Math.ceil((MAX_TIME - d.time) / (double) SAND_SECONDS);
         int use = Math.min(hand.getAmount(), need);
         if (use <= 0) {
-            p.sendActionBar(Items.legacy("§eThe hourglass is full §7(" + fmt(d.time) + ")"));
+            McmFx.actionBar(p, Items.legacy("§eThe hourglass is full §7(" + fmt(d.time) + ")"));
             return;
         }
         hand.setAmount(hand.getAmount() - use);
@@ -623,7 +625,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
 
     private void bank(Player p, PS s, Dungeon d) {
         if (s.carried <= 0) {
-            p.sendActionBar(Items.legacy("§7The Sphinx wants gold. You carry none. §8(banked " + s.banked + ")"));
+            McmFx.actionBar(p, Items.legacy("§7The Sphinx wants gold. You carry none. §8(banked " + s.banked + ")"));
             return;
         }
         int fee = (int) Math.round(s.carried * BANK_FEE);
@@ -643,11 +645,11 @@ public final class SandsOfTimeGame implements McmGame, Listener {
             if (t != null && t.status == Status.DOWNED && Bukkit.getPlayer(id) != null && (target == null || t.downedAt < target.downedAt)) target = t;
         }
         if (target == null) {
-            p.sendActionBar(Items.legacy("§7Nobody on your team needs reviving."));
+            McmFx.actionBar(p, Items.legacy("§7Nobody on your team needs reviving."));
             return;
         }
         if (!Items.SAND.equals(Items.kind(hand))) {
-            p.sendActionBar(Items.legacy("§7Offer §e1 Sand of Time §7to revive §f" + target.name));
+            McmFx.actionBar(p, Items.legacy("§7Offer §e1 Sand of Time §7to revive §f" + target.name));
             return;
         }
         hand.setAmount(hand.getAmount() - 1);
@@ -660,7 +662,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
         ItemStack hand = p.getInventory().getItemInMainHand();
         KeyColor held = Items.KEY.equals(Items.kind(hand)) ? Items.color(hand) : null;
         if (held != door) {
-            p.sendActionBar(Items.legacy("§7This is the " + door.vaultName() + "§7. It needs the " + door.keyName() + "§7."));
+            McmFx.actionBar(p, Items.legacy("§7This is the " + door.vaultName() + "§7. It needs the " + door.keyName() + "§7."));
             world.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 0.6f, 1.4f);
             return;
         }
@@ -672,7 +674,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
         for (UUID id : members.getOrDefault(d.sideKey, List.of())) {
             Player m = Bukkit.getPlayer(id);
             if (m == null) continue;
-            m.showTitle(Title.title(Items.legacy(""), Items.legacy(door.vaultName() + " §7opened by §f" + p.getName()),
+            McmFx.title(m, Title.title(Items.legacy(""), Items.legacy(door.vaultName() + " §7opened by §f" + p.getName()),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(300))));
         }
     }
@@ -711,7 +713,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
         healFully(p);
         p.setGameMode(GameMode.ADVENTURE);
         p.teleport(d.cage());
-        p.showTitle(Title.title(Items.legacy("§cYou fell!"), Items.legacy("§7Lost §6" + lost + " coins§7. Free in " + AUTO_REVIVE + "s, or a teammate offers sand"),
+        McmFx.title(p, Title.title(Items.legacy("§cYou fell!"), Items.legacy("§7Lost §6" + lost + " coins§7. Free in " + AUTO_REVIVE + "s, or a teammate offers sand"),
                 Title.Times.times(Duration.ZERO, Duration.ofSeconds(3), Duration.ofMillis(500))));
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 1f, 0.6f);
         sideMessage(d, "§f" + p.getName() + " §c" + why + " §7and dropped §6" + lost + " coins§7. Offer sand at the §dRevive Shrine§7!");
@@ -722,7 +724,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
         healFully(p);
         p.setGameMode(GameMode.SURVIVAL);
         p.teleport(d.hubSpawn());
-        p.showTitle(Title.title(Items.legacy("§aRevived"), Items.legacy(by == null ? "§7The sands release you" : "§7Thanks to §f" + by),
+        McmFx.title(p, Title.title(Items.legacy("§aRevived"), Items.legacy(by == null ? "§7The sands release you" : "§7Thanks to §f" + by),
                 Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(300))));
         p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.6f, 1.4f);
         if (by != null) sideMessage(d, "§f" + by + " §7revived §f" + p.getName() + "§7.");
@@ -738,7 +740,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
         stripGameItems(p, d);
         resetPlayer(p, GameMode.SPECTATOR);
         p.teleport(d.viewPos());
-        p.showTitle(Title.title(Items.legacy("§aEscaped!"), Items.legacy("§7Kept §6" + carried + " coins §7— §6" + s.banked + " §7banked in total"),
+        McmFx.title(p, Title.title(Items.legacy("§aEscaped!"), Items.legacy("§7Kept §6" + carried + " coins §7— §6" + s.banked + " §7banked in total"),
                 Title.Times.times(Duration.ZERO, Duration.ofSeconds(3), Duration.ofMillis(500))));
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
         ctx.broadcast(ctx.teamColor(ctx.teamOf(s.id)) + p.getName() + " §7escaped with §6" + s.banked + " coins §7banked.");
@@ -752,7 +754,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
             stripGameItems(p, d);
             resetPlayer(p, GameMode.SPECTATOR);
             p.teleport(d.viewPos());
-            p.showTitle(Title.title(Items.legacy("§4Trapped!"), Items.legacy("§7" + (collapse ? "The dungeon sealed" : "Your hourglass ran dry") + " — lost §6" + lost + " coins"),
+            McmFx.title(p, Title.title(Items.legacy("§4Trapped!"), Items.legacy("§7" + (collapse ? "The dungeon sealed" : "Your hourglass ran dry") + " — lost §6" + lost + " coins"),
                     Title.Times.times(Duration.ZERO, Duration.ofSeconds(3), Duration.ofMillis(500))));
             p.playSound(p.getLocation(), Sound.BLOCK_END_PORTAL_SPAWN, 0.6f, 0.6f);
         }
@@ -823,7 +825,8 @@ public final class SandsOfTimeGame implements McmGame, Listener {
             if (d.done) status = d.ranOut ? "§4SEALED" : "§aOUT";
             else if (phase != Phase.PLAYING || playSec <= GRACE) status = "§e⌛" + fmt(d.time) + "§7*";
             else status = (d.time <= 30 ? "§c" : "§e") + "⌛" + fmt(d.time);
-            lines.add(ctx.sideLabel(d.sideKey) + " " + status + " §6" + sideBanked(d) + "c");
+            // owner 2026-11-30: no per-game coin column above the shared Game Coins block (banked coins are on the action bar)
+            lines.add(ctx.sideLabel(d.sideKey) + " " + status);
         }
         if (order.size() > max) lines.add("§7+" + (order.size() - max) + " more sides");
         ctx.setSidebarLines(lines);
@@ -842,7 +845,7 @@ public final class SandsOfTimeGame implements McmGame, Listener {
                 default -> "";
             };
             if (phase == Phase.ENDING) bar = "§6" + s.banked + " coins banked";
-            p.sendActionBar(Items.legacy(bar));
+            McmFx.actionBar(p, Items.legacy(bar));
         }
     }
 

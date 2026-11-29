@@ -65,6 +65,76 @@ public final class McmFx {
         return hasPack(p) && c != null ? c.font(HUD_FONT) : c;
     }
 
+    /** mcc:hud advances (hud.ttf at size 7, measured), for ' '..'~'. */
+    private static final String HUD_CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~";
+    private static final int[] HUD_W = {4, 2, 4, 6, 6, 6, 6, 2, 3, 3, 4, 6, 3, 5, 2, 6, 5, 4, 5, 5, 5, 5, 5, 5, 5, 5, 2, 3, 4, 5, 4, 5, 6, 6, 6, 6, 6, 5, 5, 6, 6, 6, 6, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 3, 6, 3, 6, 5, 3, 4, 2, 4, 5};
+
+    /** Width in GUI pixels of upper-case text in the mcc:hud font (lower case is measured as its capital). @since 3.7.0 */
+    public static int hudWidth(String s) {
+        int w = 0;
+        if (s == null) return 0;
+        for (int i = 0; i < s.length(); i++) {
+            int k = HUD_CHARS.indexOf(Character.toUpperCase(s.charAt(i)));
+            w += k < 0 ? 6 : HUD_W[k];
+        }
+        return w;
+    }
+
+    // ---- top bar plate (font mcc:bar from resourcepack/src/overlay_pvp.py; HUD audit #5) ----
+    /** Font with the plate / strip / fill-line pieces and exact spaces used by {@link #topBar} and {@link #plate}. */
+    public static final net.kyori.adventure.key.Key BAR_FONT = net.kyori.adventure.key.Key.key("mcc", "bar");
+    private static final char PLATE0 = '', LINE0 = '', NEG0 = '', POS0 = '', STRIP0 = '';
+
+    /**
+     * MCC's top timer [frames BB21519, BB22106, SoTbar]: a dark translucent plate behind {@code LABEL: 00:20} (label
+     * white, time yellow, pixel font) with a thin fill line along the plate's bottom edge. For a boss bar name; only
+     * for players with the pack. {@code seconds < 0} shows the label alone (yellow); {@code progress < 0} = no line.
+     * @since 3.7.0
+     */
+    public static Component topBar(String label, int seconds, float progress, net.kyori.adventure.text.format.TextColor fill) {
+        String time = seconds < 0 ? "" : String.format(java.util.Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);
+        Component text = seconds < 0 ? Component.text(label, net.kyori.adventure.text.format.NamedTextColor.YELLOW).font(HUD_FONT)
+                : Component.text(label + ": ", net.kyori.adventure.text.format.NamedTextColor.WHITE).font(HUD_FONT)
+                .append(Component.text(time, net.kyori.adventure.text.format.NamedTextColor.YELLOW).font(HUD_FONT));
+        int tw = hudWidth(seconds < 0 ? label : label + ": " + time);
+        return plate(text, tw, net.kyori.adventure.text.format.NamedTextColor.BLACK, false, 6, progress, fill);
+    }
+
+    /**
+     * {@code content} (of {@code contentWidth} px, e.g. {@link #hudWidth}) centred on a plate {@code pad} px wider on
+     * each side. {@code solid} = the opaque strip (e.g. Dodgebolt's red FINAL DUEL banner) instead of the translucent
+     * plate; {@code plateColor} tints it. Optional fill line ({@code progress} 0..1, negative = none). The total advance
+     * is the plate width, so vanilla centring (boss bar, title, action bar) holds. @since 3.7.0
+     */
+    public static Component plate(Component content, int contentWidth, net.kyori.adventure.text.format.TextColor plateColor,
+                                  boolean solid, int pad, float progress, net.kyori.adventure.text.format.TextColor fill) {
+        int w = Math.max(1, Math.min(511, contentWidth + 2 * pad));
+        int line = progress < 0 ? 0 : Math.round(w * Math.max(0f, Math.min(1f, progress)));
+        Component out = Component.text(pieces(solid ? STRIP0 : PLATE0, w) + space(-w), plateColor).font(BAR_FONT);
+        if (line > 0) out = out.append(Component.text(pieces(LINE0, line) + space(-line),
+                fill == null ? net.kyori.adventure.text.format.NamedTextColor.YELLOW : fill).font(BAR_FONT));
+        return out.append(Component.text(space(pad), net.kyori.adventure.text.format.NamedTextColor.WHITE).font(BAR_FONT))
+                .append(content)
+                .append(Component.text(space(w - pad - contentWidth), net.kyori.adventure.text.format.NamedTextColor.WHITE).font(BAR_FONT));
+    }
+
+    /** Glyphs of widths 1,2,4..256 adding up to {@code px}; each is followed by -1 px (a bitmap glyph advances width + 1). */
+    private static String pieces(char base, int px) {
+        StringBuilder sb = new StringBuilder();
+        for (int k = 8; k >= 0; k--) if ((px & (1 << k)) != 0) sb.append((char) (base + k)).append(NEG0);
+        return sb.toString();
+    }
+
+    /** Exact horizontal shift from the mcc:bar space glyphs (any total; negative = left). @since 3.7.0 */
+    public static String space(int px) {
+        StringBuilder sb = new StringBuilder();
+        char base = px < 0 ? NEG0 : POS0;
+        int n = Math.abs(px);
+        while (n >= 512) { sb.append((char) (base + 8)).append((char) (base + 8)); n -= 512; }
+        for (int k = 8; k >= 0; k--) if ((n & (1 << k)) != 0) sb.append((char) (base + k));
+        return sb.toString();
+    }
+
     /** Converts a legacy section-sign string to an Adventure component (null-safe). */
     public static Component text(String legacy) {
         return LEGACY.deserialize(legacy == null ? "" : legacy);
@@ -101,6 +171,37 @@ public final class McmFx {
         else title(players, t, s, 12, 70, 20);
         sound(players, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.8f);
         sound(players, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.6f, 1.2f);
+    }
+
+    /**
+     * Shows an Adventure title to one player in MCC's HUD font (games that build {@link Title}s themselves route them
+     * through here so every title is in the same font; HUD audit #2). @since 3.7.0
+     */
+    public static void title(Player p, Title t) {
+        if (p == null || !p.isOnline() || t == null) return;
+        p.showTitle(Title.title(hudFont(p, t.title()), hudFont(p, t.subtitle()), t.times()));
+    }
+
+    /** Adventure action bar in MCC's HUD font (see {@link #title(Player, Title)}). @since 3.7.0 */
+    public static void actionBar(Player p, Component message) {
+        if (p == null || !p.isOnline() || message == null) return;
+        p.sendActionBar(hudFont(p, message));
+    }
+
+    /**
+     * One frame of MCC's countdown [frames PT1810, AR-clouds2 01]: the label as the big title in aqua
+     * ({@code Starting in}, {@code Chaos begins in}, ...) and the number small underneath as {@code > 3 <}.
+     * No colours per number. For games that run their own countdown loop; {@link #countdown} uses it too. @since 3.7.0
+     */
+    public static void countdownTitle(Collection<? extends Player> players, String label, int n) {
+        title(players, ChatColor.AQUA + countdownLabel(label), ChatColor.YELLOW + "> " + ChatColor.WHITE + n + ChatColor.YELLOW + " <", 0, 22, 2);
+    }
+
+    /** "Starting in" unless the game's text is itself a countdown label ("Chaos begins in..."). */
+    static String countdownLabel(String text) {
+        String plain = text == null ? "" : ChatColor.stripColor(text).trim();
+        while (plain.endsWith(".")) plain = plain.substring(0, plain.length() - 1).trim();
+        return plain.toLowerCase(java.util.Locale.ROOT).endsWith(" in") ? plain : "Starting in";
     }
 
     /** Sends an action-bar message to one player. */
@@ -162,9 +263,11 @@ public final class McmFx {
     // =====================================================================================
 
     /**
-     * Big coloured countdown: shows {@code seconds}, {@code seconds-1} ... {@code 1} as titles one second
-     * apart (3 = red, 2 = yellow, 1 = green, higher numbers aqua) with a rising note-block pling, then a big
-     * green "GO!" with a strong sound, then runs {@code onGo} (on the main thread, exceptions are caught and logged).
+     * MCC countdown: shows {@code seconds}, {@code seconds-1} ... {@code 1} one second apart as an aqua
+     * {@code Starting in} title over a small {@code > n <} (see {@link #countdownTitle}; a subtitle that is itself a
+     * label such as "Chaos begins in..." replaces "Starting in", any other subtitle is not shown) with a rising tick,
+     * then clears the title (MCC shows no "GO!", ANIMATIONS C5) with the release sound, then runs {@code onGo}
+     * (on the main thread, exceptions are caught and logged).
      *
      * <p>The first number is shown immediately; {@code onGo} runs {@code seconds * 20} ticks after the call
      * (next tick if {@code seconds <= 0}). Cancelling the returned task stops the countdown and {@code onGo}
@@ -225,8 +328,7 @@ public final class McmFx {
             if (done) { try { cancel(); } catch (IllegalStateException ignored) {} return; }
             List<Player> online = online();
             if (n > 0) {
-                ChatColor c = n == 1 ? ChatColor.GREEN : n == 2 ? ChatColor.YELLOW : n == 3 ? ChatColor.RED : ChatColor.AQUA;
-                title(online, c + "" + ChatColor.BOLD + n, sub, 0, 18, 4);
+                countdownTitle(online, sub, n);
                 float pitch = (float) Math.max(0.5, Math.min(2.0, 1.4 - 0.2 * (n - 1)));
                 List<Player> plain = n <= 3 ? packSound(online, "mcc.countdown", 1f, 1f) : online;
                 sound(plain, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, pitch);
@@ -255,7 +357,7 @@ public final class McmFx {
             RUNNING.remove(this);
             try { cancel(); } catch (IllegalStateException ignored) {}
             List<Player> online = online();
-            title(online, ChatColor.GREEN + "" + ChatColor.BOLD + "GO!", "", 0, 20, 10);
+            for (Player p : online) p.clearTitle();   // MCC: no GO! title, the gates just open
             List<Player> plain = packSound(online, "mcc.go", 1f, 1f);
             sound(plain, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 2f);
             sound(plain, Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.2f);

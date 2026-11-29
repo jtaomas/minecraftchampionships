@@ -16,10 +16,10 @@ public final class Msg {
 
     public static void send(Player p, String s) { p.sendMessage(c(s)); }
 
-    public static void bar(Player p, String s) { p.sendActionBar(c(s)); }
+    public static void bar(Player p, String s) { com.mcm.api.McmFx.actionBar(p, c(s)); }   // MCC pixel font
 
     public static void title(Player p, String title, String sub, int in, int stay, int out) {
-        p.showTitle(Title.title(c(title), c(sub), Title.Times.times(
+        com.mcm.api.McmFx.title(p, Title.title(c(title), c(sub), Title.Times.times(
                 Duration.ofMillis(in * 50L), Duration.ofMillis(stay * 50L), Duration.ofMillis(out * 50L))));
     }
 

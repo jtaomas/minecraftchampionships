@@ -102,6 +102,13 @@ public interface McmGameContext {
         addCoins(player, coins, reason);
     }
 
+    /**
+     * Only the MCC objective graphic (dark box, green {@code banner} over {@code line2}, e.g. "BUILD COMPLETED!" over the
+     * build name, "COURSE COMPLETED!" over the ending) without paying anything, for games that pay their coins with
+     * another call. Older cores: no-op. @since 3.7.0
+     */
+    default void showObjectiveBanner(UUID player, String banner, String line2) { }
+
     /** The event coin multiplier of the game running now (x1.0 outside a championship). @since 3.3.0 */
     default double coinMultiplier() { return 1.0; }
 
@@ -145,11 +152,25 @@ public interface McmGameContext {
 
     /**
      * Label of the boss bar timer instead of the default "TIME LEFT" (e.g. "GRACE PERIOD", "NEXT SHRINK", "LAST STAND").
-     * {@code showTime = false} shows only the label (e.g. "OVERTIME!"). A game keeps it until it sets another one; the
+     * {@code showTime = false} shows only the label (e.g. "OVERTIME!"); an empty label with {@code showTime = false}
+     * hides the top bar (core 3.7.0+). A game keeps it until it sets another one; the
      * core resets it to "TIME LEFT" when the next game starts. Older cores lack this method: call it reflectively.
      * @since 3.6.0
      */
     default void setTimerLabel(String label, boolean showTime) { }
+
+    /** MCC top-bar phase labels (HUD audit 2026-11-29; frames BB21519, SoTbar, DBtop, HoFdd). */
+    String GAME_STARTING_IN = "GAME STARTING IN", NEXT_ROUND_IN = "NEXT ROUND IN", TIME_LEFT = "TIME LEFT",
+            ROUND_STARTS_IN = "ROUND STARTS IN", BACK_TO_HUB_IN = "BACK TO HUB IN";
+
+    /**
+     * {@link #setTimer(int, int)} plus the top-bar label for this phase, e.g. {@code setTimer(20, 20, GAME_STARTING_IN)}
+     * draws MCC's {@code GAME STARTING IN: 00:20}. @since 3.7.0
+     */
+    default void setTimer(int secondsLeft, int totalSeconds, String label) {
+        setTimer(secondsLeft, totalSeconds);
+        setTimerLabel(label, true);
+    }
 
     /** Extra sidebar lines under the game name (max ~6 are shown). */
     void setSidebarLines(List<String> lines);

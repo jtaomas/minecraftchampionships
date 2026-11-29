@@ -1,5 +1,6 @@
 package com.mcm.games.bingo;
 
+import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmGameContext;
 import net.kyori.adventure.text.Component;
@@ -176,6 +177,7 @@ public final class BingoGame implements McmGame, Listener {
         areaCenter = new Location(world, layout.cx + 0.5, 64, layout.cz + 0.5);
         phase = Phase.PREPARING;
         ctx.setTimer(totalSeconds, totalSeconds);
+        ctx.setTimerLabel("PREPARING THE WORLD...", false);
         ctx.setSidebarLines(List.of("§7Preparing the world..."));
         ctx.broadcast("§6" + displayName() + " §7- preparing a fresh area of the world, one moment...");
         preloadArea(++prepGen);
@@ -337,7 +339,7 @@ public final class BingoGame implements McmGame, Listener {
         for (Player p : new ArrayList<>(ctx.participants())) {
             preparePlayer(p);
             p.teleport(nextStartSpot());
-            p.showTitle(Title.title(txt("§6§l" + displayName()),
+            McmFx.title(p, Title.title(txt("§6§l" + displayName()),
                     txt(lockout ? "§fFirst to get an item claims it!" : "§fCollect the items on your card!"),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(3000), Duration.ofMillis(500))));
         }
@@ -350,7 +352,7 @@ public final class BingoGame implements McmGame, Listener {
         phase = Phase.COUNTDOWN;
         countdown = FastTest.secs(COUNTDOWN_SECONDS);
         halfSecond = false;
-        ctx.setTimer(totalSeconds, totalSeconds);
+        ctx.setTimer(countdown, countdown, McmGameContext.GAME_STARTING_IN);
         updateSidebar();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 10L, 10L);
         // Players hold their own chunks now; drop ours once everyone has arrived.
@@ -627,34 +629,34 @@ public final class BingoGame implements McmGame, Listener {
 
         if (phase == Phase.COUNTDOWN) {
             if (countdown > 0) {
+                McmFx.countdownTitle(ctx.participants(), "Starting in", countdown);   // shared MCC countdown style
                 for (Player p : ctx.participants()) {
-                    p.showTitle(Title.title(txt("§e" + countdown), txt("§7Get ready..."),
-                            Title.Times.times(Duration.ZERO, Duration.ofMillis(900), Duration.ofMillis(100))));
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                 }
                 countdown--;
             } else {
                 phase = Phase.PLAYING;
                 for (Player p : ctx.participants()) {
-                    p.showTitle(Title.title(txt("§a§lGO!"), txt("§7Click your card to see it"),
-                            Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(300))));
+                    p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
+                    McmFx.actionBar(p, txt("§7Click your card to see it"));
                     p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
                 }
             }
-            ctx.setTimer(totalSeconds, totalSeconds);
+            if (phase == Phase.COUNTDOWN) ctx.setTimer(Math.max(0, countdown), FastTest.secs(COUNTDOWN_SECONDS), McmGameContext.GAME_STARTING_IN);
+            else ctx.setTimer(totalSeconds, totalSeconds, McmGameContext.TIME_LEFT);
             updateSidebar();
             return;
         }
 
         // PLAYING, once per second
         secondsLeft--;
-        ctx.setTimer(Math.max(0, secondsLeft), totalSeconds);
+        ctx.setTimer(Math.max(0, secondsLeft), totalSeconds, McmGameContext.TIME_LEFT);
         if (world != null && !cfg.daylightCycle) world.setTime(cfg.startTime);
         for (Player p : new ArrayList<>(ctx.participants())) {
             if (!p.isDead() && p.getGameMode() == GameMode.SURVIVAL) applySpeed(p);
             String side = sideOf.get(p.getUniqueId());
             if (side == null || finderBusy.contains(p.getUniqueId())) continue;
-            p.sendActionBar(txt("§a" + count(side) + "§7/25 items  §e" + linesDone.get(side).size()
+            McmFx.actionBar(p, txt("§a" + count(side) + "§7/25 items  §e" + linesDone.get(side).size()
                     + "§7 lines  §8|  §fClick your card"));
         }
         updateSidebar();
@@ -740,7 +742,7 @@ public final class BingoGame implements McmGame, Listener {
             awardSide(ctx, side, cfg.bingoFullCard, "Bingo: full card");
             ctx.broadcast("§6§lFULL CARD! " + ctx.sideLabel(side) + " §6completed the entire card!");
             for (Player m : members(side)) {
-                m.showTitle(Title.title(txt("§6§lFULL CARD!"), txt("§f+" + cfg.bingoFullCard + " team coins"),
+                McmFx.title(m, Title.title(txt("§6§lFULL CARD!"), txt("§f+" + cfg.bingoFullCard + " team coins"),
                         Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2500), Duration.ofMillis(500))));
                 m.playSound(m.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             }
@@ -785,7 +787,7 @@ public final class BingoGame implements McmGame, Listener {
         String label = ctx.sideLabel(side);
         String count = lineNo + (lineNo == 1 ? " line" : " lines");
         for (Player m : members(side)) {
-            m.showTitle(Title.title(txt("§6§l★ LINE! ★"), txt("§f" + name + " §7- §a+" + pool + " team coins"),
+            McmFx.title(m, Title.title(txt("§6§l★ LINE! ★"), txt("§f" + name + " §7- §a+" + pool + " team coins"),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2600), Duration.ofMillis(600))));
             m.sendMessage(txt("§6§l★ LINE! §e" + name + " §7complete - §a+" + pool + " team coins §7(each member's share is in the coins line; "
                     + count + " so far)"));
@@ -796,7 +798,7 @@ public final class BingoGame implements McmGame, Listener {
         for (Player o : ctx.participants()) {
             if (side.equals(sideOf.get(o.getUniqueId()))) continue;
             o.sendMessage(txt("§6§l★ LINE! " + label + " §6completed " + name + " §7(" + count + ")"));
-            o.sendActionBar(txt("§6★ " + label + " §6completed " + name));
+            McmFx.actionBar(o, txt("§6★ " + label + " §6completed " + name));
             o.playSound(o.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.3f);
         }
     }
@@ -926,16 +928,16 @@ public final class BingoGame implements McmGame, Listener {
     // ================================================================ cave finder
 
     private void useFinder(Player p) {
-        if (phase != Phase.PLAYING) { p.sendActionBar(txt("§7The Cave Finder works once the game has started.")); return; }
+        if (phase != Phase.PLAYING) { McmFx.actionBar(p, txt("§7The Cave Finder works once the game has started.")); return; }
         UUID id = p.getUniqueId();
         long now = System.currentTimeMillis();
         long until = finderCooldown.getOrDefault(id, 0L);
-        if (now < until) { p.sendActionBar(txt("§cCave Finder recharging: " + ((until - now) / 1000 + 1) + "s")); return; }
+        if (now < until) { McmFx.actionBar(p, txt("§cCave Finder recharging: " + ((until - now) / 1000 + 1) + "s")); return; }
         if (finderBusy.contains(id)) return;
         finderCooldown.put(id, now + cfg.finderCooldown * 1000L);
         finderBusy.add(id);
         p.setCooldown(Material.COMPASS, cfg.finderCooldown * 20);
-        p.sendActionBar(txt("§bScanning for caves..."));
+        McmFx.actionBar(p, txt("§bScanning for caves..."));
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.8f);
         final int gen = prepGen;
         finder.find(p, cfg.finderRadiusChunks, (res, ms) -> {
@@ -945,7 +947,7 @@ public final class BingoGame implements McmGame, Listener {
                     p.getLocation().toVector().toBlockVector(), res));
             if (res == null) {
                 int r = cfg.finderRadiusChunks * 16 + 8;
-                p.sendActionBar(txt("§7No big cave within about " + r + " blocks. Walk about 100 blocks and try again."));
+                McmFx.actionBar(p, txt("§7No big cave within about " + r + " blocks. Walk about 100 blocks and try again."));
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.7f);
                 return;
             }
@@ -965,7 +967,7 @@ public final class BingoGame implements McmGame, Listener {
                 : res.entrance() ? "§bBig cave entrance: " : "§bBig cave (no entrance in range): ";
         String tail = res.inside() && !res.entrance() ? ""
                 : "§f" + Math.round(horiz) + " blocks " + CaveFinder.compass(d) + "§7, " + vert + "§7, cave " + res.depth() + " deep";
-        p.sendActionBar(txt(what + tail));
+        McmFx.actionBar(p, txt(what + tail));
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1f, 1.2f);
         // Point the compass needle there.
         for (ItemStack it : p.getInventory().getContents()) {
@@ -1522,7 +1524,7 @@ public final class BingoGame implements McmGame, Listener {
     public void onPortal(PlayerPortalEvent e) {
         if (!running() || !e.getFrom().getWorld().equals(world)) return;
         e.setCancelled(true);
-        e.getPlayer().sendActionBar(txt("§cPortals are disabled in " + displayName()));
+        McmFx.actionBar(e.getPlayer(), txt("§cPortals are disabled in " + displayName()));
     }
 
     @EventHandler(ignoreCancelled = true)

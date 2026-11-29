@@ -2,6 +2,7 @@ package com.mcm.games.buildmart;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmGameContext;
 import net.kyori.adventure.text.Component;
@@ -277,7 +278,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                 p.teleport(roomSpawn(t));
             }
             tutorial();
-            context.setTimer(secondsLeft, secondsLeft);
+            context.setTimer(pregameLeft, pregameLeft, McmGameContext.GAME_STARTING_IN);   // MCC "GAME STARTING IN" bar [BM05]
             updateSidebar();
             task = Bukkit.getScheduler().runTaskTimer(plugin, this::tickLoop, 1L, 1L);
         } catch (Throwable t) {
@@ -484,7 +485,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         p.setVelocity(new org.bukkit.util.Vector());
         p.teleport(roomSpawn(t));
         broadcast(colorOf(t) + p.getName() + " §fwas thrown out by security!");
-        p.showTitle(Title.title(lc("§cYou fell!"), lc("§7You lost the resources you were carrying"),
+        McmFx.title(p, Title.title(lc("§cYou fell!"), lc("§7You lost the resources you were carrying"),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1600), Duration.ofMillis(400))));
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
         plugin.getLogger().info("[bm] " + p.getName() + " fell into a pit, lost " + lost + " items");
@@ -546,10 +547,10 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     private void second() {
         if (!playing) {
             pregameLeft--;
+            if (ctx != null) ctx.setTimer(Math.max(0, pregameLeft), fast ? 3 : pregameSeconds, McmGameContext.GAME_STARTING_IN);
             if (pregameLeft <= 5 && pregameLeft > 0) {
+                McmFx.countdownTitle(online(), "Starting in", pregameLeft);   // shared MCC countdown style
                 for (Player p : online()) {
-                    p.showTitle(Title.title(lc("§b§oStarting in"), lc("§e▸" + pregameLeft + "◂"),
-                            Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ZERO)));
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                 }
             }
@@ -559,15 +560,15 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                 goldNextTick = tick + goldFirst() * 20L;
                 goldCountdownFrom = tick;
                 for (Player p : online()) {
-                    p.showTitle(Title.title(lc("§a§lGO!"), lc("§7Head through the portal into Build Mart"),
-                            Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(300))));
+                    p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
+                    McmFx.actionBar(p, "§7Head through the portal into Build Mart");
                     p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
                 }
             }
             return;
         }
         secondsLeft--;
-        if (ctx != null) ctx.setTimer(Math.max(0, secondsLeft), fast ? 240 : gameSeconds);
+        if (ctx != null) ctx.setTimer(Math.max(0, secondsLeft), fast ? 240 : gameSeconds, McmGameContext.TIME_LEFT);
         for (Team t : teams.values()) for (int s = 0; s < 3; s++) check(t, s);
         refreshHolos();
         gallerySecond();
@@ -795,8 +796,10 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         for (Player p : members) {
             p.sendMessage(lc(gold ? "§6Your team memorised the Golden Build §e" + d.name + " §7(§6" + "★".repeat(goldStars) + "§7)"
                     : "§fYour team completed §e" + d.name + " §7(" + d.starString() + ")"));
-            p.showTitle(Title.title(lc(gold ? "§6§lGOLDEN BUILD!" : "§a§lBUILD COMPLETED!"), lc("§f" + d.name),
+            // MCC [BM05]: "BUILD COMPLETED!" is the dark objective box (green over the white build name), not a title
+            if (gold) McmFx.title(p, Title.title(lc("§6§lGOLDEN BUILD!"), lc("§f" + d.name),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(300))));
+            else if (ctx != null) ctx.showObjectiveBanner(p.getUniqueId(), "BUILD COMPLETED!", d.name);
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, gold ? 1.5f : 1.2f);
         }
         if (gold) broadcast("§6§lGOLDEN BUILD! §r" + (ctx == null ? "" : ctx.sideLabel(t.side)) + " §fmemorised §e" + d.name + "§f!");
@@ -1213,7 +1216,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                 + "Blueprint Gallery — " + mmss(goldWindow()) + " to copy it from memory!");
         for (Player p : online()) {
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
-            p.showTitle(Title.title(lc("§6§lGOLDEN BUILD!"), lc("§e" + d.name + " §7— " + mmss(goldWindow())),
+            McmFx.title(p, Title.title(lc("§6§lGOLDEN BUILD!"), lc("§e" + d.name + " §7— " + mmss(goldWindow())),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2000), Duration.ofMillis(400))));
         }
     }
@@ -1253,10 +1256,10 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         String text;
         double progress;
         if (goldOpen && goldBuild != null) {
-            text = "§6§lGOLDEN BUILD: §f" + goldBuild.name + " §7- §f" + mmss(secondsToGoldLeft());
+            text = "§6GOLDEN BUILD: §f" + goldBuild.name + " §7- §e" + mmss(secondsToGoldLeft());   // MCC top-bar colours
             progress = Math.max(0, Math.min(1, (goldUntilTick - tick) / (double) (goldWindow() * 20)));
         } else {
-            text = "§e§lGOLDEN BUILD IN: §f" + mmss(secondsToGold());
+            text = "§fGOLDEN BUILD IN: §e" + mmss(secondsToGold());   // MCC: white label, yellow time
             long span = Math.max(20, goldNextTick - goldCountdownFrom);
             progress = Math.max(0, Math.min(1, 1 - (goldNextTick - tick) / (double) span));
         }
@@ -1378,7 +1381,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         ctx.setSidebarLines(lines);
     }
 
-    void actionBar(Player p, String s) { p.sendActionBar(lc(s)); }
+    void actionBar(Player p, String s) { McmFx.actionBar(p, lc(s)); }
 
     private void broadcast(String s) {
         if (ctx != null) ctx.broadcast(s); else Bukkit.broadcast(lc(s));

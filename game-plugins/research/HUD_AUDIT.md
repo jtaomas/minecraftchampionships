@@ -322,3 +322,72 @@ Note: `SurvivalGames/AUDIT.md` s1 point 4 ("HUD is text-only, boss bar always TI
 6. Dodgebolt top strip (#4), Build Mart action-bar plate (#8), Survival Games sidebar trim (#13).
 7. Shared countdown restyle (#7), boss-bar plate/fill art (#5), border/warning plate (shared by SG, SKB, HITW, future SB).
 8. Results board, kill counters, round ticks (#11, #15).
+
+---
+
+## 7. Applied 2026-11-29
+
+This is the fix pass of 2026-11-29. It changes the HUD only: coins and scoring are unchanged. The verdicts come from bots on a private copy of the server (port 25573), driven by the script `scratchpad/bot-harness/hudcap.js`. The bots report the pack as loaded and log every boss bar, title, subtitle and action bar, plus a sidebar snapshot every 5 s. The before and after logs are `hud_before.txt`, `hud_after.txt`, `hud_after2.txt` and `hud_after3.txt` in that folder (after2 = final core with the `": "` and rank-row fixes; after3 = the final Parkour Warrior and Sands of Time jars).
+
+**Deploy order.** The game jars below call new core API: `setTimer(s, t, label)`, `McmFx.title(Player, Title)`, `McmFx.actionBar(Player, Component)`, `McmFx.countdownTitle`, `ctx.showObjectiveBanner` and `McmGame.currentMapTitle()`. The new core must go live first, or at the same time. The plate, strip and fill glyphs are in the new `mcc:bar` font, which ships in `resourcepack/dist/BlockShowdownPack_pvp.zip`, SHA-1 `7524d04fb0e1256cbbd5b5bf6470fc50bb8e4009` (2026-11-30 build; it also gives every bow and arrow the Dodgebolt art, see below). Until that pack is live, the top bar shows missing-glyph boxes.
+
+**Pack, Dodgebolt look everywhere (owner 2026-11-30).** `overlay_pvp.py` now also writes the Dodgebolt art to the vanilla paths: `textures/item/bow.png` and `bow_pulling_0/1/2.png` (event-bow palette), `textures/item/arrow.png` (violet bolt) and `textures/entity/projectiles/arrow.png` (violet bolt in flight, same sheet as `spectral_arrow.png`). The CMD 7301/7302/7303 overrides stay. Why the bow looked vanilla: the `models/item/bow.json` CMD chain itself is correct for 1.21.1 clients (the last matching override wins, and the pulling states are covered), but 1.21.4+ clients joining through ViaVersion ignore `models/item` overrides and only read `assets/minecraft/items/*.json`. The pack has no `items/bow.json`, so they saw the vanilla bow. With the vanilla textures replaced, that no longer matters for the bow. `items/spectral_arrow.json` was added so the bolt and holder (CMD 7302/7303) also work on 1.21.4+. The script is now idempotent: the live zip had been replaced by an earlier build of this overlay, and the glyph step now drops its own old providers before adding them again.
+
+### Shared / core
+
+| # | Item | Status | What / why |
+|---|---|---|---|
+| 1 | Top-bar phase labels | **fixed** | New `McmGameContext.setTimer(sec, total, label)` with the constants `GAME_STARTING_IN`, `ROUND_STARTS_IN`, `NEXT_ROUND_IN`, `TIME_LEFT` and `BACK_TO_HUB_IN`. `setTimerLabel("", false)` now hides the bar (Sands of Time uses it). Every game I own now sets a label for each phase (per-game table below). |
+| 5 | Timer plate and fill | **fixed** | `McmFx.topBar` puts a dark translucent plate behind `LABEL: 00:20` and a 1 px fill line along the plate's bottom edge. The line drains with the time: yellow before a game or round, green during play, red for the last 10 s. The label is white and the time yellow, in the pixel font (BB21519, SoTbar, HoFdd). All of it is drawn with `mcc:bar` font glyphs inside the boss bar name: plate, strip, line and exact-width spaces, added by `overlay_pvp.py`. The total width equals the plate, so vanilla centring still works. The vanilla fallback bar for players without the pack also uses a white label and yellow time now. |
+| 2 | Title and action-bar font | **fixed** | New `McmFx.title(Player, Title)` and `McmFx.actionBar(Player, Component)` apply `mcc:hud`. Direct `showTitle`/`sendActionBar`/`sendTitle` calls now go through them in Bingo, Foot Race, Meltdown, Parkour Tag, HITW, Rocket Spleef, Sands of Time, Grid Runners (`Msg`), Build Mart and Decision Dome. The spectator-guard notices stay plain. |
+| 3 / 9 | `gameLine` row mangling and colours | **fixed** | These lines now keep the game's own colours instead of being split into a fake `Label:`: ranked rows (`1. Alice L1 20%`, `#1 Name`), lines with three or more colour runs (`■ vs ■`, pips), and lines whose only colon sits inside a value (`Hud1 ⌛1:57 0c`). A label now needs `": "` after it. A label the game coloured itself keeps that colour (red `TNT Time starts in`, team-coloured team rows). Grey or white labels still become aqua, or green for player counts. `Time`, `Time left` and `Map` lines are still dropped, because the labelled top bar is now the timer, as in new-era MCC. Coin rows get thousands separators (`2,193`). |
+| 7 | Countdown style | **fixed** | `McmFx.countdown` and the new `McmFx.countdownTitle(players, label, n)` show an aqua `Starting in` title over a small `> n <`. A game's own label is kept (TGTTOS `Chaos begins in`). The red/yellow/green numbers and the `GO!` title are gone (PT1810, AR-clouds2, ANIMATIONS C5); the release sound stays. Games with their own countdown loop call `countdownTitle`. |
+| 8 / 14 | Objective box without coins | **added** | `ctx.showObjectiveBanner(uuid, banner, line2)` draws the core's objective box without paying anything. Build Mart's `BUILD COMPLETED!` uses it. |
+| - | Victim `ELIMINATED` title, `Team Nth Place!`, results board, round ticks, kill counters | **left** | Not in this pass (#11, #15, core table). |
+| - | `Phase:` and `Border:` lines of the core's built-in Blitz SG | **left** | Built-in game, not in this pass. |
+
+### Per game (my plugins)
+
+| Game | Status | What changed / what is left |
+|---|---|---|
+| Ace Race | fixed | The `1th/2th/3th` bug now uses the ordinal helper (`RaceHud`). The `ACE RACE` and `Time` sidebar lines are gone, and `Players` reads `Players Remaining`. The RaceGame countdown uses `countdownTitle`. Left: the SPEC s7 standings and gaps, and the `MISSED CHECKPOINT` title. |
+| Battle Box | fixed | Top-bar labels: `GAME STARTING IN`, `KIT SELECTION`, `TIME LEFT` (`ROUND TIME` when the round is untimed), `NEXT ROUND IN` (`BACK TO HUB IN` after the last round). The sidebar shows `Round n/N` on its own row; the theme is already the MAP row. The gates countdown uses `countdownTitle`. Left: kill counter, how-to pages, `ROUND WON!` titles. |
+| Bingo | fixed | Font routing. Top bar: `PREPARING THE WORLD...` (label only), then `GAME STARTING IN`, then `TIME LEFT`. Shared countdown and no `GO!`; the "click your card" hint is now an action bar. |
+| Build Mart | fixed | `GAME STARTING IN` now counts down the pregame, then `TIME LEFT`. Shared countdown and no `GO!`. `BUILD COMPLETED!` is now the core objective box over the build name (BM05); the golden build keeps its title. The gold-window bar now uses a white label and yellow time. Left: per-team `BUILD SLOTS` (the sidebar is global) and the counters at the top right. |
+| Decision Dome | fixed | The vote bar already said `VOTING CLOSES IN`; it now uses a white label and yellow time, and the vote title uses the HUD font. Left: the icon row above the bar. |
+| Dodgebolt | fixed | Now has MCC's red top strip (DBtop). Boss bar 1 is `<EVENT>: THE FINAL DUEL` in yellow on a red `mcc:bar` strip. Boss bar 2 holds each side's player pips (team colour, dark grey once out), the round pips (`db_pip_won`/`db_pip_empty`, filled from the outside in) and `db_crown` in the middle. The core timer is re-shown underneath, matching `NEXT ROUND IN: 00:17` under the banner in frame 032733. The bots confirmed the order: banner, then pips, then timer. The sidebar keeps `Round n/N`; the pips and heads rows only appear when someone lacks the pack. `NEXT ROUND IN` moved from the action bar to the top bar. Shared countdown, no `GO!`, no `ELIMINATED` title for the victim. Left: gold wings art, victory banner. |
+| Find the Button | fixed | During the intro the top bar shows label-only `ROUND n/N` (it used to freeze on `TIME LEFT`), then `TIME LEFT` during the search. The `#1 Name` rows keep their colours (core fix). |
+| Foot Race | fixed | Font routing. `GAME STARTING IN` and `TIME LEFT`. Shared countdown and no `GO!`. `Finished` reads `Players Finished`. The rank rows keep their colours (core fix). |
+| Grid Runners | fixed | Font routing (through `Msg`). `GAME STARTING IN` now counts down, then `TIME LEFT`. Shared countdown and no `GO!`. The header reads `Rooms Completed:` and the finish title `COURSE COMPLETED!`. Left: a box graphic for the course finish. |
+| Hole in the Wall | fixed | Sidebar: `Round n/N`, `Difficulty: X`, `Players Remaining: a/N`. Speed, walls at once and platform size are no longer listed (titles and chat announce them). The countdown now shows `GAME STARTING IN` or `ROUND STARTS IN` counting down, instead of a frozen `TIME LEFT: 05:00`. Then `TIME LEFT`, then `OVERDRIVE`, and between rounds a red `Round Over!` with `NEXT ROUND IN`. Shared countdown, no `GO!`, font routing. Left: the red warning boxes (G1). |
+| Meltdown | fixed | Font routing. `GAME STARTING IN` and `TIME LEFT`. Shared countdown and no `GO!`. |
+| Parkour Warrior | fixed (2026-11-30, freed by its audit agent) | Owner decision: the sidebar keeps only the core header, the map title and the shared Game Coins block. The own `COINS` top-3 list (drawn as `1.: name 42`), `Challenges left` and `Finished` rows are gone ("it shows coins and then shows coins again"). The player's own progress is a persistent action bar, `Your Coins: 1,234 \| Challenges Left: 15/24` (coins shown with the event multiplier, as on the sidebar). `Spawn point updated` (now gold, as in MCC) takes over for 2.5 s, then the progress line returns. The map line shows the title (`MCC 6 Replica (full)`) instead of the id, through the new core hook `McmGame.currentMapTitle()`; the feedback log keeps the id. Top bar: `PREPARING THE COURSE...` (label only), then `GAME STARTING IN` counting down (it showed `TIME LEFT: 10:00`), then `TIME LEFT`. Both finish titles are now the core `COURSE COMPLETED!` box (`HARD ENDING`, `Entire course`). Left: the empty own boss bar under the core timer (only titled in overtime; SPEC_v2), the medal popup, and the MCC fall wording. |
+| Parkour Tag | fixed | Top-bar labels: `GAME STARTING IN`, `SELECT HUNTER`, `MATCH STARTS IN`, `TIME LEFT`, `NEXT ROUND IN`. The bar stays because the core drops `Time left` from the sidebar. Font routing for titles and action bars. The countdown already matched PT1810. Left: one team per row with its icon; the rows are `|` lines and keep their colours. |
+| Rocket Spleef | fixed | Added MCC's reload action bar, `Reloading (2/3): ██████░░░░` (fill red, then yellow, then green), and `✦ Reloaded! (3/3) ✦`; the XP display stays. Top bar: `GAME STARTING IN` or `ROUND STARTS IN`, then `TNT TIME STARTS IN` while the TNT clock runs (RSRold-tnt), then `TIME LEFT`, then `NEXT ROUND IN`. Added `Teams Alive: a/N`. Font routing. Left: `Your kills` (the game's sidebar lines are the same for everyone). |
+| Sands of Time | fixed | Top bar: `GAME STARTING IN`, then `SAND TIMER STARTS` during the 20 s grace, then no top bar while the hourglass runs (SoTbar, G5a). The 60/30/10 s seal titles stay. The hourglass warnings at 30 and 10 s are action bars instead of titles (G5b). Shared countdown, no `GO!`, font routing. The hourglass sidebar rows no longer break at the colon in `1:57`. The per-team `Nc` banked-coins column is gone from those rows (owner rule 2026-11-30: no game coin list above the shared Game Coins block); banked coins stay on the action bar. |
+| TGTTOS | fixed | `GAME STARTING IN` or `ROUND STARTS IN`, then `TIME LEFT`. The sidebar says `Players Finished`; the `Starting in`, `First:` and `Top:` lines are gone. The yellow `Round over` title is now a red `Round Over!`. Left: results board, finish chat wording. |
+
+### Owned by other agents (not edited): exact fixes to apply
+
+- **Survival Games** (`SurvivalGamesGame.java`):
+  - (a) In `updateSidebar()` (~1445-1453), delete the `Phase:`, `Teams:` and `Border:` lines. The top bar already shows the phase, and MCC's sidebar is `MAP`, `PLAYERS REMAINING` and the coins.
+  - (b) Change every `p.sendTitle(` (~908, 922, 941, 1010, 1316) to `McmFx.title(p, ` with the same arguments.
+  - (c) Countdown (~1010): call `McmFx.countdownTitle(ctx.participants(), "Starting in", phaseSecondsLeft)` once per second instead of the gold number with `Prepare for Survival Games!`.
+  - (d) The reflective `setTimerLabel` call can become `ctx.setTimer(s, total, label)` (core 3.7).
+- **Race** (`RaceGame.java`), the same fixes as TGTTOS:
+  - `ctx.setTimer(..., round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN)` at ~340/424/1981, and `McmGameContext.TIME_LEFT` at ~516/2000.
+  - Sidebar (~2085-2095): `Players Finished: `, and drop the PRE `Starting in` line and the `First:`/`Top:` lines.
+  - ~537: `"§c§lRound Over!"`.
+- **Skyblockle** (`SkyBlockleGame.java`, being converted to Sky Battle):
+  - `setTimer` with `GAME_STARTING_IN` at 183/303 and `TIME_LEFT` at 373.
+  - `Next Shrink:` in `ChatColor.LIGHT_PURPLE` (SKB1712 magenta); the core now keeps a label colour the game sets.
+  - Drop `Border:`/`PvP:`, or keep them as SPEC extras.
+  - `Border shrinking` (~418): red box later (the shared warning box is not built yet).
+- **Parkour Tag map files:** nothing needed.
+
+### Section 5 checks, results
+
+1. **Font:** settled. I rendered the live pack's hud.ttf, and it has lowercase letters, so routed titles stay readable. The after capture shows `@hud` on every routed title. A look on a real client is still recommended.
+2. **Mangled rows:** confirmed in the before capture (`1.: Hud1 L1 0%`, `■: vs ■`, `Hud1 ⌛1: 57 0c`, `Hud1: ○ ○ ○ ♛`, Grid Runners `Rooms cleared: (of 8)`). The after2 capture shows them fixed.
+3. **Boss bar phases:** confirmed in the before capture. Every game showed `TIME LEFT` in every phase; HITW's pre-round bar froze at `05:00` and Build Mart showed `TIME LEFT` through the pregame. After: per-phase labels, see the tables above.
+4-9. Not re-checked in this pass. The bots cannot render, so the plate, strip and line positions are still unchecked on a real client. Plate: ascent 10, height 14. Line: ascent -3.

@@ -1,5 +1,6 @@
 package com.mcm.games.parkourtag;
 
+import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmGameContext;
 import com.mcm.games.parkourtag.map.Cage;
@@ -734,7 +735,7 @@ public final class ParkourTagGame implements McmGame, Listener {
             case INTRO -> {
                 phaseTicks -= 20;
                 int left = Math.max(0, phaseTicks / 20);
-                ctx.setTimer(left, INTRO_SECONDS);
+                ctx.setTimer(left, INTRO_SECONDS, roundIndex <= 0 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN);
                 if (left == INTRO_SECONDS - 1) {
                     for (Player p : online()) title(p, "§6§lParkour Tag", "§7Tag the enemy runners. Don't get tagged!");
                 }
@@ -746,7 +747,7 @@ public final class ParkourTagGame implements McmGame, Listener {
             case SELECT -> {
                 phaseTicks -= 20;
                 int left = Math.max(0, phaseTicks / 20);
-                ctx.setTimer(left, SELECT_SECONDS);
+                ctx.setTimer(left, SELECT_SECONDS, "SELECT HUNTER");   // MCC phase names [PT1756]
                 if (left <= 0) {
                     for (Match m : matches) finalizeMatch(m);
                     phase = Phase.PREP;
@@ -756,14 +757,14 @@ public final class ParkourTagGame implements McmGame, Listener {
             case PREP -> {
                 phaseTicks -= 20;
                 int left = Math.max(0, phaseTicks / 20);
-                ctx.setTimer(left, PREP_SECONDS);
+                ctx.setTimer(left, PREP_SECONDS, "MATCH STARTS IN");
                 Material door = doorFor(left);
                 for (Match m : matches) for (int i = 0; i < 2; i++) if (door != Material.AIR) setDoor(m, i, door);
                 for (Player p : online()) {
                     Role r = roles.get(p.getUniqueId());
                     if (r == Role.HUNTER || r == Role.RUNNER) {
                         if (left > 0) {
-                            p.showTitle(Title.title(text("§fStarting in"), text("§f§l" + left),
+                            McmFx.title(p, Title.title(text("§fStarting in"), text("§f§l" + left),
                                     Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ZERO)));
                             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                         }
@@ -773,7 +774,7 @@ public final class ParkourTagGame implements McmGame, Listener {
             }
             case LIVE -> {
                 liveElapsed++;
-                ctx.setTimer(Math.max(0, ROUND_SECONDS - liveElapsed), ROUND_SECONDS);
+                ctx.setTimer(Math.max(0, ROUND_SECONDS - liveElapsed), ROUND_SECONDS, McmGameContext.TIME_LEFT);
                 if (liveElapsed % 10 == 0 && liveElapsed < ROUND_SECONDS) awardSurvivalTick();
                 if (liveElapsed % 10 == 0 && liveElapsed < ROUND_SECONDS) announceSurvival();
                 if (liveElapsed >= ROUND_SECONDS) { endRound(true); return; }
@@ -782,7 +783,7 @@ public final class ParkourTagGame implements McmGame, Listener {
             case INTERMISSION -> {
                 phaseTicks -= 20;
                 int left = Math.max(0, phaseTicks / 20);
-                ctx.setTimer(left, INTERMISSION_SECONDS);
+                ctx.setTimer(left, INTERMISSION_SECONDS, McmGameContext.NEXT_ROUND_IN);
                 if (left <= 0) {
                     if (roundIndex + 1 >= schedule.size()) { endGame("All rounds played"); return; }
                     startRound(roundIndex + 1);
@@ -1069,7 +1070,7 @@ public final class ParkourTagGame implements McmGame, Listener {
                     frozen.remove(u);
                     Player p = Bukkit.getPlayer(u);
                     if (p == null) continue;
-                    p.showTitle(Title.title(text("§a§lRUN!"), text(m.hunted[i] ? "§7The hunter is released in " + HUNTER_DELAY_SECONDS + "s" : "§7Free run"),
+                    McmFx.title(p, Title.title(text("§a§lRUN!"), text(m.hunted[i] ? "§7The hunter is released in " + HUNTER_DELAY_SECONDS + "s" : "§7Free run"),
                             Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(300))));
                     p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
                 }
@@ -1078,7 +1079,7 @@ public final class ParkourTagGame implements McmGame, Listener {
                 if (hp != null) title(hp, "§cGet ready...", "§7Released in " + HUNTER_DELAY_SECONDS + "s");
             }
         }
-        ctx.setTimer(ROUND_SECONDS, ROUND_SECONDS);
+        ctx.setTimer(ROUND_SECONDS, ROUND_SECONDS, McmGameContext.TIME_LEFT);
     }
 
     private void releaseHunters() {
@@ -1090,7 +1091,7 @@ public final class ParkourTagGame implements McmGame, Listener {
                 Player p = Bukkit.getPlayer(h);
                 if (p == null) continue;
                 p.removePotionEffect(PotionEffectType.BLINDNESS);
-                p.showTitle(Title.title(text("§c§lHUNT!"), text("§7Tag every " + stripColor(m.side[1 - i].label) + " runner"),
+                McmFx.title(p, Title.title(text("§c§lHUNT!"), text("§7Tag every " + stripColor(m.side[1 - i].label) + " runner"),
                         Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(300))));
                 p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.4f);
             }
@@ -1174,7 +1175,7 @@ public final class ParkourTagGame implements McmGame, Listener {
                 title(p, "§c§lRound Over!", "");
         }
         huntedShown.clear();
-        ctx.setTimer(INTERMISSION_SECONDS, INTERMISSION_SECONDS);
+        ctx.setTimer(INTERMISSION_SECONDS, INTERMISSION_SECONDS, McmGameContext.NEXT_ROUND_IN);
     }
 
     // ------------------------------------------------------------------ admin testing hooks
@@ -1578,10 +1579,10 @@ public final class ParkourTagGame implements McmGame, Listener {
     private static Component text(String legacy) { return LEGACY.deserialize(legacy); }
 
     private static void title(Player p, String t, String sub) {
-        p.showTitle(Title.title(text(t), text(sub), Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(2200), Duration.ofMillis(400))));
+        McmFx.title(p, Title.title(text(t), text(sub), Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(2200), Duration.ofMillis(400))));
     }
 
-    private static void actionBar(Player p, String s) { p.sendActionBar(text(s)); }
+    private static void actionBar(Player p, String s) { McmFx.actionBar(p, text(s)); }
 
     private static Material concreteOf(ChatColor c) {
         if (c == null) return Material.WHITE_CONCRETE;

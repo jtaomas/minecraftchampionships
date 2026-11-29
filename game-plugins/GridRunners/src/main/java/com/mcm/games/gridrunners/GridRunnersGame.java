@@ -1,5 +1,6 @@
 package com.mcm.games.gridrunners;
 
+import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmGameContext;
 import com.mcm.games.gridrunners.rooms.Room;
@@ -142,7 +143,7 @@ public final class GridRunnersGame implements McmGame {
             lane.rooms[0].state = Room.State.OPEN;
         }
         phase = Phase.BUILDING;
-        ctx.setTimer(GAME_SECONDS, GAME_SECONDS);
+        ctx.setTimer(GAME_SECONDS, GAME_SECONDS, McmGameContext.GAME_STARTING_IN);
         ctx.setSidebarLines(List.of("§7Building the grid..."));
         ctx.broadcast("§6Grid Runners §7- preparing the arena...");
         final int gen = ++buildGen;
@@ -402,8 +403,9 @@ public final class GridRunnersGame implements McmGame {
         if (phase == Phase.COUNTDOWN) {
             if (steps % 4 == 0) {
                 if (countdown > 0) {
+                    ctx.setTimer(countdown, FastTest.secs(5), McmGameContext.GAME_STARTING_IN);
+                    McmFx.countdownTitle(ctx.participants(), "Starting in", countdown);   // MCC countdown style
                     for (Player p : new ArrayList<>(ctx.participants())) {
-                        Msg.title(p, "§e" + countdown, "§7Get ready...", 0, 22, 0);
                         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                     }
                     countdown--;
@@ -423,10 +425,10 @@ public final class GridRunnersGame implements McmGame {
         timeLeft = GAME_SECONDS;
         for (Lane lane : lanes) Arena.openStartDoor(world, lane);
         for (Player p : new ArrayList<>(ctx.participants())) {
-            Msg.title(p, "§a§lGO!", "§eRoom 1 is open", 0, 25, 10);
+            p.clearTitle();   // MCC: no GO! title, the cages just open (ANIMATIONS C5)
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
         }
-        ctx.setTimer(timeLeft, GAME_SECONDS);
+        ctx.setTimer(timeLeft, GAME_SECONDS, McmGameContext.TIME_LEFT);
     }
 
     private void fast() {
@@ -531,7 +533,7 @@ public final class GridRunnersGame implements McmGame {
             return Integer.compare(b.done(), a.done());
         });
         List<String> lines = new ArrayList<>();
-        lines.add("§7Rooms cleared §8(of 8)");
+        lines.add("§eRooms Completed:");   // MCC wording (grid_runners gr-1 notes)
         int max = sorted.size() > 5 ? 4 : 5;
         for (int i = 0; i < sorted.size() && i < max; i++) {
             Lane l = sorted.get(i);
@@ -603,7 +605,7 @@ public final class GridRunnersGame implements McmGame {
         double each = ctx.teamShare(pts, fin.size());
         for (Player p : fin) {
             if (each > 0) ctx.addObjectiveCoins(p.getUniqueId(), each, null, "Your team finished in " + Msg.ordinal(lane.place) + " place");
-            Msg.title(p, "§6§lCourse Complete!", "§e" + Msg.ordinal(lane.place) + " place", 5, 60, 15);
+            Msg.title(p, "§a§lCOURSE COMPLETED!", "§e" + Msg.ordinal(lane.place) + " place", 5, 60, 15);
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             SpectatorGuard.makeSpectator(p, lane.overview(world));
         }

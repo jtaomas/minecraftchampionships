@@ -1,5 +1,6 @@
 package com.mcm.games.hitw;
 
+import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmGameContext;
 import net.kyori.adventure.text.Component;
@@ -209,7 +210,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
 
         state = State.COUNTDOWN;
         countdownTicks = FastTest.secs(COUNTDOWN_SECONDS) * 20;
-        context.setTimer(MAIN_SECONDS, MAIN_SECONDS);
+        context.setTimer(FastTest.secs(COUNTDOWN_SECONDS), FastTest.secs(COUNTDOWN_SECONDS), McmGameContext.GAME_STARTING_IN);
         updateSidebar();
         loopTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
@@ -252,8 +253,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             if (countdownTicks % 20 == 0) {
                 int sec = countdownTicks / 20;
                 if (sec > 0) {
-                    ctx.setTimer(MAIN_SECONDS, MAIN_SECONDS);
-                    titleAll("§a" + sec, "§7Get ready to dodge!", 0, 25, 0);
+                    ctx.setTimer(sec, FastTest.secs(COUNTDOWN_SECONDS), round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN);
+                    McmFx.countdownTitle(audience(), "Starting in", sec);   // MCC countdown style
                     soundAll(Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f);
                 }
             }
@@ -262,7 +263,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
                 state = State.PLAYING;
                 elapsedTicks = 0;
                 waveCooldown = 20;
-                titleAll("§a§lGO!", "§7Find the holes!", 0, 20, 10);
+                for (Player p : audience()) p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
                 soundAll(Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.4f);
                 List<String> already = new ArrayList<>();
                 for (WallType t : unlockedTypes()) already.add(t.color + t.label);
@@ -335,7 +336,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
 
         if (onSecond) {
             int left = overdrive ? (MAIN_SECONDS + OVERDRIVE_SECONDS - sec) : (MAIN_SECONDS - sec);
-            ctx.setTimer(Math.max(0, left), overdrive ? OVERDRIVE_SECONDS : MAIN_SECONDS);
+            ctx.setTimer(Math.max(0, left), overdrive ? OVERDRIVE_SECONDS : MAIN_SECONDS, overdrive ? "OVERDRIVE" : McmGameContext.TIME_LEFT);
             updateSidebar();
         }
     }
@@ -931,13 +932,14 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         ctx.broadcast("§a§lHole in the Wall over! §7" + reason + ".");
         for (String line : podium) ctx.broadcast(line);
         String winner = groups.isEmpty() ? "Nobody" : namesOf(groups.get(0));
-        titleAll("§a§l" + (groups.isEmpty() ? "Game over" : "Winner"), winner, 5, 60, 15);
-        soundAll(Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
-        ctx.setTimer(0, MAIN_SECONDS);
-
         final String r = reason;
         endReason = reason;
         boolean last = round >= rounds;
+        // MCC: red "Round Over!" with "NEXT ROUND IN" on the top bar between rounds (ANIMATIONS C7)
+        if (last) titleAll("§a§l" + (groups.isEmpty() ? "Game over" : "Winner"), winner, 5, 60, 15);
+        else titleAll("§c§lRound Over!", "§7Winner: §f" + winner, 5, 60, 15);
+        soundAll(Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+        ctx.setTimer(last ? 0 : 4, 4, last ? McmGameContext.TIME_LEFT : McmGameContext.NEXT_ROUND_IN);
         ctx.broadcast("\u00a77Round " + round + "/" + rounds + (last ? " \u00a77- game over." : " \u00a77- next round starting..."));
         endTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
             endTask = null;
@@ -977,7 +979,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         }
         state = State.COUNTDOWN;
         countdownTicks = FastTest.secs(COUNTDOWN_SECONDS) * 20;
-        ctx.setTimer(MAIN_SECONDS, MAIN_SECONDS);
+        ctx.setTimer(FastTest.secs(COUNTDOWN_SECONDS), FastTest.secs(COUNTDOWN_SECONDS), McmGameContext.ROUND_STARTS_IN);
         titleAll("\u00a7a\u00a7lROUND " + round, "\u00a77Get ready!", 0, 30, 10);
         loopTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
@@ -1150,16 +1152,12 @@ public final class HoleInTheWallGame implements McmGame, Listener {
 
     private void updateSidebar() {
         if (ctx == null) return;
-        int interval = currentInterval();
-        double speed = 20.0 / interval * (overdrive ? 2 : 1);
         List<String> lines = new ArrayList<>();
-        lines.add("§7Difficulty §e" + (overdrive ? "§c§lOVERDRIVE" : difficultyName()));
-        lines.add("§7Wall speed §b" + String.format(Locale.ROOT, "%.1f", speed) + " b/s");
-        lines.add("§7Walls at once §e" + sidesNow);
-        lines.add("§7Alive §a" + alive.size() + "§7/" + initialCount);
-        lines.add("§7Walls survived §f" + wavesCleared);
-        int size = platformHalf * 2 + 1;
-        lines.add("§7Platform §f" + size + "x" + size);
+        // MCC [HITW0315]: ROUNDS, PLAYERS REMAINING, DIFFICULTY (speed, walls at once and platform size are
+        // announced by titles/chat when they change, MCC has no sidebar lines for them)
+        if (rounds > 1) lines.add("§fRound " + round + "/" + rounds);
+        lines.add("§7Difficulty: §e" + (overdrive ? "§c§lOVERDRIVE" : difficultyName()));
+        lines.add("§7Players Remaining: §f" + alive.size() + "/" + initialCount);
         ctx.setSidebarLines(lines);
     }
 
@@ -1175,17 +1173,17 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private void titleAll(String title, String sub, int in, int stay, int out) {
         Title t = Title.title(LEGACY.deserialize(title), LEGACY.deserialize(sub),
                 Title.Times.times(Duration.ofMillis(in * 50L), Duration.ofMillis(stay * 50L), Duration.ofMillis(out * 50L)));
-        for (Player p : audience()) p.showTitle(t);
+        for (Player p : audience()) McmFx.title(p, t);   // MCC pixel font (HUD audit #2)
     }
 
     private void titleAll(Player only, String title, String sub) {
-        only.showTitle(Title.title(LEGACY.deserialize(title), LEGACY.deserialize(sub),
+        McmFx.title(only, Title.title(LEGACY.deserialize(title), LEGACY.deserialize(sub),
                 Title.Times.times(Duration.ZERO, Duration.ofMillis(2000), Duration.ofMillis(500))));
     }
 
     private void actionBarAll(String msg) {
         Component c = LEGACY.deserialize(msg);
-        for (Player p : audience()) p.sendActionBar(c);
+        for (Player p : audience()) McmFx.actionBar(p, c);
     }
 
     private void soundAll(Sound s, float vol, float pitch) {

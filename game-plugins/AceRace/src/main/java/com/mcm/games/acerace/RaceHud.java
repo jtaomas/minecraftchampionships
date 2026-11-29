@@ -17,20 +17,18 @@ public final class RaceHud {
         if (ctx == null) return;
         ctx.setTimer(Math.max(0, timeLeft), Math.max(1, totalTime));
         ctx.setSidebarLines(List.of(
-                ChatColor.GOLD + "" + ChatColor.BOLD + "ACE RACE",
                 ChatColor.GRAY + "Map " + ChatColor.WHITE + data.mapId,
                 ChatColor.GRAY + "Lap " + ChatColor.YELLOW + lap + "/" + laps,
                 ChatColor.GRAY + "Checkpoint " + ChatColor.YELLOW + cp + "/" + cps,
-                ChatColor.GRAY + "Players " + ChatColor.YELLOW + alive + "/" + total,
-                ChatColor.GRAY + "Time " + ChatColor.YELLOW + format(timeLeft)
-        ));
+                ChatColor.GRAY + "Players Remaining " + ChatColor.YELLOW + alive + "/" + total
+        ));   // HUD audit: no "ACE RACE" (the sidebar title names the game) and no "Time" (the top bar is the timer)
     }
 
     public void action(Player p, int lap, int laps, int cp, int cps, int place) {
         if (p == null || !p.isOnline()) return;
         McmFx.actionBar(p, ChatColor.YELLOW + "Lap " + lap + "/" + laps
                 + ChatColor.GRAY + "  |  " + ChatColor.WHITE + "CP " + cp + "/" + cps
-                + ChatColor.GRAY + "  |  " + ChatColor.WHITE + place + "th");
+                + ChatColor.GRAY + "  |  " + ChatColor.WHITE + place + getPlaceSuffix(place));   // was place + "th" (1th/2th/3th)
     }
 
     public void checkpoint(Player p, int cp, int total, double splitSeconds, boolean show) {

@@ -112,10 +112,6 @@ final class McmHud {
         return w;
     }
 
-    /** mcc:hud advances (hud.ttf at size 7, measured), for ' '..'~'; lowercase never reaches it (text is upper-cased). */
-    private static final String HUD_CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~";
-    private static final int[] HUD_W = {4, 2, 4, 6, 6, 6, 6, 2, 3, 3, 4, 6, 3, 5, 2, 6, 5, 4, 5, 5, 5, 5, 5, 5, 5, 5, 2, 3, 4, 5, 4, 5, 6, 6, 6, 6, 6, 5, 5, 6, 6, 6, 6, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 3, 6, 3, 6, 5, 3, 4, 2, 4, 5};
-
     /** Rendered width of a component in GUI pixels, following fonts down the tree. */
     static int measure(Component c) { return measure(c, null); }
 
@@ -136,12 +132,7 @@ final class McmHud {
             return w;
         }
         if (!HUD.equals(font)) return width(s);
-        int w = 0;
-        for (int i = 0; i < s.length(); i++) {
-            int k = HUD_CHARS.indexOf(s.charAt(i));
-            w += k < 0 ? 6 : HUD_W[k];
-        }
-        return w;
+        return McmFx.hudWidth(s);
     }
 
     // ------------------------------------------------------------------ sidebar
@@ -239,7 +230,14 @@ final class McmHud {
     private static final Pattern ROUND = Pattern.compile("(?i)^\\s*rounds?\\s*:?\\s*(\\d+)\\s*/\\s*(\\d+)\\s*$");
     private static final Pattern SEG = Pattern.compile("§([0-9a-fk-or])");
 
-    /** Turns a game's "§7Label §fvalue" line into "LABEL: VALUE" in the MCC colours; null drops it. */
+    private static final Pattern RANK_ROW = Pattern.compile("^\\s*#?\\d+[.)]?\\s+\\S.*");
+
+    /**
+     * Turns a game's "§7Label: §fvalue" line into "Label: value" in the MCC colours; null drops it. Lines that are
+     * not "label + value" (ranked rows "1. Alice L1 20%", team rows, column lines with '|') keep the game's own
+     * colours instead of being split at the first colour code (HUD audit #3). A label the game coloured itself
+     * (red "Time left", pink "Next Shrink", ...) keeps that colour (HUD audit #9).
+     */
     private Component gameLine(String legacy, State s, boolean pack) {
         if (legacy == null) return null;
         String plain = ChatColor.stripColor(legacy).trim();
@@ -247,18 +245,22 @@ final class McmHud {
         if (plain.equalsIgnoreCase(s.game())) return null;
         Matcher r = ROUND.matcher(plain);
         if (r.matches()) return rounds(Integer.parseInt(r.group(1)), Integer.parseInt(r.group(2)), pack);
-        if (plain.contains("|")) return segments(legacy, pack);
+        if (plain.contains("|") || RANK_ROW.matcher(plain).matches()) return segments(legacy, pack);
         String label = null, value;
-        int colon = plain.indexOf(':');
-        if (colon > 0 && colon < plain.length() - 1) {
+        ChatColor own = firstColor(legacy);
+        // "Label: value" needs ": " - a colon inside a value ("Hud1 ⌛1:57 0c", "Gold in 2:30") is not a label
+        int colon = plain.indexOf(": ");
+        if (colon > 0 && colon < plain.length() - 2) {
             label = plain.substring(0, colon).trim();
             value = plain.substring(colon + 1).trim();
         } else {
             List<String> parts = new ArrayList<>();
             for (String part : SEG.split(legacy)) if (!part.isBlank()) parts.add(part.trim());
-            if (parts.size() >= 2) {
+            if (parts.size() == 2 && Character.isLetter(parts.get(0).charAt(parts.get(0).length() - 1))) {
                 label = parts.get(0);
-                value = String.join(" ", parts.subList(1, parts.size())).replace(" / ", "/").replace("/ ", "/");
+                value = parts.get(1).replace(" / ", "/").replace("/ ", "/");
+            } else if (parts.size() > 2) {
+                return segments(legacy, pack);
             } else {
                 value = plain;
             }
@@ -268,9 +270,11 @@ final class McmHud {
             if (l.equals("MAP") || l.equals("TIME") || l.equals("TIME LEFT")) return null;
             boolean people = l.contains("PLAYER") || l.contains("ALIVE") || l.contains("REMAINING") || l.contains("FINISHED")
                     || l.contains("RACING");
-            return labelled(label, value, people ? NamedTextColor.GREEN : LABEL, pack);
+            TextColor lc = own != ChatColor.WHITE && own != ChatColor.GRAY && own != ChatColor.DARK_GRAY ? color(own)
+                    : people ? NamedTextColor.GREEN : LABEL;
+            return labelled(label, value, lc, pack);
         }
-        return hud(value, color(firstColor(legacy)), pack);
+        return hud(value, color(own), pack);
     }
 
     /** Column-style lines ("Items | Lines", "Name 3 | 1") keep the game's own colours, in the HUD font. */
@@ -332,7 +336,7 @@ final class McmHud {
             Component l = Component.text(rank[i] + ". ", VALUE).append(teamIcon(team, pack)).append(Component.space())
                     .append(Component.text(name, col));
             dotColor.add(col);
-            Component r = Component.text(ranked.get(i).getValue(), VALUE).append(icon(COIN, pack, " ⛃", NamedTextColor.GOLD));
+            Component r = Component.text(String.format(Locale.ROOT, "%,d", ranked.get(i).getValue()), VALUE).append(icon(COIN, pack, " ⛃", NamedTextColor.GOLD));
             add(left, right, l, r);
         }
     }
@@ -347,12 +351,18 @@ final class McmHud {
 
     // ------------------------------------------------------------------ boss bar, tab, chat
 
-    /** MCC shows only a timer in the boss bar slot; the pack hides the bar itself. Pack players only. */
-    void bossBar(Player p, boolean show, String label, int seconds, float progress) {
+    /**
+     * MCC's top timer [frames BB21519, BB22106, SoTbar]: a dark translucent plate behind {@code LABEL: 00:20} (label
+     * white, time yellow, MCC pixel font) with a thin coloured fill line along the plate's bottom edge that drains
+     * with the time. The pack hides the vanilla bar sprites; plate and line are glyphs of the {@code mcc:bar} font
+     * (resourcepack/src/overlay_pvp.py) drawn inside the bar's name. Pack players only.
+     *
+     * @param progress fill of the line 0..1, or negative for no line (lobby)
+     * @param fill     line colour: yellow before a game/round, green while it runs, red for the last seconds
+     */
+    void bossBar(Player p, boolean show, String label, int seconds, float progress, TextColor fill) {
         if (!show || !McmFx.hasPack(p)) { p.hideBossBar(bar); return; }
-        Component name = seconds < 0 ? hud(label, HEAD, true)
-                : hud(label + ": ", HEAD, true).append(hud(String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60), VALUE, true));
-        bar.name(name);
+        bar.name(McmFx.topBar(label, seconds, progress, fill));
         bar.progress(Math.max(0f, Math.min(1f, progress)));
         p.showBossBar(bar);
     }

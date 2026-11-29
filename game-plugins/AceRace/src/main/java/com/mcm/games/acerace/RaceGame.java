@@ -195,8 +195,7 @@ public final class RaceGame implements McmGame {
                 for (Racer r : racers.values()) {
                     Player p = Bukkit.getPlayer(r.id);
                     if (p == null) continue;
-                    McmFx.title(p, ChatColor.YELLOW + "" + ChatColor.BOLD + left,
-                            ChatColor.GRAY + "Get ready", 0, 20, 0);
+                    McmFx.countdownTitle(java.util.List.of(p), "Starting in", left);   // MCC countdown style
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                 }
                 left--;

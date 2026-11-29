@@ -1,5 +1,6 @@
 package com.mcm.games.meltdown;
 
+import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmGameContext;
 import net.kyori.adventure.text.Component;
@@ -184,7 +185,7 @@ public final class MeltdownGame implements McmGame {
 
         phase = Phase.BUILDING;
         for (Player p : onlineAlive()) {
-            p.showTitle(title("§b§lMELTDOWN", "§7Building the facility..."));
+            McmFx.title(p, title("§b§lMELTDOWN", "§7Building the facility..."));
         }
         buildTask = arena.build(plugin, () -> {
             buildTask = null;
@@ -505,14 +506,16 @@ public final class MeltdownGame implements McmGame {
     private void tick() {
         if (phase == Phase.COUNTDOWN) {
             countdown--;
+            ctx.setTimer(Math.max(0, countdown), COUNTDOWN_SECONDS, McmGameContext.GAME_STARTING_IN);
             for (Player p : onlineAlive()) {
                 if (countdown > 0) {
                     if (countdown <= 5 || countdown == COUNTDOWN_SECONDS - 1) {
-                        p.showTitle(title("§b" + countdown, "§7Head for the warm core!"));
+                        McmFx.countdownTitle(List.of(p), "Starting in", countdown);   // shared MCC countdown style
                         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f);
                     }
                 } else {
-                    p.showTitle(title("§b§lGO!", "§7The cold is coming..."));
+                    p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
+                    McmFx.actionBar(p, "§7The cold is coming...");
                     p.playSound(p.getLocation(), Sound.BLOCK_GLASS_BREAK, 1f, 0.6f);
                 }
             }
@@ -523,7 +526,7 @@ public final class MeltdownGame implements McmGame {
         if (phase != Phase.RUNNING) return;
 
         elapsed++;
-        ctx.setTimer(Math.max(0, TOTAL_SECONDS - elapsed), TOTAL_SECONDS);
+        ctx.setTimer(Math.max(0, TOTAL_SECONDS - elapsed), TOTAL_SECONDS, McmGameContext.TIME_LEFT);
 
         // disconnected players
         for (UUID id : new ArrayList<>(alive)) {
@@ -629,10 +632,10 @@ public final class MeltdownGame implements McmGame {
         Room prevRoom = lastRoom.put(id, room);
         if (room != null && (prev != st || prevRoom != room)) {
             if (st == Room.State.WARNING && (prev != Room.State.WARNING || prevRoom != room)) {
-                p.showTitle(title("§e⚠ FREEZING ⚠", "§fRoom " + room.label + " freezes in " + Math.max(0, room.freezeAt - elapsed) + "s - move inward!"));
+                McmFx.title(p, title("§e⚠ FREEZING ⚠", "§fRoom " + room.label + " freezes in " + Math.max(0, room.freezeAt - elapsed) + "s - move inward!"));
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
             } else if (st == Room.State.FROZEN && prev != Room.State.FROZEN) {
-                p.showTitle(title("§b❄ FROZEN ZONE ❄", "§cGet out or freeze to death!"));
+                McmFx.title(p, title("§b❄ FROZEN ZONE ❄", "§cGet out or freeze to death!"));
                 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT_FREEZE, 1f, 0.6f);
             }
         }
@@ -674,7 +677,7 @@ public final class MeltdownGame implements McmGame {
             }
             if (fz != null) {
                 int left = SHATTER_AFTER - (elapsed - fz.since);
-                p.sendActionBar(text("§b❄ FROZEN §7- thaw " + (int) Math.min(100, fz.thaw * 100 / THAW_NEEDED) + "% §8| §cshatters in " + left + "s"));
+                McmFx.actionBar(p, text("§b❄ FROZEN §7- thaw " + (int) Math.min(100, fz.thaw * 100 / THAW_NEEDED) + "% §8| §cshatters in " + left + "s"));
                 world.spawnParticle(Particle.SNOWFLAKE, p.getLocation().add(0, 1, 0), 8, 0.3, 0.6, 0.3, 0);
                 return;
             }
@@ -695,7 +698,7 @@ public final class MeltdownGame implements McmGame {
         Integer ret = heaterReturnAt.get(id);
         if (mine != null) sb.append(" §8| §6Heater ").append(Math.max(0, mine.expiresAt - elapsed)).append("s");
         else if (ret != null) sb.append(" §8| §7Heater in ").append(Math.max(0, ret - elapsed)).append("s");
-        p.sendActionBar(text(sb.toString()));
+        McmFx.actionBar(p, text(sb.toString()));
     }
 
     /** Applies damage manually; returns false if the player would die. */
@@ -727,7 +730,7 @@ public final class MeltdownGame implements McmGame {
         victim.getInventory().setHelmet(new ItemStack(Material.ICE));
         victim.setGlowing(true);
         victim.setFreezeTicks(victim.getMaxFreezeTicks());
-        victim.showTitle(title("§b§l❄ FROZEN ❄", "§7A teammate's heater can thaw you"));
+        McmFx.title(victim, title("§b§l❄ FROZEN ❄", "§7A teammate's heater can thaw you"));
         victim.playSound(victim.getLocation(), Sound.BLOCK_GLASS_BREAK, 1f, 1.5f);
         world.spawnParticle(Particle.SNOWFLAKE, victim.getLocation().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.05);
         if (PTS_FREEZE > 0) ctx.addKillCoins(s, PTS_FREEZE, v, victim.getName(), "You froze " + victim.getName());
@@ -751,7 +754,7 @@ public final class MeltdownGame implements McmGame {
         if (helm != null && helm.getType() == Material.ICE) p.getInventory().setHelmet(null);
         p.setGlowing(false);
         p.setFreezeTicks(0);
-        p.showTitle(title("§6§lTHAWED", "§7Back in the fight!"));
+        McmFx.title(p, title("§6§lTHAWED", "§7Back in the fight!"));
         p.playSound(p.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 1f, 1.2f);
         ctx.broadcast("§6☀ " + coloredName(p.getUniqueId()) + " §7was thawed out.");
     }
@@ -792,7 +795,7 @@ public final class MeltdownGame implements McmGame {
                 p.setFreezeTicks(0);
                 p.setGameMode(GameMode.SPECTATOR);
                 p.teleport(new Location(world, Arena.CENTER_X + 0.5, Arena.SPECTATOR_Y, Arena.CENTER_Z + 0.5, 0f, 70f));
-                p.showTitle(title("§c§lELIMINATED", "§7You " + why + "."));
+                McmFx.title(p, title("§c§lELIMINATED", "§7You " + why + "."));
                 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT_FREEZE, 1f, 0.5f);
             }
         }
@@ -859,7 +862,7 @@ public final class MeltdownGame implements McmGame {
         for (UUID id : sideOf.keySet()) {
             Player p = Bukkit.getPlayer(id);
             if (p == null) continue;
-            p.showTitle(title("§b§lMELTDOWN OVER", winText));
+            McmFx.title(p, title("§b§lMELTDOWN OVER", winText));
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
         }
         ctx.setTimer(0, TOTAL_SECONDS);

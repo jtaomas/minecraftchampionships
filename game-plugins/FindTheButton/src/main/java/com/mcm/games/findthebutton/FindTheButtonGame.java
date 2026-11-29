@@ -175,6 +175,7 @@ final class FindTheButtonGame implements McmGame {
         }
         phase = Phase.INTRO;
         ctx.setTimer(roundSeconds, roundSeconds);
+        ctx.setTimerLabel("ROUND " + (round + 1) + "/" + rounds, false);   // no frozen "TIME LEFT" during the intro
         updateSidebar();
         McmFx.titleCard(players, ChatColor.GOLD + "" + ChatColor.BOLD + map.displayName(),
                 ChatColor.GRAY + "Round " + (round + 1) + "/" + rounds + ChatColor.DARK_GRAY + " · " + ChatColor.GRAY + map.tagline());
@@ -247,7 +248,7 @@ final class FindTheButtonGame implements McmGame {
         if (ctx == null || phase != Phase.SEARCH) return;
         elapsed++;
         int left = Math.max(0, roundSeconds - elapsed);
-        ctx.setTimer(left, roundSeconds);
+        ctx.setTimer(left, roundSeconds, McmGameContext.TIME_LEFT);
         if (elapsed == hintStart) ctx.broadcast(PREFIX + ChatColor.AQUA + "Hint: listen and look for sparkles near the button (" + (int) hintRadius + " blocks).");
         if (elapsed == hintWide) ctx.broadcast(PREFIX + ChatColor.AQUA + "Hint widened: the button now sparkles within " + (int) hintRadiusWide + " blocks.");
         if (elapsed >= hintStart && (elapsed - hintStart) % hintInterval == 0) hintPulse(elapsed >= hintWide ? hintRadiusWide : hintRadius);
