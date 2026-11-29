@@ -135,20 +135,26 @@ public final class HubStandings implements Listener {
         String key;
     }
 
-    /** A small gold crown made of five block displays; {@code place} scales and moves it as a unit. */
+    /** A small crown (band, four corner prongs, four half-height side prongs) of block displays; {@code place} scales
+     *  and moves it as a unit. Gold by default; the player podium uses gold / silver (iron) / bronze (copper) by place. */
     private final class Crown {
+        private final Material mat;
+        Crown() { this(Material.GOLD_BLOCK); }
+        Crown(Material mat) { this.mat = mat; }
         // x, y, z, sx, sy, sz of the parts in crown units (0.9 wide)
         private final float[][] part = {
                 {-0.45f, 0f, -0.45f, 0.9f, 0.2f, 0.9f},
                 {-0.45f, 0.2f, -0.45f, 0.2f, 0.4f, 0.2f}, {0.25f, 0.2f, -0.45f, 0.2f, 0.4f, 0.2f},
-                {-0.45f, 0.2f, 0.25f, 0.2f, 0.4f, 0.2f}, {0.25f, 0.2f, 0.25f, 0.2f, 0.4f, 0.2f}};
+                {-0.45f, 0.2f, 0.25f, 0.2f, 0.4f, 0.2f}, {0.25f, 0.2f, 0.25f, 0.2f, 0.4f, 0.2f},
+                {-0.1f, 0.2f, -0.45f, 0.2f, 0.2f, 0.2f}, {-0.1f, 0.2f, 0.25f, 0.2f, 0.2f, 0.2f},
+                {-0.45f, 0.2f, -0.1f, 0.2f, 0.2f, 0.2f}, {0.25f, 0.2f, -0.1f, 0.2f, 0.2f, 0.2f}};
         BlockDisplay[] parts;
         boolean visible;
 
         void spawn(Location at) {
             parts = new BlockDisplay[part.length];
             for (int i = 0; i < part.length; i++) {
-                parts[i] = block(at, Material.GOLD_BLOCK);
+                parts[i] = block(at, mat);
                 setTf(parts[i], 0, 0, 0, 0, 0, 0, 0);
             }
         }
@@ -248,7 +254,7 @@ public final class HubStandings implements Listener {
             for (int k = 0; k < 10; k++) {
                 slots[k] = new PlayerSlot();
                 if (k < 3) {
-                    slots[k].crown = new Crown();
+                    slots[k].crown = new Crown(k == 0 ? Material.GOLD_BLOCK : k == 1 ? Material.IRON_BLOCK : Material.COPPER_BLOCK);
                     double[] p = L.playerSlots.get(k);
                     slots[k].crown.spawn(new Location(world, p[0], p[1] + 2, p[2]));
                 }
