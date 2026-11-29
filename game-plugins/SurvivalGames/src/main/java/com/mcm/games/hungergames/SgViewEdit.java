@@ -4,6 +4,7 @@ import com.mcm.api.McmEditSpace;
 import com.mcm.api.McmMapEditable;
 import com.mcm.api.McmMapOverlay;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Difficulty;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
@@ -81,7 +82,7 @@ final class SgViewEdit implements McmMapEditable {
     public String editableMapName(String id) {
         Meta m = maps.get(id);
         if (m == null) return id;
-        return m.author.isEmpty() ? m.name : m.name + "00a7r 00a78- 00a77" + m.author;
+        return m.author.isEmpty() ? m.name : m.name + ChatColor.RESET + " " + ChatColor.DARK_GRAY + "- " + ChatColor.GRAY + m.author;
     }
 
     @Override public Material editableMapIcon(String id) { Meta m = maps.get(id); return m == null ? null : m.icon; }

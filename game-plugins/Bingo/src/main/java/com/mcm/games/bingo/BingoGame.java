@@ -913,27 +913,33 @@ public final class BingoGame implements McmGame, Listener {
         p.sendActionBar(txt("§bScanning for caves..."));
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.8f);
         final int gen = prepGen;
-        finder.find(p, cfg.finderRadiusChunks, (target, ms) -> {
+        finder.find(p, cfg.finderRadiusChunks, (res, ms) -> {
             finderBusy.remove(id);
             if (gen != prepGen || !isPlayer(p) || !p.getWorld().equals(world)) return;
             if (cfg.debugTiming) plugin.getLogger().info(String.format("[debug-timing] cave finder scan %.1f ms (async)", ms));
-            if (target == null) {
+            if (res == null) {
                 int r = cfg.finderRadiusChunks * 16 + 8;
-                p.sendActionBar(txt("§7No big cave within about " + r + " blocks. Try somewhere else."));
+                p.sendActionBar(txt("§7No big cave within about " + r + " blocks. Walk about 100 blocks and try again."));
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.7f);
                 return;
             }
-            showCave(p, target);
+            showCave(p, res);
         });
     }
 
-    private void showCave(Player p, Location target) {
+    private void showCave(Player p, CaveFinder.Result res) {
+        Location target = new Location(p.getWorld(), res.x(), res.y(), res.z());
         Location eye = p.getEyeLocation();
         Vector d = target.toVector().subtract(eye.toVector());
         double horiz = Math.hypot(d.getX(), d.getZ());
         int dy = (int) Math.round(target.getY() - p.getLocation().getY());
         String vert = dy < -1 ? "§f" + (-dy) + " below you" : dy > 1 ? "§f" + dy + " above you" : "§fat your level";
-        p.sendActionBar(txt("§bCave: §f" + Math.round(horiz) + " blocks " + CaveFinder.compass(d) + "§7, " + vert));
+        String size = res.volume() >= 20000 ? "huge" : res.volume() >= 10000 ? "large" : "big";
+        String what = res.inside() ? (res.entrance() ? "§bWay out of this " + size + " cave: " : "§bYou are in a " + size + " cave, no exit in range")
+                : res.entrance() ? "§bBig cave entrance: " : "§bBig cave (no entrance in range): ";
+        String tail = res.inside() && !res.entrance() ? ""
+                : "§f" + Math.round(horiz) + " blocks " + CaveFinder.compass(d) + "§7, " + vert + "§7, cave " + res.depth() + " deep";
+        p.sendActionBar(txt(what + tail));
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1f, 1.2f);
         // Point the compass needle there.
         for (ItemStack it : p.getInventory().getContents()) {

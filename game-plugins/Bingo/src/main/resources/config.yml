@@ -39,8 +39,9 @@ top:
 
 cave-finder:
   cooldown-seconds: 20
-  # Chunks around the player that are scanned (2 = 5x5 chunks, about 80 blocks across)
-  radius-chunks: 2
+  # Chunks around the player that are scanned (6 = 13x13 chunks, about 200 blocks across; only loaded chunks count).
+  # (The old key radius-chunks is no longer read.)
+  scan-radius-chunks: 6
 
 kit:
   cooked-beef: 64
@@ -55,8 +56,12 @@ world:
   start-time: 0
   # Place a village, temples, a ruined portal, a shipwreck and buried treasure in each game area
   place-structures: true
-  # Extra worm caves: chance per chunk that a tunnel system starts there, and the share that opens to the surface
-  extra-cave-chance-per-chunk: 0.06
-  extra-cave-entrance-share: 0.3
+  # Cave systems (a big cavern, 2-4 long wide tunnels, ramps up to the surface), dug as chunks generate.
+  # Chance per chunk that a system starts there (0.05 = one per 20 chunks), average surface entrances per system
+  # (each ramp ends in the system's big cavern), and a multiplier on the ore veins on the cave walls (1 = about
+  # 1.5-2x vanilla exposed ore, 0 = none). Applied at the next server start.
+  cave-systems-per-chunk: 0.05
+  cave-entrances-per-system: 1.4
+  cave-ore-scale: 1.0
 
 debug-timing: false
