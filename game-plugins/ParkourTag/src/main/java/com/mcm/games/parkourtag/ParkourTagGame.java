@@ -234,7 +234,7 @@ public final class ParkourTagGame implements McmGame, Listener {
         map = chooseMap();
         maps.clear();
         maps.add(map);
-        for (PtMap other : mapRotation()) if (other != map) maps.add(other);
+        for (PtMap other : mapRotation()) if (!other.id().equals(map.id())) maps.add(other);
         int widest = 0;
         for (PtMap m : maps) widest = Math.max(widest, Math.max(m.sizeX(), m.sizeZ()));
         spacing = Math.max(SPACING, widest + 40);
@@ -397,7 +397,7 @@ public final class ParkourTagGame implements McmGame, Listener {
     /** The other finished maps, shuffled, for the 3-round blocks after the first. */
     private java.util.List<PtMap> mapRotation() {
         java.util.List<PtMap> rest = new java.util.ArrayList<>();
-        for (PtMap m : Maps.all()) if (m.finished() && m != map) rest.add(m);
+        for (PtMap m : Maps.all()) if (m.finished() && (map == null || !m.id().equals(map.id()))) rest.add(m); // by id: Maps.all() makes new instances
         java.util.Collections.shuffle(rest, random);
         return rest;
     }
@@ -813,6 +813,8 @@ public final class ParkourTagGame implements McmGame, Listener {
         liveElapsed = 0;
 
         Round round = schedule.get(r);
+        // the current map follows the 3-round block: cages, spectator spot, void line and sidebar all read it
+        if (!maps.isEmpty()) map = maps.get(mapBlockForRound(r));
         int arena = mapBlockForRound(r) * arenaCount;
         for (Side[] pair : round.pairs()) {
             Side a = pair[0], b = pair[1];
