@@ -41,6 +41,8 @@ public final class Design {
     public final List<Stairs.Flight> flights = new ArrayList<>();
     /** Corridor for the lazy straight bridging line (bridging maps). */
     public Region lazyCorridor;
+    /** Optional smaller build box for the lazy-line search only (long maps: keeps the search inside its node budget). */
+    public Region lazyBuildBox;
     /** Search box for map-wide reachability and the sprint check. */
     public Region searchBox;
     /** Bridging allowed for this map's kit. */
@@ -58,6 +60,10 @@ public final class Design {
      * stand next to a column that is empty down to the void, unless that column lies in one of {@link #voidByDesign}.
      */
     public boolean holeScan;
+    /** FAST must beat SAFE by at least this share (expert). Feedback 3: a wall-to-wall finish row lets a side line finish at its own end. */
+    public double minFastSave = 0.20;
+    /** Longest allowed expert time of the best line (s); Bookshelf Run is longer on purpose (owner: "if not longer"). */
+    public double maxExpert = 35.5;
     /** Columns where an open drop to the void is intended (map edges, deliberate gaps). */
     public final List<Region> voidByDesign = new ArrayList<>();
 

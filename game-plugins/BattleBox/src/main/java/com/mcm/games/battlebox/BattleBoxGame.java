@@ -57,10 +57,11 @@ public final class BattleBoxGame implements McmGame {
     private static final int PRACTICE_ROUNDS = 3;
     private static final int MIN_ROUNDS = 3;
 
-    static final int KILL_POINTS = 3;
-    static final int WIN_POINTS = 8;
-    static final int DRAW_POINTS = 3;
-    static final int BYE_POINTS = 4;
+    // MCC coins (base x1.0, config coins.*; the core applies the event multiplier). See game-plugins/COINS.md.
+    int killCoins = 15;      // MCC: per personal elimination
+    int winCoins = 160;      // MCC: team pool for capturing / holding the most centre (40 each in a team of 4)
+    int drawCoins = 60;      // MCC: team pool to both teams on a draw (15 each)
+    int byeCoins = 60;       // OURS: MCC has no byes (10 teams, round robin); a bye pays like a draw
     private static final long ASSIST_WINDOW_MS = 10_000;
 
     enum Phase { IDLE, INTRO, BUILDING, KIT, FIGHT, END }
@@ -97,12 +98,21 @@ public final class BattleBoxGame implements McmGame {
     private final List<Match> matches = new ArrayList<>();
     private final List<Side> byes = new ArrayList<>();
     private final Set<UUID> roster = new HashSet<>();
+    /** Players who joined (or came back) after this round's kit phase began: they watch the round, play from the next. */
+    private final Set<UUID> watching = new HashSet<>();
+    /** The match whose arena a watcher without a place in it stays in. */
+    private final Map<UUID, Match> watchMatch = new HashMap<>();
+    /** Late team members who join their side's member list when the next round is prepared. */
+    private final Map<UUID, Side> pendingSide = new HashMap<>();
     private final Map<UUID, String> names = new HashMap<>();
     private final Map<UUID, Match> matchOf = new HashMap<>();
     private final Map<UUID, Kit> kitChoice = new HashMap<>();
     private final Map<UUID, Integer> kills = new HashMap<>();
     private final Map<UUID, UUID> lastAttacker = new HashMap<>();
     private final Map<UUID, Long> lastAttackTime = new HashMap<>();
+    /** How many matches each player has sat out so far (fair bench rotation). */
+    private final Map<UUID, Integer> benchCount = new HashMap<>();
+    private boolean benchUneven = true;
 
     private int round;
     private int totalRounds;
@@ -146,6 +156,11 @@ public final class BattleBoxGame implements McmGame {
         KitMenu.timeLimit = fightSeconds > 0;
         endSeconds = Math.max(3, c.getInt("end-seconds", 5));
         maxRounds = Math.max(1, Math.min(15, c.getInt("max-rounds", 9)));
+        killCoins = Math.max(0, c.getInt("coins.elimination", 15));
+        winCoins = Math.max(0, c.getInt("coins.round-win", 160));
+        drawCoins = Math.max(0, c.getInt("coins.draw", 60));
+        byeCoins = Math.max(0, c.getInt("coins.bye", 60));
+        benchUneven = c.getBoolean("bench-uneven-teams", true);
         geo = new ArenaGeo();
     }
 
@@ -240,12 +255,16 @@ public final class BattleBoxGame implements McmGame {
         matches.clear();
         byes.clear();
         roster.clear();
+        watching.clear();
+        watchMatch.clear();
+        pendingSide.clear();
         names.clear();
         matchOf.clear();
         kitChoice.clear();
         kills.clear();
         lastAttacker.clear();
         lastAttackTime.clear();
+        benchCount.clear();
         round = 0;
         totalRounds = 0;
         theme = null;
@@ -342,6 +361,7 @@ public final class BattleBoxGame implements McmGame {
                 used.add(dye);
                 ChatColor chat = ctx.teamColor(team);
                 Side s = new Side(ctx.sideLabel(key), chat == null ? Side.chatFor(dye) : chat, dye, false);
+                s.teamKey = key;
                 s.members.addAll(ids);
                 sides.add(s);
             } else {
@@ -351,6 +371,7 @@ public final class BattleBoxGame implements McmGame {
         for (int i = 0; i < pendingKeys.size(); i++) {
             DyeColor dye = nextColour(used);
             Side s = new Side(ctx.sideLabel(pendingKeys.get(i)), Side.chatFor(dye), dye, false);
+            s.teamKey = pendingKeys.get(i);
             s.members.addAll(pendingMembers.get(i));
             sides.add(s);
         }
@@ -378,6 +399,7 @@ public final class BattleBoxGame implements McmGame {
             DyeColor dyeB = nextColour(used);
             Side a = new Side(only.label + " A", only.chat, only.dye, false);
             Side b = new Side(Side.chatFor(dyeB) + ChatColor.stripColor(only.label) + " B", Side.chatFor(dyeB), dyeB, false);
+            a.teamKey = b.teamKey = only.teamKey;
             List<UUID> m = new ArrayList<>(only.members);
             Collections.shuffle(m, random);
             for (int i = 0; i < m.size(); i++) (i % 2 == 0 ? a : b).members.add(m.get(i));
@@ -406,7 +428,11 @@ public final class BattleBoxGame implements McmGame {
         } else {
             List<Side> list = new ArrayList<>(sides);
             Collections.shuffle(list, random);
-            if (list.size() % 2 == 1) list.add(null); // bye slot
+            if (list.size() % 2 == 1) {
+                plugin.getLogger().warning("Battle Box: " + list.size() + " sides is an odd number (an event normally has an even"
+                        + " number of teams); one side gets a bye each round.");
+                list.add(null); // bye slot
+            }
             int n = list.size();
             int want = Math.min(maxRounds, Math.max(n - 1, MIN_ROUNDS));
             for (int r = 0; r < want; r++) {
@@ -508,6 +534,7 @@ public final class BattleBoxGame implements McmGame {
         for (Player p : players()) {
             if (p.getGameMode() != GameMode.SPECTATOR || !p.getWorld().equals(world) || !roster.contains(p.getUniqueId())) continue;
             Match m = matchOf.get(p.getUniqueId());
+            if (m == null) m = watchMatch.get(p.getUniqueId());
             int slot = m == null ? 0 : m.arena;
             boolean b = m != null && m.isB(m.sideOf(p.getUniqueId()));
             Location o = arenaOrigin(world, slot);
@@ -527,6 +554,13 @@ public final class BattleBoxGame implements McmGame {
 
     /** Create this round's matches and queue their arena copies. startKit runs when the build is done. */
     private void prepareRound() {
+        // late team members who arrived during the last round join their side now: they play from this round on
+        for (Map.Entry<UUID, Side> e : pendingSide.entrySet()) {
+            if (!e.getValue().members.contains(e.getKey())) e.getValue().members.add(e.getKey());
+        }
+        pendingSide.clear();
+        watching.clear();
+        watchMatch.clear();
         matches.clear();
         byes.clear();
         matchOf.clear();
@@ -550,13 +584,14 @@ public final class BattleBoxGame implements McmGame {
         if (queue != null) queue.cancel();
         queue = new McmBuild.BuildQueue(plugin);
         long seed = random.nextLong();
+        BbOverlay.Layer layer = BbOverlay.of(theme, geo);   // Map Edit overlay, same for every arena copy
         for (Match m : matches) {
             Grid g = theme.generate(geo, seed, Side.colourName(m.dyeA), Side.colourName(m.dyeB),
                     Side.centreBlock(m.neutral, woolMode).getKey().getKey());
             Location o = arenaOrigin(world, m.arena);
             ArenaPlacer.enqueue(queue, world, o.getBlockX(), o.getBlockY(), o.getBlockZ(), g,
-                    slotBounds.get(m.arena), plugin.getLogger());
-            slotBounds.put(m.arena, new int[]{g.minX, g.minY, g.minZ, g.maxX, g.maxY, g.maxZ});
+                    slotBounds.get(m.arena), plugin.getLogger(), layer);
+            slotBounds.put(m.arena, ArenaPlacer.footprint(g, layer));
         }
         queue.then(() -> {
             if (!running || token != buildToken) return;
@@ -570,11 +605,13 @@ public final class BattleBoxGame implements McmGame {
                 + " sides, " + totalRounds + " round" + (totalRounds == 1 ? "" : "s") + ", a new arena every round.");
         ctx.broadcast(ChatColor.YELLOW + " Pick a kit, then the gates open. One life per round"
                 + (fightSeconds > 0 ? ", " + fightSeconds + " seconds." : ", no time limit."));
-        ctx.broadcast(ChatColor.YELLOW + " Fill the " + ChatColor.WHITE + "3x3 centre" + ChatColor.YELLOW
+        ctx.broadcast(ChatColor.YELLOW + " Fill the " + ChatColor.WHITE + "centre pad" + ChatColor.YELLOW
                 + " with your " + (woolMode ? "wool" : "concrete") + " to win"
                 + (fightSeconds > 0 ? " instantly; at time-out the most centre blocks wins." : " - the round lasts until a side does."));
-        ctx.broadcast(ChatColor.GRAY + " Points: " + KILL_POINTS + " per elimination, " + WIN_POINTS + " each for a round win, "
-                + DRAW_POINTS + " for a draw, " + BYE_POINTS + " for a bye.");
+        ctx.broadcast(ChatColor.GRAY + " Coins: " + killCoins + " per elimination, " + winCoins + " shared by the team for a round win, "
+                + drawCoins + " shared for a draw, " + byeCoins + " shared for a bye.");
+        if (benchUneven) ctx.broadcast(ChatColor.GRAY + " Uneven teams: the bigger team sits random players out, so every match is even"
+                + " (everyone sits out in turn; sitting out earns no coins).");
         if (sides.size() == 1) ctx.broadcast(ChatColor.GRAY + " Only one side: practice rounds against an empty arena.");
         McmFx.titleCard(players(), ChatColor.GOLD + "" + ChatColor.BOLD + "Battle Box", ChatColor.YELLOW + "Fill the centre with your colour!");
     }
@@ -643,20 +680,86 @@ public final class BattleBoxGame implements McmGame {
         }
     }
 
+    /**
+     * Uneven sides: the bigger side benches (bigger - smaller) random players for this match, so it is played at the
+     * smaller side's size. Players who have sat out the fewest times go first, random among them.
+     */
+    private void assignBench() {
+        for (Match m : matches) {
+            m.benched.clear();
+            m.bigSize = m.smallSize = 0;
+        }
+        if (!benchUneven) return;
+        Set<UUID> online = onlineIds();
+        for (Match m : matches) {
+            if (m.a.dummy || m.b.dummy) continue;
+            List<UUID> la = new ArrayList<>(), lb = new ArrayList<>();
+            for (UUID u : m.a.members) if (online.contains(u)) la.add(u);
+            for (UUID u : m.b.members) if (online.contains(u)) lb.add(u);
+            int small = Math.min(la.size(), lb.size());
+            if (small == 0 || la.size() == lb.size()) continue;
+            List<UUID> bigger = la.size() > lb.size() ? la : lb;
+            Side biggerSide = la.size() > lb.size() ? m.a : m.b;
+            m.bigSize = bigger.size();
+            m.smallSize = small;
+            List<String> sitting = new ArrayList<>();
+            for (UUID u : pickBench(bigger, bigger.size() - small)) {
+                m.benched.add(u);
+                sitting.add(names.getOrDefault(u, "?"));
+            }
+            String msg = ChatColor.YELLOW + String.join(", ", sitting) + ChatColor.GRAY + " (" + biggerSide.label + ChatColor.GRAY
+                    + ") sit" + (sitting.size() == 1 ? "s" : "") + " out this round: team size " + m.bigSize + " vs " + m.smallSize
+                    + ", so it is " + m.smallSize + "v" + m.smallSize + ".";
+            for (UUID u : m.a.members) { Player p = online.contains(u) ? Bukkit.getPlayer(u) : null; if (p != null) p.sendMessage(msg); }
+            for (UUID u : m.b.members) { Player p = online.contains(u) ? Bukkit.getPlayer(u) : null; if (p != null) p.sendMessage(msg); }
+        }
+    }
+
+    private List<UUID> pickBench(List<UUID> pool, int count) {
+        List<UUID> left = new ArrayList<>(pool), out = new ArrayList<>();
+        while (out.size() < count && !left.isEmpty()) {
+            int min = Integer.MAX_VALUE;
+            for (UUID u : left) min = Math.min(min, benchCount.getOrDefault(u, 0));
+            List<UUID> cands = new ArrayList<>();
+            for (UUID u : left) if (benchCount.getOrDefault(u, 0) == min) cands.add(u);
+            UUID pick = cands.get(random.nextInt(cands.size()));
+            left.remove(pick);
+            out.add(pick);
+            benchCount.merge(pick, 1, Integer::sum);
+        }
+        return out;
+    }
+
+    private void sitOut(Player p, Match m) {
+        UUID u = p.getUniqueId();
+        Side s = m.sideOf(u);
+        prep(p, GameMode.SPECTATOR);
+        p.teleport(overview(m.arena, m.isB(s), Math.floorMod(u.hashCode(), 3)));
+        String size = "team size " + m.bigSize + " vs " + m.smallSize;
+        McmFx.title(p, ChatColor.GRAY + "" + ChatColor.BOLD + "You're sitting out this round",
+                ChatColor.WHITE + size + ChatColor.GRAY + " - watch your team", 5, 70, 10);
+        p.sendMessage(ChatColor.GRAY + "You're sitting out this round (" + size + "). Watch your team's arena - no coins this match,"
+                + " you play again next round.");
+        McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
+    }
+
     private void startKit() {
         if (!running) return;
         phase = Phase.KIT;
         removeEntities();
+        assignBench();
         Map<Side, Integer> spawnIdx = new HashMap<>();
         for (Player p : players()) {
             UUID u = p.getUniqueId();
             if (!roster.contains(u)) continue;
             Match m = matchOf.get(u);
-            if (m != null) {
+            if (m != null && m.benched.contains(u)) {
+                sitOut(p, m);
+            } else if (m != null) {
                 Side s = m.sideOf(u);
                 int idx = spawnIdx.merge(s, 1, Integer::sum) - 1;
                 prep(p, GameMode.ADVENTURE);
-                dress(p, m.dyeOf(s));
+                dress(p, m.dyeOf(s), kitChoice.get(u) != Kit.RUNNER);
                 p.getInventory().setItem(4, Gear.custom(Gear.Custom.MENU, 1));
                 p.getInventory().setHeldItemSlot(4);
                 double[] sp = theme != null ? theme.spawn(geo, m.isB(s), idx) : geo.spawn(m.isB(s), idx);
@@ -667,6 +770,9 @@ public final class BattleBoxGame implements McmGame {
                 p.sendMessage(ChatColor.GOLD + "Round " + (round + 1) + "/" + totalRounds + ChatColor.GRAY + " - "
                         + ChatColor.WHITE + theme.displayName() + ChatColor.GRAY + ": you are " + s.label + ChatColor.GRAY
                         + " vs " + opp.label + ChatColor.GRAY + ". Pick a kit (menu or the star in your hotbar).");
+                if (theme != null && theme.credit() != null) {
+                    p.sendMessage(ChatColor.DARK_GRAY + "Map by " + theme.credit() + ".");
+                }
                 McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.2f);
                 final int gt = gameToken;
                 final int r = round;
@@ -676,7 +782,7 @@ public final class BattleBoxGame implements McmGame {
             } else {
                 prep(p, GameMode.SPECTATOR);
                 p.teleport(overview(0, false, 0));
-                McmFx.title(p, ChatColor.GRAY + "Bye round", ChatColor.WHITE + "Your side sits this one out (+" + BYE_POINTS + ")", 5, 50, 10);
+                McmFx.title(p, ChatColor.GRAY + "Bye round", ChatColor.WHITE + "Your side sits this one out (+" + byeCoins + " team coins)", 5, 50, 10);
             }
         }
         secondsLeft = phaseTotal = FastTest.secs((round == 0) ? firstKitSeconds : kitSeconds);
@@ -690,7 +796,7 @@ public final class BattleBoxGame implements McmGame {
         secondsLeft = phaseTotal = fightSeconds;
         if (fightSeconds > 0) ctx.setTimer(secondsLeft, phaseTotal);
         else ctx.setTimer(0, 1);
-        Set<UUID> online = onlineIds();
+        Set<UUID> online = activeIds();   // benched players stay spectators: no kit, no fight
         for (Match m : matches) {
             openGates(m);
             for (Side s : new Side[]{m.a, m.b}) {
@@ -716,7 +822,7 @@ public final class BattleBoxGame implements McmGame {
                 }
             }
         }
-        for (Side s : byes) for (UUID u : s.members) if (online.contains(u)) award(u, BYE_POINTS, "bye");
+        for (Side s : byes) awardTeam(s, online, byeCoins, "bye");
         for (Match m : new ArrayList<>(matches)) checkAlive(m);
         updateHud();
     }
@@ -730,6 +836,17 @@ public final class BattleBoxGame implements McmGame {
         Location o = arenaOrigin(world, m.arena);
         if (theme != null && theme.isImported()) {
             for (boolean b : new boolean[]{false, true}) {
+                for (int[] box : theme.gates(b)) {
+                    for (int x = box[0]; x <= box[3]; x++)
+                        for (int y = box[1]; y <= box[4]; y++)
+                            for (int z = box[2]; z <= box[5]; z++) {
+                                Block gb = world.getBlockAt(o.getBlockX() + x, o.getBlockY() + y, o.getBlockZ() + z);
+                                if (gb.getType().isAir()) continue;
+                                Location c = gb.getLocation().add(0.5, 0.5, 0.5);
+                                world.spawnParticle(Particle.BLOCK, c, 6, 0.3, 0.3, 0.3, 0.1, gb.getBlockData());
+                                gb.setType(Material.AIR, false);
+                            }
+                }
                 double[] sp = theme.spawn(geo, b, 0);
                 Location g = o.clone().add(sp[0], sp[1] + 1.0, sp[2]);
                 world.spawnParticle(Particle.CLOUD, g, 12, 0.6, 0.6, 0.6, 0.04);
@@ -773,14 +890,14 @@ public final class BattleBoxGame implements McmGame {
         int min = Integer.MAX_VALUE;
         for (int v : used) min = Math.min(min, v);
         List<Kit> pool = new ArrayList<>();
-        for (Kit k : Kit.values()) if (used[k.ordinal()] == min) pool.add(k);
+        for (Kit k : Kit.enabled()) if (used[k.ordinal()] == min) pool.add(k);
         return pool.get(random.nextInt(pool.size()));
     }
 
     private void giveKit(Player p, Kit k, DyeColor dye) {
         PlayerInventory inv = p.getInventory();
         inv.clear();
-        dress(p, dye);
+        dress(p, dye, k != Kit.RUNNER);
         int slot = 0;
         for (ItemStack it : Loadouts.items(theme.id(), k)) {
             if (it.getType() == Material.ARROW) inv.setItem(9, it);
@@ -792,11 +909,21 @@ public final class BattleBoxGame implements McmGame {
     }
 
     private static void dress(Player p, DyeColor dye) {
+        dress(p, dye, true);
+    }
+
+    /** Owner: team leather helmet + chest, iron leggings + boots - Runner stays in full team leather (its axe is strong). */
+    private static void dress(Player p, DyeColor dye, boolean ironLegs) {
         PlayerInventory inv = p.getInventory();
         inv.setHelmet(Gear.leather(Material.LEATHER_HELMET, dye));
         inv.setChestplate(Gear.leather(Material.LEATHER_CHESTPLATE, dye));
-        inv.setLeggings(Gear.leather(Material.LEATHER_LEGGINGS, dye));
-        inv.setBoots(Gear.leather(Material.LEATHER_BOOTS, dye));
+        if (ironLegs) {
+            inv.setLeggings(Gear.iron(Material.IRON_LEGGINGS));
+            inv.setBoots(Gear.iron(Material.IRON_BOOTS));
+        } else {
+            inv.setLeggings(Gear.leather(Material.LEATHER_LEGGINGS, dye));
+            inv.setBoots(Gear.leather(Material.LEATHER_BOOTS, dye));
+        }
     }
 
     private void startEnd() {
@@ -807,7 +934,7 @@ public final class BattleBoxGame implements McmGame {
         for (Match m : new ArrayList<>(matches)) {
             if (m.done) continue;
             int[] c = centreCounts(m);
-            if (m.b.dummy) { endMatch(m, c[0] == 9 ? m.a : null, "time ran out (" + c[0] + "/9 centre)"); continue; }
+            if (m.b.dummy) { endMatch(m, c[0] == centreCells() ? m.a : null, "time ran out (" + c[0] + "/" + centreCells() + " centre)"); continue; }
             int aa = m.aliveOf(m.a), ab = m.aliveOf(m.b);
             if (c[0] != c[1]) endMatch(m, c[0] > c[1] ? m.a : m.b, "more centre blocks (" + Math.max(c[0], c[1]) + " vs " + Math.min(c[0], c[1]) + ")");
             else if (aa > 0 && ab == 0) endMatch(m, m.a, "centre tied - last side standing");
@@ -828,15 +955,24 @@ public final class BattleBoxGame implements McmGame {
     // match logic
     // =====================================================================
 
+    private int centreSizeX() { return theme != null ? theme.centreSizeX() : 3; }
+
+    private int centreSizeZ() { return theme != null ? theme.centreSizeZ() : 3; }
+
+    /** Number of centre cells of the current arena (9 for the 3x3 pad). */
+    private int centreCells() { return centreSizeX() * centreSizeZ(); }
+
     int[] centreCounts(Match m) {
         int ca = 0, cb = 0;
         Location o = arenaOrigin(world, m.arena);
         int cx = theme != null ? theme.centreX() : 0;
         int cy = theme != null ? theme.centreY(geo) : geo.CENTRE_Y;
         int cz = theme != null ? theme.centreZ() : 0;
-        for (int x = -1; x <= 1; x++)
-            for (int z = -1; z <= 1; z++) {
-                Block b = world.getBlockAt(o.getBlockX() + cx + x, o.getBlockY() + cy, o.getBlockZ() + cz + z);
+        int x0 = theme != null ? theme.centreMinX() : -1;
+        int z0 = theme != null ? theme.centreMinZ() : -1;
+        for (int x = 0; x < centreSizeX(); x++)
+            for (int z = 0; z < centreSizeZ(); z++) {
+                Block b = world.getBlockAt(o.getBlockX() + x0 + x, o.getBlockY() + cy, o.getBlockZ() + z0 + z);
                 DyeColor d = Side.dyeOfCentre(b.getType());
                 if (d == null) continue;
                 if (d == m.dyeA) ca++;
@@ -860,7 +996,7 @@ public final class BattleBoxGame implements McmGame {
             Side out = a == 0 ? m.a : m.b;
             for (Player p : players()) {
                 if (!m.contains(p.getUniqueId())) continue;
-                McmFx.title(p, "", out.label + ChatColor.GRAY + " is wiped out - fill the centre!", 0, 40, 10);
+                p.sendMessage(out.label + ChatColor.GRAY + " is wiped out - fill the centre!");   // chat, so it never replaces the kill banner
             }
         }
     }
@@ -868,8 +1004,8 @@ public final class BattleBoxGame implements McmGame {
     void checkCentre(Match m) {
         if (!running || m.done || phase != Phase.FIGHT || world == null) return;
         int[] c = centreCounts(m);
-        if (c[0] == 9) endMatch(m, m.a, "filled the centre");
-        else if (c[1] == 9 && !m.b.dummy) endMatch(m, m.b, "filled the centre");
+        if (c[0] == centreCells()) endMatch(m, m.a, "filled the centre");
+        else if (c[1] == centreCells() && !m.b.dummy) endMatch(m, m.b, "filled the centre");
     }
 
     private void endMatch(Match m, Side winner, String reason) {
@@ -878,12 +1014,13 @@ public final class BattleBoxGame implements McmGame {
         m.winner = winner;
         m.result = reason;
         Set<UUID> online = onlineIds();
+        Set<UUID> active = activeIds();   // coins only for players who actually played this match
         if (m.b.dummy) {
             // practice round: no tournament points
         } else if (winner != null) {
-            for (UUID u : winner.members) if (online.contains(u)) award(u, WIN_POINTS, "round win");
+            awardTeam(winner, active, winCoins, "round win");
         } else {
-            for (Side s : new Side[]{m.a, m.b}) for (UUID u : s.members) if (online.contains(u)) award(u, DRAW_POINTS, "draw");
+            for (Side s : new Side[]{m.a, m.b}) awardTeam(s, active, drawCoins, "draw");
         }
         for (Side s : new Side[]{m.a, m.b}) {
             for (UUID u : s.members) {
@@ -900,6 +1037,7 @@ public final class BattleBoxGame implements McmGame {
                     McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + "ROUND LOST", winner.label + ChatColor.GRAY + " " + reason, 5, 50, 10);
                     McmFx.sound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
                 }
+                if (m.benched.contains(u)) p.sendMessage(ChatColor.GRAY + "You sat out this match, so it earns you no coins.");
                 if (m.alive.contains(u) && p.getGameMode() == GameMode.SURVIVAL) p.setGameMode(GameMode.ADVENTURE);
             }
         }
@@ -924,14 +1062,19 @@ public final class BattleBoxGame implements McmGame {
         if (allDone && phase == Phase.FIGHT) startEnd();
     }
 
-    private void award(UUID u, int pts, String reason) {
-        if (ctx == null) return;
-        ctx.addPoints(u, pts, "Battle Box " + reason);
-        Player p = Bukkit.getPlayer(u);
-        if (p != null) {
-            p.sendMessage(ChatColor.GOLD + "+" + pts + " " + ChatColor.GRAY + reason);
-            McmFx.sound(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.3f);
-        }
+    /** Personal coins; the core prints "+N coins (Battle Box ...)" with the event multiplier applied. */
+    private void award(UUID u, int coins, String reason) {
+        if (ctx == null || coins <= 0) return;
+        ctx.addCoins(u, coins, "Battle Box " + reason);
+    }
+
+    /** MCC team pool ("160 coins, 40 for each member"): the core pays each online member the MCC per-member share. */
+    private void awardTeam(Side s, Set<UUID> online, int pool, String reason) {
+        if (ctx == null || pool <= 0 || s == null || s.dummy) return;
+        List<UUID> on = new ArrayList<>();
+        for (UUID u : s.members) if (online.contains(u)) on.add(u);
+        double each = ctx.teamShare(pool, on.size());
+        for (UUID u : on) ctx.addCoins(u, each, "Battle Box " + reason);
     }
 
     void markAttack(Player victim, Player attacker) {
@@ -956,7 +1099,9 @@ public final class BattleBoxGame implements McmGame {
         McmFx.eliminated(victim, killer, ctx);
         if (killer != null) {
             kills.merge(killer.getUniqueId(), 1, Integer::sum);
-            award(killer.getUniqueId(), KILL_POINTS, "elimination");
+            if (ctx != null && killCoins > 0) {
+                ctx.addKillCoins(killer.getUniqueId(), killCoins, vu, victim.getName(), "You eliminated " + victim.getName());
+            }
         }
         if (!dead) toSpectator(victim, m);
         checkAlive(m);
@@ -990,7 +1135,7 @@ public final class BattleBoxGame implements McmGame {
     boolean woolMode() { return woolMode; }
 
     boolean freezeMovementDuringKit() {
-        return phase == Phase.KIT && theme != null && theme.isImported();
+        return phase == Phase.KIT && theme != null && theme.isImported() && !theme.hasGates();
     }
 
     boolean isAliveFighter(Player p) {
@@ -1062,6 +1207,61 @@ public final class BattleBoxGame implements McmGame {
         if (phase == Phase.FIGHT || matchOf.get(p.getUniqueId()) == null) prep(p, GameMode.SPECTATOR);
     }
 
+    /**
+     * A player who joins while the game runs: a team member who was not online at the start (or came back after a
+     * crash) takes part. Between rounds and before the round's kit phase he is put into his side's match at once; once
+     * the kit phase has begun the round is fixed (even teams, kits, alive lists), so he watches his side's arena and
+     * plays from the next round start. A side that had nobody online at the start is not in the schedule: no entry.
+     */
+    @Override
+    public boolean onLateJoin(Player p, McmGameContext c) {
+        if (!isActive() || phase == Phase.IDLE || sides.isEmpty()) return false;
+        UUID u = p.getUniqueId();
+        Side side = null;
+        for (Side s : sides) if (s.members.contains(u)) { side = s; break; }
+        boolean newMember = false;
+        if (side == null) {
+            String key = McmFx.sideKeyOf(c, p);
+            for (Side s : sides) {
+                if (s.dummy || s.teamKey == null || !s.teamKey.equals(key)) continue;
+                if (side == null || s.members.size() < side.members.size()) side = s;
+            }
+            newMember = true;
+        }
+        if (side == null) return false;
+        roster.add(u);
+        names.put(u, p.getName());
+        boolean roundNotStarted = phase == Phase.INTRO || phase == Phase.BUILDING;
+        if (roundNotStarted) {
+            if (newMember) {
+                side.members.add(u);
+                for (Match m : matches) if (m.a == side || m.b == side) matchOf.put(u, m);
+            }
+            prep(p, GameMode.ADVENTURE);
+            p.teleport(holdSpawn());
+            p.sendMessage(ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You are on " + side.label + ChatColor.GRAY + " for the coming round.");
+            plugin.getLogger().info("Battle Box late join: " + p.getName() + " joins " + side.label + " before round " + (round + 1));
+            return true;
+        }
+        // kit / fight / end of a round: watch it, play from the next round on
+        Match m = matchOf.get(u);
+        if (m == null) for (Match x : matches) if (x.a == side || x.b == side) { m = x; break; }
+        if (newMember) pendingSide.put(u, side);
+        watching.add(u);
+        if (m != null) {
+            watchMatch.put(u, m);
+            prep(p, GameMode.SPECTATOR);
+            p.teleport(overview(m.arena, m.isB(side), Math.floorMod(u.hashCode(), 3)));
+        } else {
+            prep(p, GameMode.SPECTATOR);
+            p.teleport(overview(0, false, 0));
+        }
+        p.sendMessage(ChatColor.GREEN + "You're on " + side.label + ChatColor.GREEN + "! " + ChatColor.GRAY
+                + "This round is already under way - watch it, you play from the next round.");
+        plugin.getLogger().info("Battle Box late join: " + p.getName() + " watches round " + (round + 1) + ", plays from round " + (round + 2));
+        return true;
+    }
+
     void onQuit(Player p) {
         UUID u = p.getUniqueId();
         if (!isActive() || !roster.remove(u)) return;
@@ -1114,10 +1314,10 @@ public final class BattleBoxGame implements McmGame {
 
     void openKitMenu(Player p) {
         Match m = matchOf.get(p.getUniqueId());
-        if (m == null || phase != Phase.KIT || theme == null) return;
+        if (m == null || phase != Phase.KIT || theme == null || m.benched.contains(p.getUniqueId())) return;
         Side s = m.sideOf(p.getUniqueId());
         Map<Kit, String> taken = new EnumMap<>(Kit.class);
-        Set<UUID> online = onlineIds();
+        Set<UUID> online = activeIds();
         int cap = kitCap(s, online);
         Map<Kit, List<String>> holders = new EnumMap<>(Kit.class);
         for (UUID o : s.members) {
@@ -1140,11 +1340,11 @@ public final class BattleBoxGame implements McmGame {
         if (phase != Phase.KIT) return;
         UUID u = p.getUniqueId();
         Match m = matchOf.get(u);
-        if (m == null) return;
+        if (m == null || m.benched.contains(u)) return;
         Side s = m.sideOf(u);
         if (s == null) return;
         if (kitChoice.get(u) == k) return;
-        Set<UUID> online = onlineIds();
+        Set<UUID> online = activeIds();
         int taken = 0;
         for (UUID o : s.members) if (!o.equals(u) && online.contains(o) && kitChoice.get(o) == k) taken++;
         if (taken >= kitCap(s, online)) {
@@ -1157,7 +1357,7 @@ public final class BattleBoxGame implements McmGame {
         PlayerInventory inv = p.getInventory();
         inv.clear();
         DyeColor dye = m.dyeOf(s);
-        dress(p, dye);
+        dress(p, dye, k != Kit.RUNNER);
         int slot = 0;
         for (ItemStack it : Loadouts.items(theme.id(), k)) {
             if (it.getType() == Material.ARROW) inv.setItem(9, it); else inv.setItem(slot++, it);
@@ -1180,6 +1380,19 @@ public final class BattleBoxGame implements McmGame {
 
     // ---------- admin helpers
 
+    /** Admin {@code /bb status}: one line for logs and bot tests. */
+    String adminStatus() {
+        if (!running) return "[BB] not running";
+        StringBuilder sb = new StringBuilder("[BB] phase=" + phase + " round=" + (round + 1) + "/" + totalRounds + " matches=" + matches.size());
+        for (Match m : matches) {
+            sb.append(" | ").append(ChatColor.stripColor(m.a.label)).append(" vs ").append(ChatColor.stripColor(m.b.label))
+                    .append(" alive=").append(m.aliveOf(m.a)).append("/").append(m.aliveOf(m.b)).append(" bench=");
+            for (UUID u : m.benched) sb.append(names.getOrDefault(u, "?")).append(",");
+            sb.append(m.done ? " done" : "");
+        }
+        return sb.toString();
+    }
+
     String currentThemeId() { return theme == null ? null : theme.id(); }
     /** Chat feedback log (core 3.2.0+ optional hook; no @Override so older cores still load us). */
     public String currentMap() { return currentThemeId(); }
@@ -1193,8 +1406,9 @@ public final class BattleBoxGame implements McmGame {
         adminTheme = t;
         ArenaGeo g = new ArenaGeo();
         Grid grid = t.generate(g, System.nanoTime(), "red", "blue", "white_concrete");
-        ArenaPlacer.enqueue(adminQueue, w, ADMIN_X, ARENA_Y, ADMIN_Z, grid, slotBounds.get(-1), plugin.getLogger());
-        slotBounds.put(-1, new int[]{grid.minX, grid.minY, grid.minZ, grid.maxX, grid.maxY, grid.maxZ});
+        BbOverlay.Layer layer = BbOverlay.of(t, g);
+        ArenaPlacer.enqueue(adminQueue, w, ADMIN_X, ARENA_Y, ADMIN_Z, grid, slotBounds.get(-1), plugin.getLogger(), layer);
+        slotBounds.put(-1, ArenaPlacer.footprint(grid, layer));
         long n = grid.count();
         p.sendMessage(ChatColor.YELLOW + "Building " + t.displayName() + " (" + n + " blocks, " + grid.distinctIds() + " block types)...");
         adminQueue.then(() -> {
@@ -1297,14 +1511,17 @@ public final class BattleBoxGame implements McmGame {
         if (ctx == null || world == null) return;
         Map<Match, int[]> centre = new HashMap<>();
         if (phase == Phase.FIGHT || phase == Phase.END) for (Match m : matches) centre.put(m, centreCounts(m));
-        Set<UUID> online = onlineIds();
+        Set<UUID> online = activeIds();
         for (Player p : players()) {
             UUID u = p.getUniqueId();
             if (!roster.contains(u)) continue;
             Match m = matchOf.get(u);
             String bar;
             if (phase == Phase.INTRO || phase == Phase.BUILDING) bar = ChatColor.YELLOW + "Battle Box - get ready!";
+            else if (watching.contains(u)) bar = ChatColor.GRAY + "You joined during this round - watching, you play next round";
             else if (m == null) bar = ChatColor.GRAY + "Bye round - spectating";
+            else if (m.benched.contains(u)) bar = ChatColor.GRAY + "Sitting out this round (team size " + m.bigSize + " vs " + m.smallSize
+                    + ") - watching " + m.opponent(m.sideOf(u)).label;
             else {
                 Side s = m.sideOf(u);
                 Side opp = m.opponent(s);
@@ -1325,7 +1542,7 @@ public final class BattleBoxGame implements McmGame {
                     int theirs = m.isB(s) ? c[0] : c[1];
                     ChatColor my = Side.chatFor(m.dyeOf(s)), th = Side.chatFor(m.dyeOf(opp));
                     StringBuilder sq = new StringBuilder();
-                    sq.append(my).append("■".repeat(mine)).append(ChatColor.DARK_GRAY).append("□".repeat(Math.max(0, 9 - mine - theirs)))
+                    sq.append(my).append("■".repeat(mine)).append(ChatColor.DARK_GRAY).append("□".repeat(Math.max(0, centreCells() - mine - theirs)))
                             .append(th).append("■".repeat(theirs));
                     bar = ChatColor.WHITE + "vs " + opp.label + ChatColor.DARK_GRAY + " | " + ChatColor.WHITE + "⚔ " + ChatColor.YELLOW
                             + kills.getOrDefault(u, 0) + ChatColor.DARK_GRAY + " | " + my + mine + " " + sq + " " + th + theirs;
@@ -1365,9 +1582,20 @@ public final class BattleBoxGame implements McmGame {
         return s;
     }
 
+    /** Online players who are actually playing a match this round (benched players excluded). */
+    private Set<UUID> activeIds() {
+        Set<UUID> s = onlineIds();
+        for (Match m : matches) s.removeAll(m.benched);
+        s.removeAll(watching);   // joined after the kit phase began: watching this round, no kit, no fight, no coins
+        return s;
+    }
+
     private List<Player> inMatches() {
         List<Player> out = new ArrayList<>();
-        for (Player p : players()) if (matchOf.containsKey(p.getUniqueId())) out.add(p);
+        for (Player p : players()) {
+            Match m = matchOf.get(p.getUniqueId());
+            if (m != null && !m.benched.contains(p.getUniqueId())) out.add(p);
+        }
         return out;
     }
 

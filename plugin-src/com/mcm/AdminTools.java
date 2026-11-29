@@ -194,7 +194,8 @@ final class AdminTools implements Listener {
             e.setCancelled(true);
             if (e.getClickedInventory() == top && p.isOp()) {
                 int slot = e.getRawSlot();
-                Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) menuClick(p, menu, slot); });
+                boolean right = e.isRightClick();
+                Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) menuClick(p, menu, slot, right); });
             }
             return;
         }
@@ -247,7 +248,7 @@ final class AdminTools implements Listener {
     void openMain(Player p) {
         if (!p.isOp()) { p.sendMessage(ChatColor.RED + "Only tournament admins (OPs) can use the Admin Tools."); return; }
         Menu m = new Menu(Kind.MAIN, null);
-        Inventory inv = Bukkit.createInventory(m, 27, T_MAIN);
+        Inventory inv = Bukkit.createInventory(m, 36, T_MAIN);
         m.inv = inv;
         boolean fast = McmApi.isFastTest();
         String running = plugin.runningGameId();
@@ -264,7 +265,7 @@ final class AdminTools implements Listener {
                 ChatColor.GRAY + "Finish the countdown / vote / intermission /", ChatColor.GRAY + "results reveal that is running right now.",
                 ChatColor.DARK_GRAY + "/mcm skipwait"));
         inv.setItem(12, button(Material.SPECTRAL_ARROW, ChatColor.GOLD + "" + ChatColor.BOLD + "Skip round / map",
-                ChatColor.GRAY + "End only the current round or map (no points)", ChatColor.GRAY + "and go on to the next one.",
+                ChatColor.GRAY + "End only the current round or map (no coins)", ChatColor.GRAY + "and go on to the next one.",
                 ChatColor.DARK_GRAY + "/mcm skip"));
         inv.setItem(13, button(Material.FILLED_MAP, ChatColor.AQUA + "" + ChatColor.BOLD + "Maps",
                 ChatColor.GRAY + "Pick the map the next round uses.",
@@ -277,6 +278,20 @@ final class AdminTools implements Listener {
                 ChatColor.GRAY + "Play one game on its own (stops the current one).", ChatColor.DARK_GRAY + "/mcm play <game>"));
         inv.setItem(16, button(Material.BARRIER, ChatColor.RED + "" + ChatColor.BOLD + "Stop game",
                 ChatColor.GRAY + "Stop everything and return to the lobby.", ChatColor.DARK_GRAY + "/mcm stop"));
+        inv.setItem(18, button(Material.DIAMOND_PICKAXE, ChatColor.GREEN + "" + ChatColor.BOLD + "Map Edit",
+                ChatColor.GRAY + "Open a game map in creative; your changes are", ChatColor.GRAY + "saved as an overlay the game plays.", ChatColor.DARK_GRAY + "/mcm mapedit"));
+        inv.setItem(19, button(Material.BEACON, ChatColor.GOLD + "" + ChatColor.BOLD + "Start tournament",
+                ChatColor.GRAY + "Starts the full championship: Decision Dome vote,",
+                ChatColor.GRAY + "then every game in the playlist, Dodgebolt finale.",
+                ChatColor.DARK_GRAY + "/mcm start"));
+        inv.setItem(21, button(Material.WHITE_BANNER, ChatColor.GOLD + "" + ChatColor.BOLD + "Teams",
+                ChatColor.GRAY + "Print every team and its registered players",
+                ChatColor.GRAY + "(online or not) to chat.",
+                ChatColor.DARK_GRAY + "/mcm team list"));
+        inv.setItem(23, button(Material.GLASS_PANE, ChatColor.AQUA + "" + ChatColor.BOLD + "Spectator / staff toggle",
+                ChatColor.GRAY + "Toggle yourself between player and staff.",
+                ChatColor.GRAY + "Staff are never put on a team or into a side.",
+                ChatColor.DARK_GRAY + "/mcm spectate on|off"));
         inv.setItem(20, button(Material.GRASS_BLOCK, ChatColor.GREEN + "" + ChatColor.BOLD + "MM lobby",
                 ChatColor.GRAY + "Teleport to the Minecraft Monday lobby.", ChatColor.DARK_GRAY + "/mcm lobby mm"));
         inv.setItem(22, button(Material.COMPASS, ChatColor.GOLD + "" + ChatColor.BOLD + "Tournament Controller",
@@ -285,6 +300,21 @@ final class AdminTools implements Listener {
             inv.setItem(24, button(Material.ENDER_EYE, ChatColor.GOLD + "" + ChatColor.BOLD + "MCC lobby",
                     ChatColor.GRAY + "Teleport to the MCC hub island.", ChatColor.DARK_GRAY + "/mcm lobby tp"));
         }
+        // Teams row: count, size, auto-balance (locked while a championship runs)
+        int count = plugin.adminTeamCount(), size = plugin.adminTeamSize();
+        String lock = plugin.adminTeamsLocked() ? ChatColor.RED + "Locked while the championship runs." : "";
+        inv.setItem(29, button(Material.CYAN_BANNER, ChatColor.AQUA + "" + ChatColor.BOLD + "Teams in event: " + ChatColor.YELLOW + count,
+                ChatColor.GRAY + "In: " + plugin.adminTeamNames(0, count),
+                count < 10 ? ChatColor.DARK_GRAY + "Out: " + ChatColor.stripColor(plugin.adminTeamNames(count, 10)) : "",
+                ChatColor.GRAY + "Teams are used in colour order; closed teams' players", ChatColor.GRAY + "are unteamed.",
+                ChatColor.YELLOW + "Left-click: +1   Right-click: -1" + ChatColor.DARK_GRAY + "  (/mcm team count)", lock));
+        inv.setItem(31, button(Material.REPEATER, ChatColor.AQUA + "" + ChatColor.BOLD + "Team size: " + ChatColor.YELLOW + plugin.adminTeamSizeLabel(),
+                ChatColor.GRAY + "Players per full team (1-5).",
+                ChatColor.YELLOW + "Left-click: +1   Right-click: -1" + ChatColor.DARK_GRAY + "  (/mcm teamsize)", lock));
+        inv.setItem(33, button(Material.RED_WOOL, ChatColor.GREEN + "" + ChatColor.BOLD + "Auto-balance teams",
+                ChatColor.GRAY + "Spread every online non-staff player across the",
+                ChatColor.GRAY + "" + count + " teams in use, up to " + size + " each.",
+                ChatColor.YELLOW + "Click to balance", lock));
         p.openInventory(inv);
     }
 
@@ -332,7 +362,7 @@ final class AdminTools implements Listener {
         p.openInventory(inv);
     }
 
-    private void menuClick(Player p, Menu m, int slot) {
+    private void menuClick(Player p, Menu m, int slot, boolean right) {
         if (!p.isOp()) { p.closeInventory(); return; }
         switch (m.kind) {
             case MAIN -> {
@@ -347,9 +377,16 @@ final class AdminTools implements Listener {
                     case 14 -> { p.closeInventory(); plugin.cmdSkipEvent(p); }
                     case 15 -> openGamePicker(p, Kind.START_PICK);
                     case 16 -> { p.closeInventory(); plugin.cmdStop(p); }
+                    case 18 -> plugin.openMapEdit(p);
+                    case 19 -> { p.closeInventory(); plugin.adminStartChampionship(p); }
+                    case 21 -> plugin.adminTeamList(p);
+                    case 23 -> { plugin.adminToggleSpectate(p); openMain(p); }
                     case 20 -> plugin.goMm(p);
                     case 22 -> plugin.openController(p);
                     case 24 -> { if (plugin.hasHub()) plugin.goHub(p); }
+                    case 29 -> { plugin.adminSetTeamCount(plugin.adminTeamCount() + (right ? -1 : 1)); openMain(p); }
+                    case 31 -> { plugin.adminSetTeamSize(plugin.adminTeamSize() + (right ? -1 : 1)); openMain(p); }
+                    case 33 -> { p.closeInventory(); plugin.adminAutoBalance(); }
                     default -> { return; }
                 }
                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);

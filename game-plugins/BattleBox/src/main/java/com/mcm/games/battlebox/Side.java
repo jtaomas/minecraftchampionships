@@ -16,6 +16,8 @@ final class Side {
     final DyeColor dye;
     final List<UUID> members = new ArrayList<>();
     final boolean dummy;
+    /** Tournament side key ("TEAM:Red") this side was built from, or null for squads and the practice dummy. */
+    String teamKey;
 
     Side(String label, ChatColor chat, DyeColor dye, boolean dummy) {
         this.label = label;

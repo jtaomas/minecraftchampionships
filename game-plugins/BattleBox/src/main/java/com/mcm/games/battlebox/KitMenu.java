@@ -38,7 +38,8 @@ final class KitMenu implements InventoryHolder {
 
     Kit kitAt(int slot) {
         if (preview) return null;
-        for (int i = 0; i < SLOTS.length; i++) if (SLOTS[i] == slot) return Kit.values()[i];
+        java.util.List<Kit> pool = Kit.enabled();
+        for (int i = 0; i < SLOTS.length && i < pool.size(); i++) if (SLOTS[i] == slot) return pool.get(i);
         return null;
     }
 
@@ -53,7 +54,7 @@ final class KitMenu implements InventoryHolder {
         ItemStack pane = named(team == null ? Material.GRAY_STAINED_GLASS_PANE
                 : Material.valueOf(team.name() + "_STAINED_GLASS_PANE"), " ", null);
         for (int i = 0; i < 27; i++) h.inv.setItem(i, pane);
-        for (Kit k : Kit.values()) {
+        for (Kit k : Kit.enabled()) {
             List<String> lore = new ArrayList<>();
             lore.add(ChatColor.DARK_GRAY + k.role);
             lore.add(ChatColor.GRAY + k.blurb);
@@ -75,8 +76,8 @@ final class KitMenu implements InventoryHolder {
             if (taken != null && k != mine) icon.setType(Material.BARRIER);
             h.inv.setItem(SLOTS[k.ordinal()], icon);
         }
-        h.inv.setItem(22, named(Material.WHITE_CONCRETE, ChatColor.WHITE + "Centre: fill the 3x3!",
-                List.of(ChatColor.GRAY + "Full 3x3 in your colour = instant win.",
+        h.inv.setItem(22, named(Material.WHITE_CONCRETE, ChatColor.WHITE + "Centre: fill the pad!",
+                List.of(ChatColor.GRAY + "Whole pad in your colour = instant win.",
                         ChatColor.GRAY + (timeLimit ? "At time-out, more centre blocks wins." : "No time limit: fill it to win."))));
         p.openInventory(h.inv);
     }

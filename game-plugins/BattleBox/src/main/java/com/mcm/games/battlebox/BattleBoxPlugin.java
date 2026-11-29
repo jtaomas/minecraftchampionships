@@ -34,6 +34,12 @@ public final class BattleBoxPlugin extends JavaPlugin {
             cmd.setTabCompleter(this);
         }
         McmApi.registerGame(this, game);
+        BbOverlay.init(this);
+        try {
+            McmApi.registerMapEditable(this, game.id(), new BbEdit(this, game));   // core /mcm mapedit (older cores skip it)
+        } catch (Throwable t) {
+            getLogger().info("Map Edit is not available on this core (" + t.getClass().getSimpleName() + ").");
+        }
     }
 
     @Override
@@ -74,6 +80,7 @@ public final class BattleBoxPlugin extends JavaPlugin {
                         + ", rotate each round: " + getConfig().getBoolean("rotate-maps-each-round", true)
                         + ", centre block: " + getConfig().getString("centre-block", "concrete"));
             }
+            case "status" -> sender.sendMessage(game.adminStatus());
             case "arena" -> {
                 if (!(sender instanceof Player p)) { sender.sendMessage("Players only."); return true; }
                 ArenaTheme t = args.length > 1 ? Themes.byId(args[1]) : null;

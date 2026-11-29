@@ -140,10 +140,11 @@ final class FindTheButtonGame implements McmGame {
         hintInterval = Math.max(1, c.getInt("hints.interval-seconds", 3));
         hintRadius = c.getDouble("hints.radius", 12);
         hintRadiusWide = c.getDouble("hints.wide-radius", 24);
-        firstPoints = c.getInt("points.first", 20);
-        pointStep = c.getInt("points.step", 2);
-        minPoints = c.getInt("points.minimum", 6);
-        teamBonus = c.getInt("points.team-bonus", 5);
+        // OURS (Find the Button is a Minecraft Monday game, not MCC): MCC-style coins modelled on TGTTOS. COINS.md.
+        firstPoints = c.getInt("coins.first", 80);
+        pointStep = c.getInt("coins.step", 4);
+        minPoints = c.getInt("coins.minimum", 20);
+        teamBonus = c.getInt("coins.team-bonus", 15);
     }
 
     // ================================================================== rounds
@@ -254,7 +255,7 @@ final class FindTheButtonGame implements McmGame {
             Integer pts = roundPoints.get(p.getUniqueId());
             if (pts != null) {
                 int place = finders.indexOf(p.getUniqueId()) + 1;
-                McmFx.actionBar(p, ChatColor.GREEN + "You found it! " + ChatColor.GRAY + "#" + place + ChatColor.DARK_GRAY + " · " + ChatColor.YELLOW + "+" + pts + " pts");
+                McmFx.actionBar(p, ChatColor.GREEN + "You found it! " + ChatColor.GRAY + "#" + place);
             } else {
                 String hint = elapsed >= hintWide ? ChatColor.AQUA + " (wide hints)" : elapsed >= hintStart ? ChatColor.AQUA + " (hints on)" : "";
                 McmFx.actionBar(p, ChatColor.YELLOW + "" + ChatColor.BOLD + "Find the button!" + hint);
@@ -332,11 +333,11 @@ final class FindTheButtonGame implements McmGame {
         int pts = Math.max(minPoints, firstPoints - pointStep * (place - 1));
         roundPoints.put(id, pts);
         gamePoints.merge(id, pts, Integer::sum);
-        ctx.addPoints(id, pts, "Find the Button: found it #" + place);
+        ctx.addCoins(id, pts, "You were #" + place + " to find the button");
 
         String side = McmFx.sideKeyOf(ctx, p);
         ChatColor col = McmFx.sideColor(ctx, side);
-        McmFx.title(p, ChatColor.GREEN + "" + ChatColor.BOLD + "FOUND IT!", ChatColor.GRAY + "#" + place + ChatColor.DARK_GRAY + " · " + ChatColor.YELLOW + "+" + pts + " pts", 0, 40, 10);
+        McmFx.title(p, ChatColor.GREEN + "" + ChatColor.BOLD + "FOUND IT!", ChatColor.GRAY + "#" + place, 0, 40, 10);
         McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.3f);
         McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1.6f);
         Location c = buttonCentre();
@@ -345,7 +346,7 @@ final class FindTheButtonGame implements McmGame {
         List<Player> others = new ArrayList<>(ctx.participants());
         others.remove(p);
         McmFx.sound(others, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 0.8f);
-        ctx.broadcast(PREFIX + col + p.getName() + ChatColor.GREEN + " found the button! " + ChatColor.GRAY + "(#" + place + ", +" + pts + ")");
+        ctx.broadcast(PREFIX + col + p.getName() + ChatColor.GREEN + " found the button! " + ChatColor.GRAY + "(#" + place + ")");
 
         // become a spectator next tick (the vanilla press is still being processed in this event)
         Bukkit.getScheduler().runTask(plugin, () -> {
@@ -375,12 +376,12 @@ final class FindTheButtonGame implements McmGame {
         for (Player m : members) if (!finders.contains(m.getUniqueId())) return;
         bonusSides.add(side);
         for (Player m : members) {
-            ctx.addPoints(m.getUniqueId(), teamBonus, "Find the Button: whole team found it");
+            ctx.addCoins(m.getUniqueId(), teamBonus, "Your whole team found the button!");
             gamePoints.merge(m.getUniqueId(), teamBonus, Integer::sum);
             roundPoints.merge(m.getUniqueId(), teamBonus, Integer::sum);
             McmFx.sound(m, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.2f);
         }
-        ctx.broadcast(PREFIX + ctx.sideLabel(side) + ChatColor.GREEN + " all found it! " + ChatColor.YELLOW + "+" + teamBonus + " each");
+        ctx.broadcast(PREFIX + ctx.sideLabel(side) + ChatColor.GREEN + " all found it!");
     }
 
     /** Ends the round early once every (still online) participant has found the button. */
@@ -396,6 +397,20 @@ final class FindTheButtonGame implements McmGame {
         if (ctx == null || world == null) return false;
         Location o = overview();
         if (o == null) return false;   // still building: the core's default spectator mode is fine
+        if ((phase == Phase.INTRO || phase == Phase.COUNTDOWN || phase == Phase.SEARCH)
+                && !finders.contains(player.getUniqueId()) && isParticipant(player)) {
+            // A team member who is not out of this round (not online at the start, or back after a crash) searches
+            // with everyone else: the round clock is shared, so he is simply late.
+            player.closeInventory();
+            names.put(player.getUniqueId(), player.getName());
+            prepare(player, GameMode.ADVENTURE);
+            List<Location> pads = padLocations();
+            if (!pads.isEmpty()) player.teleport(pads.get(ThreadLocalRandom.current().nextInt(pads.size())));
+            player.sendMessage(PREFIX + ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "Find the hidden button.");
+            plugin.getLogger().info("Find the Button late join: " + player.getName() + " searches round " + (round + 1));
+            updateSidebar();
+            return true;
+        }
         player.closeInventory();
         player.getInventory().clear();
         player.setFireTicks(0);
