@@ -3,10 +3,10 @@
 # Usage: sh tools/render.sh [mapId...]   (NORENDER=1 skips the PNGs)
 set -e
 cd "$(dirname "$0")/.."
-OUT=target/offline
+OUT=${OUT:-target/offline}
 rm -rf "$OUT/classes"; mkdir -p "$OUT/classes" previews
 "/c/Users/LeonS/Desktop/java/bin/javac" -d "$OUT/classes" src/main/java/com/mcm/games/parkourtag/map/*.java tools/PtPreview.java
-"/c/Users/LeonS/Desktop/java/bin/java" -cp "$OUT/classes:src/main/resources" PtPreview "$OUT" "$@" || echo "ROUTE CHECK FAILED"
+"/c/Users/LeonS/Desktop/java/bin/java" -cp "$OUT/classes;src/main/resources" PtPreview "$OUT" "$@" || echo "ROUTE CHECK FAILED"
 [ -n "$NORENDER" ] && exit 0
 R=/c/Users/LeonS/Desktop/Mcc/tools/render_preview.py
 for f in "$OUT"/*_full.mcmdump.gz; do
