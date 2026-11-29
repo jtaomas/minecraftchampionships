@@ -440,6 +440,13 @@ public final class FrozenCanal implements TgMap {
         }
         g.text("FINISH", ax + 2, top - 1, zc + 11, 0, -1, 1, "black_wool");
         g.scenery = false;
+        // Owner: the race ends here, in the boats, at the end of the canal (no on-foot climb to the island).
+        // The finish is the gate volume under the arch; chickenSpawns only satisfy the map contract (unused in line mode).
+        int lv = c.level[ix(ax, zc)];
+        g.d.pen = TgMapData.Region.of(ax, lv + 1, zc - hw + 1, ax + 1, lv + 3, zc + hw - 1);
+        g.d.chickenSpawns.clear();
+        for (int z = zc - hw + 2; z <= zc + hw - 2 && g.d.chickenSpawns.size() < 12; z += 2)
+            g.d.chickenSpawns.add(new Spawn(ax + 0.5, lv + 1, z + 0.5, 90f));
     }
 
     // ------------------------------------------------------------------ finish: dock, stairs, jetty, island, pen
@@ -506,9 +513,8 @@ public final class FrozenCanal implements TgMap {
         stepsOut(g, "quayStepsE", 90, 44, 0, -1);
         // feedback 3: the finish is a row of goal chickens right across Lantern Island in front of the lighthouse (was a
         // 14 x 14 striped pen); racers from the jetty arrive head-on, those from the east bridge run along the front strip
+        // (the old on-foot goal row on the island is gone: the race finishes under the arch over the Barge Basin)
         for (int x = 78; x <= 91; x++) for (int z = 56; z <= 69; z++) g.set(x, T, z, ((x + z) & 1) == 0 ? "packed_ice" : "snow_block");
-        int[] sp = com.mcm.games.race.model.FinishRow.span(d, 85, T, 67, 12);
-        com.mcm.games.race.model.FinishRow.build(d, sp[0] + 1, sp[1] - 1, T, 67, 1, "snow_block");
         // path from the island shore to the pen gaps
         for (int z = 54; z <= 55; z++) for (int x = 84; x <= 86; x++) g.set(x, T, z, "spruce_planks");
         for (int x = 92; x <= 97; x++) for (int z = 65; z <= 67; z++) g.set(x, T, z, "stone_bricks");

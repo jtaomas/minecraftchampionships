@@ -101,7 +101,9 @@ public final class CanalQuarryMain {
         Check.stairs(g, r);
         r.check(d.chickenSpawns.size() >= 8 && d.chickenSpawns.stream().allMatch(c -> d.pen.contains(c.x(), c.y(), c.z())),
                 d.chickenSpawns.size() + " goal chicken spawns inside the pen " + (d.pen.maxX() - d.pen.minX() + 1) + " x " + (d.pen.maxZ() - d.pen.minZ() + 1));
-        { var fr = com.mcm.games.race.model.FinishRow.check(d); r.check(fr.ok(), fr.text() + " (owner, feedback 3: the ending is a whole row of chickens)"); }
+        // Frozen Canal finishes in the boats under the Barge Basin arch (owner, 29 Nov): the pen is the gate volume across the lane
+        { int lane = 0; for (int z = d.pen.minZ(); z <= d.pen.maxZ(); z++) { String fl = d.blocks.get(d.pen.minX(), d.pen.minY() - 1, z); if (fl != null && fl.contains("ice")) lane++; }
+          r.check(lane >= 5 && d.pen.maxY() - d.pen.minY() >= 2, "finish gate spans the ice lane (" + lane + " ice cells under it, " + (d.pen.maxZ() - d.pen.minZ() + 1) + " wide)"); }
         // decoys: inside play bounds, never inside the real pen, standing on a block with headroom
         int in = 0, inPen = 0, standing = 0;
         for (int[] p : decoys) {
