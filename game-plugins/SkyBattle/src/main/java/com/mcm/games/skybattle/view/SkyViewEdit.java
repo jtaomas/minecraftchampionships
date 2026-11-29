@@ -68,8 +68,10 @@ import java.util.stream.Stream;
  */
 public final class SkyViewEdit implements McmMapEditable, Listener {
     public static final String GAME = "skybattle";
-    static final String GENERATED = "generated", ISLANDS = "islands";
+    static final String GENERATED = "generated", ISLANDS = "islands", DOWNLOADED = "downloaded";
     static final String W_GEN = "skybattle_view", W_ISL = "skybattle_islands";
+    /** Downloaded world folder in the server root (1.17 chunks, upgraded in memory when loaded; never deleted or saved). */
+    static final String W_DL = "skybattle_downloaded";
     private static final int R = 40, DOWN = 16, UP = 48;
 
     private final Plugin plugin;
@@ -91,7 +93,7 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
     private int lift() { return plugin.getConfig().getInt("view.lift", 8); }
 
     // ------------------------------------------------------------------ McmMapEditable
-    @Override public List<String> editableMaps() { return List.of(GENERATED, ISLANDS); }
+    @Override public List<String> editableMaps() { return List.of(GENERATED, ISLANDS, DOWNLOADED); }
 
     /** Map Edit menu name (core with editableGameName(); harmless on older cores). No @Override on purpose. */
     public String editableGameName() { return "Sky Battle"; }
@@ -101,23 +103,31 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
         return switch (id) {
             case GENERATED -> "Generated map (seed " + seed() + ")";
             case ISLANDS -> "Every island (superflat)";
+            case DOWNLOADED -> "Downloaded arena (daniellaur)";
             default -> id;
         };
     }
 
-    @Override public Material editableMapIcon(String id) { return GENERATED.equals(id) ? Material.FILLED_MAP : Material.GRASS_BLOCK; }
+    @Override public Material editableMapIcon(String id) { return GENERATED.equals(id) ? Material.FILLED_MAP : DOWNLOADED.equals(id) ? Material.PINK_WOOL : Material.GRASS_BLOCK; }
 
     @Override
     public String editBlockedReason(String id) {
+        if (DOWNLOADED.equals(id)) {
+            File f = new File(Bukkit.getWorldContainer(), W_DL);
+            if (!new File(f, "level.dat").isFile() || !new File(f, "region").isDirectory())
+                return "view-only map: world folder " + W_DL + " is not in the server folder";
+            return building ? "a Sky Battle view map is still being built" : null;
+        }
         if (!GENERATED.equals(id) && !ISLANDS.equals(id)) return "unknown map";
         if (building) return "a Sky Battle view map is still being built";
         return null;
     }
 
-    private String worldName(String id) { return GENERATED.equals(id) ? W_GEN : W_ISL; }
+    private String worldName(String id) { return GENERATED.equals(id) ? W_GEN : DOWNLOADED.equals(id) ? W_DL : W_ISL; }
 
     @Override
     public void buildForEdit(String id, Consumer<McmEditSpace> done) {
+        if (DOWNLOADED.equals(id)) { buildDownloaded(done); return; }
         if (!GENERATED.equals(id) && !ISLANDS.equals(id)) { done.accept(null); return; }
         long t0 = System.nanoTime();
         try {
@@ -239,7 +249,7 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
     }
 
     private void deleteFolder(File f) {
-        if (!f.exists()) return;
+        if (!f.exists() || f.getName().equals(W_DL)) return; // the downloaded world is a source folder: never deleted
         try (Stream<Path> s = Files.walk(f.toPath())) {
             s.sorted(Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch (IOException ignored) { } });
         } catch (Throwable t) {
@@ -270,14 +280,101 @@ public final class SkyViewEdit implements McmMapEditable, Listener {
         for (String wn : new String[]{W_GEN, W_ISL}) {
             try { dropWorld(wn); } catch (Throwable ignored) { }
         }
+        World dl = Bukkit.getWorld(W_DL);
+        if (dl != null) {
+            try {
+                for (Player p : new ArrayList<>(dl.getPlayers())) p.teleport(Bukkit.getWorlds().get(0).getSpawnLocation());
+                Bukkit.unloadWorld(dl, false);
+            } catch (Throwable ignored) { }
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onSpawn(EntitySpawnEvent e) {
         if (e.getLocation().getWorld() == null) return;
         String n = e.getLocation().getWorld().getName();
-        if (!n.equals(W_GEN) && !n.equals(W_ISL)) return;
+        if (!n.equals(W_GEN) && !n.equals(W_ISL) && !n.equals(W_DL)) return;
+        if (n.equals(W_DL) && !(e.getEntity() instanceof Player)) { e.setCancelled(true); return; }
         if (e.getEntity() instanceof LivingEntity && !(e.getEntity() instanceof Player) && !(e.getEntity() instanceof org.bukkit.entity.ArmorStand)) e.setCancelled(true);
+    }
+
+    // ------------------------------------------------------------------ downloaded arena
+    /** Arena box of the downloaded map (world coordinates): the build lives at x 1961..2039, z -39..39, y 11..42; the lobby above at y 57..80. */
+    private static final int DX0 = 1948, DX1 = 2052, DY0 = 0, DY1 = 80, DZ0 = -52, DZ1 = 52;
+
+    /** Loads the world folder skybattle_downloaded (original 1.17 chunks of the arena, upgraded when loaded), removes command blocks
+     * and (config view.downloaded-strip-barriers, default true) the invisible barrier walls, and hands the core the edit space. */
+    private void buildDownloaded(Consumer<McmEditSpace> done) {
+        long t0 = System.nanoTime();
+        try {
+            File of = overlayFile(DOWNLOADED);
+            if (of.isFile()) of.delete();
+            McmMapOverlay.invalidate(of);
+            World w = Bukkit.getWorld(W_DL);
+            if (w == null) {
+                WorldCreator wc = new WorldCreator(W_DL);
+                wc.environment(World.Environment.NORMAL);
+                wc.generateStructures(false);
+                wc.generator(new VoidGen());
+                wc.biomeProvider(new PlainsOnly());
+                w = wc.createWorld();
+            }
+            if (w == null) { plugin.getLogger().warning("Sky Battle view downloaded: the server could not load " + W_DL); done.accept(null); return; }
+            w.setDifficulty(Difficulty.PEACEFUL);
+            w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
+            w.setGameRule(GameRule.DO_FIRE_TICK, false);
+            w.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
+            w.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
+            w.setGameRule(GameRule.RANDOM_TICK_SPEED, 0);
+            w.setGameRule(GameRule.MOB_GRIEFING, false);
+            w.setGameRule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
+            w.setTime(6000L);
+            w.setStorm(false);
+            w.setThundering(false);
+            w.setAutoSave(false);
+            w.setKeepSpawnInMemory(false);
+            w.setSpawnLocation(1970, 23, 0);
+            final boolean strip = plugin.getConfig().getBoolean("view.downloaded-strip-barriers", true);
+            int cmds = 0, barriers = 0;
+            for (int cx = DX0 >> 4; cx <= DX1 >> 4; cx++) {
+                for (int cz = DZ0 >> 4; cz <= DZ1 >> 4; cz++) {
+                    org.bukkit.Chunk ch = w.getChunkAt(cx, cz);
+                    for (org.bukkit.entity.Entity en : ch.getEntities()) if (!(en instanceof Player)) en.remove();
+                    for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                        int wx = (cx << 4) + x, wz = (cz << 4) + z;
+                        if (wx < DX0 || wx > DX1 || wz < DZ0 || wz > DZ1) continue;
+                        for (int y = DY0; y <= DY1; y++) {
+                            Block b = w.getBlockAt(wx, y, wz);
+                            Material t = b.getType();
+                            if (t == Material.COMMAND_BLOCK || t == Material.CHAIN_COMMAND_BLOCK || t == Material.REPEATING_COMMAND_BLOCK) { b.setType(Material.AIR, false); cmds++; }
+                            else if (strip && t == Material.BARRIER) { b.setType(Material.AIR, false); barriers++; }
+                        }
+                    }
+                }
+            }
+            Location spawn = new Location(w, 1970.5, 23, 0.5, -90f, 20f);
+            McmEditSpace sp = new McmEditSpace(w, 2000, 0, 0, DX0 - 2000, DY0, DZ0, DX1 - 2000, DY1, DZ1, spawn);
+            sp.anchor("red", spawn);
+            sp.anchor("green", new Location(w, 2030.5, 23, 0.5, 90f, 20f));
+            sp.anchor("blue", new Location(w, 2000.5, 23, 30.5, 180f, 20f));
+            sp.anchor("yellow", new Location(w, 2000.5, 23, -29.5, 0f, 20f));
+            sp.anchor("centre", new Location(w, 2000.5, 31, 0.5, 0f, 30f));
+            sp.anchor("lobby", new Location(w, 2000.5, 78, 0.5, 0f, 0f));
+            sp.note("View-only: daniellaur's minigames v3 - the 4-team Sky Battle arena (gift boxes, balloons, covered ring, mid). Changes are never kept.");
+            sp.note("Original chests/shulkers/barrels keep their loot. Command blocks removed" + (strip ? ", invisible barrier walls removed" : "") + ".");
+            plugin.getLogger().info("Sky Battle view downloaded ready in " + (System.nanoTime() - t0) / 1_000_000L + " ms (command blocks removed: " + cmds + ", barriers removed: " + barriers + ")");
+            done.accept(sp);
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.SEVERE, "Sky Battle view downloaded: could not build", t);
+            done.accept(null);
+        }
+    }
+
+    /** Whatever the downloaded world still holds, no entity except players lives there. */
+    @EventHandler
+    public void onEntitiesLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        if (!e.getWorld().getName().equals(W_DL)) return;
+        for (org.bukkit.entity.Entity en : e.getEntities()) if (!(en instanceof Player)) en.remove();
     }
 
     // ------------------------------------------------------------------ prepared builds
