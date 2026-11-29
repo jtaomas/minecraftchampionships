@@ -109,6 +109,7 @@ public final class SkyBlockleGame implements McmGame {
 
     @Override public String id() { return "skyblockle"; }
     @Override public String displayName() { return "Sky Battle"; }
+    @Override public String currentMapTitle() { return "Sky Battle"; }
     @Override public Material icon() { return Material.GRASS_BLOCK; }
     @Override public String description() { return "Sky islands battle royale: loot, mine, craft and bridge to the centre. One life."; }
     @Override public boolean useCoreScoreboard() { return true; }
@@ -180,7 +181,7 @@ public final class SkyBlockleGame implements McmGame {
             return;
         }
         state = State.PREPARING;
-        context.setTimer(settings.gameSeconds, settings.gameSeconds);
+        context.setTimer(settings.gameSeconds, settings.gameSeconds, McmGameContext.GAME_STARTING_IN);
         context.setSidebarLines(List.of(ChatColor.GRAY + "Generating the sky...", ChatColor.GRAY + "Sides: " + ChatColor.WHITE + totalSides));
         context.broadcast(ChatColor.AQUA + "Sky Battle: generating the map...");
 
@@ -300,7 +301,7 @@ public final class SkyBlockleGame implements McmGame {
         if (settings.borderEnabled && settings.particlesDistance > 0) {
             particleTask = Bukkit.getScheduler().runTaskTimer(plugin, this::borderParticles, 10L, 10L);
         }
-        ctx.setTimer(settings.gameSeconds, settings.gameSeconds);
+        ctx.setTimer(settings.gameSeconds, settings.gameSeconds, McmGameContext.TIME_LEFT);
         updateSidebar();
     }
 
@@ -370,7 +371,7 @@ public final class SkyBlockleGame implements McmGame {
         if (state != State.LIVE || ctx == null) return;
         elapsed++;
         int left = Math.max(0, settings.gameSeconds - elapsed);
-        ctx.setTimer(left, settings.gameSeconds);
+        ctx.setTimer(left, settings.gameSeconds, McmGameContext.TIME_LEFT);
 
         if (settings.graceSeconds > 0) {
             if (elapsed == settings.graceSeconds) {
@@ -536,20 +537,13 @@ public final class SkyBlockleGame implements McmGame {
                 lines.add(ChatColor.DARK_RED + "" + ChatColor.BOLD + "LAST STAND: " + ChatColor.RED + fmt(settings.lastStandAt + settings.lastStandSeconds - t));
             } else {
                 double next = border.nextMoveStart(t);
-                lines.add(Double.isNaN(next) ? ChatColor.GRAY + "Next Shrink: " + ChatColor.DARK_GRAY + "-"
-                        : ChatColor.GRAY + "Next Shrink: " + ChatColor.YELLOW + fmt((int) Math.max(0, next - t)));
+                lines.add(Double.isNaN(next) ? ChatColor.LIGHT_PURPLE + "Next Shrink: " + ChatColor.DARK_GRAY + "-"
+                        : ChatColor.LIGHT_PURPLE + "Next Shrink: " + ChatColor.YELLOW + fmt((int) Math.max(0, next - t)));
             }
         }
         lines.add(" ");
         lines.add(ChatColor.GRAY + "Players Alive: " + ChatColor.WHITE + alive.size() + ChatColor.GRAY + "/" + sideOf.size());
         lines.add(ChatColor.GRAY + "Teams Alive: " + ChatColor.WHITE + aliveSides().size() + ChatColor.GRAY + "/" + totalSides);
-        if (border != null && settings.borderEnabled) {
-            lines.add(ChatColor.GRAY + "Border: " + ChatColor.WHITE + (int) Math.round(borderRadius())
-                    + (state == State.LIVE && border.movingAt(elapsed) ? ChatColor.RED + " shrinking" : ""));
-        }
-        if (settings.graceSeconds > 0 && state != State.ENDING) {
-            lines.add(pvpOn() ? ChatColor.RED + "PvP: ON" : ChatColor.GREEN + "PvP in " + fmt(settings.graceSeconds - (state == State.LIVE ? elapsed : 0)));
-        }
         UUID top = null;
         int best = 0;
         for (Map.Entry<UUID, Integer> e : kills.entrySet()) if (e.getValue() > best) { best = e.getValue(); top = e.getKey(); }

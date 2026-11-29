@@ -170,6 +170,8 @@ final class RaceGame implements McmGame {
     MapRegistry.Entry current() { return cur; }
     /** Chat feedback log (core 3.2.0+ optional hook; no @Override so older cores still load us). */
     public String currentMap() { return cur == null ? null : cur.map.id(); }
+    /** Map name shown on the sidebar map row (core hook). */
+    @Override public String currentMapTitle() { return cur == null ? null : cur.map.displayName(); }
 
     void forceNext(MapRegistry.Entry e) { forcedNext = e; }
 
@@ -337,7 +339,7 @@ final class RaceGame implements McmGame {
         timeSkipped = false;
         loadStarted = System.currentTimeMillis();
         ctx.setSidebarLines(sidebar());
-        ctx.setTimer(s.preRoundSeconds, s.preRoundSeconds);
+        ctx.setTimer(s.preRoundSeconds, s.preRoundSeconds, round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN);
         Prebuilt pb = prebuilt;
         prebuilt = null;
         if (pb != null && pb.entry == cur && !pb.job.cancelled) {
@@ -421,7 +423,7 @@ final class RaceGame implements McmGame {
         } else McmFx.titleCard(online, "§6§l" + cur.map.displayName(), "§7Round " + round + "/" + s.rounds + " §8- §e" + cur.map.type().label());
         ctx.broadcast("§6Round " + round + "/" + s.rounds + ": §e§l" + cur.map.displayName() + " §7(" + cur.map.type().label() + ") §8- §7" + kitText(kit, online.isEmpty() ? null : online.get(0))
                 + (cur.map.credit() != null ? " §8(Map by §7" + cur.map.credit() + "§8)" : ""));
-        ctx.setTimer(preLeft, s.preRoundSeconds);
+        ctx.setTimer(preLeft, s.preRoundSeconds, round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN);
         ctx.setSidebarLines(sidebar());
     }
 
@@ -513,7 +515,7 @@ final class RaceGame implements McmGame {
         } else if (data.startBarrier.isEmpty() && data.dropFloor.isEmpty()) {
             plugin.getLogger().warning("Race map " + cur.map.id() + " has no start barrier; players were only held by the strip check.");
         }
-        ctx.setTimer(timeLeft, roundSecs());
+        ctx.setTimer(timeLeft, roundSecs(), McmGameContext.TIME_LEFT);
         ctx.setSidebarLines(sidebar());
         if (fx != null && fx.features().course != null) {
             for (Racer r : racers.values()) r.lapStartMs = goMillis;
@@ -534,7 +536,7 @@ final class RaceGame implements McmGame {
         phase = Phase.INTERMISSION;
         if (countdownTask != null) { countdownTask.cancel(); countdownTask = null; }
         List<Player> online = participants();
-        McmFx.title(online, "§e§lRound over", "§7" + why, 5, 40, 10);
+        McmFx.title(online, "§c§lRound Over!", "§7" + why, 5, 40, 10);
         McmFx.sound(online, Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 0.7f);
         StringBuilder sb = new StringBuilder("§6Round " + round + " results §8(" + cur.map.displayName() + ")§7:");
         for (int i = 0; i < Math.min(5, finishOrder.size()); i++) {
@@ -1978,7 +1980,7 @@ final class RaceGame implements McmGame {
         switch (phase) {
             case PRE -> {
                 preLeft--;
-                ctx.setTimer(Math.max(0, preLeft), s.preRoundSeconds);
+                ctx.setTimer(Math.max(0, preLeft), s.preRoundSeconds, round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN);
                 if (preLeft == 3 && countdownTask == null) {
                     countdownTask = McmFx.countdown(plugin, on, 3, "§7Chaos begins in...", () -> { countdownTask = null; go(); });
                 }
@@ -1997,7 +1999,7 @@ final class RaceGame implements McmGame {
                         McmFx.sound(on, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.5f);
                     }
                 }
-                ctx.setTimer(Math.max(0, timeLeft), roundSecs());
+                ctx.setTimer(Math.max(0, timeLeft), roundSecs(), McmGameContext.TIME_LEFT);
                 if (timeLeft <= 5 && timeLeft > 0) McmFx.sound(on, Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.5f);
                 karmaSecond(on);
                 checkChickens();
@@ -2082,17 +2084,14 @@ final class RaceGame implements McmGame {
         l.add("§7Round §f" + Math.max(1, round) + "§7/§f" + s.rounds);
         l.add("§7Map: §b" + (cur == null ? "-" : cur.map.displayName()));
         int n = participants().size();
-        l.add("§7Finished: §a" + finishOrder.size() + "§7/§f" + n);
+        l.add("§7Players Finished: §a" + finishOrder.size() + "§7/§f" + n);
         switch (phase) {
             case LOADING -> l.add("§7Building map...");
-            case PRE -> l.add("§eStarting in §f" + clock(Math.max(0, preLeft)));
-            case RUNNING -> l.add(timeSkipped ? "§6Time skip!" : "§7First: §f" + (finishOrder.isEmpty() ? "-" : racers.get(finishOrder.get(0)).name));
+            case PRE -> { }
+            case RUNNING -> { if (timeSkipped) l.add("§6Time skip!"); }
             case INTERMISSION -> l.add(round < plan.size() ? "§7Next map soon..." : "§7Final results soon...");
             default -> l.add("§7Results");
         }
-        Racer best = null;
-        for (Racer r : racers.values()) if (best == null || r.points > best.points) best = r;
-        if (best != null && best.points > 0) l.add("§7Top: §e" + best.name + " §7(" + best.points + ")");
         return l;
     }
 

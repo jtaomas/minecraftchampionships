@@ -367,6 +367,15 @@ This is the fix pass of 2026-11-29. It changes the HUD only: coins and scoring a
 | Sands of Time | fixed | Top bar: `GAME STARTING IN`, then `SAND TIMER STARTS` during the 20 s grace, then no top bar while the hourglass runs (SoTbar, G5a). The 60/30/10 s seal titles stay. The hourglass warnings at 30 and 10 s are action bars instead of titles (G5b). Shared countdown, no `GO!`, font routing. The hourglass sidebar rows no longer break at the colon in `1:57`. The per-team `Nc` banked-coins column is gone from those rows (owner rule 2026-11-30: no game coin list above the shared Game Coins block); banked coins stay on the action bar. |
 | TGTTOS | fixed | `GAME STARTING IN` or `ROUND STARTS IN`, then `TIME LEFT`. The sidebar says `Players Finished`; the `Starting in`, `First:` and `Top:` lines are gone. The yellow `Round over` title is now a red `Round Over!`. Left: results board, finish chat wording. |
 
+### Race and Sky Battle (applied 2026-11-30)
+
+Bots on a private copy (port 25574, 2 bots, fast mode); logs `hudrs_before.txt` and `hudrs_after.txt` in `scratchpad/bot-harness`.
+
+| Game | Status | What changed / what is left |
+|---|---|---|
+| Race (Ace-style `race` plugin, `RaceGame.java`) | fixed | Top bar: `GAME STARTING IN` in round 1, `ROUND STARTS IN` later, `TIME LEFT` during the race. Sidebar: `Players Finished: a/N`; the `Starting in`, `First:` and `Top:` lines are gone (`Time skip!` stays). Round-end title is a red `Round Over!`. `currentMapTitle()` returns the map display name. Titles and action bars were already on `McmFx`; the countdown is `McmFx.countdown`, which calls `countdownTitle`. After capture: `GAME STARTING IN: 00:15`, `Chaos begins in` over `> 3 <`, `TIME LEFT: 05:00`, sidebar `Players Finished: 0/2`. Left: ROUND_OVER/`NEXT ROUND IN` top bar between rounds was not captured. |
+| Sky Battle (`skyblockle` plugin) | fixed | Top bar `GAME STARTING IN` (preparing and countdown), then `TIME LEFT`. `Next Shrink:` is light purple. `Border:` and `PvP:` sidebar lines are gone (PvP start and border warnings stay as titles). `currentMapTitle()` is `Sky Battle`. After capture: sidebar `Map: Sky Battle`, `Next Shrink: 6:00`, `Players Alive`, `Teams Alive`, `Top kills`; countdown `Starting in` over `> 10 <` .. `> 1 <`; bar `TIME LEFT: 17:49`. Left: the `GAME STARTING IN` bar shows the full game time (18:00) frozen during prep/countdown rather than the countdown seconds; the red `Border shrinking` box is not built. |
+
 ### Owned by other agents (not edited): exact fixes to apply
 
 - **Survival Games** (`SurvivalGamesGame.java`):
