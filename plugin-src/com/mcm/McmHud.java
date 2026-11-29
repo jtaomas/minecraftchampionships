@@ -66,8 +66,10 @@ final class McmHud {
     }
 
     static Component icon(char glyph, boolean pack, String fallback, TextColor fallbackColor) {
-        return pack ? Component.text(String.valueOf(glyph), NamedTextColor.WHITE).font(ICON)
-                : Component.text(fallback, fallbackColor);
+        // Wrapped in an empty parent: text appended after the icon must NOT inherit the icon font (it has no letters,
+        // so names / chat messages appended to a team icon rendered as boxes).
+        return pack ? Component.empty().append(Component.text(String.valueOf(glyph), NamedTextColor.WHITE).font(ICON))
+                : Component.empty().append(Component.text(fallback, fallbackColor));
     }
 
     static int teamIndex(String team) {
