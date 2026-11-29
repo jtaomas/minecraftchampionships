@@ -33,11 +33,11 @@ public final class BingoWorld {
     }
 
     /**
-     * Distance between the centres of consecutive game areas. The border is 1200 wide, so areas never overlap and
+     * Distance between the centres of consecutive game areas. The border is 800 wide, so areas never overlap and
      * every game plays on terrain nobody has touched.
      */
     static final int AREA_SPACING = 4096;
-    static final int BORDER = 1200;
+    static final int BORDER = 800;   // owner 2026-11-29: was 1200 (too big); same 13 biomes, same cave rate per chunk
 
     /** Index of the next game area (area 0 around the world spawn is never used: its chunks predate the layout). */
     private int nextArea = 1;

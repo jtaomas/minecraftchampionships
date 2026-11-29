@@ -203,12 +203,14 @@ public final class AreaLayout {
         // Inner 4 must contain a tree biome and no mushroom fields (no wood there).
         moveInner(chosen, rnd);
 
+        // Cell rings were tuned for a 1200 border (half 600); scale them so every border keeps all 13 biomes.
+        double ringScale = half / 600.0;
         List<Cell> cells = new ArrayList<>();
         double rot = rnd.nextDouble() * Math.PI / 2;
         int lushInner = rnd.nextInt(4);
         for (int i = 0; i < 4; i++) {
             double a = rot + Math.PI / 4 + i * Math.PI / 2;
-            double r = 95 + rnd.nextInt(30);
+            double r = (95 + rnd.nextInt(30)) * ringScale;
             Biome s = chosen.get(i);
             cells.add(new Cell(cx + Math.cos(a) * r, cz + Math.sin(a) * r, s, i == lushInner ? LUSH_CAVES : null, true));
         }
@@ -218,7 +220,7 @@ public final class AreaLayout {
         double rot2 = rnd.nextDouble() * Math.PI * 2;
         for (int i = 0; i < outer; i++) {
             double a = rot2 + i * 2 * Math.PI / outer + (rnd.nextDouble() - 0.5) * 0.3;
-            double r = 330 + rnd.nextInt(90);
+            double r = (330 + rnd.nextInt(90)) * ringScale;
             Biome under = i == dripOuter ? DRIPSTONE_CAVES : (i == lushOuter && rnd.nextBoolean() ? LUSH_CAVES : null);
             cells.add(new Cell(cx + Math.cos(a) * r, cz + Math.sin(a) * r, chosen.get(4 + i), under, false));
         }

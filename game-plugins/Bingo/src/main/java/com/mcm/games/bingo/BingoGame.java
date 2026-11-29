@@ -1492,7 +1492,10 @@ public final class BingoGame implements McmGame, Listener {
         Player killer = p.getKiller();
         if (killer != null && cfg.killPoints > 0 && phase == Phase.PLAYING && ctx != null) {   // OURS, 0 = off
             String ks = sideOf.get(killer.getUniqueId());
-            if (ks != null && !ks.equals(sideOf.get(p.getUniqueId()))) ctx.addKillCoins(killer.getUniqueId(), cfg.killPoints, p.getUniqueId(), p.getName(), "You eliminated " + p.getName());
+            if (ks != null && !ks.equals(sideOf.get(p.getUniqueId()))) {
+                if (!com.mcm.api.McmFx.packSound(killer, "mcc.kill", 1f, 1f)) killer.playSound(killer.getLocation(), org.bukkit.Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1f);
+                ctx.addKillCoins(killer.getUniqueId(), cfg.killPoints, p.getUniqueId(), p.getName(), "You eliminated " + p.getName());
+            }
         }
     }
 
