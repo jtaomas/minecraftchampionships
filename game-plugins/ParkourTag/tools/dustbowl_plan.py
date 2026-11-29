@@ -2,7 +2,10 @@
 
 Arena-local coordinates: ax 0..39 west->east, az 0..47 north->south (north = commentary booth / lounge end,
 west = PARKOUR TAG billboard side, east = MCC logo side). h = standing height above the street (blocks).
-Sources per feature are given in `src`. DustbowlMap.java builds exactly these rectangles.
+Sources per feature are given in `src`.
+
+NOTE: this is the v1 trace (40 x 48 pit). DustbowlMap.java v2 (2026-11-30, AUDIT_dustbowl.md) rebuilt the map on a
+32 x 36 pit with a point-balanced layout; the features below are no longer the built rectangles.
 
 Run: python dustbowl_plan.py out.png [ref1.jpg ref2.jpg]   (draws the plan, optionally beside the references)
 """

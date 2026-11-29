@@ -4,17 +4,24 @@ import java.util.List;
 
 /**
  * The Dustbowl (MCC 21+), recreated from the MCC 21 stills (research/mcc_archive/parkour_tag/pt-2/frames/0222*..0229*,
- * dustbowl_wiki_render.png) and the Noxcrew MCC 21 update flyover (pt-3/frames/u21_*). Layout follows the traced
- * plan in tools/dustbowl_plan.py (previews/dustbowl_trace.png): a 40 x 48 street pit inside a stadium.
+ * dustbowl_wiki_render.png) and the Noxcrew MCC 21 update flyover (pt-3/frames/u21_*): a street pit inside a stadium.
+ *
+ * <p>v2 (playtest audit, AUDIT_dustbowl.md): the pit is 32 x 36 (was 40 x 48, 4.4x the Stadium play area with half of
+ * it open street). The layout is point-balanced around the central gate, so both cages are the same distance from
+ * every route: north half = NW plank tower, chevron scaffold, orange kiosk, purple lounge; south half = the same
+ * shapes as SE teal tower, ice-rink pavilion, dice house, red lounge. Three tiers like Stadium: street / rim h3 and
+ * roofs h4-h6 / gate core h8, joined by stairs (easy), 1x1 pillar jumps (skill) and ladders. No loose props.
  *
  * <p>Orientation: north (az 0) = commentary booth end, west = PARKOUR TAG billboard, east = MCC logo.
- * Route colour language (MCC): teal/cyan = keep going, purple/blue toy blocks = jump, oak planks = safe ledge.
+ * Route colour language (MCC): teal/cyan = keep going (stairs, steps), purple/blue/pink toy blocks = jump,
+ * oak planks = safe ledge / bridge. (ax, az) are pit coordinates; h = standing height above the street.
  */
 public final class DustbowlMap implements PtMap {
     static final int M = 12;          // margin around the pit (walls + stands)
-    static final int W = 40, D = 48;  // pit size
+    static final int W = 32, D = 36;  // pit size
     static final int Y0 = 1;          // street surface block; feet stand at Y0 + 1
     static final int RIM = 3;         // rim ledge height (standing height above the street)
+    static final int CX = 16;         // cage door centre (ax)
 
     private static final String BRICK = "polished_blackstone_bricks";
     private static final String TEAL = "cyan_terracotta";
@@ -23,10 +30,11 @@ public final class DustbowlMap implements PtMap {
     private static final String DARK2 = "polished_deepslate";
     private static final String LIGHT_BRICK = "stone_bricks";
     private static final String PLANK = "oak_planks";
+    private static final String LAMP = "sea_lantern";
 
     private final List<Cage> cages = List.of(
-            new Cage(M + 20, Y0 + RIM + 1, M - 1, 0, 1, BRICK, BRICK),
-            new Cage(M + 20, Y0 + RIM + 1, M + D, 0, -1, BRICK, BRICK));
+            new Cage(M + CX, Y0 + RIM + 1, M - 1, 0, 1, BRICK, BRICK),
+            new Cage(M + CX, Y0 + RIM + 1, M + D, 0, -1, BRICK, BRICK));
 
     @Override public String id() { return "dustbowl"; }
     @Override public String displayName() { return "The Dustbowl"; }
@@ -36,7 +44,7 @@ public final class DustbowlMap implements PtMap {
     @Override public int sizeZ() { return D + 2 * M; }
     @Override public List<Cage> cages() { return cages; }
     @Override public int[] playBox() { return new int[]{M, M, M + W - 1, M + D - 1}; }
-    @Override public double[] spectator() { return new double[]{M + 20.5, Y0 + 22, M + 24.5, 0, 90}; }
+    @Override public double[] spectator() { return new double[]{M + 16.0, Y0 + 22, M + 18.0, 0, 90}; }
 
     /** Top block y for a standing height h above the street. */
     private static int top(int h) { return Y0 + h; }
@@ -48,41 +56,56 @@ public final class DustbowlMap implements PtMap {
         enclosure(p);
         stands(p);
         rim(p);
-        northWest(p);
+        // north half
+        plankTower(p);
         chevronScaffold(p);
         kiosk(p);
         lounge(p);
-        faceBuilding(p);
+        northStair(p);
+        // middle band
         louver(p);
-        westToyBlocks(p);
+        eastPlatform(p);
+        bridges(p);
+        toyClimbs(p);
         chainPillars(p);
         centralGate(p);
-        eastPlatform(p);
-        dicePlanters(p);
+        // south half (same shapes, south themes)
+        tealTower(p);
+        rinkPavilion(p);
+        diceHouse(p);
+        redLounge(p);
         toyStair(p);
-        southEast(p);
-        southWest(p);
-        crates(p);
-        props(p);
+        highLine(p);
         for (Cage c : cages) c.build(sink);
-        cageRamps(p);
+        cageSteps(p);
         containment(p);
     }
 
-    // ------------------------------------------------------------------ ground
+    // ------------------------------------------------------------------ helpers
+
+    /** Solid column block (ax0..ax1, az0..az1) from the street up to standing height h. */
+    private static void col(Painter p, int ax0, int az0, int ax1, int az1, int h, String mat) {
+        p.fill(ax0, Y0 + 1, az0, ax1, top(h), az1, mat);
+    }
+
+    /** Point mirror through the pit centre (the layout is balanced this way for the two cages). */
+    private static int mx(int ax) { return W - 1 - ax; }
+    private static int mz(int az) { return D - 1 - az; }
+
+    // ------------------------------------------------------------------ ground, rim, walls, stands
 
     private void street(Painter p) {
         p.fill(0, 0, 0, W - 1, 0, D - 1, "packed_mud");
         for (int x = 0; x < W; x++)
             for (int z = 0; z < D; z++) {
-                // terracotta street with brown worn paths along the main N-S and E-W streets (022412 brown patches)
-                boolean path = (x >= 19 && x <= 20 && (z < 15 || z > 28)) || (z == 13 || z == 14) && x > 6 && x < 31
-                        || (x == 26 || x == 27) && z > 12 && z < 31 || (z == 29 || z == 30) && x > 13 && x < 31;
+                // terracotta street, brown worn paths on the ring street round the gate (022412 brown patches)
+                boolean path = (z == 10 || z == 11 || z == 24 || z == 25) && x > 5 && x < 26 || (x == 10 || x == 21) && z > 9 && z < 26;
                 boolean worn = path && ((x * 7 + z * 13) % 5 != 0);
                 p.set(x, Y0, z, worn ? "packed_mud" : "terracotta");
             }
     }
 
+    /** One-block rim ledge at h3 round the whole pit: the outer loop (022640, 022648 teal stepped wall). */
     private void rim(Painter p) {
         for (int x = 0; x < W; x++)
             for (int z = 0; z < D; z++) {
@@ -92,7 +115,7 @@ public final class DustbowlMap implements PtMap {
             }
     }
 
-    /** Black brick walls with a teal band, green arrow decals on white (west) and blue (north) bands. */
+    /** Black brick walls with a teal band, green arrow decals on white (west/east) and blue (north/south) bands. */
     private void enclosure(Painter p) {
         int h = Y0 + 9;
         for (int x = -2; x <= W + 1; x++)
@@ -101,16 +124,12 @@ public final class DustbowlMap implements PtMap {
                 p.fill(x, 0, z, x, h, z, BRICK);
                 p.set(x, Y0 + 5, z, TEAL);
             }
-        // west inner face: white band with lime arrows pointing north; east: same pointing south
-        for (int z = 0; z < D; z++) {
+        for (int z = 0; z < D; z++)
             for (int y = Y0 + 6; y <= Y0 + 8; y++) { p.set(-1, y, z, "white_concrete"); p.set(W, y, z, "white_concrete"); }
-        }
         for (int z = 2; z < D - 2; z += 6) { arrow(p, -1, z, 0, -1); arrow(p, W, z + 2, 0, 1); }
-        // north + south inner faces: blue band, arrows pointing west / east
-        for (int x = 0; x < W; x++) {
+        for (int x = 0; x < W; x++)
             for (int y = Y0 + 6; y <= Y0 + 8; y++) { p.set(x, y, -1, "blue_concrete"); p.set(x, y, D, "blue_concrete"); }
-        }
-        for (int x = 2; x < W - 2; x += 6) { if (x < 15 || x > 25) { arrow(p, x + 2, -1, -1, 0); arrow(p, x, D, 1, 0); } }
+        for (int x = 2; x < W - 2; x += 6) { if (x + 2 < CX - 4 || x > CX + 4) { arrow(p, x + 2, -1, -1, 0); arrow(p, x, D, 1, 0); } }
     }
 
     /** A 3x3 chevron arrow on a wall plane; (dx, dz) = the way it points. */
@@ -134,38 +153,33 @@ public final class DustbowlMap implements PtMap {
                     p.set(x, y, z, r == 0 ? "white_concrete" : seat[(band + r) % seat.length]);
                 }
         }
-        // front railing on the first row
         for (int x = -3; x <= W + 2; x++) { p.set(x, Y0 + 11, -3, "white_stained_glass_pane[east=true,west=true]"); p.set(x, Y0 + 11, D + 2, "white_stained_glass_pane[east=true,west=true]"); }
         for (int z = -2; z <= D + 1; z++) { p.set(-3, Y0 + 11, z, "white_stained_glass_pane[north=true,south=true]"); p.set(W + 2, Y0 + 11, z, "white_stained_glass_pane[north=true,south=true]"); }
 
-        // back wall
         int back = -10;
         for (int x = back; x <= W + 9; x++)
             for (int z = back; z <= D + 9; z++)
                 if (x == back || x == W + 9 || z == back || z == D + 9) p.fill(x, Y0 + 9, z, x, Y0 + 17, z, "white_concrete");
 
         // PARKOUR TAG billboard on the west back wall: red field, white block letters, blue shadow (022552, 022648)
-        p.fill(back, Y0 + 15, 1, back, Y0 + 34, D - 2, "red_concrete");
-        p.fill(back + 1, Y0 + 15, 1, back + 1, Y0 + 15, D - 2, "white_concrete");
-        // viewer faces west: text advances south -> north (dz = -1)
-        p.text("PARKOUR", back, Y0 + 32, D - 4, 0, -1, "white_concrete", "blue_concrete");
-        p.text("TAG", back, Y0 + 23, D - 16, 0, -1, "white_concrete", "blue_concrete");
+        p.fill(back, Y0 + 15, -6, back, Y0 + 34, D + 5, "red_concrete");
+        p.fill(back + 1, Y0 + 15, -6, back + 1, Y0 + 15, D + 5, "white_concrete");
+        p.text("PARKOUR", back, Y0 + 32, D + 3, 0, -1, "white_concrete", "blue_concrete");
+        p.text("TAG", back, Y0 + 23, D / 2 + 8, 0, -1, "white_concrete", "blue_concrete");
 
         // MCC logo on the east back wall: yellow field, white letters (022420, 022632)
-        p.fill(W + 9, Y0 + 15, 6, W + 9, Y0 + 28, D - 7, "yellow_concrete");
-        p.text("MCC", W + 9, Y0 + 25, 15, 0, 1, "white_concrete", "orange_concrete");
+        p.fill(W + 9, Y0 + 15, 2, W + 9, Y0 + 28, D - 3, "yellow_concrete");
+        p.text("MCC", W + 9, Y0 + 25, D / 2 - 8, 0, 1, "white_concrete", "orange_concrete");
 
         // commentary booth over the north stands: white box, red/white awning, windows, checker floor (022304, 022632)
-        int bz0 = back, bz1 = -5;
-        p.fill(10, Y0 + 17, bz0, 29, Y0 + 17, bz1, "white_concrete");
-        for (int x = 10; x <= 29; x++) for (int z = bz0; z <= bz1; z++) p.set(x, Y0 + 17, z, (x + z) % 2 == 0 ? "white_concrete" : "black_concrete");
-        p.walls(10, Y0 + 18, bz0, 29, Y0 + 23, bz1, "white_concrete");
-        p.fill(11, Y0 + 19, bz1, 28, Y0 + 21, bz1, "light_blue_stained_glass");
-        p.fill(10, Y0 + 24, bz0, 29, Y0 + 24, bz1, "smooth_quartz");
-        for (int x = 10; x <= 29; x++) p.set(x, Y0 + 23, bz1 + 1, x % 2 == 0 ? "red_concrete" : "white_concrete");
-        p.fill(18, Y0 + 25, bz1, 21, Y0 + 27, bz1, "red_concrete");
-        p.fill(13, Y0 + 24, bz1 - 1, 33, Y0 + 32, bz1 - 1, "red_concrete");
-        p.text("MCC", 15, Y0 + 31, bz1, 1, 0, "white_concrete", "white_concrete");
+        int bz0 = back, bz1 = -5, bx0 = CX - 10, bx1 = CX + 9;
+        for (int x = bx0; x <= bx1; x++) for (int z = bz0; z <= bz1; z++) p.set(x, Y0 + 17, z, (x + z) % 2 == 0 ? "white_concrete" : "black_concrete");
+        p.walls(bx0, Y0 + 18, bz0, bx1, Y0 + 23, bz1, "white_concrete");
+        p.fill(bx0 + 1, Y0 + 19, bz1, bx1 - 1, Y0 + 21, bz1, "light_blue_stained_glass");
+        p.fill(bx0, Y0 + 24, bz0, bx1, Y0 + 24, bz1, "smooth_quartz");
+        for (int x = bx0; x <= bx1; x++) p.set(x, Y0 + 23, bz1 + 1, x % 2 == 0 ? "red_concrete" : "white_concrete");
+        p.fill(bx0 + 3, Y0 + 24, bz1 - 1, bx0 + 23, Y0 + 32, bz1 - 1, "red_concrete");
+        p.text("MCC", bx0 + 5, Y0 + 31, bz1, 1, 0, "white_concrete", "white_concrete");
 
         // red brick stadium pillars (wiki render top edge)
         int[][] cols = {{-9, -9}, {W + 8, -9}, {-9, D + 8}, {W + 8, D + 8}};
@@ -175,309 +189,266 @@ public final class DustbowlMap implements PtMap {
         }
     }
 
-    // ------------------------------------------------------------------ north band
+    // ------------------------------------------------------------------ north half
 
-    /** NW: oak plank staircase tower up to the rim, white trim (022412 top-left). */
-    private void northWest(Painter p) {
-        p.fill(1, Y0 + 1, 1, 5, top(4), 4, BRICK);
-        p.fill(1, top(4), 1, 5, top(4), 4, PLANK);
-        p.walls(1, top(4), 1, 5, top(4), 4, "white_concrete");
-        p.set(3, top(4), 1, PLANK);
-        p.fill(1, Y0 + 1, 5, 5, top(3), 5, PLANK);
-        p.fill(1, Y0 + 1, 6, 5, top(2), 6, PLANK);
-        p.fill(1, Y0 + 1, 7, 5, top(1), 7, PLANK);
-        p.fill(1, top(3), 5, 1, top(3), 7, "white_concrete");
+    /** NW: brick tower h5 with an oak deck and white trim, oak stair down to the street (022412 top-left). */
+    private void plankTower(Painter p) {
+        col(p, 1, 1, 5, 4, 5, BRICK);
+        p.fill(1, top(5), 1, 5, top(5), 4, PLANK);
+        for (int x = 1; x <= 5; x++) { p.set(x, top(5), 1, "white_concrete"); }
+        for (int k = 0; k < 4; k++) col(p, 1, 5 + k, 5, 5 + k, 4 - k, PLANK);  // h4 .. h1 going south
     }
 
-    /** Black scaffold with a yellow/black chevron fascia, deck at h5, open underneath (022412, 022640, 022648). */
+    /** Black scaffold deck h5 on posts, yellow/black chevron fascia, open underneath (022412, 022640, 022648). */
     private void chevronScaffold(Painter p) {
         int deck = top(5);
-        for (int x : new int[]{7, 10, 11, 14}) for (int z : new int[]{1, 6}) p.fill(x, Y0 + 1, z, x, deck - 1, z, "polished_blackstone");
-        p.fill(7, deck, 1, 14, deck, 6, "black_concrete");
-        for (int x = 7; x <= 14; x++)
-            for (int y = deck - 1; y <= deck; y++) {
-                boolean yellow = Math.floorMod(x + y, 4) < 2;
-                p.set(x, y, 6, yellow ? "yellow_concrete" : "black_concrete");
-            }
-        for (int x = 8; x <= 13; x++) p.set(x, deck + 1, 1, "iron_bars[east=true,west=true]");
+        for (int x : new int[]{7, 12}) for (int z : new int[]{1, 5}) p.fill(x, Y0 + 1, z, x, deck - 1, z, "polished_blackstone");
+        p.fill(7, deck, 1, 12, deck, 5, "black_concrete");
+        for (int x = 7; x <= 12; x++) p.set(x, deck - 1, 5, Math.floorMod(x, 4) < 2 ? "yellow_concrete" : "black_concrete");
+        for (int x = 7; x <= 12; x += 5) p.set(x, deck, 3, "yellow_concrete");
+        // toy stair up to the deck from the south (blue / purple = jump colours, but these are plain steps)
+        String[] c = {"blue_wool", "purple_wool", "blue_wool", "purple_wool"};
+        for (int k = 0; k < 4; k++) col(p, 9, 6 + k, 10, 6 + k, 4 - k, c[k]);
     }
 
-    /** Orange terracotta kiosk, two storeys, white rim, iron-bar window, roof reachable by ladder (022412, d010). */
+    /** Orange terracotta kiosk h6, white parapet, walk-through ground floor, ladder on the east face (022412, 022312). */
     private void kiosk(Painter p) {
-        int x0 = 25, x1 = 31, z0 = 1, z1 = 7;
-        p.walls(x0, Y0 + 1, z0, x1, top(6), z1, "orange_terracotta");
-        p.fill(x0 + 1, top(3), z0 + 1, x1 - 1, top(3), z1 - 1, PLANK);
+        int x0 = 19, x1 = 24, z0 = 1, z1 = 6;
+        p.walls(x0, Y0 + 1, z0, x1, top(6) - 1, z1, "orange_terracotta");
+        p.walls(x0, top(3), z0, x1, top(3), z1, "white_terracotta");
         p.fill(x0, top(6), z0, x1, top(6), z1, "smooth_stone");
         p.walls(x0, top(7), z0, x1, top(7), z1, "white_concrete");
-        p.walls(x0, top(3), z0, x1, top(3), z1, "white_terracotta");
-        p.clear(27, Y0 + 1, z1, 29, Y0 + 2, z1);                     // door
-        p.fill(27, top(4), z1, 29, top(5), z1, "iron_bars[east=true,west=true]");
-        p.clear(x0, Y0 + 1, 4, x0, Y0 + 2, 4);                       // side door to the west
-        for (int y = Y0 + 1; y <= top(6); y++) p.set(30, y, 2, "ladder[facing=west]");
-        p.clear(30, top(3), 2, 30, top(3), 2);
-        p.set(30, top(3), 2, "ladder[facing=west]");
-        p.set(30, top(6), 2, "ladder[facing=west]");
-        p.fill(26, Y0 + 1, 2, 27, Y0 + 1, 2, "spruce_slab");
-        p.set(26, Y0 + 1, 6, "barrel[facing=up]");
+        p.clear(21, Y0 + 1, z1, 22, Y0 + 3, z1);                       // south door
+        p.clear(x0, Y0 + 1, 3, x0, Y0 + 3, 4);                         // west door
+        p.fill(20, top(4), z1, 20, top(5), z1, "iron_bars[east=false,west=false,north=false,south=false]");
+        p.fill(23, top(4), z1, 23, top(5), z1, "iron_bars[east=false,west=false,north=false,south=false]");
+        p.set(23, Y0 + 1, 2, "barrel[facing=up]");
+        p.set(21, top(6), 3, LAMP);
+        p.set(22, top(6), 4, LAMP);
+        for (int y = Y0 + 1; y <= top(7); y++) p.set(x1 + 1, y, 3, "ladder[facing=east]");
+        // the 1-wide gap to the lounge north of the ladder is filled up to the rim (no 2-cell dead end behind it)
+        p.fill(x1 + 1, Y0 + 1, 1, x1 + 1, top(RIM) - 1, 2, BRICK);
+        p.fill(x1 + 1, top(RIM), 1, x1 + 1, top(RIM), 2, TEAL);
+        // oak crate in the street west of the gate arm: breaks the 28-block sprint line along ax 11
+        p.set(11, Y0 + 1, 9, PLANK);
     }
 
-    /** NE dark lounge with a purple interior (022456, 022828) and a cream bed shape on the roof (022640). */
+    /** NE dark lounge h5, purple interior, open west and south, bed shape set into the roof (022456, 022828, 022640). */
     private void lounge(Painter p) {
-        int x0 = 33, x1 = 39, z0 = 1, z1 = 10;
+        int x0 = 26, x1 = 30, z0 = 1, z1 = 8;
         p.walls(x0, Y0 + 1, z0, x1, top(4), z1, DARK2);
         p.fill(x0, top(5), z0, x1, top(5), z1, DARK);
         p.fill(x0 + 1, Y0, z0 + 1, x1 - 1, Y0, z1 - 1, "purple_wool");
-        p.clear(x0, Y0 + 1, 4, x0, Y0 + 3, 6);                       // west opening
-        p.clear(35, Y0 + 1, z1, 37, Y0 + 3, z1);                     // south opening
-        p.fill(37, Y0 + 1, 2, 38, Y0 + 1, 3, "blue_wool");           // sofas / beds
-        p.fill(35, Y0 + 1, 2, 35, Y0 + 1, 3, "purple_wool");
-        p.set(38, Y0 + 1, 8, "purple_wool");
-        p.set(36, top(4), 5, "lantern[hanging=true]");
-        p.fill(35, top(5) + 1, 3, 37, top(5) + 1, 4, "yellow_terracotta");
-        p.fill(35, top(5) + 1, 5, 37, top(5) + 1, 5, "white_wool");
-        // bridge from the east platform (h4) to the lounge roof (h5)
-        p.fill(34, Y0 + 1, 11, 36, top(4), 12, PLANK);
+        p.clear(x0, Y0 + 1, 5, x0, Y0 + 3, 6);                       // west opening (clear of the kiosk ladder)
+        p.clear(28, Y0 + 1, z1, 29, Y0 + 3, z1);                     // south opening
+        p.fill(28, Y0 + 1, 2, 29, Y0 + 1, 2, "blue_wool");           // sofa against the back wall
+        p.set(28, top(4), 5, LAMP);
+        p.fill(27, top(5), 3, 28, top(5), 3, "yellow_terracotta");   // bed, flush with the roof
+        p.fill(27, top(5), 4, 28, top(5), 5, "white_wool");
     }
 
-    /** Dark "face" building with white slab teeth and eyes, N-S passage under it (wiki render, d010). */
-    private void faceBuilding(Painter p) {
-        int x0 = 14, x1 = 24, z0 = 8, z1 = 12;
-        p.fill(x0, Y0 + 1, z0, x1, top(6), z1, DARK2);
-        p.fill(x0, top(6), z0, x1, top(6), z1, DARK);
-        p.clear(19, Y0 + 1, z0, 20, Y0 + 3, z1);                     // passage from the north cage
-        p.clear(x0 + 1, Y0 + 1, 10, x1 - 1, Y0 + 2, 10);             // E-W crawl corridor inside
-        p.set(x0, Y0 + 1, 10, "air"); p.set(x0, Y0 + 2, 10, "air");
-        p.set(x1, Y0 + 1, 10, "air"); p.set(x1, Y0 + 2, 10, "air");
-        for (int x = x0 + 1; x <= x1 - 1; x += 2) p.set(x, top(4), z1 + 1, "smooth_quartz_slab[type=top]");
-        p.fill(16, top(5), z1, 17, top(5), z1, "white_concrete");
-        p.fill(21, top(5), z1, 22, top(5), z1, "white_concrete");
-        p.fill(18, top(6) + 1, 9, 21, top(6) + 1, 11, "cyan_stained_glass");
+    /** Toy stair from the north plaza (h1) up to the gate core (h8): purple / blue / pink blocks (022640). */
+    private void northStair(Painter p) {
+        int[][] st = stairCells();
+        String[] cs = {"purple_wool", "blue_wool", "magenta_wool", "light_blue_wool", "purple_wool", GO, "blue_wool"};
+        for (int i = 0; i < st.length; i++) col(p, mx(st[i][2]), mz(st[i][3]), mx(st[i][0]), mz(st[i][1]), i + 1, cs[i]);
     }
 
-    // ------------------------------------------------------------------ west band
+    /** South toy stair cells {ax0, az0, ax1, az1}, h = index + 1; the north stair is the point mirror. */
+    private static int[][] stairCells() {
+        return new int[][]{{13, 30, 14, 31}, {13, 28, 14, 29}, {15, 27, 16, 28}, {17, 26, 18, 27}, {17, 24, 18, 25}, {15, 24, 16, 25}, {14, 23, 17, 23}};
+    }
 
-    /** Long white building with a black/white louver roof, walk-through inside, ladder on the east face (022412). */
+    // ------------------------------------------------------------------ middle band
+
+    /** West: long white building h4 with a black/white louver roof (022412 left), steps + ladder up its east face. */
     private void louver(Painter p) {
-        int x0 = 1, x1 = 5, z0 = 11, z1 = 32;
-        p.walls(x0, Y0 + 1, z0, x1, top(3), z1, "white_concrete");
-        for (int x = x0; x <= x1; x++)
-            for (int z = z0; z <= z1; z++) p.set(x, top(4), z, (x % 2 == 0) ? "black_concrete" : "white_concrete");
-        p.clear(x1, Y0 + 1, 15, x1, Y0 + 2, 16);
-        p.clear(x1, Y0 + 1, 26, x1, Y0 + 2, 27);
-        p.clear(3, Y0 + 1, z0, 3, Y0 + 2, z0);
-        p.clear(3, Y0 + 1, z1, 3, Y0 + 2, z1);
-        for (int y = Y0 + 1; y <= top(4); y++) p.set(6, y, 21, "ladder[facing=east]");
-        for (int z = z0 + 2; z <= z1 - 2; z += 4) p.set(3, top(3), z, "sea_lantern");
+        int x0 = 1, x1 = 5, z0 = 11, z1 = 24;
+        col(p, x0, z0, x1, z1, 3, "white_concrete");
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) p.set(x, top(4), z, (x % 2 == 0) ? "black_concrete" : "white_concrete");
+        for (int z = z0 + 2; z <= z1 - 2; z += 4) p.set(3, top(4), z, LAMP);
+        p.fill(x1, Y0 + 1, 15, x1, Y0 + 2, 20, "gray_concrete");      // shutters on the street face
+        for (int k = 0; k < 3; k++) col(p, 6, 13 + k, 6, 13 + k, k + 1, GO);
+        for (int y = Y0 + 1; y <= top(4); y++) p.set(6, y, 22, "ladder[facing=east]");
     }
 
-    private void cube(Painter p, int ax, int az, int h, String mat) {
-        p.fill(ax, Y0 + 1, az, ax + 1, top(h), az + 1, mat);
-    }
-
-    /** Purple/blue/teal toy-block climb up the west side to a teal column, oak beam to the face roof (022412, d026). */
-    private void westToyBlocks(Painter p) {
-        cube(p, 11, 22, 1, GO);
-        cube(p, 9, 20, 2, "purple_wool");
-        cube(p, 7, 18, 3, "blue_wool");
-        cube(p, 9, 16, 4, "magenta_wool");
-        cube(p, 7, 14, 5, "purple_wool");
-        cube(p, 9, 12, 6, GO);
-        p.fill(9, top(4), 12, 10, top(4), 13, PLANK);                // oak belt on the teal column (d026)
-        p.fill(11, top(6), 12, 13, top(6), 12, PLANK);               // beam to the face building roof
-        p.fill(7, top(3) - 1, 18, 8, top(3) - 1, 19, "light_blue_wool");
-    }
-
-    /** Light brick pillars climbing 2..5 with chains between them (d010, d026, u21_0342). */
-    private void chainPillars(Painter p) {
-        int[][] ps = {{10, 28, 2}, {10, 26, 3}, {12, 26, 4}, {12, 28, 5}};
-        for (int[] q : ps) {
-            p.fill(q[0], Y0 + 1, q[1], q[0], top(q[2]), q[1], LIGHT_BRICK);
-            p.set(q[0], top(q[2]), q[1], "chiseled_stone_bricks");
-        }
-        p.set(11, top(3), 26, "chain[axis=x]");
-        p.set(12, top(4), 27, "chain[axis=z]");
-        p.set(10, top(2), 27, "chain[axis=z]");
-        p.set(9, Y0 + 1, 29, PLANK);
-        p.fill(13, top(5), 27, 14, top(5), 27, PLANK);               // ledge on to the gate's west arm
-        p.fill(13, Y0 + 1, 27, 13, top(5) - 1, 27, LIGHT_BRICK);
-    }
-
-    // ------------------------------------------------------------------ centre
-
-    /** Blackstone gate: core tower h8 with an E-W arch (main chokepoint), side arms h5, cyan skylight (wiki render, d018). */
-    private void centralGate(Painter p) {
-        // arms
-        p.fill(15, Y0 + 1, 17, 16, top(5), 26, BRICK);
-        p.fill(23, Y0 + 1, 17, 24, top(5), 26, BRICK);
-        p.fill(15, top(5), 17, 16, top(5), 26, DARK);
-        p.fill(23, top(5), 17, 24, top(5), 26, DARK);
-        // core
-        p.fill(18, Y0 + 1, 18, 21, top(8), 25, BRICK);
-        p.fill(18, top(8), 18, 21, top(8), 25, DARK);
-        p.fill(19, top(8), 21, 20, top(8), 22, "cyan_stained_glass");
-        // the arch through everything at az 21..22
-        p.clear(15, Y0 + 1, 21, 24, Y0 + 3, 22);
-        p.fill(15, Y0, 21, 24, Y0, 22, "packed_ice");
-        p.fill(18, Y0 + 4, 21, 21, Y0 + 4, 22, LIGHT_BRICK);
-        // white eyes on the north face, cyan window on the south face
-        p.fill(18, top(7), 17, 19, top(7), 17, "smooth_quartz_slab[type=bottom]");
-        p.fill(20, top(7), 17, 21, top(7), 17, "smooth_quartz_slab[type=bottom]");
-        p.fill(19, top(5), 26, 20, top(6), 26, "cyan_stained_glass");
-        // steps from the west arm (h5) to the core (h8) in the west alley
-        p.fill(17, Y0 + 1, 26, 17, top(6), 26, GO);
-        p.fill(17, Y0 + 1, 25, 17, top(7), 25, GO);
-        // and from the street to the east arm
-        p.fill(22, Y0 + 1, 29, 22, top(1), 29, PLANK);
-        p.fill(23, Y0 + 1, 29, 24, top(2), 29, "blue_wool");
-        p.fill(23, Y0 + 1, 28, 24, top(3), 28, "purple_wool");
-        p.fill(23, Y0 + 1, 27, 24, top(4), 27, "blue_wool");
-        // and to the west arm from the north
-        p.fill(15, Y0 + 1, 13, 16, top(1), 13, PLANK);
-        p.fill(15, Y0 + 1, 14, 16, top(2), 14, PLANK);
-        p.fill(15, Y0 + 1, 15, 16, top(3), 15, "purple_wool");
-        p.fill(15, Y0 + 1, 16, 16, top(4), 16, "blue_wool");
-    }
-
-    // ------------------------------------------------------------------ east band
-
-    /** Dark platform h4 with a purple stripe, a covered blue-ice tunnel through it (u21_0339) and ice tiles on top. */
+    /** East: dark platform h4 (the louver's mirror) over a lit ice tunnel N-S and a cross tunnel to the street (u21_0339). */
     private void eastPlatform(Painter p) {
-        int x0 = 31, x1 = 39, z0 = 13, z1 = 33;
-        p.fill(x0, Y0 + 1, z0, x1, top(4), z1, DARK2);
+        int x0 = 26, x1 = 30, z0 = 11, z1 = 24;
+        col(p, x0, z0, x1, z1, 3, DARK2);
         p.fill(x0, top(4), z0, x1, top(4), z1, DARK);
-        p.fill(x0, Y0 + 2, 15, x0, Y0 + 3, 31, "purple_concrete");
-        p.fill(x0, Y0 + 1, 15, x0, Y0 + 1, 31, TEAL);
-        // ice tunnel N-S
-        p.clear(34, Y0 + 1, z0, 36, Y0 + 3, z1);
-        p.fill(34, Y0, z0, 36, Y0, z1, "packed_ice");
-        p.fill(33, Y0 + 1, z0 + 1, 33, Y0 + 3, z1 - 1, LIGHT_BRICK);
-        p.fill(37, Y0 + 1, z0 + 1, 37, Y0 + 3, z1 - 1, LIGHT_BRICK);
-        p.fill(34, top(4), z0, 36, top(4), z1, "polished_blackstone");
-        // side entrance from the street into the tunnel
-        p.clear(x0, Y0 + 1, 23, 33, Y0 + 3, 24);
-        p.fill(x0, Y0, 23, 33, Y0, 24, "packed_ice");
-        // ice squares on the roof (022412 light blue on the dark platform)
-        p.fill(32, top(4), 28, 33, top(4), 31, "blue_ice");
-        p.fill(38, top(4), 17, 38, top(4), 20, "blue_ice");
-        // a cross street splits it into two dark buildings (022412 right side shows two blocks with a gap)
-        p.clear(x0, Y0 + 1, 22, x1 - 1, top(4), 25);
-        for (int z = 22; z <= 25; z++) for (int x = x0; x < x1; x++) p.set(x, Y0, z, "terracotta");
-        // white window panels on the street faces (d010 right, 022640)
-        for (int z : new int[]{14, 18, 27, 31}) { p.fill(x0, top(3), z, x0, top(3), z + 1, "white_stained_glass"); }
-        for (int x : new int[]{32, 37}) { p.fill(x, top(3), 21, x + 1, top(3), 21, "white_stained_glass"); p.fill(x, top(3), 26, x + 1, top(3), 26, "white_stained_glass"); }
-        // steps up the west face
-        p.fill(30, Y0 + 1, 30, 30, top(1), 30, GO);
-        p.fill(30, Y0 + 1, 29, 30, top(2), 29, GO);
-        p.fill(30, Y0 + 1, 28, 30, top(3), 28, GO);
-        p.fill(30, Y0 + 1, 16, 30, top(2), 16, PLANK);
-        p.fill(29, Y0 + 1, 16, 29, top(1), 16, PLANK);
-        p.fill(30, Y0 + 1, 15, 30, top(3), 15, "purple_wool");
+        p.fill(x0, Y0 + 2, z0 + 1, x0, Y0 + 3, z1 - 1, "purple_concrete");
+        p.fill(x0, Y0 + 1, z0 + 1, x0, Y0 + 1, z1 - 1, TEAL);
+        // tunnels: N-S x27..29 the whole length, E-W z17..18 out to the street; packed ice floor
+        p.clear(27, Y0 + 1, z0, 29, Y0 + 3, z1);
+        p.fill(27, Y0, z0, 29, Y0, z1, "packed_ice");
+        p.clear(x0, Y0 + 1, 17, 29, Y0 + 3, 18);
+        p.fill(x0, Y0, 17, 29, Y0, 18, "packed_ice");
+        for (int z : new int[]{13, 21}) { p.set(28, top(4), z, LAMP); }
+        p.set(30, Y0 + 2, 15, LAMP); p.set(30, Y0 + 2, 20, LAMP);
+        // light-blue ice squares on the roof (022412): concrete, not ice, so runners do not slide off
+        p.fill(27, top(4), 15, 29, top(4), 16, "light_blue_concrete");
+        p.fill(27, top(4), 19, 29, top(4), 20, "light_blue_concrete");
+        // street-face steps (mirror of the louver steps) and ladder
+        for (int k = 0; k < 3; k++) col(p, mx(6), mz(13 + k), mx(6), mz(13 + k), k + 1, GO);
+        for (int y = Y0 + 1; y <= top(4); y++) p.set(mx(6), y, mz(22), "ladder[facing=west]");
     }
 
-    // ------------------------------------------------------------------ south band
-
-    /** White dot planter boxes on dark posts, rim at h3 (022412 lower left, d026). */
-    private void dicePlanters(Painter p) {
-        int[][] boxes = {{6, 31}, {10, 31}, {6, 35}, {10, 35}, {8, 38}};
-        for (int[] b : boxes) {
-            p.fill(b[0] + 1, Y0 + 1, b[1] + 1, b[0] + 1, top(1), b[1] + 1, "polished_blackstone");
-            p.walls(b[0], top(2), b[1], b[0] + 2, top(3), b[1] + 2, "smooth_quartz");
-            p.set(b[0] + 1, top(2), b[1] + 1, "gray_concrete");
-            p.set(b[0] + 1, top(3), b[1] + 1, "air");
-            p.set(b[0] + 1, top(3), b[1], "chiseled_quartz_block");
-        }
-        p.fill(9, Y0 + 1, 34, 9, top(2), 34, PLANK);
-        p.set(9, Y0 + 1, 33, PLANK);
-    }
-
-    /** The big purple/pink/blue toy-block staircase climbing from SW (h1) to NE (h7) (022412, 022640). */
-    private void toyStair(Painter p) {
-        String[] cols = {"purple_wool", "blue_wool", "magenta_wool", "light_blue_wool", "purple_wool", GO, "blue_wool"};
-        for (int i = 0; i < 7; i++) {
-            int x = 16 + 2 * i;
-            int z = 37 - i;
-            for (int k = 0; k < 2; k++) {
-                String m = cols[(i + k) % cols.length];
-                p.fill(x, Y0 + 1, z + 2 * k, x + 1, top(i + 1), z + 2 * k + 1, m);
-            }
-        }
-        // a lower second line in front so the climb is reachable from the street on both sides
-        cube(p, 18, 41, 1, GO);
-        cube(p, 28, 35, 3, "magenta_wool");
-        cube(p, 28, 37, 2, "light_blue_wool");
-        cube(p, 28, 39, 1, GO);
-    }
-
-    /** Ice rink at street level with a quartz kerb (022700, 022704), dark block in the corner with steps. */
-    private void southEast(Painter p) {
-        p.fill(32, Y0, 36, 38, Y0, 43, "blue_ice");
-        p.walls(31, Y0 + 1, 35, 38, Y0 + 1, 44, "quartz_slab[type=bottom]");
-        p.clear(31, Y0 + 1, 39, 31, Y0 + 1, 40);
-        p.clear(34, Y0 + 1, 35, 36, Y0 + 1, 35);
-        p.fill(32, Y0 + 1, 45, 39, top(3), 47, BRICK);
-        p.fill(32, top(3), 45, 39, top(3), 46, TEAL);
-        p.fill(31, Y0 + 1, 46, 31, top(1), 46, GO);
-        p.fill(31, Y0 + 1, 45, 31, top(2), 45, GO);
-        p.set(31, Y0 + 1, 47, BRICK);
-    }
-
-    /** Red carpet band and the teal step ramp up to the south rim (022412 bottom left). */
-    private void southWest(Painter p) {
-        p.fill(1, Y0, 41, 12, Y0, 43, "red_concrete");
-        for (int x = 2; x <= 13; x++) {
-            p.fill(x, Y0 + 1, 44, x, top(1), 44, GO);
-            p.fill(x, Y0 + 1, 45, x, top(2), 45, GO);
-            p.fill(x, Y0 + 1, 46, x, top(3), 46, TEAL);
-        }
-    }
-
-    /** Oak crates: wood = safe ledge (022328, d010). */
-    private void crates(Painter p) {
-        int[][] cs = {{6, 9}, {15, 7}, {23, 13}, {13, 24}, {27, 22}, {28, 14}, {8, 29}, {26, 30}, {30, 9}, {14, 42}, {30, 44}};
-        for (int[] c : cs) p.set(c[0], Y0 + 1, c[1], PLANK);
-        p.set(27, Y0 + 2, 22, PLANK);
+    /** Oak decks on posts: east platform to the NE lounge roof, louver to the SW lounge roof (h4, walk underneath). */
+    private void bridges(Painter p) {
+        p.fill(26, top(4), 9, 28, top(4), 10, PLANK);
+        p.fill(26, Y0 + 1, 9, 26, top(4) - 1, 9, "oak_log");
+        p.fill(mx(28), top(4), mz(10), mx(26), top(4), mz(9), PLANK);
+        p.fill(mx(26), Y0 + 1, mz(9), mx(26), top(4) - 1, mz(9), "oak_log");
     }
 
     /**
-     * The small MCC street furniture that fills the pit (022412, 022640, d010, d026): white window-box lamps on dark
-     * posts, teal/purple toy stacks and oak crates in the open streets, hanging chains between buildings.
+     * Toy-block climbs (022412 left-centre, d026): six 2x2 stacks h1..h6 winding up to a teal column with an oak belt,
+     * an oak beam from it to the gate arm. West one, and its point mirror in the east street.
      */
-    private void props(Painter p) {
-        // window-box lamps: dark post, white glass box with a grey lid (1x1, standable at h3)
-        int[][] lamps = {{15, 4}, {17, 6}, {23, 5}, {16, 42}, {24, 43}, {27, 42}, {3, 37}, {3, 34}, {37, 34}, {29, 11}};
-        for (int[] l : lamps) {
-            p.fill(l[0], Y0 + 1, l[1], l[0], top(1), l[1], "polished_blackstone");
-            p.set(l[0], top(2), l[1], "white_stained_glass");
-            p.set(l[0], top(3), l[1], "smooth_quartz");
+    private void toyClimbs(Painter p) {
+        int[][] cubes = {{7, 23, 1}, {9, 22, 2}, {9, 20, 3}, {7, 19, 4}, {7, 17, 5}, {9, 16, 6}};
+        String[] cs = {GO, "purple_wool", "blue_wool", "magenta_wool", "purple_wool", GO};
+        for (int i = 0; i < cubes.length; i++) {
+            int[] c = cubes[i];
+            col(p, c[0], c[1], c[0] + 1, c[1] + 1, c[2], cs[i]);
+            col(p, mx(c[0] + 1), mz(c[1] + 1), mx(c[0]), mz(c[1]), c[2], cs[i]);
         }
-        // toy stacks in the east street (go / jump colours), stepping up to the north dark building
-        cube(p, 28, 18, 1, GO);
-        cube(p, 28, 20, 2, "purple_wool");
-        p.fill(28, Y0 + 1, 22, 29, top(3), 22, "blue_wool");
-        cube(p, 26, 25, 1, "magenta_wool");
-        cube(p, 28, 26, 2, GO);
-        // west street: purple block and a teal step against the louver
-        cube(p, 7, 24, 2, "purple_wool");
-        p.fill(6, Y0 + 1, 13, 6, top(1), 13, GO);
-        // north street props
-        p.fill(16, Y0 + 1, 3, 17, top(2), 3, "purple_wool");
-        p.fill(22, Y0 + 1, 3, 23, top(1), 4, GO);
-        // south street: crates and a teal block by the toy stair
-        p.fill(14, Y0 + 1, 37, 15, top(2), 37, PLANK);
-        p.set(13, Y0 + 1, 38, PLANK);
-        // hanging chains: lounge to kiosk, louver to the west toy blocks, gate arms
-        for (int y = top(5) - 2; y <= top(5) - 1; y++) { p.set(32, y, 3, "chain[axis=y]"); p.set(6, y, 26, "chain[axis=y]"); }
-        p.fill(17, top(5), 20, 17, top(5), 20, "chain[axis=x]");
-        p.fill(22, top(5), 23, 22, top(5), 23, "chain[axis=x]");
+        // oak belt on the teal columns (d026) and the oak beam on to the gate arm
+        p.fill(9, top(3), 16, 10, top(3), 17, PLANK);
+        p.fill(mx(10), top(3), mz(17), mx(9), top(3), mz(16), PLANK);
+        p.fill(11, top(6), 16, 11, top(6), 17, PLANK);
+        p.fill(mx(11), top(6), mz(17), mx(11), top(6), mz(16), PLANK);
     }
 
+    /** Skill route: light brick 1x1 pillars h1..h4 with chains, 1-block gaps, up to the gate arm (d010, d026, u21_0342). */
+    private void chainPillars(Painter p) {
+        int[][] ps = {{8, 27, 1}, {10, 27, 2}, {10, 25, 3}, {12, 25, 4}};
+        for (int[] q : ps) {
+            for (int m = 0; m < 2; m++) {
+                int x = m == 0 ? q[0] : mx(q[0]), z = m == 0 ? q[1] : mz(q[1]);
+                p.fill(x, Y0 + 1, z, x, top(q[2]) - 1, z, LIGHT_BRICK);
+                p.set(x, top(q[2]), z, "chiseled_stone_bricks");
+            }
+        }
+        p.set(9, top(1), 27, "chain[axis=x]");
+        p.set(10, top(2), 26, "chain[axis=z]");
+        p.set(11, top(3), 25, "chain[axis=x]");
+        p.set(mx(9), top(1), mz(27), "chain[axis=x]");
+        p.set(mx(10), top(2), mz(26), "chain[axis=z]");
+        p.set(mx(11), top(3), mz(25), "chain[axis=x]");
+    }
+
+    /**
+     * Blackstone gate (wiki render centre, d018): core h8 with a face on both ends, arms h5, an E-W ice arch through
+     * everything at street level (the main chokepoint, loops on both sides of it), teal steps from each arm to the core.
+     */
+    private void centralGate(Painter p) {
+        col(p, 12, 12, 13, 23, 5, BRICK);
+        col(p, 18, 12, 19, 23, 5, BRICK);
+        p.fill(12, top(5), 12, 13, top(5), 23, DARK);
+        p.fill(18, top(5), 12, 19, top(5), 23, DARK);
+        col(p, 14, 13, 17, 22, 8, BRICK);
+        p.fill(14, top(8), 13, 17, top(8), 22, DARK);
+        p.fill(15, top(8), 17, 16, top(8), 18, "cyan_stained_glass");
+        // arch at az 17..18, 3 high, lit ceiling, ice floor
+        p.clear(12, Y0 + 1, 17, 19, Y0 + 3, 18);
+        p.fill(12, Y0, 17, 19, Y0, 18, "packed_ice");
+        p.fill(12, Y0 + 4, 17, 19, Y0 + 4, 18, LIGHT_BRICK);
+        p.set(13, Y0 + 4, 17, LAMP); p.set(18, Y0 + 4, 18, LAMP); p.set(15, Y0 + 4, 18, LAMP); p.set(16, Y0 + 4, 17, LAMP);
+        // faces: white eyes and teeth set flush into both end walls (north and south)
+        for (int z : new int[]{13, 22}) {
+            p.set(14, top(7), z, "white_concrete"); p.set(17, top(7), z, "white_concrete");
+            for (int x = 14; x <= 17; x++) p.set(x, top(5), z, x % 2 == 0 ? "white_concrete" : "smooth_quartz");
+        }
+        // arm -> core steps (teal = keep going): west arm south part, east arm north part (point mirror)
+        col(p, 12, 21, 13, 21, 6, GO);
+        col(p, 12, 20, 13, 20, 7, GO);
+        col(p, mx(13), mz(21), mx(12), mz(21), 6, GO);
+        col(p, mx(13), mz(20), mx(12), mz(20), 7, GO);
+    }
+
+    // ------------------------------------------------------------------ south half
+
+    /** SE: the NW tower's mirror, dark block h5 with teal top and teal stairs (022412 bottom-right). */
+    private void tealTower(Painter p) {
+        col(p, mx(5), mz(4), mx(1), mz(1), 5, DARK2);
+        p.fill(mx(5), top(5), mz(4), mx(1), top(5), mz(1), TEAL);
+        for (int x = mx(5); x <= mx(1); x++) p.set(x, top(5), mz(1), "white_concrete");
+        for (int k = 0; k < 4; k++) col(p, mx(5), mz(5 + k), mx(1), mz(5 + k), 4 - k, GO);
+    }
+
+    /** The scaffold's mirror: a black deck h5 on posts roofing the blue-ice rink with its quartz kerb (022700, 022704). */
+    private void rinkPavilion(Painter p) {
+        int x0 = mx(12), x1 = mx(7), z0 = mz(5), z1 = mz(1), deck = top(5);
+        p.fill(x0, Y0, z0, x1, Y0, z1, "blue_ice");
+        for (int x = x0; x <= x1; x++) { p.set(x, Y0 + 1, z0 - 1, (x + 1) % 3 == 0 ? "air" : "quartz_slab[type=bottom]"); }
+        for (int x : new int[]{x0, x1}) for (int z : new int[]{z0, z1}) p.fill(x, Y0 + 1, z, x, deck - 1, z, "polished_blackstone");
+        p.fill(x0, deck, z0, x1, deck, z1, "black_concrete");
+        for (int x = x0; x <= x1; x++) p.set(x, deck - 1, z0, Math.floorMod(x, 4) < 2 ? "light_blue_concrete" : "white_concrete");
+        String[] c = {"magenta_wool", "light_blue_wool", "magenta_wool", "light_blue_wool"};
+        for (int k = 0; k < 4; k++) col(p, mx(10), mz(6 + k), mx(9), mz(6 + k), 4 - k, c[k]);
+    }
+
+    /** The kiosk's mirror: white dice house h6 with black dots and a quartz parapet, walk-through, ladder west (022412). */
+    private void diceHouse(Painter p) {
+        int x0 = mx(24), x1 = mx(19), z0 = mz(6), z1 = mz(1);
+        p.walls(x0, Y0 + 1, z0, x1, top(6) - 1, z1, "smooth_quartz");
+        p.fill(x0, top(6), z0, x1, top(6), z1, "smooth_quartz");
+        p.walls(x0, top(7), z0, x1, top(7), z1, "quartz_bricks");
+        for (int[] d : new int[][]{{x0 + 1, z0 + 1}, {x1 - 1, z1 - 1}, {x0 + 1, z1 - 1}, {x1 - 1, z0 + 1}, {(x0 + x1) / 2, (z0 + z1) / 2}})
+            p.set(d[0], top(6), d[1], "polished_blackstone");          // dots on the roof die face
+        for (int z = z0 + 1; z <= z1 - 1; z += 3) { p.set(x0, top(4), z, "polished_blackstone"); }
+        p.clear(mx(22), Y0 + 1, z0, mx(21), Y0 + 3, z0);                // north door (mirror of the kiosk's south door)
+        p.clear(x1, Y0 + 1, mz(4), x1, Y0 + 3, mz(3));                   // east door
+        p.set(mx(21), top(6), mz(3), LAMP);
+        for (int y = Y0 + 1; y <= top(7); y++) p.set(x0 - 1, y, mz(3), "ladder[facing=west]");
+        p.fill(x0 - 1, Y0 + 1, mz(2), x0 - 1, top(RIM) - 1, mz(1), BRICK);
+        p.fill(x0 - 1, top(RIM), mz(2), x0 - 1, top(RIM), mz(1), TEAL);
+        p.set(mx(11), Y0 + 1, mz(9), PLANK);
+    }
+
+    /** The lounge's mirror: teal-walled lounge h5 with a red carpet floor (022412 bottom-left red band + teal steps). */
+    private void redLounge(Painter p) {
+        int x0 = mx(30), x1 = mx(26), z0 = mz(8), z1 = mz(1);
+        p.walls(x0, Y0 + 1, z0, x1, top(4), z1, TEAL);
+        p.fill(x0, top(5), z0, x1, top(5), z1, GO);
+        p.fill(x0 + 1, Y0, z0 + 1, x1 - 1, Y0, z1 - 1, "red_concrete");
+        p.clear(x1, Y0 + 1, mz(6), x1, Y0 + 3, mz(5));                   // east opening
+        p.clear(mx(29), Y0 + 1, z0, mx(28), Y0 + 3, z0);                 // north opening
+        p.set(mx(28), top(4), mz(5), LAMP);
+        p.fill(x0, Y0, z0 - 2, x1 + 7, Y0, z0 - 1, "red_concrete");     // red carpet band in the street (022412)
+    }
+
+    /** The big toy-block staircase from the south plaza (h1) up to the gate core (h7 -> h8) (022412, 022640). */
+    private void toyStair(Painter p) {
+        int[][] st = stairCells();
+        String[] cs = {"purple_wool", "blue_wool", "magenta_wool", "light_blue_wool", "purple_wool", GO, "blue_wool"};
+        for (int i = 0; i < st.length; i++) col(p, st[i][0], st[i][1], st[i][2], st[i][3], i + 1, cs[i]);
+    }
+
+    /**
+     * Overhead high line (Stadium's top tier): an oak beam at h7 from the kiosk parapet over the north plaza to the
+     * gate core's north landing, and its mirror from the dice house to the south landing. 4+ blocks of air under it.
+     */
+    private void highLine(Painter p) {
+        int[][] beam = {{19, 7}, {18, 7}, {18, 8}, {18, 9}, {18, 10}, {18, 11}, {17, 11}};
+        for (int[] b : beam) {
+            p.set(b[0], top(7), b[1], PLANK);
+            p.set(mx(b[0]), top(7), mz(b[1]), PLANK);
+        }
+        for (int z : new int[]{8, 10}) { p.set(18, top(7) - 1, z, "chain[axis=y]"); p.set(mx(18), top(7) - 1, mz(z), "chain[axis=y]"); }
+    }
+
+    // ------------------------------------------------------------------ cages, containment
+
     /** Blue steps down from each cage door to the street (022440). */
-    private void cageRamps(Painter p) {
-        for (int x = 19; x <= 21; x++) {
-            p.fill(x, Y0 + 1, 1, x, top(2), 1, "blue_concrete");
-            p.fill(x, Y0 + 1, 2, x, top(1), 2, "blue_concrete");
-            p.fill(x, Y0 + 1, D - 2, x, top(2), D - 2, "blue_concrete");
-            p.fill(x, Y0 + 1, D - 3, x, top(1), D - 3, "blue_concrete");
+    private void cageSteps(Painter p) {
+        for (int x = CX - 1; x <= CX + 1; x++) {
+            col(p, x, 1, x, 1, 2, "blue_concrete");
+            col(p, x, 2, x, 2, 1, "blue_concrete");
+            col(p, x, D - 2, x, D - 2, 2, "blue_concrete");
+            col(p, x, D - 3, x, D - 3, 1, "blue_concrete");
         }
     }
 
