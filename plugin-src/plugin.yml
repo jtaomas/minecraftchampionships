@@ -12,6 +12,10 @@ commands:
     description: Open the Team Selector GUI.
     usage: /team
     aliases: [teams]
+  hub:
+    description: Go back to the MCC hub (between games; leaves Map Edit first, saving).
+    usage: /hub
+    aliases: [lobby, l, spawn]
   pfb:
     description: Save point feedback (game, map, exact position, message) to feedback/feedback.jsonl.
     usage: /pfb <message>

@@ -627,6 +627,17 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             feedback.handle(sender, cmd.getName(), args);
             return true;
         }
+        if (cmd.getName().equalsIgnoreCase("hub")) {         // /hub, /lobby: back to the MCC hub (owner request)
+            if (!(sender instanceof Player pl)) { sender.sendMessage("/hub is for players."); return true; }
+            if (mapEdit != null && mapEdit.isEditing(pl)) {
+                pl.sendMessage(ChatColor.GRAY + "Leaving Map Edit first (your changes are saved)...");
+                mapEdit.command(pl, new String[] {"mapedit", "leave"});
+                Bukkit.getScheduler().runTaskLater(this, () -> { if (pl.isOnline() && !mapEdit.isEditing(pl)) travelToHub(pl); }, 60L);
+                return true;
+            }
+            travelToHub(pl);
+            return true;
+        }
         if (cmd.getName().equalsIgnoreCase("mcm") && args.length > 0 && args[0].equalsIgnoreCase("cointest")) {
             if (sender instanceof Player pl && !pl.isOp()) {
                 pl.sendMessage(ChatColor.RED + "Only tournament admins (OPs) can run cointest.");
