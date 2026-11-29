@@ -139,7 +139,12 @@ class World:
                     if len(pal) == 1:
                         secs[s["Y"]] = (pal, None)
                     elif decode:
-                        secs[s["Y"]] = (pal, unpack_indices(s["BlockStates"], len(pal)))
+                        # 1.16+ (DataVersion >= 2529) packs entries so they never span two longs; 1.15 packs them continuously.
+                        # (the MCC 10 world mixes both chunk formats)
+                        if (ch.get("DataVersion") or 0) >= 2529:
+                            secs[s["Y"]] = (pal, unpack_modern(s["BlockStates"], len(pal)))
+                        else:
+                            secs[s["Y"]] = (pal, unpack_indices(s["BlockStates"], len(pal)))
                     else:
                         secs[s["Y"]] = (pal, None)
                 yield {"x": lvl["xPos"], "z": lvl["zPos"], "dv": ch.get("DataVersion"), "sections": secs,
