@@ -1099,6 +1099,8 @@ public final class BattleBoxGame implements McmGame {
         McmFx.eliminated(victim, killer, ctx);
         if (killer != null) {
             kills.merge(killer.getUniqueId(), 1, Integer::sum);
+            // MCC kill confirm for the killer (pack sound mcc.kill, vanilla ding without the pack)
+            if (!McmFx.packSound(killer, "mcc.kill", 1f, 1f)) killer.playSound(killer.getLocation(), org.bukkit.Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1f);
             if (ctx != null && killCoins > 0) {
                 ctx.addKillCoins(killer.getUniqueId(), killCoins, vu, victim.getName(), "You eliminated " + victim.getName());
             }

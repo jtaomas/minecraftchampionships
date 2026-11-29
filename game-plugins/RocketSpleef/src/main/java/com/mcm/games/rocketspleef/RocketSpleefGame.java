@@ -695,6 +695,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
         String reason = "You eliminated " + victimName;
         ctx.addKillCoins(killer, coins, victimId, victimName, reason);
         Player p = Bukkit.getPlayer(killer);
+        if (p != null && !com.mcm.api.McmFx.packSound(p, "mcc.kill", 1f, 1f)) p.playSound(p.getLocation(), org.bukkit.Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1f);
         plugin.getLogger().info("[coins] " + (p != null ? p.getName() : killer) + " +" + coins + " x" + ctx.coinMultiplier() + " " + reason);
     }
 

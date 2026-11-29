@@ -240,3 +240,7 @@ Nothing else in vanilla is replaced. The scoreboard, tab list, chat and HUD keep
 * `TITLE_BAR` centring with bold or unusual characters (the width table is approximate).
 * Sidebar title with `LOGO`. It is 11 px tall, so it slightly overhangs the 9-px title row. That is intentional, but check it.
 * Sound loudness relative to vanilla at your server's volume settings.
+
+## Live-pack overlay (Dodgebolt look + kill sound)
+
+The live server zip is a superset of what `build.py` makes (mcc fonts, sounds, callouts, textures). `src/overlay_pvp.py` copies the live zip byte-for-byte and adds only: the Dodgebolt bow/bolt/holder-badge textures (CMD 7301/7302/7303), the violet spectral-arrow entity texture, glyphs U+E0A0-E0A4 in `minecraft:default` (pips, crown, badge, player), and sounds `mcc.kill` / `mcc.teammate_down`. Output: `dist/BlockShowdownPack_pvp.zip` + `dist/sha1_pvp.txt` (SHA-1 changes every run because of Ogg serials; copy the printed value).

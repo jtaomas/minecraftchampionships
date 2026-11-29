@@ -41,7 +41,7 @@ public final class DodgeboltGame implements McmGame, Listener {
     public static final String ID = "dodgebolt";
     public static final String WORLD = "mcc_" + ID;
     /** custom_model_data values the server pack maps to the Dodgebolt bow and bolt models (build_pack.py, "Dodgebolt" section). */
-    public static final int BOW_MODEL = 7301, BOLT_MODEL = 7302;
+    public static final int BOW_MODEL = 7301, BOLT_MODEL = 7302, HOLDER_MODEL = 7303;
     private static final String TAG = "mcm_dodgebolt";
 
     private enum State { IDLE, COUNTDOWN, LIVE, ROUND_END, CELEBRATE }
@@ -74,7 +74,7 @@ public final class DodgeboltGame implements McmGame, Listener {
     private final Set<UUID> alive = new HashSet<>();
     private final Set<UUID> arrowItems = new HashSet<>();
     private final Set<UUID> arrowEntities = new HashSet<>();
-    private final Map<UUID, TextDisplay> indicators = new HashMap<>();
+    private final Map<UUID, ItemDisplay> indicators = new HashMap<>();
     private final List<BukkitTask> tasks = new ArrayList<>();
     private final int[] score = new int[2];
     private final int[] matchElims = new int[2];
@@ -755,7 +755,11 @@ public final class DodgeboltGame implements McmGame, Listener {
             String sName = (sg == null ? ChatColor.WHITE : groups[sg].color) + shooter.getName();
             ctx.broadcast(ChatColor.DARK_GRAY + "☠ " + vName + ChatColor.GRAY + " was tagged by " + sName);
             if (ptsElim <= 0) McmFx.title(shooter, "", ChatColor.GREEN + "Eliminated " + vName, 0, 25, 5);
-            shooter.playSound(shooter.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1f);
+            // MCC kill cue: the shooter hears the kill confirm, the shooter's teammates a softer "teammate down" cue.
+            if (!McmFx.packSound(shooter, "mcc.kill", 1f, 1f)) shooter.playSound(shooter.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1f);
+            if (sg != null) for (Player mate : onlineMembers(sg)) {
+                if (!mate.getUniqueId().equals(shooter.getUniqueId())) McmFx.packSound(mate, "mcc.teammate_down", 0.8f, 1f);
+            }
         } else {
             matchElims[1 - g]++;
             ctx.broadcast(ChatColor.DARK_GRAY + "☠ " + vName + ChatColor.GRAY + (fell ? " fell into the lava" : " is out"));
@@ -796,7 +800,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         p.setAllowFlight(false);
         p.teleport(spot);
         // Spectators can see who carries an arrow.
-        for (TextDisplay d : indicators.values()) p.showEntity(plugin, d);
+        for (ItemDisplay d : indicators.values()) p.showEntity(plugin, d);
     }
 
     /** Spectator-mode fallback: above the stands opposite the scoreboards. */
@@ -988,29 +992,31 @@ public final class DodgeboltGame implements McmGame, Listener {
             Player p = Bukkit.getPlayer(u);
             if (p == null) continue;
             boolean has = boltsHeld(p) > 0;
-            TextDisplay d = indicators.get(u);
+            ItemDisplay d = indicators.get(u);
             if (has && (d == null || !d.isValid())) {
                 indicators.put(u, spawnIndicator(p));
             } else if (!has && d != null) {
                 removeIndicator(u);
             } else if (d != null) {
-                d.teleport(p.getLocation().add(0, 2.45, 0));
+                d.teleport(p.getLocation().add(0, 2.55, 0));
             }
         }
     }
 
-    private TextDisplay spawnIndicator(Player p) {
-        TextDisplay d = world.spawn(p.getLocation().add(0, 2.45, 0), TextDisplay.class, t -> {
+    /** MCC's arrow-holder badge (violet speech-pin with a white arrow): a billboarded item with the pack's holder model. */
+    private ItemDisplay spawnIndicator(Player p) {
+        ItemStack badge = new ItemStack(Material.SPECTRAL_ARROW);
+        ItemMeta bm = badge.getItemMeta();
+        bm.setCustomModelData(HOLDER_MODEL);
+        badge.setItemMeta(bm);
+        ItemDisplay d = world.spawn(p.getLocation().add(0, 2.55, 0), ItemDisplay.class, t -> {
             t.setPersistent(false);
             t.addScoreboardTag(TAG);
-            t.text(Component.text(" ➚ ", NamedTextColor.WHITE).decorate(TextDecoration.BOLD));
+            t.setItemStack(badge);
+            t.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GUI);
             t.setBillboard(Display.Billboard.CENTER);
-            t.setDefaultBackground(false);
-            t.setBackgroundColor(Color.fromARGB(230, 134, 64, 200));
-            t.setShadowed(false);
-            t.setSeeThrough(false);
             t.setTeleportDuration(2);
-            t.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(1.2f, 1.2f, 1.2f), new AxisAngle4f()));
+            t.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(0.9f, 0.9f, 0.9f), new AxisAngle4f()));
             t.setVisibleByDefault(true);
         });
         // MCC: only spectators can see it, so hide it from everyone still playing.
@@ -1022,12 +1028,12 @@ public final class DodgeboltGame implements McmGame, Listener {
     }
 
     private void removeIndicator(UUID u) {
-        TextDisplay d = indicators.remove(u);
+        ItemDisplay d = indicators.remove(u);
         if (d != null) d.remove();
     }
 
     private void removeIndicators() {
-        for (TextDisplay d : indicators.values()) d.remove();
+        for (ItemDisplay d : indicators.values()) d.remove();
         indicators.clear();
     }
 
