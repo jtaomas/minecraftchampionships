@@ -8,7 +8,7 @@ import java.util.List;
  * "Starting in 5..1", and a "Select Hunter:" wall sign).
  *
  * <p>(x, y, z) is the centre cell of the door in the front wall, at feet height. (fx, fz) points out of the cage,
- * into the arena. The room behind the front wall is 5 wide, 3 deep and 3 high. The door is 3 wide and 2 high.
+ * into the arena. The room behind the front wall is 5 wide, 3 deep and 3 high. The door is 3 wide and 3 high.
  * Walls, floor and roof are one block thick.
  */
 public record Cage(int x, int y, int z, int fx, int fz, String wall, String floor) {
@@ -57,7 +57,7 @@ public record Cage(int x, int y, int z, int fx, int fz, String wall, String floo
         s.set(lamp[0], lamp[1], lamp[2], "ochre_froglight");
     }
 
-    private static boolean isDoor(int l, int dy) { return Math.abs(l) <= 1 && dy >= 0 && dy <= 1; }
+    private static boolean isDoor(int l, int dy) { return Math.abs(l) <= 1 && dy >= 0 && dy <= 2; }  // 3 high: no head-hitter at the exit
 
     public List<int[]> doorCells() {
         List<int[]> out = new ArrayList<>();
