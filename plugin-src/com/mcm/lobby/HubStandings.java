@@ -335,7 +335,8 @@ public final class HubStandings implements Listener {
             else if (held && total == 0) held = false;       // an admin reset the scores: back to team select
             prevRunning = running;
             if (h0 != held) saveHeld();
-            boolean s2 = running || held;
+            // Owner 2026-11-30: the team columns also show after single games (/mcm play), not only championships.
+            boolean s2 = running || held || total > 0;
 
             int n = Math.max(1, Math.min(10, src.activeTeams()));
             int[] coins = new int[10], members = new int[10];
