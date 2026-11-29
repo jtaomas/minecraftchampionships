@@ -45,6 +45,22 @@ final class ExtraCaves extends BlockPopulator {
     @Override
     public void populate(WorldInfo info, Random unused, int chunkX, int chunkZ, LimitedRegion region) {
         if (chance <= 0) return;
+        long t0 = System.nanoTime();
+        try { populate0(info, chunkX, chunkZ, region); } finally { Stats.add(System.nanoTime() - t0); }
+    }
+
+    /** Test-only timing: -Dmcmbingo.stats=true logs the populator's average time per chunk every 64 chunks. */
+    static final class Stats {
+        static final boolean ON = Boolean.getBoolean("mcmbingo.stats");
+        static final java.util.concurrent.atomic.AtomicLong NS = new java.util.concurrent.atomic.AtomicLong(), N = new java.util.concurrent.atomic.AtomicLong();
+        static void add(long ns) {
+            if (!ON) return;
+            long n = N.incrementAndGet(), t = NS.addAndGet(ns);
+            if (n % 64 == 0) java.util.logging.Logger.getLogger("McmBingo").info(String.format("[cavestats] %d chunks, populator avg %.2f ms/chunk", n, t / 1e6 / n));
+        }
+    }
+
+    private void populate0(WorldInfo info, int chunkX, int chunkZ, LimitedRegion region) {
         long seed = info.getSeed();
         int minX = chunkX << 4, minZ = chunkZ << 4;
         int minY = Math.max(info.getMinHeight() + 6, -52);

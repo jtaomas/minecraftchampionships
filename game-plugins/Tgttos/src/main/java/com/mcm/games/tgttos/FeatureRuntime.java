@@ -46,6 +46,8 @@ final class FeatureRuntime {
     private final int ox, oy, oz;
     private final TgMapData data;
     private final List<List<BlockDisplay>> displays = new ArrayList<>();
+    /** The transformation last sent to each display: an unchanged pose is never re-sent (see {@link #tick}). */
+    private final List<List<Transformation>> sent = new ArrayList<>();
     private final List<Set<Long>> barrier = new ArrayList<>();
     private final int[] frame;
     private final boolean[] warned;
@@ -80,6 +82,7 @@ final class FeatureRuntime {
         for (int i = 0; i < f.movers.size(); i++) {
             Mover m = f.movers.get(i);
             List<BlockDisplay> l = new ArrayList<>();
+            List<Transformation> st = new ArrayList<>();
             Location at = new Location(w, ox + m.px(), oy + m.py(), oz + m.pz(), 0f, 0f);
             for (Box b : m.boxes()) {
                 BlockData bd = placer.data(b.block());
@@ -92,11 +95,14 @@ final class FeatureRuntime {
                     e.setInterpolationDuration(every(m));
                     e.setGlowColorOverride(Color.RED);
                 });
-                d.setTransformation(transform(m, b, 0));
+                Transformation tf = transform(m, b, 0);
+                d.setTransformation(tf);
                 l.add(d);
+                st.add(tf);
                 entities.add(d);
             }
             displays.add(l);
+            sent.add(st);
             barrier.add(new HashSet<>());
             lastAngle[i] = m.angle(0);
             if (m.solid()) placeBarrier(i, 0);
@@ -113,12 +119,19 @@ final class FeatureRuntime {
                 int ev = every(m);
                 if (t % ev != 0) continue;
                 List<BlockDisplay> l = displays.get(i);
+                List<Transformation> st = sent.get(i);
                 double tt = t + ev;                         // the client interpolates towards the pose ev ticks ahead
                 for (int k = 0; k < l.size(); k++) {
                     BlockDisplay d = l.get(k);
                     if (!d.isValid()) continue;
+                    Transformation nt = transform(m, m.boxes().get(k), tt);
+                    // Only a display whose pose changed gets a packet. setInterpolationDelay is always sent (Paper forces the data
+                    // item dirty) and the client restarts the interpolation from it: re-sending on a tick where nothing changed made
+                    // the client replay its LAST step again and again, so a book at rest (open, closed, at the turn of a swing) twitched.
+                    if (same(nt, st.get(k))) continue;
                     d.setInterpolationDelay(0);
-                    d.setTransformation(transform(m, m.boxes().get(k), tt));
+                    d.setTransformation(nt);
+                    st.set(k, nt);
                 }
                 telegraph(i, m, near, l);
                 if (m.solid()) placeBarrier(i, t);
@@ -307,6 +320,7 @@ final class FeatureRuntime {
     void stop() {
         for (List<BlockDisplay> l : displays) for (BlockDisplay d : l) if (d.isValid()) d.remove();
         displays.clear();
+        sent.clear();
         for (Set<Long> s : barrier)
             for (long k : s) {
                 Block b = w.getBlockAt(TgMapData.SparseBlocks.kx(k), TgMapData.SparseBlocks.ky(k), TgMapData.SparseBlocks.kz(k));
@@ -327,6 +341,12 @@ final class FeatureRuntime {
     // ------------------------------------------------------------------ internals
 
     private static Pos toPos(Placement p) { return new Pos(p.x(), p.y(), p.z()); }
+
+    /** Same pose up to float noise (the pose maths accumulates ~1e-7 of rounding at the ends of a slide). */
+    private static boolean same(Transformation a, Transformation b) {
+        return a.getTranslation().equals(b.getTranslation(), 1e-4f) && a.getScale().equals(b.getScale(), 1e-4f)
+                && a.getLeftRotation().equals(b.getLeftRotation(), 1e-5f) && a.getRightRotation().equals(b.getRightRotation(), 1e-5f);
+    }
 
     private static Transformation transform(Mover m, Box b, double t) {
         float[] q = m.quaternion(t);

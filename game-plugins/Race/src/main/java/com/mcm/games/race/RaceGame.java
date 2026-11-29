@@ -83,6 +83,17 @@ final class RaceGame implements McmGame {
         final Set<Integer> rings = new HashSet<>();
         long lastDepotTick = -1000;
         int roundBonus;
+        // lap course (MapFeatures.course): current lap, lap start time, off-lane / boatless counters, last good lane position,
+        // slow effect after a hit, per-zone and per-mover cooldowns
+        int lap = 1;
+        long lapStartMs;
+        int offTicks, noBoatTicks;
+        boolean goodSet;
+        double goodX, goodY, goodZ; float goodYaw;
+        long slowUntil; double slowFactor = 1;
+        long[] zoneCd = new long[0];
+        final Map<String, Long> hitCd = new HashMap<>();
+        long lapNoticeUntil;
         Racer(UUID id, String name, int rounds) { this.id = id; this.name = name; this.places = new int[rounds]; }
     }
 
@@ -311,6 +322,8 @@ final class RaceGame implements McmGame {
             r.finished = false; r.karma = 0; r.protection = 0; r.lockUntil = 0;
             r.airPeakY = Double.NaN; r.lastLoc = null; r.vel = new Vector(); r.refillPending = false;
             r.checkpoint = -1; r.bonus.clear(); r.rings.clear(); r.roundBonus = 0;
+            r.lap = 1; r.lapStartMs = 0; r.offTicks = 0; r.noBoatTicks = 0; r.goodSet = false; r.slowUntil = 0; r.slowFactor = 1;
+            r.zoneCd = new long[0]; r.hitCd.clear();
         }
         punchAccepted = punchRejected = 0;
         lastPunch = "-";
@@ -384,7 +397,7 @@ final class RaceGame implements McmGame {
         spawnChickens();
         MapFeatures mf = cur.map.features();
         if (mf != null && !mf.isEmpty()) {
-            fx = new FeatureRuntime(world, cur.slot, mf, plugin.placer(), data, spawned);
+            fx = new FeatureRuntime(world, cur.slot, mf, plugin.placer(), data, spawned, plugin);
             fx.begin();
         }
         List<Player> online = racingPlayers();
@@ -448,7 +461,8 @@ final class RaceGame implements McmGame {
         if (mf != null && !mf.isEmpty()) {
             if (!mf.refills.isEmpty()) ft.append(" §6Gold rings refill rockets.");
             if (!mf.depots.isEmpty()) ft.append(" §bLost your boat? Depots give a fresh one.");
-            if (!mf.checkpoints.isEmpty()) ft.append(" §bCheckpoints save your progress.");
+            if (mf.course != null && mf.course.mandatory()) ft.append(" §e" + mf.laps + " laps§b: pass the glowing checkpoints in order - skipping one sends you back! Boost zones push you along the lane; leaving the ice sends you back.");
+            else if (!mf.checkpoints.isEmpty()) ft.append(" §bCheckpoints save your progress.");
             if (!mf.gates.isEmpty() && s.bonusEnabled) ft.append(" §aLime = easy§7, §6orange = medium +" + s.tierPoints(1) + "§7, §cred = hard +" + s.tierPoints(2)
                     + " §7per section (best per section, max " + s.bonusCap + ", paid if you finish)!");
             if (mf.crashKills && s.crashKills) ft.append(" §cCrashing into a wall or a hard landing sends you back to your checkpoint!");
@@ -496,6 +510,10 @@ final class RaceGame implements McmGame {
         }
         ctx.setTimer(timeLeft, roundSecs());
         ctx.setSidebarLines(sidebar());
+        if (fx != null && fx.features().course != null) {
+            for (Racer r : racers.values()) r.lapStartMs = goMillis;
+            McmFx.title(racingPlayers(), "§e§lLAP 1/" + fx.features().laps, "§7Pass every glowing checkpoint in order", 2, 30, 10);
+        }
         prebuildNext();
     }
 
@@ -622,6 +640,16 @@ final class RaceGame implements McmGame {
             p.teleport(l);
         }
         giveKit(p, kit);
+        r.offTicks = 0; r.noBoatTicks = 0; r.goodSet = false;
+        if (fx != null) refreshMarker(p, r);
+    }
+
+    /** Course maps: show this racer (only) the glowing marker of their next gate. */
+    private void refreshMarker(Player p, Racer r) {
+        if (fx == null || fx.features().course == null || !fx.features().course.mandatory() || fx.markerCount() == 0) return;
+        int n = fx.features().checkpoints.size();
+        int idx = r.finished ? -1 : Math.min(Math.max(0, r.checkpoint), n);       // 0-based: next checkpoint = index of its order - 1; n = lap line
+        fx.showMarker(p, idx);
     }
 
     /** Fresh boat at {@code b}, racer seated in it (their previous boat is removed). */
@@ -719,22 +747,33 @@ final class RaceGame implements McmGame {
     void respawn(Player p, boolean hazard) { respawn(p, hazard, null); }
 
     /** @param fallLine chat line for a lethal fall (null = a void/hazard pun). */
-    private void respawn(Player p, boolean hazard, String fallLine) {
+    private void respawn(Player p, boolean hazard, String fallLine) { respawn(p, hazard, fallLine, null, null); }
+
+    /** @param title when set: a silent respawn with this title / subtitle instead of the chat pun (missed checkpoint, off the lane). */
+    private void respawn(Player p, boolean hazard, String fallLine, String title, String sub) {
         Racer r = racers.get(p.getUniqueId());
         if (r == null || data == null) return;
         if (tick - r.lastRespawnTick < 5) return;
         r.lastRespawnTick = tick;
         r.rings.clear();                        // a new attempt: refills can be taken again
+        r.slowUntil = 0;
         MapFeatures.Checkpoint cp = phase == Phase.RUNNING ? checkpointOf(r) : null;
+        MapFeatures.Course course = fx != null ? fx.features().course : null;
         if (cp != null && !cp.spawns().isEmpty()) {
             TgMapData.Spawn sp = cp.spawns().get(rnd.nextInt(cp.spawns().size()));
             TgMapData.Spawn bs = cp.boats().isEmpty() ? sp : cp.boats().get(rnd.nextInt(cp.boats().size()));
             placeAt(p, r, sp, bs, false);
+        } else if (phase == Phase.RUNNING && course != null && course.lapSpawn() != null) {
+            placeAt(p, r, course.lapSpawn(), course.lapSpawn(), false);            // lap start: just past the lap line
         } else {
             int idx = rnd.nextInt(Math.max(1, data.startSpawns.size()));
             placeAtStart(p, r, idx, false);
         }
-        if (phase == Phase.RUNNING) {
+        if (phase == Phase.RUNNING && title != null) {
+            McmFx.title(p, title, sub == null ? "" : sub, 0, 40, 10);
+            McmFx.sound(p, Sound.ENTITY_VILLAGER_NO, 1f, 0.9f);
+            temp(r, cp != null ? "§cBack at checkpoint §f" + cp.name() : "§cBack at the start line");
+        } else if (phase == Phase.RUNNING) {
             String name = McmFx.sideColor(ctx, r.side) + p.getName() + "§7";
             if (fallLine != null) {
                 ctx.broadcast("§8☠ " + name + " " + fallLine);
@@ -846,21 +885,35 @@ final class RaceGame implements McmGame {
         }
         if (!mf.movers.isEmpty()) {
             double rad = p.isGliding() ? 0.35 : 0.4;
-            MapFeatures.Mover m = fx.hit(x0, y0, z0, x1, y1, z1, rad);
-            if (m == null && !p.isGliding()) m = fx.hit(x0, y0 + 0.8, z0, x1, y1 + 0.8, z1, rad);
-            if (m != null) {
-                McmFx.soundAt(now, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.5f, 0.6f);
-                McmFx.burst(now.clone().add(0, 0.5, 0), Color.RED, 16);
-                respawn(p, true, "§7was flattened by the §c" + m.name() + "§7.");
-                return true;
+            FeatureRuntime.HitResult hr = fx.hit(x0, y0, z0, x1, y1, z1, rad);
+            if (hr == null && !p.isGliding()) hr = fx.hit(x0, y0 + 0.8, z0, x1, y1 + 0.8, z1, rad);
+            if (hr != null) {
+                MapFeatures.Mover m = hr.mover();
+                if (m.fx().hit() == MapFeatures.HitMode.KILL || p.getVehicle() == null && cur.map.kit() != Kit.BOAT) {
+                    McmFx.soundAt(now, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.5f, 0.6f);
+                    McmFx.burst(now.clone().add(0, 0.5, 0), Color.RED, 16);
+                    respawn(p, true, "§7was flattened by the §c" + m.name() + "§7.");
+                    return true;
+                }
+                hitEffect(p, r, m, hr, now, x1, z1);
             }
         }
-        for (MapFeatures.Checkpoint c : mf.checkpoints)
-            if (c.order() > r.checkpoint && through(c.trigger(), x0, y0, z0, x1, y1, z1)) {
-                r.checkpoint = c.order();
-                temp(r, "§b✔ Checkpoint: §f" + c.name());
-                McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.4f);
-            }
+        if (tick < r.slowUntil && p.getVehicle() != null) {              // after a hit: damp the boat for a moment
+            p.getVehicle().setVelocity(r.vel.clone().multiply(r.slowFactor));
+        }
+        if (!mf.zones.isEmpty() && zoneStep(p, r, now, x0, y0, z0, x1, y1, z1)) return false;
+        MapFeatures.Course course = mf.course;
+        if (course != null && course.mandatory()) {
+            if (courseStep(p, r, now, x0, y0, z0, x1, y1, z1)) return true;
+        } else {
+            for (MapFeatures.Checkpoint c : mf.checkpoints)
+                if (c.order() > r.checkpoint && through(c.trigger(), x0, y0, z0, x1, y1, z1)) {
+                    r.checkpoint = c.order();
+                    temp(r, "§b✔ Checkpoint: §f" + c.name());
+                    McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.4f);
+                }
+        }
+        if (mf.laneGuard != null && cur.map.kit() == Kit.BOAT && laneGuardStep(p, r, now, x1, ly(now.getY()), z1)) return true;
         for (int i = 0; i < mf.refills.size(); i++) {
             MapFeatures.Refill rf = mf.refills.get(i);
             if (r.rings.contains(i) || !through(rf.box(), x0, y0, z0, x1, y1, z1)) continue;
@@ -894,6 +947,158 @@ final class RaceGame implements McmGame {
                     break;
                 }
         return false;
+    }
+
+    // ===================================================================== lap course, hit modes, zones, lane guard
+
+    /** Shove / slow a racer that touched a mover (never a respawn): per-mover cooldown so one bump is one bump. */
+    private void hitEffect(Player p, Racer r, MapFeatures.Mover m, FeatureRuntime.HitResult hr, Location now, double x1, double z1) {
+        Long until = r.hitCd.get(m.name());
+        if (until != null && tick < until) return;
+        r.hitCd.put(m.name(), tick + 14);
+        MapFeatures.Fx f = m.fx();
+        org.bukkit.entity.Entity ve = p.getVehicle() != null ? p.getVehicle() : p;
+        double vx = r.vel.getX(), vz = r.vel.getZ();
+        if (f.hit() == MapFeatures.HitMode.SHOVE) {
+            double dx, dz;
+            if (hr.point() != null) { dx = x1 - hr.point()[0]; dz = z1 - hr.point()[2]; } else { dx = -vx; dz = -vz; }
+            double len = Math.sqrt(dx * dx + dz * dz);
+            if (len < 0.05) { double sp = Math.sqrt(vx * vx + vz * vz); dx = sp > 0.01 ? -vx / sp : 0; dz = sp > 0.01 ? -vz / sp : 1; len = 1; }
+            Vector push = new Vector(dx / len * f.shove() + vx * 0.25, 0.0, dz / len * f.shove() + vz * 0.25);
+            ve.setVelocity(push);
+        } else {
+            ve.setVelocity(r.vel.clone().multiply(0.5));
+        }
+        r.slowUntil = tick + f.slowTicks();
+        r.slowFactor = f.slowFactor();
+        McmFx.soundAt(now, f.hit() == MapFeatures.HitMode.SHOVE ? Sound.BLOCK_WOOD_BREAK : Sound.BLOCK_SLIME_BLOCK_HIT, 1.4f, 0.7f);
+        McmFx.burst(now.clone().add(0, 0.6, 0), Color.ORANGE, 12);
+        temp(r, (f.hit() == MapFeatures.HitMode.SHOVE ? "§6Bump! §7You hit the " : "§6Slowed! §7You touched the ") + "§f" + m.name());
+        if (plugin.getConfig().getBoolean("debug-hits", false))
+            plugin.getLogger().info("Race hit: " + p.getName() + " " + f.hit() + " by " + m.name());
+    }
+
+    /** Boost / slow zones. Returns true when a zone consumed this tick (nothing else uses it). */
+    private boolean zoneStep(Player p, Racer r, Location now, double x0, double y0, double z0, double x1, double y1, double z1) {
+        MapFeatures mf = fx.features();
+        if (r.zoneCd.length != mf.zones.size()) r.zoneCd = new long[mf.zones.size()];
+        for (int i = 0; i < mf.zones.size(); i++) {
+            MapFeatures.Zone z = mf.zones.get(i);
+            org.bukkit.entity.Entity ve = p.getVehicle();
+            if (ve == null) continue;
+            if (z.kind() == MapFeatures.ZoneKind.BOOST) {
+                if (tick < r.zoneCd[i] || !z.gate().through(x0, y0, z0, x1, y1, z1) || !z.gate().forward(x0, z0, x1, z1)) continue;
+                r.zoneCd[i] = tick + z.cooldownTicks();
+                double along = r.vel.getX() * z.gate().dirX() + r.vel.getZ() * z.gate().dirZ();
+                double sp = Math.min(z.cap(), Math.max(along, 0.6) + z.push());
+                double lat = (-r.vel.getX() * z.gate().dirZ() + r.vel.getZ() * z.gate().dirX()) * 0.35;
+                Vector v = new Vector(z.gate().dirX() * sp - z.gate().dirZ() * lat, 0.0, z.gate().dirZ() * sp + z.gate().dirX() * lat);
+                ve.setVelocity(v);
+                r.slowUntil = 0;
+                McmFx.soundAt(now, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1.2f, 1.3f);
+                if (z.sound() != null) now.getWorld().playSound(now, z.sound(), org.bukkit.SoundCategory.BLOCKS, 1f, 1f);
+                McmFx.burst(now.clone().add(0, 0.5, 0), Color.AQUA, 14);
+                temp(r, "§b§l» BOOST »");
+                if (plugin.getConfig().getBoolean("debug-hits", false))
+                    plugin.getLogger().info("Race boost: " + p.getName() + " " + z.name() + " speed " + String.format("%.2f", sp) + " b/tick");
+            } else if (z.on(tick - goTick) && z.gate().contains(x1, y1, z1)) {
+                ve.setVelocity(r.vel.clone().multiply(z.factor()));
+                if (tick > r.lapNoticeUntil) { r.lapNoticeUntil = tick + 30; temp(r, "§7Slush! §8You are slowed"); }
+            }
+        }
+        return false;
+    }
+
+    /** Index of the next gate for the HUD / marker: 0-based checkpoint list index, N = the lap line. */
+    private int nextGate(Racer r) { return Math.min(Math.max(0, r.checkpoint), fx.features().checkpoints.size()); }
+
+    /**
+     * Mandatory ordered checkpoints and laps (Clouds 2 WorldRace style): passing the next checkpoint advances you; a later one
+     * ("skipped") or the lap line too early = MISSED CHECKPOINT and back to your last checkpoint; the lap line after the last
+     * checkpoint counts a lap, and after the final lap it finishes the race. Returns true if the racer was sent back / finished.
+     */
+    private boolean courseStep(Player p, Racer r, Location now, double x0, double y0, double z0, double x1, double y1, double z1) {
+        MapFeatures mf = fx.features();
+        MapFeatures.Course course = mf.course;
+        int n = mf.checkpoints.size();
+        int curCp = Math.max(0, r.checkpoint);
+        for (MapFeatures.Checkpoint c : mf.checkpoints) {
+            if (c.gate() == null || c.order() <= curCp || !c.gate().through(x0, y0, z0, x1, y1, z1)) continue;
+            if (c.order() == curCp + 1) {
+                r.checkpoint = c.order();
+                curCp = r.checkpoint;
+                temp(r, "§b✔ Checkpoint §f" + c.order() + "§7/" + n + " §8| §7lap " + r.lap + "/" + mf.laps);
+                McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.4f);
+                refreshMarker(p, r);
+            } else {
+                missed(p, r, curCp + 1);
+                return true;
+            }
+        }
+        MapFeatures.Gate ll = course.lapLine();
+        if (ll != null && ll.through(x0, y0, z0, x1, y1, z1) && ll.forward(x0, z0, x1, z1)) {
+            if (curCp >= n) {
+                long now2 = System.currentTimeMillis();
+                long lapMs = now2 - (r.lapStartMs > 0 ? r.lapStartMs : goMillis);
+                if (r.lap >= mf.laps) { whack(p, null); return true; }
+                r.lap++;
+                r.checkpoint = 0;
+                r.lapStartMs = now2;
+                McmFx.title(p, "§e§lLAP " + r.lap + "/" + mf.laps, "§7Last lap: §f" + time(lapMs), 2, 35, 10);
+                McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
+                temp(r, "§e§lLAP " + r.lap + "/" + mf.laps);
+                refreshMarker(p, r);
+            } else if (curCp >= 1) {
+                missed(p, r, curCp + 1);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void missed(Player p, Racer r, int expected) {
+        MapFeatures.Course course = fx.features().course;
+        respawn(p, false, null, "§c§l" + course.missedTitle() + " " + expected, "§7Follow the course - back to your last checkpoint");
+    }
+
+    /**
+     * Lane guard (boat maps): a boat whose centre is not over a lane surface block for {@code ticks} in a row, or a racer out
+     * of their boat for {@code boatlessTicks}, is put back (in a fresh boat, facing along the lane) at the last position where
+     * it was on the lane. Returns true if the racer was moved.
+     */
+    private boolean laneGuardStep(Player p, Racer r, Location now, double lx1, double ly1, double lz1) {
+        MapFeatures.LaneGuard g = fx.features().laneGuard;
+        if (!(p.getVehicle() instanceof Boat boat)) {
+            if (++r.noBoatTicks >= g.boatlessTicks() && r.goodSet) return lanePutBack(p, r, "§cOut of your boat!");
+            return false;
+        }
+        r.noBoatTicks = 0;
+        Block under = world.getBlockAt(now.getBlockX(), (int) Math.floor(now.getY() - 0.15), now.getBlockZ());
+        boolean ok = g.blocks().contains(under.getType().getKey().toString());
+        if (ok) {
+            r.offTicks = 0;
+            if (tick % 4 == 0) {
+                r.goodSet = true; r.goodX = lx1; r.goodY = ly1; r.goodZ = lz1;
+                double sp = Math.sqrt(r.vel.getX() * r.vel.getX() + r.vel.getZ() * r.vel.getZ());
+                r.goodYaw = sp > 0.25 ? (float) Math.toDegrees(Math.atan2(-r.vel.getX(), r.vel.getZ())) : boat.getLocation().getYaw();
+            }
+            return false;
+        }
+        r.offTicks++;
+        if (r.offTicks == 12) temp(r, "§c§lBack on the ice! §7Leaving the lane sends you back");
+        if (r.offTicks >= g.ticks() && r.goodSet) return lanePutBack(p, r, "§cOff the lane!");
+        return false;
+    }
+
+    private boolean lanePutBack(Player p, Racer r, String title) {
+        TgMapData.Spawn sp = new TgMapData.Spawn(r.goodX, r.goodY, r.goodZ, r.goodYaw);
+        r.offTicks = 0; r.noBoatTicks = 0;
+        seatInBoat(p, r, sp);
+        r.vel = new Vector();
+        McmFx.title(p, title, "§7Stay on the ice - back on the lane", 0, 30, 10);
+        McmFx.sound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1.1f);
+        if (plugin.getConfig().getBoolean("debug-hits", false)) plugin.getLogger().info("Race lane guard: " + p.getName() + " put back (" + title + ")");
+        return true;
     }
 
     /** Is any racer (or their boat) inside this world box? (toggles never set a solid block into an occupied cell) */
@@ -993,6 +1198,7 @@ final class RaceGame implements McmGame {
         r.glowing = false;
         p.removePotionEffect(PotionEffectType.SLOWNESS);
         p.setGameMode(GameMode.SPECTATOR);
+        if (fx != null) fx.showMarker(p, -1);
         checkTeamBonus();
         ctx.setSidebarLines(sidebar());
         checkRoundEnd();
@@ -1546,7 +1752,7 @@ final class RaceGame implements McmGame {
             if (phase != Phase.RUNNING || r.finished) continue;
             if (y < data.voidY || (data.playBounds != null && !data.playBounds.contains(x, y, z))) { respawn(p, false); continue; }
             // Race finish: crossing the finish line / gate volume (the map's pen region, 1 block of slack all round)
-            if (s.finishLine && data.pen != null && finishVolume(data.pen).contains(x, y, z)) { whack(p, null); continue; }
+            if (s.finishLine && data.pen != null && (fx == null || fx.features().course == null) && finishVolume(data.pen).contains(x, y, z)) { whack(p, null); continue; }
             boolean hz = false;
             for (TgMapData.Region hr : data.hazardRegions) if (hr.contains(x, y, z)) { hz = true; break; }
             if (!hz && !hazardMats.isEmpty()) {
@@ -1703,6 +1909,11 @@ final class RaceGame implements McmGame {
             }
             else if (phase == Phase.PRE) msg = "§eStarting round in §f" + clock(Math.max(0, preLeft)) + " §8| §7" + cur.map.displayName();
             else if (phase == Phase.RUNNING && r.finished) msg = "§aFinished " + ordinal(r.places[round - 1]) + " §8| §7Rounds: " + placesText(r);
+            else if (phase == Phase.RUNNING && fx != null && fx.features().course != null) {
+                MapFeatures mf = fx.features();
+                int n = mf.checkpoints.size(), cp = Math.max(0, r.checkpoint);
+                msg = "§e§lLAP " + r.lap + "/" + mf.laps + " §8| §f" + (cp >= n ? "§alap line next" : "checkpoint " + cp + "/" + n) + " §8| §7Rounds: " + placesText(r);
+            }
             else if (phase == Phase.RUNNING) msg = (s.kEnabled ? "§7Karma: " + karmaText(r) + " §8| " : "")
                     + (fx != null && !fx.features().gates.isEmpty() && s.bonusEnabled ? "§6Line bonus §f" + bonusTotal(r) + "§7/" + s.bonusCap + " §8| " : "")
                     + "§7Rounds: " + placesText(r);

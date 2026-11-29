@@ -49,6 +49,8 @@ final class FeedbackLog {
             sender.sendMessage(ChatColor.RED + "/" + command + " can only be used by a player in game.");
             return true;
         }
+        FeedbackBridge bridge = plugin.feedbackBridge();
+        if (bridge != null && bridge.subCommand(p, args)) return true;
         String message = String.join(" ", args).trim();
         if (message.isEmpty()) {
             p.sendMessage(ChatColor.YELLOW + "Usage: /" + command + " <message>");
@@ -83,10 +85,29 @@ final class FeedbackLog {
             row.put("z", round(loc.getZ(), 2));
             row.put("yaw", round(loc.getYaw(), 1));
             row.put("pitch", round(loc.getPitch(), 1));
+            // What the player is looking at (owner request: so live fixes land on the right block).
+            try {
+                org.bukkit.block.Block tb = p.getTargetBlockExact(160);
+                if (tb != null) {
+                    row.put("lookX", tb.getX());
+                    row.put("lookY", tb.getY());
+                    row.put("lookZ", tb.getZ());
+                    row.put("lookBlock", tb.getType().getKey().toString());
+                    org.bukkit.block.BlockFace face = p.getTargetBlockFace(160);
+                    if (face != null) row.put("lookFace", face.name().toLowerCase(Locale.ROOT));
+                    row.put("lookDistance", round(p.getEyeLocation().distance(tb.getLocation().add(0.5, 0.5, 0.5)), 1));
+                }
+                row.put("eyeY", round(p.getEyeLocation().getY(), 2));
+            } catch (Throwable ignored) { }
         }
         row.put("message", message);
 
         String line = json(row);
+        if (bridge != null) {
+            int liveId = bridge.submit(p, row);
+            if (liveId > 0) { row.put("liveId", liveId); line = json(row); }
+        }
+        final String out = line;
         p.sendMessage(ChatColor.GREEN + "Feedback saved " + ChatColor.GRAY + "("
                 + (point ? "point + coordinates" : "general") + ")");
         plugin.getLogger().info("Feedback " + (point ? "pfb" : "gfb") + " from " + p.getName()
@@ -95,7 +116,7 @@ final class FeedbackLog {
         // Keep the main thread free of file I/O. The write is serialized so two players cannot interleave a line.
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
-                write(line);
+                write(out);
             } catch (Throwable t) {
                 plugin.getLogger().warning("feedback write failed: " + t);
             }
@@ -116,7 +137,7 @@ final class FeedbackLog {
         return Math.round(value * factor) / factor;
     }
 
-    private static String json(Map<String, Object> row) {
+    static String json(Map<String, Object> row) {
         StringBuilder b = new StringBuilder(256);
         b.append('{');
         boolean first = true;

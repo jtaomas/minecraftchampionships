@@ -31,9 +31,17 @@ public final class AreaLayout {
     public final List<Site> sites;
     /** Surface biomes (and cave biomes) that really occur inside the border, with enough area to find them. */
     public final Set<Biome> biomes;
+    /** The part of {@link #biomes} with real area within {@link #NEAR_RADIUS} blocks of the start (walkable in about half a minute). */
+    public final Set<Biome> nearBiomes;
     private final long warpSeed;
 
-    private AreaLayout(int index, int cx, int cz, int half, List<Cell> cells, List<Site> sites, Set<Biome> biomes, long warpSeed) {
+    /** Radius around the start that counts as "near" for easy items. */
+    static final int NEAR_RADIUS = 220;
+    /** Census samples (24x24 blocks each) a biome needs inside that radius to count as near. */
+    static final int NEAR_MIN_SAMPLES = 5;
+
+    private AreaLayout(int index, int cx, int cz, int half, List<Cell> cells, List<Site> sites, Set<Biome> biomes, Set<Biome> nearBiomes, long warpSeed) {
+        this.nearBiomes = nearBiomes;
         this.index = index;
         this.cx = cx;
         this.cz = cz;
@@ -215,10 +223,11 @@ public final class AreaLayout {
             cells.add(new Cell(cx + Math.cos(a) * r, cz + Math.sin(a) * r, chosen.get(4 + i), under, false));
         }
 
-        AreaLayout pre = new AreaLayout(index, cx, cz, half, List.copyOf(cells), List.of(), Set.of(), rnd.nextLong());
+        AreaLayout pre = new AreaLayout(index, cx, cz, half, List.copyOf(cells), List.of(), Set.of(), Set.of(), rnd.nextLong());
 
         // --- census: what really generates inside the border (vanilla decides land/water)
         Map<Biome, Integer> counts = new EnumMap<>(Biome.class);
+        Map<Biome, Integer> nearCounts = new EnumMap<>(Biome.class);
         Map<Cell, Integer> landPerCell = new HashMap<>();
         Map<Cell, List<int[]>> landSamples = new HashMap<>();
         List<int[]> beaches = new ArrayList<>(), oceans = new ArrayList<>();
@@ -229,6 +238,7 @@ public final class AreaLayout {
                 Cell c = pre.cellAt(x, z);
                 Biome b = isWater(v) ? mapWater(v, c.surface) : c.surface;
                 counts.merge(b, 1, Integer::sum);
+                if (Math.hypot(x - cx, z - cz) <= NEAR_RADIUS) nearCounts.merge(b, 1, Integer::sum);
                 if (!isWater(v)) {
                     landPerCell.merge(c, 1, Integer::sum);
                     landSamples.computeIfAbsent(c, k -> new ArrayList<>()).add(new int[]{x, z});
@@ -242,6 +252,9 @@ public final class AreaLayout {
         Set<Biome> present = EnumSet.noneOf(Biome.class);
         for (Map.Entry<Biome, Integer> e : counts.entrySet()) if (e.getValue() >= MIN_SAMPLES) present.add(e.getKey());
         for (Cell c : cells) if (c.under != null && landPerCell.getOrDefault(c, 0) >= 20) present.add(c.under);
+        Set<Biome> near = EnumSet.noneOf(Biome.class);
+        for (Map.Entry<Biome, Integer> e : nearCounts.entrySet()) if (e.getValue() >= NEAR_MIN_SAMPLES && present.contains(e.getKey())) near.add(e.getKey());
+        for (Cell c : cells) if (c.inner && c.under != null && present.contains(c.under)) near.add(c.under);
 
         // --- structure sites
         List<Site> sites = new ArrayList<>();
@@ -306,7 +319,7 @@ public final class AreaLayout {
                 break;
             }
         }
-        return new AreaLayout(index, cx, cz, half, pre.cells, List.copyOf(sites), Collections.unmodifiableSet(present), pre.warpSeed);
+        return new AreaLayout(index, cx, cz, half, pre.cells, List.copyOf(sites), Collections.unmodifiableSet(present), Collections.unmodifiableSet(near), pre.warpSeed);
     }
 
     /** True if p is NOT within {@code lim} of the centre on both axes (i.e. outside the allowed square). */

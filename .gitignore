@@ -44,3 +44,9 @@ game-plugins/research/lobby_reference/existing_mcc_hub_full.zip
 
 # Private Decision Dome VOD frames/audio (third-party clips, local only)
 game-plugins/research/decision_dome_vod/
+
+# Live feedback traffic (player names, UUIDs, positions) stays local; live.yml (the allow list) is tracked
+plugins/MinecraftMondayCore/feedback/*.jsonl
+plugins/MinecraftMondayCore/feedback/live-next-id.txt
+# MCC frames and wiki renders inside our audit comparison sheets are not ours to publish
+game-plugins/SurvivalGames/previews/audit/compare_*.png

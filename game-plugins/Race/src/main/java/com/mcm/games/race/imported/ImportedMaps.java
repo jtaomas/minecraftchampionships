@@ -123,7 +123,14 @@ public final class ImportedMaps {
 
         // ---- goal: a long, obvious row of chickens across the finish line (owner rule), or a classic pen
         ConfigurationSection goal = y.getConfigurationSection("goal");
-        if (goal != null) {
+        ConfigurationSection courseSec = y.getConfigurationSection("course");
+        MapFeatures.Gate lapLine = null;
+        if (courseSec != null && courseSec.isConfigurationSection("lap-line")) {
+            // lap course (owner: 2 laps): the finish is the lap line; nothing is built here (the generator placed the arch)
+            lapLine = gate(courseSec.getConfigurationSection("lap-line").getValues(false));
+            d.pen = lapLine.bounds();
+            for (int i = 0; i < 8; i++) d.chickenSpawns.add(new Spawn(lapLine.cx(), d.pen.minY(), lapLine.cz(), 0f));
+        } else if (goal != null) {
             buildGoalRow(d, blocks, goal);
         } else {
         ConfigurationSection pen = y.getConfigurationSection("pen");
@@ -166,14 +173,15 @@ public final class ImportedMaps {
         int order = 1;
         for (Map<?, ?> m : y.getMapList("checkpoints")) {
             String n = String.valueOf(m.containsKey("name") ? m.get("name") : "cp" + order);
-            Region trig = region(nums(m.get("trigger")), "checkpoint trigger");
+            MapFeatures.Gate cgate = m.get("gate") instanceof Map<?, ?> gm ? gate(gm) : null;
+            Region trig = cgate != null ? cgate.bounds() : region(nums(m.get("trigger")), "checkpoint trigger");
             List<Spawn> sp = new ArrayList<>();
             if (m.containsKey("spawn-box")) sp.addAll(grid(region(nums(m.get("spawn-box")), "spawn-box"), 1.0, num(m.get("yaw"), 0), 0));
             if (m.containsKey("spawn")) { int[] s = nums(m.get("spawn")); sp.add(new Spawn(s[0] + 0.5, s[1], s[2] + 0.5, s.length > 3 ? s[3] : num(m.get("yaw"), 0))); }
             if (sp.isEmpty()) throw new IOException("checkpoint " + n + " needs spawn or spawn-box");
             List<Spawn> boats = kit == Kit.BOAT ? sp : List.of();
             int o = m.containsKey("order") ? ((Number) m.get("order")).intValue() : order;
-            f.checkpoints.add(new MapFeatures.Checkpoint(o, n, trig, sp, boats));
+            f.checkpoints.add(new MapFeatures.Checkpoint(o, n, trig, sp, boats, cgate));
             order = o + 1;
         }
         for (Map<?, ?> m : y.getMapList("refills"))
@@ -189,6 +197,26 @@ public final class ImportedMaps {
                     ((Number) m.get("tier")).intValue(), region(nums(m.get("box")), "bonus box")));
 
         for (Map<?, ?> m : y.getMapList("movers")) f.movers.add(mover(m));
+
+        f.laps = Math.max(1, y.getInt("laps", 1));
+        if (courseSec != null) {
+            Spawn ls = null;
+            ConfigurationSection lsec = courseSec.getConfigurationSection("lap-spawn");
+            if (lsec != null) {
+                List<Double> at = lsec.getDoubleList("at");
+                ls = new Spawn(at.get(0), at.get(1), at.get(2), (float) lsec.getDouble("yaw", 0));
+            }
+            f.course = new MapFeatures.Course(courseSec.getBoolean("mandatory", true), lapLine, ls,
+                    courseSec.getString("missed-title", "MISSED CHECKPOINT"));
+        }
+        for (Map<?, ?> m : y.getMapList("zones")) f.zones.add(zone(m));
+        ConfigurationSection lg = y.getConfigurationSection("lane-guard");
+        if (lg != null) {
+            java.util.Set<String> ok = new java.util.HashSet<>();
+            for (String b : lg.getStringList("blocks")) ok.add(b.contains(":") ? b : "minecraft:" + b);
+            f.laneGuard = new MapFeatures.LaneGuard(ok, (int) Math.round(lg.getDouble("seconds", 1.5) * 20),
+                    (int) Math.round(lg.getDouble("boatless-seconds", 2.0) * 20));
+        }
 
         List<int[]> decoys = new ArrayList<>();
         for (Object o : y.getList("decoys", List.of())) decoys.add(nums(o));
@@ -268,7 +296,56 @@ public final class ImportedMaps {
             default -> MapFeatures.Mover.pendulum(name, px, py, pz, axis, amp, period, phase, boxes);
         };
         if (Boolean.TRUE.equals(m.get("solid"))) mv = mv.withSolid();
-        return mv;
+        boolean hasFx = false;
+        for (String k : new String[]{"hit", "parts", "warn", "blades", "bite-angle", "shove", "slow-factor", "slow-ticks", "warn-sound", "sound2"}) hasFx |= m.containsKey(k);
+        if (!hasFx) return mv;                       // old movers keep the original behaviour (kill, legacy telegraph)
+        MapFeatures.HitMode hm = MapFeatures.HitMode.valueOf(String.valueOf(m.containsKey("hit") ? m.get("hit") : "kill").toUpperCase(Locale.ROOT));
+        List<MapFeatures.Part> parts = new ArrayList<>();
+        if (m.get("parts") instanceof List<?> pl) for (Object o : pl) parts.add(part((Map<?, ?>) o));
+        MapFeatures.Fx fx = new MapFeatures.Fx(hm, m.containsKey("shove") ? dbl(m.get("shove")) : 0.7,
+                m.containsKey("slow-factor") ? dbl(m.get("slow-factor")) : 0.93, m.containsKey("slow-ticks") ? ((Number) m.get("slow-ticks")).intValue() : 25,
+                m.containsKey("warn") ? ((Number) m.get("warn")).intValue() : 20, m.containsKey("blades") ? ((Number) m.get("blades")).intValue() : 1,
+                m.containsKey("bite-angle") ? dbl(m.get("bite-angle")) : 0, parts,
+                m.get("warn-sound") == null ? null : String.valueOf(m.get("warn-sound")), m.get("sound2") == null ? null : String.valueOf(m.get("sound2")));
+        return mv.withFx(fx);
+    }
+
+    /** {at: [x,z], dir: [dx,dz], width, depth, y: [y0,y1]} - an oriented slab across the lane. */
+    static MapFeatures.Gate gate(Map<?, ?> g) throws IOException {
+        List<?> at = (List<?>) g.get("at"), dir = (List<?>) g.get("dir"), yy = (List<?>) g.get("y");
+        if (at == null || dir == null || at.size() < 2 || dir.size() < 2) throw new IOException("gate needs at: [x,z] and dir: [dx,dz]");
+        double dx = dbl(dir.get(0)), dz = dbl(dir.get(1)), l = Math.sqrt(dx * dx + dz * dz);
+        if (l < 1e-6) throw new IOException("gate dir is zero");
+        double w = g.containsKey("width") ? dbl(g.get("width")) : 17, dp = g.containsKey("depth") ? dbl(g.get("depth")) : 2;
+        double y0 = yy == null ? 0 : dbl(yy.get(0)), y1 = yy == null ? 6 : dbl(yy.get(1));
+        return new MapFeatures.Gate(dbl(at.get(0)), dbl(at.get(1)), dx / l, dz / l, w / 2, dp / 2, y0, y1);
+    }
+
+    /** {base: block, model: cmd, at: [x,y,z], size: [sx,sy,sz] | n, yaw, fixed, warn-only, glow}. */
+    static MapFeatures.Part part(Map<?, ?> p) throws IOException {
+        List<?> at = (List<?>) p.get("at");
+        if (at == null || at.size() < 3) throw new IOException("part needs at: [x,y,z]");
+        double sx = 1, sy = 1, sz = 1;
+        Object sc = p.get("size");
+        if (sc instanceof List<?> l && l.size() >= 3) { sx = dbl(l.get(0)); sy = dbl(l.get(1)); sz = dbl(l.get(2)); }
+        else if (sc instanceof Number n) { sx = sy = sz = n.doubleValue(); }
+        return new MapFeatures.Part(String.valueOf(p.containsKey("base") ? p.get("base") : "minecraft:stick"),
+                p.containsKey("model") ? ((Number) p.get("model")).intValue() : 0, dbl(at.get(0)), dbl(at.get(1)), dbl(at.get(2)), sx, sy, sz,
+                p.containsKey("yaw") ? dbl(p.get("yaw")) : 0, Boolean.TRUE.equals(p.get("fixed")), Boolean.TRUE.equals(p.get("warn-only")),
+                Boolean.TRUE.equals(p.get("glow")));
+    }
+
+    /** {name, kind: boost|slow, gate, push, cap, factor, cooldown, on, off, phase, parts, sound}. */
+    static MapFeatures.Zone zone(Map<?, ?> m) throws IOException {
+        MapFeatures.ZoneKind k = "slow".equalsIgnoreCase(String.valueOf(m.containsKey("kind") ? m.get("kind") : "boost")) ? MapFeatures.ZoneKind.SLOW : MapFeatures.ZoneKind.BOOST;
+        List<MapFeatures.Part> parts = new ArrayList<>();
+        if (m.get("parts") instanceof List<?> pl) for (Object o : pl) parts.add(part((Map<?, ?>) o));
+        return new MapFeatures.Zone(String.valueOf(m.get("name")), k, gate((Map<?, ?>) m.get("gate")),
+                m.containsKey("push") ? dbl(m.get("push")) : 0.9, m.containsKey("cap") ? dbl(m.get("cap")) : 3.4,
+                m.containsKey("factor") ? dbl(m.get("factor")) : 0.93, m.containsKey("cooldown") ? ((Number) m.get("cooldown")).intValue() : 40,
+                m.containsKey("on") ? ((Number) m.get("on")).intValue() : 1, m.containsKey("off") ? ((Number) m.get("off")).intValue() : 0,
+                m.containsKey("phase") ? ((Number) m.get("phase")).intValue() : 0, parts,
+                m.get("sound") == null ? null : String.valueOf(m.get("sound")));
     }
 
     private static double dbl(Object o) { return ((Number) o).doubleValue(); }

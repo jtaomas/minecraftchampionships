@@ -186,7 +186,7 @@ Medals, the medal HUD and the team multiplier are removed. Each challenge pays s
 | Personal elimination | 70 | W |
 | Survive the entire game | 150 | W |
 
-### Survival Games (`survivalgames`): current (since MCC 19)
+### Survival Games (`hungergames`): current (since MCC 19)
 | Action | Coins | Source |
 |---|---|---|
 | Personal elimination | 65 | W [Survival_Games](https://mcchampionship.fandom.com/wiki/Survival_Games) |

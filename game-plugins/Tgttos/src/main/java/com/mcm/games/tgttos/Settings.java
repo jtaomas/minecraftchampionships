@@ -14,7 +14,7 @@ final class Settings {
     int concrete, snowballs, fireworks; Material pickaxe;
     /** Owner: one snowball comes back every this many ticks, up to kit.snowballs (0 = off). */
     int snowballRegenTicks;
-    double kbPunchH, kbPunchV, kbSprint, kbSnowH, kbSnowV; int hitCooldownTicks;
+    double kbPunchH, kbPunchV, kbSprint, kbSnowH, kbSnowV, kbSnowBack, kbSnowFront; int hitCooldownTicks;
     double kPerPunch, kSameBonus, kDecay, kMoreFrom, kPerKarma, kMaxMult, kGlowFrom, kLockFrom;
     int kSameSeconds, kLockSeconds; boolean kSlowness, kEnabled;
     double protPerHit, protMax, protDecay;
@@ -52,6 +52,10 @@ final class Settings {
         s.kbSprint = c.getDouble("knockback.sprint-bonus", 0.35);
         s.kbSnowH = c.getDouble("knockback.snowball", c.getDouble("knockback.snowball-horizontal", 1.375));
         s.kbSnowV = c.getDouble("knockback.snowball-vertical", 0.45);
+        // owner (2026-11-29): vanilla snowball knockback is 0.4. Hit from behind = 1.3x vanilla, hit in the face = 2x,
+        // blended smoothly by the angle between the snowball's path and where the victim is looking.
+        s.kbSnowBack = c.getDouble("knockback.snowball-back", 0.52);
+        s.kbSnowFront = c.getDouble("knockback.snowball-front", 0.80);
         s.snowKarma = c.getBoolean("karma.snowball-hits-count", false);
         s.logSnowballs = c.getBoolean("knockback.log-snowball-hits", true);
         s.hitCooldownTicks = c.getInt("knockback.hit-cooldown-ticks", 10);

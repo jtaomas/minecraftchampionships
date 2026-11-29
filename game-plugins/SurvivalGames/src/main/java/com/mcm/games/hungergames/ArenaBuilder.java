@@ -115,6 +115,16 @@ public final class ArenaBuilder {
         }
     }
 
+    /** Mid-game restock (only if enabled in config): fills empty slots, never deletes what players stashed. */
+    public void restockChests(World world) {
+        for (SgCanvas.ChestEntry entry : chests) {
+            Block b = world.getBlockAt(entry.x(), entry.y(), entry.z());
+            if (b.getState() instanceof Chest chest) {
+                LootTable.refill(chest.getBlockInventory(), entry.tier());
+            }
+        }
+    }
+
     public int findSafeTopY(World world, int x, int z) {
         for (int y = SgCanvas.MAX_Y; y >= SgCanvas.MIN_Y; y--) {
             Material m = world.getBlockAt(x, y, z).getType();

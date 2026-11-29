@@ -57,3 +57,15 @@ kept between games and regenerated when the map version changes).
 - Admin: `/bm stock` prints the stock per material; `/bm fdump x1,y1,z1,x2,y2,z2 <name>` writes a full-state dump.
 - Pack (`_candidates/pack/build_pack.py`, Build Mart section): floor ages retextured, name "Mall Floor", trolley texture.
   Previews: `previews/compare_departments.png`, `compare_room_roof.png`, `compare_mall_after.png`, `pack_tex.png`.
+
+## Block Finder (owner's idea, not in MCC)
+- A **Compass** in hotbar slot 6 for every participant (kit item: cannot be dropped or moved). Right-click opens a menu of the
+  blocks your team's three plots still need (shopping list minus correct blocks already placed), each with its department,
+  how many are still needed and how many you carry.
+- Click one: for **you only** the nearest shelf block of it glows through the walls (per-player glowing BlockDisplay in the
+  department colour, `showEntity`) for 15 s, a coloured particle beam marks its rack (and the department door while you are
+  outside the hall), the compass needle points at it and the action bar shows an arrow, name, department, distance and
+  shelf level (`⬇ Oak Log · LUMBER · 38 m`). Service-counter items (Water Bucket, Shears, Flint and Steel, Coal) point at the counter.
+- Fair: same item for everyone, the target is simply the nearest shelf block to the clicking player, nothing is handed over
+  (you still walk there and mine it), no config keys. Admin: `/bm needcheck` checks every build's shopping list against the
+  mall stock + counters and prints the missing items (0 missing, all department bays OK).

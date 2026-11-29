@@ -134,7 +134,7 @@ public final class BingoWorld {
             configure(existing);
             return existing;
         }
-        long seed = ThreadLocalRandom.current().nextLong();
+        long seed = Long.getLong("mcmbingo.seed", ThreadLocalRandom.current().nextLong()); // property: tests only
         WorldCreator wc = new WorldCreator(NAME)
                 .environment(World.Environment.NORMAL)
                 .type(WorldType.NORMAL)

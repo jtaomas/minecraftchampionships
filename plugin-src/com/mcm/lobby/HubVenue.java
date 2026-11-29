@@ -144,18 +144,11 @@ final class HubVenue {
                 d.set(x, TERRACE + 1, z, (Math.floorMod(x + z, 6) == 0) ? "calcite" : "polished_blackstone_slab[type=bottom]");
             }
         }
-        // the paved apron just outside the terrace
-        for (int x = CX - 64; x <= CX + 64; x++) for (int z = CZ - 64; z <= CZ + 64; z++) {
-            double rr = r(x, z);
-            if (rr <= R_TERRACE || rr > 61.5) continue;
-            if (z > -8 && Math.abs(x) <= 31) continue;
-            int gy = g.hAt(x, z);
-            if (gy < HubGenerator.GROUND - 2 || gy > HubGenerator.GROUND + 2) continue;
-            for (int y = gy; y < HubGenerator.GROUND; y++) d.set(x, y, z, "stone");
-            for (int y = HubGenerator.GROUND + 1; y < HubGenerator.GROUND + 4; y++) d.air(x, y, z);
-            d.set(x, HubGenerator.GROUND, z, rr > 60.5 ? "stone_bricks" : d.pick(x, 0, z, 12, "deepslate_tiles", 4, "polished_deepslate", 2, "stone_bricks", 2, "tuff", 1));
-            g.paved(x, z, HubGenerator.GROUND);
-        }
+        // the ground around the drum (v9). It used to be a paved apron at plaza level (y70) hugging the terrace wall,
+        // which left a 6-7 block deep moat on both flanks of the dome (and a carved notch under the gatehouse
+        // wings) that adventure-mode players could fall into and not climb out of. The ring is now raised to the
+        // terrace level (paved like the old apron) and graded down to the natural land at one block per block.
+        groundRing();
         // front steps from the approach to the terrace (kept from the original hub)
         g.staircase("dome entrance", 0, HubGenerator.APPROACH_Y, CZ + 60, 0, TERRACE, CZ + 56, "north", 31,
                 x -> Math.abs(x) <= 3 ? "red_nether_brick" : "quartz", x -> Math.abs(x) <= 3 ? "red_nether_bricks" : "quartz_block");
@@ -170,6 +163,57 @@ final class HubVenue {
         for (int z = FRONT_Z; z <= CZ + 56; z++) for (int x = -3; x <= 3; x++)
             d.set(x, TERRACE, z, Math.abs(x) == 3 ? "gold_block" : "red_wool");
         for (int sx : new int[]{-12, 12}) d.brazier(sx, TERRACE + 1, CZ + 55, false);
+    }
+
+    /** Outer edge of the flat paved ring around the terrace, and how far the 1:1 grading reaches beyond it. */
+    static final double RING_FLAT = 61.5, RING_OUT = RING_FLAT + 8.0;
+
+    /** Ground height wanted at a column outside the terrace: terrace level out to RING_FLAT, then one block lower per block. */
+    static int ringGround(double rr) { return rr <= RING_FLAT ? TERRACE : TERRACE - (int) Math.ceil(rr - RING_FLAT); }
+
+    /** True for the columns around the drum that {@link #groundRing} may raise (never the front plaza). */
+    static boolean inRing(int x, int z) {
+        double rr = r(x, z);
+        return rr > R_TERRACE && rr <= RING_OUT && z <= FRONT_Z;
+    }
+
+    /**
+     * Known pits of a hub built before the ground ring was raised (v8 and earlier): the moat between the terrace
+     * wall and the land (the position is more than 1.5 blocks below where the ring is now), and the two
+     * notches beside the gatehouse. Used by the runtime safety net; in a fixed hub nobody can be standing there.
+     */
+    static boolean inPit(double px, double py, double pz) {
+        int x = (int) Math.floor(px), z = (int) Math.floor(pz);
+        if (py < 55) return false;
+        if (inRing(x, z) && py < ringGround(r(x, z)) - 1.5) return true;
+        double ax = Math.abs(px);
+        return pz >= FRONT_Z && pz < FRONT_Z + 3 && ax >= 16.5 && ax <= 31.5 && py < 72.5;
+    }
+
+    /**
+     * Raise the land around the drum (see {@link #foundation}): every column in the ring whose natural height is
+     * below the wanted height gets soil (stone below, dirt under the top) and a top block that matches its
+     * surroundings: the old apron paving next to the terrace, grass on the graded bank. Columns that are already
+     * as high are left alone.
+     */
+    void groundRing() {
+        for (int x = CX - 72; x <= CX + 72; x++) for (int z = CZ - 72; z <= FRONT_Z; z++) {
+            if (!inRing(x, z)) continue;
+            double rr = r(x, z);
+            int gy = g.hAt(x, z);
+            int want = ringGround(rr);
+            if (gy <= HubGenerator.SEA + 1 || gy >= want) continue;
+            boolean paved = rr <= RING_FLAT;
+            for (int y = gy + 1; y < want; y++) d.set(x, y, z, y < want - 3 ? "stone" : "dirt");
+            for (int y = want + 1; y < want + 4; y++) d.air(x, y, z);
+            if (paved) {
+                d.set(x, want, z, rr > 60.5 ? "stone_bricks" : d.pick(x, 0, z, 12, "deepslate_tiles", 4, "polished_deepslate", 2, "stone_bricks", 2, "tuff", 1));
+                g.paved(x, z, want);
+            } else {
+                d.set(x, want, z, g.grassTop(x, z, want));
+                g.raised(x, z, want);
+            }
+        }
     }
 
     String terraceWall(int x, int y, int z, double rr) {

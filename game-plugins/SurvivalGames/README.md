@@ -1,50 +1,84 @@
 # McmSurvivalGames (`hungergames`)
 
-Modern 1.21.1 MCC-faithful Survival Games / Hunger Games plugin for **MinecraftMondayCore** (Paper 1.21.1, Java 21).
+MCC-style Survival Games for **MinecraftMondayCore** (Paper 1.21.1, Java 21). This is the MCC tournament's Survival Games; it is not the core's built-in Blitz SG.
 
 ## Commands
 - `/mcm play hungergames`
-- `/mcm map hungergames <id>` — force any imported real-world map (`breeze_island`, `holiday_resort`, `teweran_sg1`, `turbulence`, `sg4`, `kalas`) or procedural map (`city_district`, `woodland_basin`, `harbour_citadel`).
-- `/mcm skipwait` — skips pre-game countdown or grace period.
-- `/mcm fast on|off` — cuts countdowns to <= 1s.
+- `/mcm map hungergames <id>` — force a procedural map (`city_district`, `woodland_basin`, `harbour_citadel`) or an imported map if one is installed.
+- `/mcm skipwait` — skips the pre-game countdown or the grace period.
+- `/mcm fast on|off` — cuts countdowns to <= 1 s.
 
-## Imported Real-World Maps (`plugins/McmSurvivalGames/worlds/*/map.yml`)
-`default-map: turbulence` is configured in `config.yml` (overridable via `/mcm map hungergames <id>`). When `default-map` is blank and `prefer-imported-maps: true`, matches pick randomly from loaded imported worlds:
-- `breeze_island` *(Breeze Island)* — `boat: true`, radius 220
-- `holiday_resort` *(Holiday Resort)* — `boat: true`, radius 250
-- `teweran_sg1` *(Teweran SG1 — Howling Mountains)* — `boat: false`, radius 230
-- `turbulence` *(Turbulence)* — `boat: false`, radius 240
-- `sg4` *(Survival Games 4 / SG4)* — `boat: false`, radius 230 (`repo_world: sg4_world`)
-- `kalas` *(Kalas SG)* — `boat: true`, radius 240 (`repo_world: sg_world`)
+## Maps
+- **Procedural maps (always available, ~124-block radius):** `city_district`, `woodland_basin`, `harbour_citadel`. These are placeholders: the owner will redesign them, so layouts and chest counts are not touched by the game logic.
+- **Imported maps are NOT installed on this server.** `plugins/McmSurvivalGames/worlds/` does not exist, so every start logs `Loaded 0 imported SG world(s)`. If you add worlds there (`worlds/<id>/map.yml` + world folder, see `ImportedSgLoader`) they can be forced with `/mcm map hungergames <id>`; ids that were prepared for it were `breeze_island`, `holiday_resort`, `teweran_sg1`, `turbulence`, `sg4`, `kalas`. An imported match copies the template into `mcc_hg_<id>` and scans **every** chest inside the map radius (the old 140-block cap is gone).
+- `default-map` is empty by default (random map each game). A name that is not an installed map is ignored and a warning is written to the server log.
 
-Each imported match copies a clean template into `mcc_hg_<id>` (skipping `uid.dat`, `session.lock`, `map.yml`, `level.dat_old`, `playerdata`, `stats`, `entities`), scans chests with a tick time budget, and locates 24 safe spawn pedestals around the Cornucopia ring.
+## Game flow (MCC)
+1. **Team spawn pads** (build step). One coloured concrete pad per team on a ring around the map centre (distance 24-48 from the centre, inside the map). Players of a team spawn on distinct blocks of their own pad, 2 blocks apart: a team of up to 4 uses a 5x5 pad with a 2x2 grid, up to 9 a 7x7 pad with 3x3. 10 teams x 4 = 40 distinct spawn blocks, no stacking and no mixing. Sites are scored so pads avoid chests, liquids and buildings; whatever a pad overwrites is journalled (`plugins/McmSurvivalGames/team-pads.journal`) and restored at the end of the game or after a crash.
+2. **Countdown** (15 s) -> **Grace** (25 s, no PvP).
+3. **11:00 game clock**, starting when grace ends. **Staged border:** `NEXT SHRINK` (30 s chat warning, bell) -> `SHRINKING` (title `BORDER SHRINKING!`, raid horn) -> ... -> `FINAL SHRINK` -> **Last Stand** (starts when the final shrink ends; max health -0.5 heart every 3 s down to 1 heart).
+4. **Overtime.** At 0:00 with two or more teams alive the banner becomes `OVERTIME!` and play continues (border and Last Stand rules keep going) until one team is left. Placements go by the order whole teams are eliminated; there is no tie averaging. A single-team test game has no opponent and ends at 0:00.
+5. **Coin crates** (4 per game, coins only, see below).
 
-## Procedural Maps (~124-block radius)
-- `city_district` *(MCC City Living inspired)*
-- `woodland_basin` *(MCC World of Cars - Forest/Farm inspired)*
-- `harbour_citadel` *(Coastal/Waterways SG)*
+### HUD
+- Boss bar label per phase: `GAME STARTING IN`, `GRACE PERIOD`, `NEXT SHRINK`, `SHRINKING`, `FINAL SHRINK`, `LAST STAND`, `OVERTIME!` (needs the core change below; an older core keeps showing `TIME LEFT`).
+- Sidebar: `Map`, `Phase` (plain names), `Players Remaining: n/total`, `Teams: n/total`, `Border: Nm` (red while shrinking).
+- Action bar: border alert (`BORDER SHRINKING! Move Nm inward`, `OUTSIDE THE BORDER!`), crate state and distance, Last Stand hearts.
+- Compass ("Crate Tracker"): points each player at the nearest coin crate (incoming, landed or being broken), else the map centre.
 
-## Researched MCC Mechanics (MC Championship Wiki)
-- **Match Structure:** 11-minute match (`game-seconds: 660`, MCC 17+) with a **25s grace period** (`grace-seconds: 25`, MCC 16+), teammates spawning on adjacent pedestals, and **full saturation (`20.0f`)** at start (`MCC 8+`).
-- **Infinite XP Enchanting & Anvils:** Players receive Lv. 30 at start and regain Lv. 30 after enchanting or using an anvil (with Lapis Lazuli auto-filled in enchanting tables).
-- **3-State Coin Crates (MCC 18–19+):** 4 Coin Crates per match (`crate-count: 4`), clamped inside the shrinking border at landing time:
-  - **White Beacon:** Incoming descent (`crate-drop-seconds`), trackable by the **Crate Tracker Compass**.
-  - **Green Beacon:** Landed crate ready to contest.
-  - **Red Beacon:** Being broken open at a fixed channel speed (`crate-break-seconds`; tools do not speed it up, and enemy PvP interrupts). Awards **`180` coins shared amongst the team** + 1.21 supply burst.
-- **Last Stand Endgame (MCC 25+):** The `WorldBorder` smoothly converges to a playable final arena (`last-stand-radius: 20`), then players' max health decays by **`0.5❤` (`1 HP`) every `3s`** down to **`1❤` (`2 HP`)**.
-- **Loot & World Rules:** No iron chestplates or iron axes in regular chests (`MCC 31`), boosted splash Harming potions (`MCC 31`), Wind Charges & Chorus Fruit (`MCC TCC`), no Fire Aspect books (`MCC TCC`), 1-enchant cap on Crossbows (`MCC TCC`), Snowballs (`MCC 19`), Boats (`MCC 14`/`16`), breakable leaves (`MCC P21`), and `vanilla` 1.9+ combat configured for `mcc_hungergames` and all `mcc_hg_*` worlds in `plugins/OldCombatMechanics/config.yml`.
-- **MCC Coin Rewards (MCC 19+, base x1.0 before core multiplier):**
-  - **Kill:** `65`
-  - **Outlive (per elimination while alive):** `3`
-  - **Coin Crate:** `180` (team pool)
-  - **Team Placement (1st–10th):** `[650, 600, 560, 520, 480, 450, 420, 390, 360, 330]` (team pool)
+### Coin crates
+- Coins only: breaking a crate pays `coins.airdrop` (180) as a team pool. No items drop (MCC 18+).
+- Beam of **force-sent** particles up to 90 blocks (visible across the whole map): white = incoming, green = landed, red = being broken. Break time `crate-break-seconds` (tools do not speed it up).
+- There is no separate loot crate / supply drop: MCC removed item airdrops in MCC 18, so the game has exactly one kind of crate.
 
-## 1.21.1 Additions & Configurable Defaults (Not Fixed by Wiki Research)
-The following values in `config.yml` are sensible defaults tunable after playtesting:
-- `timings.countdown-seconds: 10`
-- `timings.refill-at-elapsed-seconds: 270` (mid-game chest refill)
-- `timings.crate-drop-seconds: 20` & `timings.crate-break-seconds: 6`
-- `timings.last-stand-at-remaining-seconds: 90` & `border.last-stand-radius: 20`
-- `combat.mace-max-damage: 11.0` (ultra-rare nerfed 1.21 **Heavy Mace** in Cornucopia/Coin Crates)
-- `combat.kill-assist-window-seconds: 10` (attributes Wind Charge / Border / TNT deaths to last attacker)
-- `combat.tnt-fuse-ticks: 45` (auto-igniting **Tactical TNT** with zero map-terrain grief)
+### Quitting
+- A player who quits **drops everything they carry** (the Crate Tracker compass is not dropped). During grace and later only; before grace there is nothing to drop.
+- Quit during build / countdown / grace: **not an elimination** (no outlive coins for others, no place in the elimination order).
+- Quit during PvP phases: elimination as before (kill credit within 10 s of the last hit).
+
+### Chest refill
+MCC has no refill: `refill-at-elapsed-seconds: 0` (off). If an admin turns it on, empty slots are restocked and nothing a player stashed is deleted.
+
+## Loot table sources (`LootTable.java`)
+MCC has never published item weights, stack sizes, items-per-chest or enchant levels. The table therefore contains **only items the research supports**; every number below that MCC does not give is marked *ours*. Sources (all under `game-plugins/research/mcc_archive/`, which is private and not committed):
+- **SG1** = `survival_games/sg-1/notes.md` section 1 "Loot" (MCC 31 + Hermit Takeover frames) and its HUD section.
+- **SG2** = `survival_games/sg-2/REFERENCE_IMAGES.md` frame `020210` (spectral arrow in the loot set).
+- **W31 / WTCC / W19 / W14 / W3** = wiki page `source_hunt/src-3/_verify/Survival_Games.wikitext`, History entries for MCC 31, The Copper Crown, MCC 19, MCC 14, MCC 3.
+
+| Entry | Outer weight | Centre weight | Source |
+|---|---|---|---|
+| Stone sword | 3 | 1 | SG1 |
+| Iron sword | 1 | 3 | SG1 |
+| Bow | 2 | 2 | SG1 |
+| Arrows, 8-16 (*count ours*; SG1 says "8+") | 3 | 3 | SG1 |
+| Spectral arrows, 3-6 (*count ours*) | 1 | 1 | SG2 |
+| Fishing rod | 1 | 1 | SG1 |
+| Leather helmet / chestplate / leggings / boots (1 each) | 2 each | 1 each | SG1 |
+| Chainmail helmet / chestplate / leggings / boots (1 each) | 2 each | 2 each | SG1 |
+| Iron helmet / leggings / boots (1 each; **no iron chestplate**) | 1 each | 2 each | SG1, W31 |
+| Steak 2-4, cooked porkchop 2-4 (*counts ours*) | 3, 3 | 2, 2 | SG1 |
+| Bread 3-5 (*count ours*) | 2 | 1 | SG1 |
+| Cake | 1 | 1 | SG1 |
+| Golden apple | 1 | 2 | SG1, WTCC |
+| Healing potion | 1 | 1 | SG1 |
+| Splash healing | 1 | 2 | SG1 |
+| Splash harming (weight x2: "frequency of splash damage potions increased") | 2 | 4 | W31 |
+| Oak planks 6-10, cobblestone 6-10 (*counts ours*) | 3, 3 | 1, 1 | SG1 |
+| Water bucket | 1 | 1 | SG1 |
+| Snowballs 4-8 (*count ours*) | 2 | 1 | W19 |
+| Oak boat | 1 | 0 | W14 |
+| Wind charges 3-6 (*count ours*) | 1 | 1 | WTCC |
+| Chorus fruit 2-3 (*count ours*) | 1 | 1 | WTCC |
+| **Tactical TNT 1-2 (house item, not MCC)** | 0 | 1 | kept on the owner's instruction |
+| **Heavy Mace (house item, not MCC)**: 4% per centre-chest fill, rolled before the other items | - | 4% | kept on the owner's instruction |
+
+*Ours* (not in any MCC source): all weights, the 4-7 (outer) / 6-9 (centre) items per chest, the item counts above, and the outer/centre split itself (the map decides which chests are centre chests; MCC publishes no tiers). **Weights are plugin-chosen, not copied.**
+
+**Absent on purpose.** Elytra (W3), iron chestplate and iron axe (W31), Fire Aspect books (WTCC), and everything no source mentions that the old table had: enchanted books, crossbows (plain or enchanted), tipped arrows, shields, ender pearls, diamond gear, golden armour, axes, cobwebs, lapis, golden carrots, swiftness / regeneration / wind-charged potions. **No chest item is enchanted** because no source gives an enchant level; players enchant at the map's tables with infinite XP. The Copper Crown's copper armour, "sparks" and "orbs" are not implemented (no copper armour in 1.21.1; the other two are unidentifiable in the sources).
+
+## MCC mechanics kept from the wiki
+- 25 s grace (MCC 16), 11 minutes (MCC 17), 4 coin crates (MCC 18), crates descend slowly (MCC 19), Last Stand (MCC 25), full saturation at start (MCC 8), infinite-level enchanting (level 99 shown, restored after every enchant or anvil use, lapis auto-filled), breakable leaves (MCC P21), boats (MCC 14/16), no friendly fire (MCC 2), `vanilla` combat via OldCombatMechanics for `mcc_hungergames` and `mcc_hg_*`.
+- **Coins (base x1.0, core applies the event multiplier):** kill `65`, outlive `3` (per elimination while alive), coin crate `180` (team pool), team placement 1st-10th `[650, 600, 560, 520, 480, 450, 420, 390, 360, 330]` (team pool).
+
+## Configurable defaults that are not MCC facts
+`timings.countdown-seconds: 15` (MCC ~15 s observed), `timings.crate-drop-seconds: 20`, `timings.crate-break-seconds: 6` (MCC: "a couple of seconds"), `border.stages` (MCC does not publish its schedule; research: phases of 20-60 s, first shrink about 5 minutes in; defaults 300+45 s to 60 %, 90+40 s to 35 %, 60+30 s to the Last Stand radius), `border.last-stand-radius: 20`, `combat.mace-max-damage: 11.0` (Heavy Mace damage cap, house item), `combat.tnt-fuse-ticks: 45` (Tactical TNT, house item), `combat.kill-assist-window-seconds: 10`.

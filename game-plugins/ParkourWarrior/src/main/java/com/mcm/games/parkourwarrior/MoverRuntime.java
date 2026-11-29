@@ -44,6 +44,8 @@ final class MoverRuntime {
     private final int ox, oy, oz;
     private final Function<String, BlockData> data;
     private final List<List<BlockDisplay>> displays = new ArrayList<>();
+    /** The transformation last sent to each display: an unchanged pose is never re-sent (see {@link #tick}). */
+    private final List<List<Transformation>> sent = new ArrayList<>();
     private final double[] lastAngle;
     private final boolean[] lastWarn;
     private final long[] armed, dropped;
@@ -72,6 +74,7 @@ final class MoverRuntime {
         for (int i = 0; i < m.movers.size(); i++) {
             Mover mv = m.movers.get(i);
             List<BlockDisplay> l = new ArrayList<>();
+            List<Transformation> st = new ArrayList<>();
             Location at = new Location(w, ox + mv.px(), oy + mv.py(), oz + mv.pz(), 0f, 0f);
             for (MBox b : mv.boxes()) {
                 BlockData bd = data.apply(b.block());
@@ -85,10 +88,13 @@ final class MoverRuntime {
                     e.setInterpolationDuration(every(mv));
                     e.setGlowColorOverride(Color.RED);
                 });
-                d.setTransformation(transform(mv, b, t0));
+                Transformation tf = transform(mv, b, t0);
+                d.setTransformation(tf);
                 l.add(d);
+                st.add(tf);
             }
             displays.add(l);
+            sent.add(st);
             lastAngle[i] = mv.angle(t0);
         }
     }
@@ -103,12 +109,20 @@ final class MoverRuntime {
             int ev = every(mv);
             if (t % ev != 0) continue;
             List<BlockDisplay> l = displays.get(i);
+            List<Transformation> st = sent.get(i);
             double tt = t + ev;   // the client interpolates towards the pose ev ticks ahead
             for (int k = 0; k < l.size(); k++) {
                 BlockDisplay d = l.get(k);
                 if (!d.isValid()) continue;
+                Transformation nt = transform(mv, mv.boxes().get(k), tt);
+                // A display only needs a packet when its pose changes. setInterpolationDelay is always sent (Paper forces the
+                // data item dirty) and the client restarts the interpolation from the delay: re-sending it on a tick where
+                // nothing changed made the client replay its LAST step again and again, so a slider at rest at the top (and
+                // at the bottom, and at the turn of a pendulum) twitched by that step every tick.
+                if (same(nt, st.get(k))) continue;
                 d.setInterpolationDelay(0);
-                d.setTransformation(transform(mv, mv.boxes().get(k), tt));
+                d.setTransformation(nt);
+                st.set(k, nt);
             }
             telegraph(i, mv, runners, l);
         }
@@ -237,6 +251,7 @@ final class MoverRuntime {
     private void remove() {
         for (List<BlockDisplay> l : displays) for (BlockDisplay d : l) if (d.isValid()) d.remove();
         displays.clear();
+        sent.clear();
         for (Entity e : new ArrayList<>(w.getEntities())) if (e.getScoreboardTags().contains(TAG)) e.remove();
     }
 
@@ -247,6 +262,12 @@ final class MoverRuntime {
         for (long d : dropped) if (d >= 0) down++;
         return m.movers.size() + " movers (" + n + " displays), " + m.crumbles.size() + " dropping ledges (" + down + " down), "
                 + m.belts.size() + " belts, t=" + t;
+    }
+
+    /** Same pose up to float noise (the pose maths accumulates ~1e-7 of rounding at the ends of a slide). */
+    private static boolean same(Transformation a, Transformation b) {
+        return a.getTranslation().equals(b.getTranslation(), 1e-4f) && a.getScale().equals(b.getScale(), 1e-4f)
+                && a.getLeftRotation().equals(b.getLeftRotation(), 1e-5f) && a.getRightRotation().equals(b.getRightRotation(), 1e-5f);
     }
 
     private static Transformation transform(Mover mv, MBox b, double t) {

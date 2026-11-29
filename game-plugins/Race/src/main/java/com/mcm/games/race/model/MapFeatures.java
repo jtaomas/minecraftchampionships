@@ -44,6 +44,14 @@ public final class MapFeatures {
     public final List<Refill> refills = new ArrayList<>();
     public final List<Depot> depots = new ArrayList<>();
     public final List<Trap> traps = new ArrayList<>();
+    /** Boost / slow zones (boat maps: a push along the lane when you pass through, with a cooldown). */
+    public final List<Zone> zones = new ArrayList<>();
+    /** Number of laps (1 = point-to-point, the default). With 2+ the lap line must be crossed after the last checkpoint. */
+    public int laps = 1;
+    /** Mandatory ordered course (checkpoints + lap line); null = old optional checkpoints. */
+    public Course course;
+    /** Off-lane guard (boats that leave the lane surface for too long are put back); null = none. */
+    public LaneGuard laneGuard;
 
     /**
      * Elytra maps (owner, feedback 3): a crash - slamming into a wall or screen, a hard landing or a long fall - sends
@@ -57,7 +65,7 @@ public final class MapFeatures {
     public final List<Region> floorSafe = new ArrayList<>();
 
     public boolean isEmpty() {
-        return movers.isEmpty() && toggles.isEmpty() && gates.isEmpty() && checkpoints.isEmpty() && refills.isEmpty() && depots.isEmpty() && traps.isEmpty();
+        return movers.isEmpty() && toggles.isEmpty() && gates.isEmpty() && checkpoints.isEmpty() && refills.isEmpty() && depots.isEmpty() && traps.isEmpty() && zones.isEmpty() && course == null && laneGuard == null;
     }
 
     // ================================================================== bonus, checkpoints, refills, depots
@@ -65,7 +73,82 @@ public final class MapFeatures {
     /** Tier: 1 = orange (medium), 2 = red (hard); 3 = brutal (unused since feedback 3, paid like the last tier in bonus.tier-points). */
     public record BonusGate(String group, String name, int tier, Region box) {}
 
-    public record Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats) {}
+    public record Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate) {
+        public Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats) { this(order, name, trigger, spawns, boats, null); }
+    }
+
+    /**
+     * Oriented gate: a slab across the lane. Centre (cx, cz), unit direction of travel (dirX, dirZ), half width across the
+     * lane, half depth along it, y range. {@link #through} also catches a fast boat that jumps over the slab in one tick
+     * (the sampled segment is tested against the slab every half block).
+     */
+    public record Gate(double cx, double cz, double dirX, double dirZ, double halfW, double halfD, double y0, double y1) {
+        public double along(double x, double z) { return (x - cx) * dirX + (z - cz) * dirZ; }
+        public double across(double x, double z) { return -(x - cx) * dirZ + (z - cz) * dirX; }
+        public boolean contains(double x, double y, double z) {
+            return y >= y0 && y <= y1 && Math.abs(along(x, z)) <= halfD && Math.abs(across(x, z)) <= halfW;
+        }
+        public boolean through(double x0, double yy0, double z0, double x1, double yy1, double z1) {
+            double a0 = along(x0, z0), a1 = along(x1, z1);
+            if (Math.min(a0, a1) > halfD || Math.max(a0, a1) < -halfD) return false;
+            double len = Math.sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
+            int n = Math.max(1, Math.min(60, (int) Math.ceil(len / 0.5)));
+            for (int k = 0; k <= n; k++) {
+                double u = k / (double) n;
+                if (contains(x0 + (x1 - x0) * u, yy0 + (yy1 - yy0) * u, z0 + (z1 - z0) * u)) return true;
+            }
+            return false;
+        }
+        /** Is the sampled position moving in the gate's direction (dot of the step with the direction >= 0)? */
+        public boolean forward(double x0, double z0, double x1, double z1) { return (x1 - x0) * dirX + (z1 - z0) * dirZ >= -0.001; }
+        public Region bounds() {
+            double ex = Math.abs(dirX) * halfD + Math.abs(dirZ) * halfW, ez = Math.abs(dirZ) * halfD + Math.abs(dirX) * halfW;
+            return Region.of((int) Math.floor(cx - ex), (int) Math.floor(y0), (int) Math.floor(cz - ez), (int) Math.floor(cx + ex), (int) Math.floor(y1), (int) Math.floor(cz + ez));
+        }
+    }
+
+    /** Ordered mandatory checkpoints + the lap line (counts a lap after the last checkpoint) and the lap-start spawn. */
+    public record Course(boolean mandatory, Gate lapLine, Spawn lapSpawn, String missedTitle) {}
+
+    /** Off-lane guard: boats not over one of {@code blocks} (block ids) for {@code ticks} are put back at the last good position. */
+    public record LaneGuard(java.util.Set<String> blocks, int ticks, int boatlessTicks) {}
+
+    public enum ZoneKind { BOOST, SLOW }
+
+    /**
+     * Boost / slow zone. BOOST: when a racer passes through the gate (once per {@code cooldownTicks}) their velocity along the
+     * gate direction becomes min(cap, max(current, 0.6) + push) blocks per tick, the sideways part is damped; SLOW: while
+     * inside, horizontal velocity is multiplied by {@code factor} each tick (only while the zone is "on": {@code onTicks} of
+     * every onTicks + offTicks, from GO, shifted by phase; offTicks 0 = always).
+     */
+    public record Zone(String name, ZoneKind kind, Gate gate, double push, double cap, double factor, int cooldownTicks,
+                       int onTicks, int offTicks, int phaseTicks, List<Part> parts, String sound) {
+        public boolean on(long t) {
+            if (offTicks <= 0) return true;
+            long p = onTicks + offTicks;
+            return Math.floorMod(t + phaseTicks, p) < onTicks;
+        }
+    }
+
+    /** What a mover does to a racer it hits. */
+    public enum HitMode { KILL, SHOVE, SLOW }
+
+    /**
+     * Custom-model visual of a mover or zone: an item display (base item {@code base}, resource pack custom_model_data
+     * {@code model}) of real size (sx, sy, sz) blocks centred at (x, y, z) in the mover frame (map coordinates for a zone),
+     * turned {@code yaw} degrees about y inside that frame. {@code fixed}: stays at its place instead of following the
+     * mover (decals such as the falling-timber shadow); {@code warnOnly}: only shown while the mover is warning / biting.
+     * Without the pack the base item (a plain block) shows as a coloured box of the same size.
+     */
+    public record Part(String base, int model, double x, double y, double z, double sx, double sy, double sz, double yaw,
+                       boolean fixed, boolean warnOnly, boolean glow) {}
+
+    /** Extra mover behaviour; {@link #NONE} = the original (kill on hit, no extra telegraph). */
+    public record Fx(HitMode hit, double shove, double slowFactor, int slowTicks, int warnTicks, int blades, double biteAngle,
+                     List<Part> parts, String warnSound, String sound2) {
+        public static final Fx NONE = new Fx(HitMode.KILL, 0.7, 0.93, 25, 20, 1, 0, List.of(), null, null);
+    }
+
 
     public record Refill(String name, Region box, int rockets) {}
 
@@ -95,32 +178,76 @@ public final class MapFeatures {
      */
     public record Mover(String name, double px, double py, double pz, Motion motion, char axis, double amplitude,
                         double dx, double dy, double dz, int periodTicks, int openTicks, int moveTicks, int closedTicks,
-                        int phaseTicks, List<Box> boxes, boolean solid, String sound, int tier) {
+                        int phaseTicks, List<Box> boxes, boolean solid, String sound, int tier, Fx fx) {
 
         public static Mover pendulum(String name, double px, double py, double pz, char axis, double ampDeg, int period, int phase, List<Box> boxes) {
-            return new Mover(name, px, py, pz, Motion.PENDULUM, axis, ampDeg, 0, 0, 0, period, 0, 0, 0, phase, boxes, false, "entity.player.attack.sweep", 0);
+            return new Mover(name, px, py, pz, Motion.PENDULUM, axis, ampDeg, 0, 0, 0, period, 0, 0, 0, phase, boxes, false, "entity.player.attack.sweep", 0, Fx.NONE);
         }
 
         public static Mover rotor(String name, double px, double py, double pz, char axis, double startDeg, int period, int phase, List<Box> boxes) {
-            return new Mover(name, px, py, pz, Motion.ROTOR, axis, startDeg, 0, 0, 0, period, 0, 0, 0, phase, boxes, false, "block.grindstone.use", 0);
+            return new Mover(name, px, py, pz, Motion.ROTOR, axis, startDeg, 0, 0, 0, period, 0, 0, 0, phase, boxes, false, "block.grindstone.use", 0, Fx.NONE);
         }
 
         public static Mover slider(String name, double px, double py, double pz, double dx, double dy, double dz,
                                    int open, int move, int closed, int phase, List<Box> boxes) {
-            return new Mover(name, px, py, pz, Motion.SLIDER, 'y', 0, dx, dy, dz, open + 2 * move + closed, open, move, closed, phase, boxes, false, "block.piston.extend", 0);
+            return new Mover(name, px, py, pz, Motion.SLIDER, 'y', 0, dx, dy, dz, open + 2 * move + closed, open, move, closed, phase, boxes, false, "block.piston.extend", 0, Fx.NONE);
         }
 
         public Mover withSolid() {
-            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, true, sound, tier);
+            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, true, sound, tier, fx);
         }
 
         /** Line this mover is aimed at (validators): 0 easy, 1 medium, 2 hard, -1 all lines. */
         public Mover withTier(int t) {
-            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, sound, t);
+            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, sound, t, fx);
+        }
+
+        public Mover withFx(Fx f) {
+            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, sound, tier, f);
+        }
+
+        /**
+         * Ticks (in the shifted period time) at which this mover "bites": a slider starts to close, a rotor blade crosses its
+         * bite angle, a pendulum passes the bottom. The telegraph (sound + glow + particles) starts {@code fx.warnTicks} before each.
+         */
+        public double[] bites() {
+            double p = Math.max(1, periodTicks);
+            return switch (motion) {
+                case SLIDER -> new double[]{openTicks};
+                case PENDULUM -> new double[]{0, p / 2};
+                case ROTOR -> {
+                    int n = Math.max(1, fx.blades());
+                    double[] b = new double[n];
+                    for (int k = 0; k < n; k++) b[k] = ((((fx.biteAngle() - amplitude) / 360.0 + k / (double) n) % 1.0) + 1.0) % 1.0 * p;
+                    yield b;
+                }
+            };
+        }
+
+        /** Ticks from t to the next bite, in (0, period]. */
+        public double ticksToBite(double t) {
+            double p = Math.max(1, periodTicks);
+            double k = ((t + phaseTicks) % p + p) % p;
+            double best = Double.MAX_VALUE;
+            for (double b : bites()) { double d = ((b - k) % p + p) % p; if (d == 0) d = p; best = Math.min(best, d); }
+            return best;
+        }
+
+        /** Nearest point (map coordinates) of a hazard box to the sphere centre at tick t, or null if none within r. */
+        public double[] nearest(double t, double x, double y, double z, double r) {
+            double[] l = toLocal(t, x, y, z);
+            double bestD = Double.MAX_VALUE; double[] best = null;
+            for (Box b : boxes) {
+                if (!b.hazard()) continue;
+                double cx = Math.max(b.x0(), Math.min(b.x1(), l[0])), cy = Math.max(b.y0(), Math.min(b.y1(), l[1])), cz = Math.max(b.z0(), Math.min(b.z1(), l[2]));
+                double d = (l[0] - cx) * (l[0] - cx) + (l[1] - cy) * (l[1] - cy) + (l[2] - cz) * (l[2] - cz);
+                if (d < bestD && d <= r * r) { bestD = d; best = toMap(t, cx, cy, cz); }
+            }
+            return best;
         }
 
         public Mover withSound(String s) {
-            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, s, tier);
+            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, s, tier, fx);
         }
 
         /** Rotation angle (degrees) at tick t. */

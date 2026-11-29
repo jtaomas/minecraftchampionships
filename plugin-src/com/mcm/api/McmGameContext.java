@@ -143,6 +143,14 @@ public interface McmGameContext {
     /** Drive the boss bar timer. */
     void setTimer(int secondsLeft, int totalSeconds);
 
+    /**
+     * Label of the boss bar timer instead of the default "TIME LEFT" (e.g. "GRACE PERIOD", "NEXT SHRINK", "LAST STAND").
+     * {@code showTime = false} shows only the label (e.g. "OVERTIME!"). A game keeps it until it sets another one; the
+     * core resets it to "TIME LEFT" when the next game starts. Older cores lack this method: call it reflectively.
+     * @since 3.6.0
+     */
+    default void setTimerLabel(String label, boolean showTime) { }
+
     /** Extra sidebar lines under the game name (max ~6 are shown). */
     void setSidebarLines(List<String> lines);
 

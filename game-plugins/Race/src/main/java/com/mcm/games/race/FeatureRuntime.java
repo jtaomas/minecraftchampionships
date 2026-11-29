@@ -2,21 +2,31 @@ package com.mcm.games.race;
 
 import com.mcm.games.race.model.MapFeatures;
 import com.mcm.games.race.model.MapFeatures.Box;
+import com.mcm.games.race.model.MapFeatures.Gate;
 import com.mcm.games.race.model.MapFeatures.Mover;
+import com.mcm.games.race.model.MapFeatures.Part;
 import com.mcm.games.race.model.MapFeatures.Toggle;
+import com.mcm.games.race.model.MapFeatures.Zone;
 import com.mcm.games.race.model.TgMapData;
 import com.mcm.games.race.model.TgMapData.Placement;
 import com.mcm.games.race.model.TgMapData.Pos;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
@@ -28,24 +38,42 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
- * Live side of {@link MapFeatures} for one round: block-display movers (animated from GO, frozen at their rest pose
- * before, hit-tested by the game every tick) and timed block toggles (placed without physics, never into an occupied
- * cell, with indicator blocks that warn before a change). {@link #stop} removes every display and restores every
- * toggled / barrier cell to the generator's frame-0 state. Main thread only. Cost: one transformation update per
- * display every {@link #EVERY} ticks, a distance pre-check per mover and racer, block writes only on frame changes.
+ * Live side of {@link MapFeatures} for one round: movers (block displays for plain boxes, item displays with the pack's
+ * custom models for {@link Part}s; animated from GO, frozen at their rest pose before, hit-tested by the game every tick),
+ * timed block toggles, boost / slow zone visuals, and the per-player glowing "next checkpoint" markers of a mandatory course.
+ * {@link #stop} removes every display and restores every toggled / barrier cell to the generator's frame-0 state.
+ * Main thread only. Cost: one transformation update per display every {@link #EVERY} ticks, a distance pre-check per mover
+ * and racer, block writes only on frame changes.
+ *
+ * <p>Smoothness: every display uses interpolation over {@link #EVERY} ticks and is sent the pose {@code EVERY} ticks ahead,
+ * so the client moves it continuously (no per-tick teleports, no snapping at the ends of a slider: its easing is smoothstep).
+ * The hit test samples the same analytic pose ({@link Mover#hits}), so collision follows the visual exactly; only the optional
+ * solid barrier blocks are quantised to cells.
  */
 final class FeatureRuntime {
     static final int EVERY = 2;                 // display update interval (ticks); interpolation over the same time
     private static final float GLOW_RANGE = 3f; // view range multiplier (x 64 blocks)
 
+    /** One display of a mover: a plain box (block display) or a custom-model part (item display). */
+    private static final class Vis {
+        final Display d; final Box box; final Part part;
+        Vis(Display d, Box box, Part part) { this.d = d; this.box = box; this.part = part; }
+    }
+
+    /** Result of a mover hit test: the mover and the nearest hazard point (map-local), if known. */
+    record HitResult(Mover mover, double[] point) {}
+
     private final World w;
     private final MapFeatures f;
     private final MapPlacer placer;
+    private final Plugin plugin;
     private final int ox, oy, oz;
     private final TgMapData data;
-    private final List<List<BlockDisplay>> displays = new ArrayList<>();
+    private final List<List<Vis>> displays = new ArrayList<>();
+    private final List<List<Display>> zoneDisplays = new ArrayList<>();
     private final List<Set<Long>> barrier = new ArrayList<>();
     private final int[] frame;
     private final boolean[] warned;
@@ -58,9 +86,13 @@ final class FeatureRuntime {
     private final long[] trapArmed, trapDropped;
     private final List<FallingBlock> falling = new ArrayList<>();
     private final List<Long> fallingAt = new ArrayList<>();
+    /** Course markers: [0..N-1] = checkpoints by index in the sorted list, [N] = the lap line. */
+    private final List<List<Display>> markers = new ArrayList<>();
+    private final Map<UUID, Integer> markerShown = new HashMap<>();
+    private final List<MapFeatures.Checkpoint> sortedCp = new ArrayList<>();
 
-    FeatureRuntime(World w, int slot, MapFeatures f, MapPlacer placer, TgMapData data, List<Entity> entities) {
-        this.w = w; this.f = f; this.placer = placer; this.data = data; this.entities = entities;
+    FeatureRuntime(World w, int slot, MapFeatures f, MapPlacer placer, TgMapData data, List<Entity> entities, Plugin plugin) {
+        this.w = w; this.f = f; this.placer = placer; this.data = data; this.entities = entities; this.plugin = plugin;
         ox = placer.ox(slot); oy = placer.oy(); oz = placer.oz(slot);
         frame = new int[f.toggles.size()];
         warned = new boolean[f.toggles.size()];
@@ -71,17 +103,22 @@ final class FeatureRuntime {
         trapDropped = new long[f.traps.size()];
         java.util.Arrays.fill(trapArmed, -1);
         java.util.Arrays.fill(trapDropped, -1);
+        sortedCp.addAll(f.checkpoints);
+        sortedCp.sort((a, b) -> Integer.compare(a.order(), b.order()));
     }
 
     MapFeatures features() { return f; }
+
+    // ------------------------------------------------------------------ setup
 
     /** Pre-round: displays at their rest pose (t = 0), toggles at frame 0, indicators off. */
     void begin() {
         for (int i = 0; i < f.movers.size(); i++) {
             Mover m = f.movers.get(i);
-            List<BlockDisplay> l = new ArrayList<>();
+            List<Vis> l = new ArrayList<>();
             Location at = new Location(w, ox + m.px(), oy + m.py(), oz + m.pz(), 0f, 0f);
             for (Box b : m.boxes()) {
+                if (b.block() == null) continue;                       // hazard-only box: invisible
                 BlockData bd = placer.data(b.block());
                 BlockDisplay d = w.spawn(at, BlockDisplay.class, e -> {
                     e.addScoreboardTag(RaceGame.ENT_TAG);
@@ -92,8 +129,16 @@ final class FeatureRuntime {
                     e.setInterpolationDuration(EVERY);
                     e.setGlowColorOverride(Color.RED);
                 });
-                d.setTransformation(transform(m, b, 0));
-                l.add(d);
+                Vis v = new Vis(d, b, null);
+                d.setTransformation(transform(m, v, 0, false, 1.0));
+                l.add(v);
+                entities.add(d);
+            }
+            for (Part p : m.fx().parts()) {
+                ItemDisplay d = spawnPart(at, p);
+                Vis v = new Vis(d, null, p);
+                d.setTransformation(transform(m, v, 0, false, p.warnOnly() ? 0.0 : 1.0));
+                l.add(v);
                 entities.add(d);
             }
             displays.add(l);
@@ -101,8 +146,44 @@ final class FeatureRuntime {
             lastAngle[i] = m.angle(0);
             if (m.solid()) placeBarrier(i, 0);
         }
+        for (Zone z : f.zones) {
+            List<Display> l = new ArrayList<>();
+            for (Part p : z.parts()) {
+                ItemDisplay d = spawnPart(new Location(w, ox + p.x(), oy + p.y(), oz + p.z()), p);
+                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateY((float) Math.toRadians(p.yaw())),
+                        new Vector3f((float) p.sx(), (float) p.sy(), (float) p.sz()), new Quaternionf()));
+                l.add(d);
+                entities.add(d);
+            }
+            zoneDisplays.add(l);
+        }
         for (int i = 0; i < f.toggles.size(); i++) { frame[i] = 0; setIndicators(f.toggles.get(i), false); }
+        buildMarkers();
     }
+
+    private ItemDisplay spawnPart(Location at, Part p) {
+        Material mat = Material.matchMaterial(p.base());
+        if (mat == null || !mat.isItem()) mat = Material.STICK;
+        ItemStack it = new ItemStack(mat);
+        if (p.model() > 0) {
+            ItemMeta meta = it.getItemMeta();
+            meta.setCustomModelData(p.model());
+            it.setItemMeta(meta);
+        }
+        return w.spawn(at, ItemDisplay.class, e -> {
+            e.addScoreboardTag(RaceGame.ENT_TAG);
+            e.setPersistent(false);
+            e.setItemStack(it);
+            e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+            e.setViewRange(GLOW_RANGE);
+            e.setBrightness(new Display.Brightness(15, 15));       // always lit: readable under trees and at dusk
+            e.setInterpolationDelay(0);
+            e.setInterpolationDuration(EVERY);
+            e.setGlowColorOverride(Color.fromRGB(255, 70, 40));
+        });
+    }
+
+    // ------------------------------------------------------------------ tick
 
     /** One tick of the running phase; {@code ticks} = ticks since GO; {@code near} = racer locations (sounds). */
     void tick(long ticks, List<Location> near, java.util.function.Predicate<BoundingBox> occupied) {
@@ -110,16 +191,36 @@ final class FeatureRuntime {
         if (t % EVERY == 0) {
             for (int i = 0; i < f.movers.size(); i++) {
                 Mover m = f.movers.get(i);
-                List<BlockDisplay> l = displays.get(i);
+                List<Vis> l = displays.get(i);
                 double tt = t + EVERY;                      // the client interpolates towards the pose EVERY ticks ahead
-                for (int k = 0; k < l.size(); k++) {
-                    BlockDisplay d = l.get(k);
-                    if (!d.isValid()) continue;
-                    d.setInterpolationDelay(0);
-                    d.setTransformation(transform(m, m.boxes().get(k), tt));
+                boolean fxOn = m.fx() != MapFeatures.Fx.NONE;
+                double toBite = fxOn ? m.ticksToBite(tt) : 1e9;
+                double warnTicks = m.fx().warnTicks();
+                boolean warn = fxOn && m.ticksToBite(t) <= warnTicks;
+                boolean extended = m.motion() == MapFeatures.Motion.SLIDER && m.extension(tt) > 0.02;
+                double grow = warn ? 1.0 - Math.max(0, Math.min(1, m.ticksToBite(tt) / warnTicks)) : (extended ? 1.0 : 0.0);
+                for (Vis v : l) {
+                    if (!v.d.isValid()) continue;
+                    v.d.setInterpolationDelay(0);
+                    v.d.setTransformation(transform(m, v, tt, true, v.part != null && v.part.warnOnly() ? grow : 1.0));
                 }
-                telegraph(i, m, near, l);
+                if (fxOn) telegraphFx(i, m, near, l, warn, extended);
+                else telegraph(i, m, near, l);
                 if (m.solid()) placeBarrier(i, t);
+            }
+            for (int i = 0; i < f.zones.size(); i++) {
+                Zone z = f.zones.get(i);
+                boolean on = z.on(t + EVERY);
+                for (int k = 0; k < z.parts().size(); k++) {
+                    Display d = zoneDisplays.get(i).get(k);
+                    if (!d.isValid()) continue;
+                    Part p = z.parts().get(k);
+                    double sc = on ? 1.0 : 0.0;
+                    d.setInterpolationDelay(0);
+                    d.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateY((float) Math.toRadians(p.yaw())),
+                            new Vector3f((float) (p.sx() * sc), (float) (p.sy() * sc), (float) (p.sz() * sc)), new Quaternionf()));
+                }
+                if (z.kind() == MapFeatures.ZoneKind.BOOST && t % 10 == 0) boostParticles(z, near);
             }
         }
         for (int i = 0; i < f.toggles.size(); i++) {
@@ -138,6 +239,97 @@ final class FeatureRuntime {
         }
         traps(near, occupied);
     }
+
+    /** Chevron particles drifting along a boost gate's direction so the pad reads from afar (only when a racer is near). */
+    private void boostParticles(Zone z, List<Location> near) {
+        Gate g = z.gate();
+        Location c = new Location(w, ox + g.cx(), oy + 1.3, oz + g.cz());
+        boolean any = false;
+        for (Location p : near) if (p.getWorld() == w && p.distanceSquared(c) < 60 * 60) { any = true; break; }
+        if (!any) return;
+        for (int k = -2; k <= 2; k++) {
+            double lat = k * g.halfW() * 0.4;
+            double px = g.cx() - g.dirZ() * lat, pz = g.cz() + g.dirX() * lat;
+            w.spawnParticle(Particle.END_ROD, ox + px, oy + 1.4, oz + pz, 0, g.dirX() * 0.6, 0.0, g.dirZ() * 0.6, 1.0);
+        }
+    }
+
+    // ------------------------------------------------------------------ course markers (per-player glow)
+
+    /** Build the glowing arch of every checkpoint and the lap line; all hidden by default (shown per player). */
+    private void buildMarkers() {
+        if (f.course == null || !f.course.mandatory()) return;
+        for (MapFeatures.Checkpoint c : sortedCp) markers.add(c.gate() == null ? List.of() : markerFor(c.gate(), Color.fromRGB(255, 200, 0), "minecraft:glowstone", "minecraft:yellow_stained_glass"));
+        if (f.course.lapLine() != null) markers.add(markerFor(f.course.lapLine(), Color.fromRGB(80, 255, 120), "minecraft:sea_lantern", "minecraft:lime_stained_glass"));
+    }
+
+    private List<Display> markerFor(Gate g, Color glow, String post, String beam) {
+        List<Display> out = new ArrayList<>();
+        double lx = -g.dirZ(), lz = g.dirX();                               // lateral unit vector
+        float phi = (float) Math.atan2(-g.dirX(), -g.dirZ());
+        double hw = g.halfW();
+        double height = 8;
+        for (int s = -1; s <= 1; s += 2) {
+            double cx = g.cx() + lx * (hw - 0.5) * s, cz = g.cz() + lz * (hw - 0.5) * s;
+            out.add(markerBlock(cx, g.y0(), cz, 1.0, height, 1.0, phi, post, glow, false));
+        }
+        out.add(markerBlock(g.cx(), g.y0() + height - 0.6, g.cz(), 2 * hw, 0.6, 0.6, phi, beam, glow, true));
+        return out;
+    }
+
+    /** One glowing block display centred horizontally at (cx, y0 .. y0+sy, cz) in map-local coordinates. */
+    private BlockDisplay markerBlock(double cx, double y0, double cz, double sx, double sy, double sz, float phi, String block, Color glow, boolean beam) {
+        Quaternionf rot = new Quaternionf().rotateY(phi);
+        Vector3f half = new Vector3f((float) sx / 2f, 0f, (float) sz / 2f);
+        rot.transform(half);
+        Location at = new Location(w, ox + cx, oy + y0, oz + cz);
+        BlockData bd = placer.data(block);
+        BlockDisplay d = w.spawn(at, BlockDisplay.class, e -> {
+            e.addScoreboardTag(RaceGame.ENT_TAG);
+            e.setPersistent(false);
+            e.setBlock(bd);
+            e.setVisibleByDefault(false);
+            e.setViewRange(6f);
+            e.setGlowing(true);
+            e.setGlowColorOverride(glow);
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setTransformation(new Transformation(new Vector3f(-half.x, 0f, -half.z), rot, new Vector3f((float) sx, (float) sy, (float) sz), new Quaternionf()));
+        });
+        entities.add(d);
+        return d;
+    }
+
+    /** Number of marker slots (checkpoints + lap line). */
+    int markerCount() { return markers.size(); }
+
+    /** Show only marker {@code idx} to this player (-1 = none). */
+    void showMarker(Player p, int idx) {
+        if (markers.isEmpty()) return;
+        Integer cur = markerShown.get(p.getUniqueId());
+        if (cur != null && cur == idx) return;
+        if (cur != null && cur >= 0 && cur < markers.size()) for (Display d : markers.get(cur)) if (d.isValid()) p.hideEntity(plugin, d);
+        if (idx >= 0 && idx < markers.size()) for (Display d : markers.get(idx)) if (d.isValid()) p.showEntity(plugin, d);
+        markerShown.put(p.getUniqueId(), idx);
+    }
+
+    /** Particles on the next gate's top beam, for this player only. */
+    void markerParticles(Player p, int idx) {
+        if (idx < 0) return;
+        Gate g = idx < sortedCp.size() ? sortedCp.get(idx).gate() : (f.course == null ? null : f.course.lapLine());
+        if (g == null) return;
+        double lx = -g.dirZ(), lz = g.dirX();
+        boolean last = idx >= sortedCp.size();
+        Particle.DustOptions dust = new Particle.DustOptions(last ? Color.fromRGB(80, 255, 120) : Color.fromRGB(255, 200, 0), 1.6f);
+        int n = Math.max(3, (int) (g.halfW() * 2 / 2.2));
+        for (int k = 0; k <= n; k++) {
+            double off = (k / (double) n * 2 - 1) * (g.halfW() - 0.4);
+            p.spawnParticle(Particle.DUST, ox + g.cx() + lx * off, oy + g.y0() + 7.7, oz + g.cz() + lz * off, 1, 0, 0, 0, 0, dust);
+        }
+    }
+
+    void clearMarkerViewer(UUID id) { markerShown.remove(id); }
+
+    // ------------------------------------------------------------------ traps
 
     /**
      * Traps (Ticket Gates couplings): a racer's feet in the trigger sets it off - a creak (anvil land sound, low pitch)
@@ -199,8 +391,10 @@ final class FeatureRuntime {
         }
     }
 
+    // ------------------------------------------------------------------ hit test
+
     /** Is a mover hit by a sphere moving from (x0,y0,z0) to (x1,y1,z1) (local coordinates) this tick? Returns it or null. */
-    Mover hit(double x0, double y0, double z0, double x1, double y1, double z1, double r) {
+    HitResult hit(double x0, double y0, double z0, double x1, double y1, double z1, double r) {
         double len = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0));
         int n = Math.max(1, (int) Math.ceil(len / 0.4));
         for (Mover m : f.movers) {
@@ -209,17 +403,25 @@ final class FeatureRuntime {
             if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
             for (int k = 0; k <= n; k++) {
                 double u = k / (double) n;
+                double sx = x0 + (x1 - x0) * u, sy = y0 + (y1 - y0) * u, sz = z0 + (z1 - z0) * u;
                 // the pose the players saw: the display trails the model by up to one update
-                if (m.hits(t - 1 + u, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, z0 + (z1 - z0) * u, r)) return m;
+                if (m.hits(t - 1 + u, sx, sy, sz, r)) return new HitResult(m, m.nearest(t - 1 + u, sx, sy, sz, r));
             }
         }
         return null;
     }
 
+    long ticks() { return t; }
+
     /** Remove displays, restore toggled and barrier cells to the generator's blocks. */
     void stop() {
-        for (List<BlockDisplay> l : displays) for (BlockDisplay d : l) if (d.isValid()) d.remove();
+        for (List<Vis> l : displays) for (Vis v : l) if (v.d.isValid()) v.d.remove();
         displays.clear();
+        for (List<Display> l : zoneDisplays) for (Display d : l) if (d.isValid()) d.remove();
+        zoneDisplays.clear();
+        for (List<Display> l : markers) for (Display d : l) if (d.isValid()) d.remove();
+        markers.clear();
+        markerShown.clear();
         for (Set<Long> s : barrier)
             for (long k : s) {
                 Block b = w.getBlockAt(TgMapData.SparseBlocks.kx(k), TgMapData.SparseBlocks.ky(k), TgMapData.SparseBlocks.kz(k));
@@ -240,22 +442,47 @@ final class FeatureRuntime {
 
     private static Pos toPos(Placement p) { return new Pos(p.x(), p.y(), p.z()); }
 
-    private static Transformation transform(Mover m, Box b, double t) {
+    /**
+     * Display transformation of one visual at tick t. A box keeps the pivot-relative box corner; a part is centred at its
+     * offset (rotated with the mover unless fixed) and scaled by its size (times {@code grow} for warn-only parts). The
+     * entity sits at the pivot, so only the offset from the pivot is encoded here.
+     */
+    private static Transformation transform(Mover m, Vis v, double t, boolean running, double grow) {
         float[] q = m.quaternion(t);
         Quaternionf rot = new Quaternionf(q[0], q[1], q[2], q[3]);
         double e = m.extension(t);
-        Vector3f b0 = new Vector3f((float) b.x0(), (float) b.y0(), (float) b.z0());
-        rot.transform(b0);
-        Vector3f tr = new Vector3f((float) (m.dx() * e) + b0.x, (float) (m.dy() * e) + b0.y, (float) (m.dz() * e) + b0.z);
-        Vector3f sc = new Vector3f((float) (b.x1() - b.x0()), (float) (b.y1() - b.y0()), (float) (b.z1() - b.z0()));
-        return new Transformation(tr, rot, sc, new Quaternionf());
+        if (v.box != null) {
+            Box b = v.box;
+            Vector3f b0 = new Vector3f((float) b.x0(), (float) b.y0(), (float) b.z0());
+            rot.transform(b0);
+            Vector3f tr = new Vector3f((float) (m.dx() * e) + b0.x, (float) (m.dy() * e) + b0.y, (float) (m.dz() * e) + b0.z);
+            Vector3f sc = new Vector3f((float) (b.x1() - b.x0()), (float) (b.y1() - b.y0()), (float) (b.z1() - b.z0()));
+            return new Transformation(tr, rot, sc, new Quaternionf());
+        }
+        Part p = v.part;
+        Quaternionf yaw = new Quaternionf().rotateY((float) Math.toRadians(p.yaw()));
+        Vector3f c = new Vector3f((float) p.x(), (float) p.y(), (float) p.z());
+        Quaternionf left;
+        Vector3f tr;
+        if (p.fixed()) {
+            left = yaw;
+            tr = c;
+        } else {
+            rot.transform(c);
+            tr = new Vector3f((float) (m.dx() * e) + c.x, (float) (m.dy() * e) + c.y, (float) (m.dz() * e) + c.z);
+            left = new Quaternionf(rot).mul(yaw);
+        }
+        float g = (float) Math.max(0.0, grow);
+        Vector3f sc = new Vector3f((float) p.sx() * (p.warnOnly() ? Math.max(0.001f, g) : 1f), (float) p.sy() * (p.warnOnly() ? Math.max(0.001f, g) : 1f), (float) p.sz() * (p.warnOnly() ? Math.max(0.001f, g) : 1f));
+        if (p.warnOnly() && g <= 0f) sc.set(0f, 0f, 0f);
+        return new Transformation(tr, left, sc, new Quaternionf());
     }
 
     /**
-     * Telegraphs: pendulum - a whoosh as it passes the bottom; rotor - a grind every quarter turn; slider - its parts
-     * glow red for the last second before it extends, a piston sound as it moves. Sounds only reach racers within 28 blocks.
+     * Legacy telegraphs (maps without mover fx): pendulum - a whoosh as it passes the bottom; rotor - a grind every quarter
+     * turn; slider - its parts glow red for the last second before it extends, a piston sound as it moves.
      */
-    private void telegraph(int i, Mover m, List<Location> near, List<BlockDisplay> l) {
+    private void telegraph(int i, Mover m, List<Location> near, List<Vis> l) {
         double a = m.angle(t);
         switch (m.motion()) {
             case PENDULUM -> {
@@ -269,12 +496,53 @@ final class FeatureRuntime {
                 boolean warn = toClose > 0 && toClose <= 20;
                 if (warn != lastClosedWarn[i]) {
                     lastClosedWarn[i] = warn;
-                    for (BlockDisplay d : l) d.setGlowing(warn);
+                    for (Vis v : l) v.d.setGlowing(warn);
                     if (!warn) sound(m.px(), m.py(), m.pz(), m.sound(), near, 1.0f);
                 }
             }
         }
         lastAngle[i] = a;
+    }
+
+    /**
+     * Telegraph for movers with fx (owner: every obstacle gives a sound plus a glow or particles about 1 s before it bites).
+     * The warning window is the last {@code warnTicks} before each bite ({@link Mover#bites}): at its start a warn sound plays,
+     * sliders glow, red dust marks the danger area, and warn-only decals (shadows) grow; at the bite the mover's own sound plays.
+     */
+    private void telegraphFx(int i, Mover m, List<Location> near, List<Vis> l, boolean warn, boolean extended) {
+        MapFeatures.Fx fx = m.fx();
+        boolean was = lastClosedWarn[i];
+        lastClosedWarn[i] = warn;
+        double cx = m.px(), cy = m.py(), cz = m.pz();
+        double[] c = m.toMap(t + EVERY, 0, 0, 0);
+        if (m.motion() == MapFeatures.Motion.SLIDER && !m.boxes().isEmpty()) {
+            Box b = m.boxes().get(0);
+            double[] mid = m.toMap(t + EVERY, (b.x0() + b.x1()) / 2, (b.y0() + b.y1()) / 2, (b.z0() + b.z1()) / 2);
+            cx = mid[0]; cy = mid[1]; cz = mid[2];
+        } else { cx = c[0]; cy = c[1]; cz = c[2]; }
+        if (warn && !was) {
+            sound(cx, cy, cz, fx.warnSound() != null ? fx.warnSound() : "block.note_block.bell", near, 1.4f);
+            if (fx.sound2() != null) sound(cx, cy, cz, fx.sound2(), near, 1.0f);
+        }
+        if (!warn && was) sound(cx, cy, cz, m.sound(), near, m.motion() == MapFeatures.Motion.ROTOR ? 0.8f : 1.0f);
+        if (m.motion() == MapFeatures.Motion.SLIDER && (warn != (was)))
+            for (Vis v : l) if (v.part == null || !v.part.warnOnly()) v.d.setGlowing(warn);
+        if (warn && t % 4 == 0) {
+            boolean any = false;
+            Location at = new Location(w, ox + cx, oy + cy + 1.0, oz + cz);
+            for (Location p : near) if (p.getWorld() == w && p.distanceSquared(at) < 70 * 70) { any = true; break; }
+            if (any) {
+                Particle.DustOptions red = new Particle.DustOptions(Color.fromRGB(255, 60, 30), 1.8f);
+                for (Box b : m.boxes()) {
+                    if (!b.hazard()) continue;
+                    double[] a = m.toMap(t + EVERY, (b.x0() + b.x1()) / 2, (b.y0() + b.y1()) / 2, (b.z0() + b.z1()) / 2);
+                    double ex = Math.min(2.5, (b.x1() - b.x0()) / 2), ez = Math.min(2.5, (b.z1() - b.z0()) / 2);
+                    w.spawnParticle(Particle.DUST, ox + a[0], oy + a[1], oz + a[2], 5, ex, 0.4, ez, 0, red);
+                    w.spawnParticle(Particle.CRIT, ox + a[0], oy + a[1], oz + a[2], 3, ex, 0.4, ez, 0.05);
+                }
+            }
+        }
+        lastAngle[i] = m.angle(t);
     }
 
     private void sound(double lx, double ly, double lz, String key, List<Location> near, float pitch) {
@@ -330,9 +598,10 @@ final class FeatureRuntime {
     List<String> status() {
         List<String> out = new ArrayList<>();
         Map<String, Integer> n = new HashMap<>();
-        for (List<BlockDisplay> l : displays) for (BlockDisplay d : l) n.merge(d.isValid() ? "valid" : "gone", 1, Integer::sum);
+        for (List<Vis> l : displays) for (Vis v : l) n.merge(v.d.isValid() ? "valid" : "gone", 1, Integer::sum);
         out.add("§7Features: §f" + f.movers.size() + " movers §8(" + n + " displays)§7, " + f.toggles.size() + " toggles, "
-                + f.gates.size() + " bonus gates, " + f.checkpoints.size() + " checkpoints, " + f.refills.size() + " refills, " + f.depots.size() + " depots, " + f.traps.size() + " traps; t=" + t);
+                + f.gates.size() + " bonus gates, " + f.checkpoints.size() + " checkpoints, " + f.refills.size() + " refills, " + f.depots.size() + " depots, " + f.traps.size() + " traps, "
+                + f.zones.size() + " zones, laps " + f.laps + (f.course != null ? ", mandatory course" : "") + (f.laneGuard != null ? ", lane guard" : "") + "; t=" + t);
         for (int i = 0; i < f.traps.size(); i++)
             out.add("§7  trap " + f.traps.get(i).name() + ": " + (trapArmed[i] >= 0 ? "§ecreaking" : trapDropped[i] >= 0 ? "§cdropped" : "§astanding"));
         return out;

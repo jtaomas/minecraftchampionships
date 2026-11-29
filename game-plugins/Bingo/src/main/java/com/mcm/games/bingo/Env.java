@@ -11,12 +11,25 @@ import java.util.*;
  */
 public final class Env {
     public final Set<String> tags;
+    /** Biomes within about 220 blocks of the start (tag form {@code b:<name>}); structures are never "near". */
+    public final Set<String> near;
 
-    public Env(Collection<Biome> biomes, Collection<String> structures) {
+    public Env(Collection<Biome> biomes, Collection<String> structures) { this(biomes, structures, Set.of()); }
+
+    public Env(Collection<Biome> biomes, Collection<String> structures, Collection<Biome> nearBiomes) {
         Set<String> t = new HashSet<>();
         for (Biome b : biomes) t.add(biomeTag(b));
         for (String s : structures) t.add("s:" + s);
         this.tags = Collections.unmodifiableSet(t);
+        Set<String> n = new HashSet<>();
+        for (Biome b : nearBiomes) n.add(biomeTag(b));
+        this.near = Collections.unmodifiableSet(n);
+    }
+
+    /** True if at least one tag of {@code anyOf} is a biome near the start. */
+    public boolean nearHas(Set<String> anyOf) {
+        for (String s : anyOf) if (near.contains(s)) return true;
+        return false;
     }
 
     public static String biomeTag(Biome b) { return "b:" + b.name().toLowerCase(Locale.ROOT); }

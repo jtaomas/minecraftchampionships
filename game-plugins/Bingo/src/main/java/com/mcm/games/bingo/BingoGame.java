@@ -314,7 +314,7 @@ public final class BingoGame implements McmGame, Listener {
 
         Set<String> structures = new LinkedHashSet<>(Env.ALWAYS_STRUCTURES);
         for (AreaLayout.Site s : placed) structures.add(s.kind());
-        env = new Env(layout.biomes, structures);
+        env = new Env(layout.biomes, structures, layout.nearBiomes);
         Random rnd = ThreadLocalRandom.current();
         Set<Material> recent = new HashSet<>();
         for (Set<Material> prev : RECENT_CARDS) recent.addAll(prev);
