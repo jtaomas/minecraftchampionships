@@ -38,10 +38,11 @@ import java.util.logging.Level;
 /**
  * Live standings in the hub plaza (design: game-plugins/research/hall_of_fame_design/v2_plaza).
  *
- * <p><b>West wing, Player Rankings:</b> the top ten players of this event (coins, ties broken by name) as armour-stand statues
- * (their head, team-colour leather armour) on the riser {@link HubPlaza#playerRiser}, with a three-line label each and crowns on
- * the top three. "Your Placement" is a statue per viewer that only its owner sees ({@code setVisibleByDefault(false)} +
- * {@code Player#showEntity}).
+ * <p><b>West wing, Player Rankings:</b> the top ten players of this event (coins, ties broken by name) as full-body player-skin
+ * statues ({@link HubStatues}: packet-only fake players wearing the player's real skin, facing the plaza) on the riser
+ * {@link HubPlaza#playerRiser}, with a three-line label each and crowns on the top three. "Your Placement" is a statue per viewer
+ * that only its owner is sent. If the packet statues cannot be built (server internals changed) it falls back to the old
+ * armour stands with head and team-colour leather armour.
  *
  * <p><b>East wing, Teams, two states:</b> state 1 shows the team booths (a {@link BlockDisplay} per team on the neutral frame
  * the generator builds); state 2, while a championship runs and after it ends until the next start or an admin score reset,
@@ -83,6 +84,9 @@ public final class HubStandings implements Listener {
     private boolean held, prevRunning, state2;
     private String lastHash = "";
     private boolean statueScaled;
+    /** Packet statues (full-body skins); false = armour-stand fallback. */
+    private boolean useNpc;
+    private HubStatues statues;
 
     private final List<Entity> all = new ArrayList<>();
     private final TeamSet[] teams = new TeamSet[10];
@@ -128,6 +132,7 @@ public final class HubStandings implements Listener {
         TextDisplay label;
         int team = -2;
         UUID head;
+        String key;
     }
 
     /** A small gold crown made of five block displays; {@code place} scales and moves it as a unit. */
@@ -257,11 +262,18 @@ public final class HubStandings implements Listener {
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "[hub] standings build failed", t);
         }
+        useNpc = false;
+        try {
+            if (HubStatues.available()) { statues = new HubStatues(plugin, world); useNpc = true; }
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "[hub] statues init failed, using armour stands", t);
+        }
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     public void shutdown() {
         org.bukkit.event.HandlerList.unregisterAll(this);
+        if (statues != null) { statues.shutdown(); statues = null; }
         for (Entity e : all) if (e != null && e.isValid()) e.remove();
         all.clear();
         for (Viewer v : viewers.values()) removeViewer(v);
@@ -484,7 +496,7 @@ public final class HubStandings implements Listener {
         return as;
     }
 
-    private double statueHeight() { return 1.975 * (statueScaled ? STATUE_SCALE : 1.0); }
+    private double statueHeight() { return useNpc ? 1.8 * HubStatues.SCALE + 0.1 : 1.975 * (statueScaled ? STATUE_SCALE : 1.0); }
 
     private static String rankColour(int k) { return k == 0 ? "§6§l" : k == 1 ? "§f§l" : k == 2 ? "§c§l" : "§7§l"; }
 
@@ -497,17 +509,23 @@ public final class HubStandings implements Listener {
             Row r = k < rows.size() ? rows.get(k) : null;
             if (r == null) {
                 if (ps.stand != null) { ps.stand.remove(); ps.stand = null; }
+                if (useNpc) statues.remove("p" + k);
                 if (ps.label != null) { ps.label.remove(); ps.label = null; }
                 ps.who = null;
                 if (ps.crown != null) ps.crown.place(new Location(world, p[0], p[1], p[2]), 0f, 0);
                 continue;
             }
             Location at = new Location(world, p[0], p[1], p[2], (float) p[3], 0f);
-            if (ps.stand == null || !ps.stand.isValid()) {
-                ps.stand = statue(at, false);
-                ps.who = null;
+            if (useNpc) {
+                statues.place("p" + k, r.id(), r.name(), at, null);
+                ps.who = r.id(); ps.team = r.team();
+            } else {
+                if (ps.stand == null || !ps.stand.isValid()) {
+                    ps.stand = statue(at, false);
+                    ps.who = null;
+                }
+                if (!r.id().equals(ps.who) || r.team() != ps.team) { dress(ps.stand, r.id(), r.team()); ps.who = r.id(); ps.team = r.team(); }
             }
-            if (!r.id().equals(ps.who) || r.team() != ps.team) { dress(ps.stand, r.id(), r.team()); ps.who = r.id(); ps.team = r.team(); }
             double ly = p[1] + statueHeight() + (k < 3 ? 0.75 : 0.2);
             float scale = k == 0 ? 3.0f : k < 3 ? 2.5f : 2.0f;
             String nm = r.name().length() > (k < 3 ? 16 : 12) ? r.name().substring(0, k < 3 ? 15 : 11) + "…" : r.name();
@@ -517,8 +535,8 @@ public final class HubStandings implements Listener {
             } else {
                 showText(ps.label, txt);
             }
-            if (ps.crown != null) ps.crown.place(new Location(world, p[0], p[1] + statueHeight() - 0.12 * (statueScaled ? STATUE_SCALE : 1), p[2]),
-                    (float) (k == 0 ? 0.9 : 0.75) * (statueScaled ? 1.2f : 1f), 0);
+            if (ps.crown != null) ps.crown.place(new Location(world, p[0], p[1] + statueHeight() - (useNpc ? 0.15 : 0.12 * (statueScaled ? STATUE_SCALE : 1)), p[2]),
+                    (float) (k == 0 ? 0.9 : 0.75) * (useNpc || statueScaled ? 1.2f : 1f), 0);
         }
     }
 
@@ -527,6 +545,7 @@ public final class HubStandings implements Listener {
     private void removeViewer(Viewer v) {
         if (v == null) return;
         if (v.stand != null && v.stand.isValid()) v.stand.remove();
+        if (v.key != null && statues != null) statues.remove(v.key);
         if (v.label != null && v.label.isValid()) v.label.remove();
     }
 
@@ -538,11 +557,11 @@ public final class HubStandings implements Listener {
             seen.add(id);
             Viewer v = viewers.get(id);
             boolean fresh = false;
-            if (v == null || v.stand == null || !v.stand.isValid() || v.label == null || !v.label.isValid()) {
+            if (v == null || (!useNpc && (v.stand == null || !v.stand.isValid())) || v.label == null || !v.label.isValid()) {
                 removeViewer(v);
                 v = new Viewer();
                 Location at = new Location(world, ps[0], ps[1], ps[2], (float) ps[3], 0f);
-                v.stand = statue(at, true);
+                if (useNpc) v.key = "v" + id; else v.stand = statue(at, true);
                 final double ly = ps[1] + statueHeight() + 0.25;
                 v.label = world.spawn(new Location(world, ps[0], ly, ps[2]), TextDisplay.class, d -> {
                     d.setPersistent(false);
@@ -560,7 +579,7 @@ public final class HubStandings implements Listener {
                 viewers.put(id, v);
                 fresh = true;
             }
-            if (!p.canSee(v.stand)) p.showEntity(plugin, v.stand);
+            if (!useNpc && !p.canSee(v.stand)) p.showEntity(plugin, v.stand);
             if (!p.canSee(v.label)) p.showEntity(plugin, v.label);
             if (fresh || changed) {
                 Row me = null;
@@ -570,7 +589,11 @@ public final class HubStandings implements Listener {
                 if (me == null) {
                     for (Row r : src.players()) if (r.id().equals(id)) { me = r; team = r.team(); break; }
                 }
-                if (fresh || team != v.team || !id.equals(v.head)) { dress(v.stand, id, team); v.team = team; v.head = id; }
+                if (useNpc) {
+                    Location at = new Location(world, ps[0], ps[1], ps[2], (float) ps[3], 0f);
+                    statues.place(v.key, id, p.getName(), at, id);
+                    v.team = team; v.head = id;
+                } else if (fresh || team != v.team || !id.equals(v.head)) { dress(v.stand, id, team); v.team = team; v.head = id; }
                 String txt;
                 if (me != null && rank > 0) txt = "§e§lYOUR PLACEMENT\n§6§l#" + rank + " §7of " + rows.size() + "\n§e§l" + num(me.coins()) + " §6⛃";
                 else txt = "§e§lYOUR PLACEMENT\n§7No coins yet";
@@ -595,11 +618,17 @@ public final class HubStandings implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
-        Bukkit.getScheduler().runTaskLater(plugin, this::refresh, 20L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            refresh();
+            if (statues != null && e.getPlayer().isOnline()) statues.resend(e.getPlayer());
+        }, 20L);
     }
 
     @EventHandler
     public void onWorld(PlayerChangedWorldEvent e) {
-        Bukkit.getScheduler().runTaskLater(plugin, this::refresh, 10L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            refresh();
+            if (statues != null && e.getPlayer().isOnline()) statues.resend(e.getPlayer());
+        }, 10L);
     }
 }
