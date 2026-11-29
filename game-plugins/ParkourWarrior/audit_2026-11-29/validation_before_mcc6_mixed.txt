@@ -1,0 +1,348 @@
+imported: B1-1, B1-2, B1-3, M1-1, M1-2, M1-3, B2-1, B2-2, B2-3, M2-1, M2-2, M2-3, B3-1, B3-2, B3-3, M3-1, M3-2, M3-3, B4-1, B4-2, B4-3, M4-1, M4-2, M4-3, B5-1, B5-2, B5-3, M5-1, M5-2, M5-3, E-EASY-1, E-EASY-2, E-MEDIUM-1, E-MEDIUM-2, E-HARD-1, E-HARD-2
+IMPORT PROBLEM B1-1: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM M1-1: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM M1-2: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM B2-1: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM M2-1: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM M2-2: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM B3-1: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM B3-3: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM M3-1: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM M3-3: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM B4-1: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM B4-2: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM M4-2: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM M5-2: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM E-MEDIUM-2: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM E-HARD-1: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+Parkour Warrior course validation  (seed 20261124)
+blocks: 47747, obstacles: 36, timed groups: 34
+movement model: Phys (1.21.1 tick simulation, W only 0.98, sprint, one-tick-late jump allowed, rest start at the back of each foothold, 8 alignments, chained landings)
+B1-1       Alphabet Avalanche       DROP    BRONZE len 24.0  steps  4  tightest jump gap 4.0 dh -1.00 window 2/3  est. attempts 1.4  killY 92
+    1     jump gap 4.0 dh -1.00                                window 2/3  (rest 2/3, chained 0/0)
+    2     jump gap 4.0 dh -2.00                                window 4/4  (rest 3/4, chained 4/4)
+    3     jump gap 4.0 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    4     jump gap 3.0 dh +1.00                                window 2/3  (rest 2/3, chained 2/3)
+  B1-2 mover step 2: 42 consecutive safe start ticks per 68-tick cycle (need 10)
+  B1-2 mover step 3: 43 consecutive safe start ticks per 68-tick cycle (need 10)
+  B1-2 mover step 4: 42 consecutive safe start ticks per 68-tick cycle (need 10)
+  B1-2 mover step 5: 42 consecutive safe start ticks per 68-tick cycle (need 10)
+B1-2       Pincer Press             PRESS   SILVER len 21.0  steps  6  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 2.2  killY 93
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    5     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/4)
+    6     jump gap 2.0 dh +1.00                                window 3/4  (rest 3/4, chained 0/3)
+  B1-3 timed run 1..8: 20 good start ticks per 44-tick cycle (window 20)
+B1-3       Checkerboard Swap        CHECKER GOLD   len 33.0  steps  9  tightest jump gap 3.2 dh +1.00 curved -15deg/sw4 window 1/1  est. attempts 9.9  killY 95
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 3.2 dh +0.00                                window 3/5  (rest 3/4, chained 3/5)
+    3     jump gap 3.2 dh +0.00                                window 3/4  (rest 3/4, chained 3/4)
+    4     jump gap 3.2 dh +1.00 curved -15deg/sw4              window 1/1  (rest 1/1, chained 1/1)
+    5     jump gap 3.2 dh +0.00                                window 4/5  (rest 3/4, chained 4/5)
+    6     jump gap 3.2 dh +0.00                                window 3/5  (rest 3/4, chained 3/5)
+    7     jump gap 3.2 dh +1.00 curved -15deg/sw4              window 1/1  (rest 1/1, chained 0/1)
+    8     jump gap 3.2 dh +0.00                                window 3/4  (rest 3/4, chained 3/4)
+    9     jump gap 2.0 dh +1.00                                window 5/6  (rest 5/6, chained 3/5)
+M1-1       Brick by Brick           UP      Z1     len 30.0  steps  7  tightest jump gap 3.0 dh +0.00 window 4/5  est. attempts 1.1  killY 96
+    1     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 0/0)
+    2     jump gap 2.0 dh +1.00                                window 5/6  (rest 4/5, chained 5/6)
+    3     jump gap 2.0 dh +1.00                                window 5/5  (rest 4/5, chained 5/5)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    5     jump gap 2.0 dh +1.00                                window 5/6  (rest 4/5, chained 5/6)
+    6     jump gap 3.0 dh -1.00                                window 6/8  (rest 6/7, chained 6/8)
+    7     jump gap 3.0 dh +0.00                                window 5/7  (rest 5/6, chained 5/7)
+M1-2       Domino Line-Up           THIN    Z1     len 25.0  steps  7  tightest jump gap 3.0 dh +0.00 window 3/4  est. attempts 1.2  killY 98
+    1     jump gap 3.0 dh +0.00                                window 3/4  (rest 3/4, chained 0/0)
+    2     jump gap 3.0 dh +0.00                                window 4/6  (rest 4/5, chained 3/6)
+    3     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    5     jump gap 3.0 dh -1.00                                window 5/6  (rest 5/6, chained 3/6)
+    6     jump gap 2.0 dh +1.00                                window 4/6  (rest 4/5, chained 2/6)
+    7     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+M1-3       Dropping Ledges          CRUMBLE Z1     len 25.0  steps  7  tightest jump gap 1.0 dh +1.00 window 3/4  est. attempts 1.1  killY 99
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 2.0 dh +1.00                                window 5/6  (rest 4/5, chained 5/6)
+    3     jump gap 2.0 dh +0.00                                window 7/9  (rest 7/8, chained 6/9)
+    4     jump gap 2.0 dh +1.00                                window 5/6  (rest 4/5, chained 5/6)
+    5     jump gap 2.0 dh +0.00                                window 7/9  (rest 7/8, chained 6/9)
+    6     jump gap 2.0 dh +0.00                                window 7/9  (rest 7/8, chained 6/9)
+    7     jump gap 1.0 dh +1.00                                window 3/4  (rest 3/4, chained 0/2)
+B2-1       Fruit Crate Tumble       GAP     BRONZE len 27.0  steps  7  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 3.2  killY 102
+    1     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 4.0 dh -1.00                                window 3/4  (rest 2/3, chained 3/4)
+    4     jump gap 3.0 dh +1.00                                window 2/2  (rest 1/2, chained 2/2)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 3.0 dh +0.00                                window 5/5  (rest 4/5, chained 5/5)
+    7     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 3/5)
+B2-2       Lighthouse Ladder        LADDER  SILVER len 12.8  steps  5  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 2.5  killY 103
+    1     ladder catch gap 3.0 dh -1.00 curved -15deg/sw0      window 2/4  (rest 2/4, chained 0/0)
+    2     ladder exit gap 0.0 dh +1.00                         window 43/43  (rest 0/0, chained 0/0)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    4     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    5     jump gap 2.0 dh +0.00                                window 8/9  (rest 8/9, chained 8/9)
+B2-3       Pop Goes the Jester      SLIME   GOLD   len 34.0  steps  6  tightest jump gap 4.0 dh +0.00 window 1/1  est. attempts 9.1  killY 103
+    1     jump gap 4.0 dh -1.00                                window 2/3  (rest 2/3, chained 0/0)
+    2-3   slime bounce gap 1.0 dh -6.00                        window 2/4  (rest 2/4, chained 2/3)
+    4     jump gap 4.0 dh +0.00                                window 1/2  (rest 0/1, chained 1/2)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 4.0 dh +0.00                                window 1/1  (rest 0/1, chained 1/1)
+    7-8   slime bounce gap 1.0 dh -6.00                        window 2/3  (rest 2/3, chained 1/3)
+M2-1       Shop Window Panes        THIN    Z2     len 27.0  steps  8  tightest jump gap 2.0 dh +1.00 curved 30deg/sw0 window 2/3  est. attempts 1.4  killY 102
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 2.0 dh +0.00 curved -50deg/sw0              window 3/3  (rest 2/3, chained 3/3)
+    3     jump gap 2.0 dh +0.00                                window 4/5  (rest 4/5, chained 2/3)
+    4     jump gap 2.0 dh +1.00 curved 30deg/sw0               window 2/3  (rest 2/3, chained 2/3)
+    5     jump gap 2.0 dh +0.00                                window 4/5  (rest 4/5, chained 2/3)
+    6     jump gap 2.0 dh +1.00 curved -45deg/sw0              window 2/3  (rest 2/3, chained 2/3)
+    7     jump gap 2.0 dh +0.00                                window 4/5  (rest 4/5, chained 2/3)
+    8     jump gap 2.0 dh +0.00                                window 8/9  (rest 8/9, chained 6/9)
+M2-2       Chimney Pots             POST    Z2     len 27.0  steps  8  tightest jump gap 3.0 dh +0.00 window 3/4  est. attempts 1.2  killY 105
+    1     jump gap 3.0 dh +0.00                                window 3/4  (rest 3/4, chained 0/0)
+    2     jump gap 2.0 dh +1.00                                window 4/6  (rest 4/5, chained 3/6)
+    3     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    4     jump gap 3.0 dh -1.00                                window 5/6  (rest 5/6, chained 3/6)
+    5     jump gap 2.0 dh +1.00                                window 4/6  (rest 4/5, chained 2/6)
+    6     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    7     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    8     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 3/6)
+  ERROR M2-3: duplicate name Brick by Brick
+M2-3       Brick by Brick           UP      Z2     len 30.0  steps  7  tightest jump gap 3.0 dh +0.00 window 3/4  est. attempts 1.1  killY 106
+    1     jump gap 3.0 dh +0.00                                window 3/4  (rest 3/4, chained 0/0)
+    2     jump gap 2.0 dh +1.00                                window 5/6  (rest 4/5, chained 5/6)
+    3     jump gap 2.0 dh +1.00                                window 5/6  (rest 4/5, chained 5/6)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    5     jump gap 2.0 dh +1.00                                window 5/6  (rest 4/5, chained 5/6)
+    6     jump gap 3.0 dh -1.00                                window 6/8  (rest 6/7, chained 6/8)
+    7     jump gap 3.0 dh +0.00                                window 6/7  (rest 5/6, chained 6/7)
+B3-1       Barrel Scatter           POST    BRONZE len 27.0  steps  7  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 4.0  killY 108
+    1     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 0/0)
+    2     jump gap 3.0 dh +0.00                                window 5/5  (rest 4/5, chained 5/5)
+    3     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    4     jump gap 4.0 dh -1.00                                window 3/4  (rest 2/3, chained 3/4)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    7     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 5/5)
+  ERROR B3-2: duplicate name Fruit Crate Tumble
+B3-2       Fruit Crate Tumble       GAP     SILVER len 27.0  steps  7  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 4.1  killY 110
+    1     jump gap 3.0 dh +0.00                                window 3/4  (rest 3/4, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 4.0 dh -1.00                                window 3/4  (rest 2/3, chained 3/4)
+    4     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 3.0 dh +0.00                                window 5/6  (rest 4/5, chained 5/6)
+    7     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 4/6)
+B3-3       Hull Rib Run             NEO     GOLD   len 31.0  steps  7  tightest jump gap 2.0 dh +0.00 curved 25deg/sw0 window 0/1  est. attempts 10.6  killY 109
+    1     jump gap 1.0 dh +0.00                                window 11/11  (rest 11/11, chained 0/0)
+    2     jump gap 1.0 dh +0.00 curved -25deg/sw0              window 4/5  (rest 4/5, chained 0/1)
+    3     jump gap 2.0 dh +0.00 curved 25deg/sw0               window 0/1  (rest 0/1, chained 0/0)
+    4     jump gap 1.0 dh -1.00 curved -30deg/sw0              window 6/7  (rest 6/7, chained 1/1)
+    5     jump gap 2.0 dh -1.00 curved 40deg/sw0               window 2/3  (rest 2/3, chained 0/2)
+    6     jump gap 4.0 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    7     jump gap 2.0 dh +1.00                                window 4/4  (rest 3/4, chained 4/4)
+M3-1       Rigging Ropes            VINE    Z3     len 24.0  steps  6  tightest jump gap 3.0 dh +1.00 window 2/3  est. attempts 1.2  killY 101
+    1     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 0/0)
+    2     ladder catch gap 2.0 dh +0.00                        window 6/8  (rest 6/7, chained 6/8)
+    3     ladder-to-ladder gap 2.0 dh +0.00                    window 46/46  (rest 0/0, chained 0/0)
+    4     ladder-to-ladder gap 2.0 dh +0.00                    window 80/80  (rest 0/0, chained 0/0)
+    5     ladder exit gap 2.0 dh +1.00                         window 39/39  (rest 0/0, chained 0/0)
+    6     jump gap 3.0 dh +1.00                                window 2/3  (rest 2/3, chained 2/3)
+  ERROR M3-2: duplicate name Domino Line-Up
+M3-2       Domino Line-Up           THIN    Z3     len 25.0  steps  7  tightest jump gap 3.0 dh +0.00 window 3/4  est. attempts 1.2  killY 106
+    1     jump gap 3.0 dh +0.00                                window 3/4  (rest 3/4, chained 0/0)
+    2     jump gap 3.0 dh +0.00                                window 4/6  (rest 4/5, chained 3/6)
+    3     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    5     jump gap 3.0 dh -1.00                                window 5/6  (rest 5/6, chained 3/6)
+    6     jump gap 2.0 dh +1.00                                window 4/6  (rest 4/5, chained 2/6)
+    7     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+M3-3       Cargo Net Catch          LADDER  Z3     len 26.0  steps  7  tightest ladder exit gap 2.0 dh +1.00 window 4/4  est. attempts 1.1  killY 106
+    1     ladder catch gap 2.0 dh -1.00                        window 8/9  (rest 8/9, chained 0/0)
+    2     ladder exit gap 2.0 dh +1.00                         window 4/4  (rest 0/0, chained 0/0)
+    3     ladder catch gap 3.0 dh -1.00                        window 5/5  (rest 5/5, chained 5/5)
+    4     ladder exit gap 2.0 dh +1.00                         window 4/4  (rest 0/0, chained 0/0)
+    5     ladder catch gap 3.0 dh -1.00                        window 5/5  (rest 5/5, chained 5/5)
+    6     ladder exit gap 2.0 dh +1.00                         window 4/4  (rest 0/0, chained 0/0)
+    7     jump gap 3.0 dh +0.00                                window 5/6  (rest 5/6, chained 5/6)
+  B4-1 timed run 1..4: 12 good start ticks per 60-tick cycle (window 12)
+B4-1       Pendulum Hall            TIMED   BRONZE len 22.0  steps  5  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 2.8  killY 116
+    1     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    5     jump gap 2.0 dh +0.00                                window 5/5  (rest 4/5, chained 5/5)
+B4-2       Axle Hop                 POST    SILVER len 22.0  steps  6  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 3.9  killY 117
+    1     jump gap 3.0 dh +0.00                                window 3/4  (rest 3/4, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 3.0 dh -1.00                                window 5/6  (rest 5/6, chained 5/6)
+    4     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 5/6)
+  B4-3 timed run 1..5: 12 good start ticks per 50-tick cycle (window 12)
+B4-3       Cuckoo Chorus            TIMED   GOLD   len 21.0  steps  6  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 9.7  killY 119
+    1     jump gap 2.0 dh +1.00                                window 3/5  (rest 3/5, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    4     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 5/5)
+M4-1       Toy Rocket Launch        LADDER  Z4     len 19.0  steps  7  tightest ladder exit gap 2.0 dh +1.00 window 4/4  est. attempts 1.1  killY 116
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     ladder catch gap 2.0 dh +0.00                        window 6/8  (rest 6/7, chained 6/8)
+    3     ladder exit gap 2.0 dh +1.00                         window 4/4  (rest 0/0, chained 0/0)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    5     ladder catch gap 2.0 dh +0.00                        window 7/8  (rest 6/7, chained 7/8)
+    6     ladder exit gap 2.0 dh +1.00                         window 4/4  (rest 0/0, chained 0/0)
+    7     jump gap 3.0 dh +0.00                                window 5/6  (rest 5/6, chained 5/6)
+  M4-2 timed run 1..7: 21 good start ticks per 40-tick cycle (window 21)
+M4-2       Tick-Tock Teeth          TIMED   Z4     len 25.0  steps  8  tightest jump gap 3.0 dh +0.00 window 4/5  est. attempts 1.1  killY 124
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 2.0 dh +0.00                                window 6/7  (rest 6/7, chained 3/7)
+    3     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 2/5)
+    4     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    5     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    6     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    7     jump gap 2.0 dh +0.00                                window 6/7  (rest 6/7, chained 3/5)
+    8     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 2/5)
+M4-3       Conveyor Deck            BELT    Z4     len 25.0  steps  5  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 1.7  killY 126
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    5     jump gap 2.0 dh +1.00                                window 3/4  (rest 3/4, chained 3/4)
+  B5-1 mover step 2: 19 consecutive safe start ticks per 50-tick cycle (need 10)
+  B5-1 mover step 4: 18 consecutive safe start ticks per 50-tick cycle (need 10)
+B5-1       Swinging Barrels         SWING   BRONZE len 26.0  steps  7  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 4.2  killY 128
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 3.0 dh +0.00                                window 5/5  (rest 4/5, chained 5/5)
+    4     jump gap 3.0 dh +1.00                                window 2/2  (rest 1/2, chained 2/2)
+    5     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    6     jump gap 4.0 dh +0.00                                window 1/2  (rest 0/1, chained 1/2)
+    7     jump gap 2.0 dh +1.00                                window 3/4  (rest 3/4, chained 3/3)
+  B5-2 mover step 2: 18 consecutive safe start ticks per 160-tick cycle (need 10)
+  B5-2 mover step 3: 18 consecutive safe start ticks per 160-tick cycle (need 10)
+  B5-2 mover step 4: 18 consecutive safe start ticks per 160-tick cycle (need 10)
+  B5-2 mover step 5: 18 consecutive safe start ticks per 160-tick cycle (need 10)
+  warn  B5-2: foothold at 47,135,416 belongs to an object of only 7 blocks (plain cube?)
+  warn  B5-2: foothold at 56,135,416 belongs to an object of only 7 blocks (plain cube?)
+B5-2       Revolving Doors          DOORS   SILVER len 22.0  steps  5  tightest jump gap 4.0 dh +0.00 curved 25deg/sw0 window 0/1  est. attempts 16.5  killY 131
+    1     jump gap 4.0 dh +0.00 curved 25deg/sw0               window 0/1  (rest 0/1, chained 0/0)
+    2     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    3     jump gap 3.0 dh +0.00                                window 4/6  (rest 4/5, chained 3/6)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    5     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+B5-3       Monkey Bars              BARS    GOLD   len 23.0  steps  6  tightest jump gap 4.0 dh +0.00 window 1/1  est. attempts 10.9  killY 131
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 4.0 dh +0.00                                window 1/2  (rest 0/1, chained 1/2)
+    4     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    5     jump gap 4.0 dh +0.00                                window 1/1  (rest 0/1, chained 1/1)
+    6     jump gap 2.0 dh +1.00                                window 3/4  (rest 3/4, chained 3/3)
+  ERROR M5-1: duplicate name Barrel Scatter
+M5-1       Barrel Scatter           POST    Z5     len 27.0  steps  7  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 4.0  killY 128
+    1     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 0/0)
+    2     jump gap 3.0 dh +0.00                                window 5/5  (rest 4/5, chained 5/5)
+    3     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    4     jump gap 4.0 dh -1.00                                window 3/4  (rest 2/3, chained 3/4)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    7     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 5/5)
+M5-2       Lantern Line             HANG    Z5     len 25.0  steps  5  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 1.6  killY 130
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    5     jump gap 2.0 dh +0.00                                window 9/10  (rest 8/9, chained 9/10)
+  M5-3 timed run 1..6: 20 good start ticks per 44-tick cycle (window 20)
+M5-3       Blinking Beams           BLINK   Z5     len 26.0  steps  7  tightest jump gap 2.0 dh +1.00 window 4/4  est. attempts 1.1  killY 131
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 2.2 dh +0.00                                window 7/8  (rest 7/8, chained 6/8)
+    3     jump gap 2.2 dh +1.00                                window 4/5  (rest 4/5, chained 4/5)
+    4     jump gap 2.2 dh +0.00                                window 7/8  (rest 7/8, chained 6/8)
+    5     jump gap 2.2 dh +0.00                                window 7/8  (rest 7/8, chained 7/8)
+    6     jump gap 2.2 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    7     jump gap 2.0 dh +1.00                                window 4/4  (rest 3/4, chained 4/4)
+E-EASY-1   Honeycomb Hop            UP      EASY   len 17.1  steps  5  tightest jump gap 1.0 dh +1.00 window 9/9  est. attempts 1.0  killY 134
+    1     jump (walk/drop) gap 1.0 dh +0.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    2     jump gap 1.0 dh +1.00                                window 9/9  (rest 8/9, chained 9/9)
+    3     jump gap 1.0 dh +1.00                                window 9/9  (rest 8/9, chained 9/9)
+    4     jump (walk/drop) gap 1.0 dh +0.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    5     jump gap 1.0 dh +0.00                                window 11/12  (rest 11/11, chained 11/12)
+E-EASY-2   Bloom Stepping           GAP     EASY   len 15.0  steps  4  tightest jump gap 2.0 dh +0.00 window 7/9  est. attempts 1.0  killY 136
+    1     jump gap 1.0 dh +0.00                                window 11/11  (rest 11/11, chained 0/0)
+    2     jump gap 2.0 dh +0.00                                window 7/9  (rest 7/8, chained 7/9)
+    3     jump gap 2.0 dh +0.00                                window 8/8  (rest 7/8, chained 8/8)
+    4     jump gap 1.0 dh +0.00                                window 11/12  (rest 11/11, chained 9/12)
+E-MEDIUM-1 Gear Train               ROUND   MEDIUM len 33.1  steps  5  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 1.7  killY 134
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    4     jump gap 3.2 dh +0.00                                window 3/4  (rest 3/4, chained 2/3)
+    5     jump gap 2.0 dh +1.00                                window 3/4  (rest 3/4, chained 3/4)
+  ERROR E-MEDIUM-2: duplicate name Lighthouse Ladder
+E-MEDIUM-2 Lighthouse Ladder        LADDER  MEDIUM len 14.7  steps  5  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 2.5  killY 135
+    1     ladder catch gap 3.0 dh -1.00 curved -15deg/sw0      window 2/4  (rest 2/4, chained 0/0)
+    2     ladder exit gap 0.0 dh +1.00                         window 43/43  (rest 0/0, chained 0/0)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    4     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    5     jump gap 2.0 dh +0.00                                window 8/9  (rest 8/9, chained 8/9)
+E-HARD-1   Spine Scramble           UP      HARD   len 11.5  steps  9  tightest jump gap 4.0 dh +0.00 window 1/1  est. attempts 13.0  killY 134
+    1     jump (walk/drop) gap 1.0 dh +0.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    2     jump gap 2.2 dh +1.00                                window 4/5  (rest 4/5, chained 3/4)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    4     jump gap 4.0 dh +0.00                                window 1/1  (rest 0/1, chained 1/1)
+    5     ladder catch (walk/drop) gap 0.0 dh +0.00            window 6/6  (rest 0/0, chained 0/0) trivial
+    6     ladder exit gap 0.0 dh +1.00                         window 41/41  (rest 0/0, chained 0/0)
+    7     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    8     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 0/2)
+    9     jump gap 1.0 dh +1.00 curved -35deg/sw0              window 2/2  (rest 2/2, chained 0/0)
+  ERROR E-HARD-2 step 2 (jump gap 4.0 dh +0.00): IMPOSSIBLE in the simulation - landed on a block outside the route
+E-HARD-2   Runaway Rails            BEAM    HARD   len 24.0  steps  5  tightest jump gap 4.0 dh +0.00 window 0/0  est. attempts 148.3  killY 145
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 4.0 dh +0.00                                window 0/0  (rest 0/0, chained 0/0)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 0/0)
+    4     jump gap 4.0 dh +0.00                                window 1/1  (rest 0/1, chained 1/1)
+    5     jump gap 3.0 dh +0.00                                window 6/6  (rest 5/6, chained 6/6)
+
+== block overlaps (A x B = blocks of A overwritten by B)
+  E-HARD-1 x E-HARD-2: 22 blocks, first at 11,148,543
+  M2-3 x hub3: 27 blocks, first at -2,112,212
+  M4-3 x hub5: 27 blocks, first at -2,132,408
+  walkway1 x hub2: 9 blocks, first at -1,106,105
+  walkway3 x hub4: 9 blocks, first at -1,120,316
+  walkway5 x fork: 3 blocks, first at -1,138,515
+overlapping pairs: 0
+
+== course checks
+kill-volume overlaps: 0
+pad blocks: 324 (stray 0)
+  ERROR neighbours M3-3 and M4-1 share the idea LADDER
+timed obstacles: [B1-3, B4-1, B4-3, M4-2, M5-3]
+stage 1 est. attempts: main avg 1.12 (max 1.17)  bronze 1.38  silver 2.21  gold 9.89
+stage 2 est. attempts: main avg 1.25 (max 1.45)  bronze 3.15  silver 2.53  gold 9.08
+  ERROR silver B2-2 not harder than bronze B2-1
+stage 3 est. attempts: main avg 1.16 (max 1.17)  bronze 3.98  silver 4.06  gold 10.59
+  ERROR main line does not ramp: stage 3 (1.2) easier than stage 2
+stage 4 est. attempts: main avg 1.31 (max 1.69)  bronze 2.79  silver 3.87  gold 9.67
+stage 5 est. attempts: main avg 2.23 (max 3.98)  bronze 4.22  silver 16.47  gold 10.94
+  ERROR gold B5-3 not harder than silver B5-2
+Runaway Rails (owner calibration, floor of gold): est. attempts 148.33
+  ERROR gold B1-3 (9.9) easier than the Runaway Rails floor (148.3)
+  ERROR gold B2-3 (9.1) easier than the Runaway Rails floor (148.3)
+  ERROR gold B3-3 (10.6) easier than the Runaway Rails floor (148.3)
+  ERROR gold B4-3 (9.7) easier than the Runaway Rails floor (148.3)
+  ERROR gold B5-3 (10.9) easier than the Runaway Rails floor (148.3)
+endings est. attempts: easy 1.01  medium 2.13  hard 80.66
+connection post-pass: ok
+staircases: 0 lanes, problems 0
+bounds: x -90..103  y 83..170  z -10..621
+distinct block types: 178
+label overlaps: 0
+
+SUMMARY steps 229, footholds 226 (tiny objects 2), decoys 0, bypasses 0, kill overlaps 0, catch ledges 652 (info)
+RESULT: FAIL  errors 15  warnings 2
+
+(generated + validated in 157135 ms)

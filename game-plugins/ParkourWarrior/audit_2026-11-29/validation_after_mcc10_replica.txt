@@ -1,0 +1,413 @@
+imported: B1-1, B1-2, B1-3, M1-1, M1-2, M1-3, B2-1, B2-2, B2-3, M2-1, M2-2, M2-3, B3-1, B3-2, B3-3, M3-1, M3-2, M3-3, B4-1, B4-2, B4-3, M4-1, M4-2, M4-3, B5-1, B5-2, B5-3, M5-1, M5-2, M5-3, E-EASY-1, E-EASY-2, E-MEDIUM-1, E-MEDIUM-2, E-HARD-1, E-HARD-2
+IMPORT PROBLEM M1-1: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+IMPORT PROBLEM M1-1: no route in routes.txt (run tools/ImportRoute); built-in obstacle kept
+Parkour Warrior course validation  (seed 20261124)
+blocks: 59914, obstacles: 36, timed groups: 31
+movement model: Phys (1.21.1 tick simulation, W only 0.98, sprint, one-tick-late jump allowed, rest start at the back of each foothold, 8 alignments, chained landings)
+B1-1       Alphabet Avalanche       DROP    BRONZE len 24.0  steps  4  tightest jump gap 4.0 dh -1.00 window 2/3  est. attempts 1.4  killY 92
+    1     jump gap 4.0 dh -1.00                                window 2/3  (rest 2/3, chained 0/0)
+    2     jump gap 4.0 dh -2.00                                window 4/4  (rest 3/4, chained 4/4)
+    3     jump gap 4.0 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    4     jump gap 3.0 dh +1.00                                window 2/3  (rest 2/3, chained 2/3)
+B1-2       Peg Pole Spiral          SPIRAL  SILVER len 23.0  steps  8  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 2.8  killY 93
+    1     jump gap 3.0 dh +0.00                                window 3/4  (rest 3/4, chained 0/0)
+    2     jump gap 2.0 dh +0.00                                window 7/9  (rest 7/8, chained 7/9)
+    3     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    4     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    5     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/4)
+    6     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    7     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/4)
+    8     jump gap 2.0 dh +1.00                                window 3/4  (rest 3/4, chained 1/3)
+B1-3       Pop Goes the Jester      SLIME   GOLD   len 34.0  steps  6  tightest jump gap 4.0 dh +0.00 window 1/1  est. attempts 12.4  killY 88
+    1     jump gap 4.0 dh -1.00                                window 1/2  (rest 1/2, chained 0/0)
+    2-3   slime bounce gap 1.0 dh -6.00                        window 2/4  (rest 2/4, chained 2/4)
+    4     jump gap 4.0 dh +0.00                                window 1/2  (rest 0/1, chained 1/2)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 4.0 dh +0.00                                window 1/1  (rest 0/1, chained 1/1)
+    7-8   slime bounce gap 1.0 dh -6.00                        window 2/3  (rest 2/3, chained 1/3)
+M1-1       Brick by Brick           UP      Z1     len 30.0  steps  7  tightest jump gap 3.0 dh +0.00 window 4/5  est. attempts 1.1  killY 96
+    1     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 0/0)
+    2     jump gap 2.0 dh +1.00                                window 5/6  (rest 4/5, chained 5/6)
+    3     jump gap 2.0 dh +1.00                                window 5/5  (rest 4/5, chained 5/5)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    5     jump gap 2.0 dh +1.00                                window 5/6  (rest 4/5, chained 5/6)
+    6     jump gap 3.0 dh -1.00                                window 6/8  (rest 6/7, chained 6/8)
+    7     jump gap 3.0 dh +0.00                                window 5/7  (rest 5/6, chained 5/7)
+  warn  M1-2: decoy standable block at foothold height near the route: -4,102,59 acacia_planks
+  warn  M1-2: decoy standable block at foothold height near the route: 4,102,49 acacia_planks
+  warn  M1-2: decoy standable block at foothold height near the route: 4,102,53 acacia_planks
+  warn  M1-2: decoy standable block at foothold height near the route: 4,102,57 acacia_planks
+M1-2       The Switchsteps          R12     Z1     len 25.0  steps  5  tightest jump gap 3.0 dh +0.00 curved 15deg/sw0 window 1/2  est. attempts 2.5  killY 98
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 3.0 dh +0.00 curved 15deg/sw0               window 1/2  (rest 1/2, chained 0/0)
+    3     jump gap 3.0 dh +0.00 curved 15deg/sw0               window 1/2  (rest 1/2, chained 0/0)
+    4     jump gap 3.2 dh +0.00                                window 3/4  (rest 3/4, chained 2/3)
+    5     jump gap 2.0 dh +0.00                                window 6/7  (rest 6/7, chained 5/7)
+  warn  M1-3: decoy standable block at foothold height near the route: -6,101,119 dirt
+  warn  M1-3: decoy standable block at foothold height near the route: -6,102,120 grass_block
+  warn  M1-3: decoy standable block at foothold height near the route: -5,103,118 grass_block
+  warn  M1-3: decoy standable block at foothold height near the route: -5,102,119 grass_block
+  warn  M1-3: ... 3 more decoys
+M1-3       The Pillar Path          R13     Z1     len 47.8  steps 11  tightest jump gap 2.8 dh +1.00 window 2/3  est. attempts 1.3  killY 93
+    1     jump (walk/drop) gap 1.0 dh +0.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    2     jump gap 2.2 dh +0.00                                window 7/8  (rest 7/8, chained 7/7)
+    3     jump gap 2.2 dh +1.00                                window 4/5  (rest 4/5, chained 3/4)
+    4     jump gap 2.2 dh -1.00                                window 9/10  (rest 9/10, chained 7/9)
+    5     jump gap 3.2 dh +0.00                                window 4/4  (rest 4/4, chained 2/4)
+    6     jump gap 2.8 dh +1.00                                window 2/3  (rest 2/3, chained 2/3)
+    7     jump gap 2.2 dh +0.00                                window 7/8  (rest 7/8, chained 7/8)
+    8     jump gap 2.2 dh +1.00                                window 4/5  (rest 4/5, chained 4/4)
+    9     jump gap 4.0 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    10    jump (walk/drop) gap 0.0 dh -1.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    11    jump (walk/drop) gap 1.0 dh -5.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+B2-1       Fruit Crate Tumble       GAP     BRONZE len 27.0  steps  7  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 3.2  killY 93
+    1     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 4.0 dh -1.00                                window 3/4  (rest 2/3, chained 3/4)
+    4     jump gap 3.0 dh +1.00                                window 2/2  (rest 1/2, chained 2/2)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 3.0 dh +0.00                                window 5/5  (rest 4/5, chained 5/5)
+    7     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 3/5)
+B2-2       Swinging Shop Signs      HANG    SILVER len 23.0  steps  6  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 4.3  killY 95
+    1     jump gap 3.0 dh +0.00                                window 3/4  (rest 3/4, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    4     jump gap 4.0 dh -1.00                                window 2/3  (rest 2/3, chained 2/2)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    6     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 7/7)
+B2-3       Billboard Bend           NEO     GOLD   len 32.0  steps  7  tightest jump gap 2.0 dh +0.00 curved -25deg/sw0 window 0/1  est. attempts 10.1  killY 95
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 1.0 dh +0.00 curved -25deg/sw0              window 4/5  (rest 4/5, chained 0/4)
+    3     jump gap 1.0 dh +0.00 curved -30deg/sw0              window 4/5  (rest 4/5, chained 0/4)
+    4     jump gap 2.0 dh +0.00 curved -25deg/sw0              window 0/1  (rest 0/1, chained 0/1)
+    5     jump gap 2.0 dh -1.00 curved -25deg/sw0              window 3/4  (rest 0/4, chained 3/3)
+    6     jump gap 4.0 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    7     jump gap 2.0 dh +1.00                                window 4/4  (rest 3/4, chained 4/4)
+  warn  M2-1: foothold at -11,98,156 belongs to an object of only 1 blocks (plain cube?)
+  warn  M2-1: foothold at -9,97,159 belongs to an object of only 7 blocks (plain cube?)
+  warn  M2-1: foothold at -9,98,160 belongs to an object of only 1 blocks (plain cube?)
+  warn  M2-1: foothold at -11,98,164 belongs to an object of only 1 blocks (plain cube?)
+  warn  M2-1: foothold at -9,97,167 belongs to an object of only 7 blocks (plain cube?)
+  warn  M2-1: foothold at -9,98,168 belongs to an object of only 1 blocks (plain cube?)
+  warn  M2-1: foothold at -12,97,171 belongs to an object of only 7 blocks (plain cube?)
+  warn  M2-1: foothold at -12,98,172 belongs to an object of only 1 blocks (plain cube?)
+  warn  M2-1: foothold at -10,98,176 belongs to an object of only 1 blocks (plain cube?)
+  warn  M2-1: foothold at -12,98,180 belongs to an object of only 1 blocks (plain cube?)
+  warn  M2-1: foothold at -10,98,184 belongs to an object of only 1 blocks (plain cube?)
+  warn  M2-1: decoy standable block at foothold height near the route: -22,98,194 grass_block
+  warn  M2-1: decoy standable block at foothold height near the route: -21,98,194 grass_block
+  warn  M2-1: decoy standable block at foothold height near the route: -13,97,191 grass_block
+  warn  M2-1: decoy standable block at foothold height near the route: -10,97,190 grass_block
+M2-1       The Double Jumps         R21     Z2     len 44.5  steps 20  tightest jump gap 2.8 dh -1.00 window 2/3  est. attempts 1.8  killY 93
+    1     jump gap 2.0 dh +0.00                                window 3/4  (rest 3/4, chained 0/0)
+    2     jump gap 0.0 dh +1.00                                window 29/40  (rest 29/40, chained 24/24)
+    3     jump gap 2.2 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    4     jump gap 0.0 dh +1.00                                window 29/40  (rest 29/40, chained 24/24)
+    5     jump gap 2.2 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    6     jump gap 0.0 dh +1.00                                window 29/40  (rest 29/40, chained 24/24)
+    7     jump gap 2.2 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    8     jump gap 0.0 dh +1.00                                window 29/40  (rest 29/40, chained 24/24)
+    9     jump gap 2.8 dh -1.00                                window 2/3  (rest 2/3, chained 1/1)
+    10    jump gap 0.0 dh +1.00                                window 29/40  (rest 29/40, chained 24/24)
+    11    jump gap 2.2 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    12    jump gap 0.0 dh +1.00                                window 29/40  (rest 29/40, chained 24/24)
+    13    jump gap 2.2 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    14    jump gap 0.0 dh +1.00                                window 29/40  (rest 29/40, chained 24/24)
+    15    jump gap 2.2 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    16    jump gap 0.0 dh +1.00                                window 29/40  (rest 29/40, chained 24/24)
+    17    jump gap 3.0 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    18    jump gap 0.0 dh +1.00                                window 39/40  (rest 39/40, chained 24/24)
+    19    jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    20    jump gap 0.0 dh +1.00                                window 39/40  (rest 39/40, chained 24/24)
+  warn  M2-2: decoy standable block at foothold height near the route: -22,99,199 grass_block
+  warn  M2-2: decoy standable block at foothold height near the route: -21,99,198 grass_block
+M2-2       Chimney Pots             POST    Z2     len 27.0  steps  8  tightest jump gap 3.0 dh +0.00 window 4/5  est. attempts 1.2  killY 96
+    1     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 0/0)
+    2     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 4/5)
+    3     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    4     jump gap 3.0 dh -1.00                                window 5/6  (rest 5/6, chained 3/6)
+    5     jump gap 2.0 dh +1.00                                window 4/6  (rest 4/5, chained 2/6)
+    6     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    7     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    8     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 3/6)
+  warn  M2-3: foothold at -28,102,225 belongs to an object of only 4 blocks (plain cube?)
+  warn  M2-3: foothold at -37,104,232 belongs to an object of only 6 blocks (plain cube?)
+  warn  M2-3: foothold at -49,106,245 belongs to an object of only 5 blocks (plain cube?)
+  warn  M2-3: foothold at -51,107,247 belongs to an object of only 5 blocks (plain cube?)
+  warn  M2-3: foothold at -53,108,250 belongs to an object of only 5 blocks (plain cube?)
+  warn  M2-3: foothold at -55,108,257 belongs to an object of only 5 blocks (plain cube?)
+  warn  M2-3: decoy standable block at foothold height near the route: -54,108,248 clay
+  warn  M2-3: decoy standable block at foothold height near the route: -50,106,243 clay
+  warn  M2-3: decoy standable block at foothold height near the route: -35,104,226 clay
+  warn  M2-3: decoy standable block at foothold height near the route: -33,103,225 clay
+  warn  M2-3: ... 1 more decoys
+  warn  M2-3: BYPASS: foothold 2 (-30,103,227) can be skipped (via -28,102,225 -31,102,225 -33,103,225)
+M2-3       The Switchback           R23     Z2     len 50.8  steps 16  tightest jump gap 2.0 dh +0.00 window 6/7  est. attempts 1.0  killY 97
+    1     jump gap 1.0 dh +1.00                                window 8/9  (rest 8/9, chained 0/0)
+    2     jump gap 1.4 dh +1.00                                window 7/8  (rest 7/8, chained 3/6)
+    3     jump gap 1.0 dh +1.00                                window 8/9  (rest 8/9, chained 4/7)
+    4     jump gap 1.4 dh +1.00                                window 7/8  (rest 7/8, chained 5/7)
+    5     jump (walk/drop) gap 1.0 dh -1.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    6     jump gap 2.0 dh -1.00                                window 9/10  (rest 9/10, chained 8/8)
+    7     jump (walk/drop) gap 1.0 dh +0.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    8     jump (walk/drop) gap 0.0 dh +0.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    9     jump gap 0.0 dh +1.00                                window 39/40  (rest 39/40, chained 24/24)
+    10    jump gap 0.0 dh +1.00                                window 40/40  (rest 40/40, chained 24/24)
+    11    jump gap 1.0 dh +1.00                                window 8/9  (rest 8/9, chained 8/8)
+    12    jump gap 0.0 dh +1.00                                window 13/24  (rest 13/14, chained 10/24)
+    13    jump gap 1.0 dh +1.00                                window 8/9  (rest 8/9, chained 8/9)
+    14    jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 7/8)
+    15    jump gap 2.0 dh +0.00                                window 6/7  (rest 6/7, chained 3/5)
+    16    jump gap 0.0 dh +1.00                                window 40/40  (rest 40/40, chained 24/24)
+  warn  B3-1: foothold at -38,112,285 belongs to an object of only 5 blocks (plain cube?)
+  warn  B3-1: foothold at -34,112,286 belongs to an object of only 10 blocks (plain cube?)
+  warn  B3-1: foothold at -25,111,284 belongs to an object of only 10 blocks (plain cube?)
+  warn  B3-1: decoy standable block at foothold height near the route: -42,112,288 stone
+  warn  B3-1: decoy standable block at foothold height near the route: -31,111,287 ladder
+  warn  B3-1: decoy standable block at foothold height near the route: -30,111,283 quartz_stairs
+  warn  B3-1: decoy standable block at foothold height near the route: -30,112,287 stone
+  warn  B3-1: ... 5 more decoys
+B3-1       The Ladder Hop           R41     BRONZE len 30.0  steps  9  tightest ladder catch gap 3.0 dh +0.00 window 3/3  est. attempts 1.1  killY 105
+    1     ladder catch gap 3.0 dh +0.00                        window 3/3  (rest 3/3, chained 0/0)
+    2     ladder exit gap 0.0 dh +1.00                         window 10/10  (rest 0/0, chained 0/0)
+    3     jump gap 0.0 dh +1.00                                window 10/11  (rest 10/11, chained 6/8)
+    4     jump gap 2.0 dh +0.00                                window 5/6  (rest 5/6, chained 4/5)
+    5     jump (walk/drop) gap 1.0 dh +0.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    6     jump (walk/drop) gap 1.0 dh -2.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    7     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 0/0)
+    8     jump (walk/drop) gap 1.0 dh +0.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    9     jump gap 0.0 dh +1.00                                window 40/40  (rest 40/40, chained 24/24)
+  warn  B3-2: decoy standable block at foothold height near the route: -18,112,291 dark_prismarine
+  warn  B3-2: decoy standable block at foothold height near the route: -17,112,291 dark_prismarine
+  warn  B3-2: decoy standable block at foothold height near the route: -16,112,288 dark_prismarine
+  warn  B3-2: decoy standable block at foothold height near the route: -16,112,289 stone
+  warn  B3-2: ... 1 more decoys
+B3-2       Gun Deck Duck            HEAD    SILVER len 22.0  steps  6  tightest jump gap 2.0 dh +0.00 window 0/2  est. attempts 5.3  killY 107
+    1     jump gap 2.0 dh +0.00                                window 0/2  (rest 0/2, chained 0/0)
+    2     jump gap 2.0 dh +0.00                                window 2/2  (rest 1/2, chained 2/2)
+    3     jump gap 2.0 dh +0.00                                window 2/2  (rest 1/2, chained 2/2)
+    4     jump gap 2.0 dh +0.00                                window 2/2  (rest 1/2, chained 2/2)
+    5     jump gap 2.0 dh -1.00                                window 5/6  (rest 4/5, chained 5/6)
+    6     jump gap 2.0 dh +0.00                                window 8/9  (rest 8/9, chained 6/9)
+B3-3       Hull Rib Run             NEO     GOLD   len 31.0  steps  7  tightest jump gap 2.0 dh +0.00 curved 25deg/sw0 window 0/1  est. attempts 10.6  killY 104
+    1     jump gap 1.0 dh +0.00                                window 11/11  (rest 11/11, chained 0/0)
+    2     jump gap 1.0 dh +0.00 curved -25deg/sw0              window 4/5  (rest 4/5, chained 0/1)
+    3     jump gap 2.0 dh +0.00 curved 25deg/sw0               window 0/1  (rest 0/1, chained 0/0)
+    4     jump gap 1.0 dh -1.00 curved -30deg/sw0              window 6/7  (rest 6/7, chained 1/1)
+    5     jump gap 2.0 dh -1.00 curved 40deg/sw0               window 2/3  (rest 2/3, chained 0/2)
+    6     jump gap 4.0 dh -1.00                                window 3/3  (rest 2/3, chained 3/3)
+    7     jump gap 2.0 dh +1.00                                window 4/4  (rest 3/4, chained 4/4)
+  warn  M3-1: decoy standable block at foothold height near the route: -61,106,322 grass_block
+M3-1       Rigging Ropes            VINE    Z3     len 24.0  steps  6  tightest jump gap 3.0 dh +1.00 window 2/3  est. attempts 1.2  killY 98
+    1     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 0/0)
+    2     ladder catch gap 2.0 dh +0.00                        window 6/8  (rest 6/7, chained 6/8)
+    3     ladder-to-ladder gap 2.0 dh +0.00                    window 46/46  (rest 0/0, chained 0/0)
+    4     ladder-to-ladder gap 2.0 dh +0.00                    window 80/80  (rest 0/0, chained 0/0)
+    5     ladder exit gap 2.0 dh +1.00                         window 39/39  (rest 0/0, chained 0/0)
+    6     jump gap 3.0 dh +1.00                                window 2/3  (rest 2/3, chained 2/3)
+  warn  M3-2: decoy standable block at foothold height near the route: -61,106,359 grass_block
+  warn  M3-2: decoy standable block at foothold height near the route: -59,110,363 dirt_path
+  warn  M3-2: decoy standable block at foothold height near the route: -59,110,364 dirt_path
+  warn  M3-2: decoy standable block at foothold height near the route: -57,106,327 stone
+  warn  M3-2: ... 4 more decoys
+M3-2       The Holey Moley          R32     Z3     len 40.0  steps 11  tightest jump gap 2.2 dh -1.00 window 2/3  est. attempts 1.6  killY 101
+    1     jump gap 3.0 dh -0.94                                window 6/7  (rest 6/7, chained 0/0)
+    2     jump gap 2.2 dh +0.00                                window 3/3  (rest 3/3, chained 3/3)
+    3     jump gap 2.2 dh -1.00                                window 2/3  (rest 2/3, chained 2/3)
+    4     jump gap 2.2 dh +1.00 curved -30deg/sw4              window 2/3  (rest 2/3, chained 2/2)
+    5     jump gap 2.2 dh +0.00                                window 3/3  (rest 3/3, chained 2/3)
+    6     jump gap 2.2 dh -1.00                                window 2/3  (rest 2/3, chained 2/2)
+    7     jump gap 2.0 dh +1.00                                window 5/5  (rest 4/5, chained 5/5)
+    8     jump (walk/drop) gap 0.0 dh +1.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    9     jump gap 1.0 dh +1.00                                window 8/9  (rest 8/9, chained 6/8)
+    10    jump gap 0.0 dh +1.00                                window 36/37  (rest 36/37, chained 23/24)
+    11    jump gap 0.0 dh +1.00                                window 40/40  (rest 40/40, chained 24/24)
+  warn  M3-3: decoy standable block at foothold height near the route: -59,110,368 dirt_path
+  warn  M3-3: decoy standable block at foothold height near the route: -58,110,368 dirt_path
+  warn  M3-3: decoy standable block at foothold height near the route: -57,110,366 grass_block
+  warn  M3-3: decoy standable block at foothold height near the route: -57,110,368 grass_block
+M3-3       Cargo Net Catch          LADDER  Z3     len 26.0  steps  7  tightest ladder exit gap 2.0 dh +1.00 window 4/4  est. attempts 1.1  killY 105
+    1     ladder catch gap 2.0 dh -1.00                        window 7/8  (rest 7/8, chained 0/0)
+    2     ladder exit gap 2.0 dh +1.00                         window 4/4  (rest 0/0, chained 0/0)
+    3     ladder catch gap 3.0 dh -1.00                        window 5/5  (rest 5/5, chained 5/5)
+    4     ladder exit gap 2.0 dh +1.00                         window 4/4  (rest 0/0, chained 0/0)
+    5     ladder catch gap 3.0 dh -1.00                        window 5/5  (rest 5/5, chained 5/5)
+    6     ladder exit gap 2.0 dh +1.00                         window 4/4  (rest 0/0, chained 0/0)
+    7     jump gap 3.0 dh +0.00                                window 5/6  (rest 5/6, chained 5/6)
+  B4-1 timed run 1..4: 12 good start ticks per 60-tick cycle (window 12)
+B4-1       Pendulum Hall            TIMED   BRONZE len 22.0  steps  5  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 2.8  killY 115
+    1     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    5     jump gap 2.0 dh +0.00                                window 5/5  (rest 4/5, chained 5/5)
+B4-2       Axle Hop                 POST    SILVER len 22.0  steps  6  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 3.9  killY 116
+    1     jump gap 3.0 dh +0.00                                window 3/4  (rest 3/4, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 3.0 dh -1.00                                window 5/6  (rest 5/6, chained 5/6)
+    4     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 5/6)
+  B4-3 timed run 1..5: 12 good start ticks per 50-tick cycle (window 12)
+B4-3       Cuckoo Chorus            TIMED   GOLD   len 21.0  steps  6  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 9.7  killY 118
+    1     jump gap 2.0 dh +1.00                                window 3/5  (rest 3/5, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    4     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 5/5)
+M4-1       Gear Train               ROUND   Z4     len 33.0  steps  5  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 1.7  killY 115
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    4     jump gap 3.2 dh +0.00                                window 3/4  (rest 3/4, chained 2/3)
+    5     jump gap 2.0 dh +1.00                                window 3/4  (rest 3/4, chained 3/4)
+  M4-2 timed run 1..7: 21 good start ticks per 40-tick cycle (window 21)
+M4-2       Tick-Tock Teeth          TIMED   Z4     len 25.0  steps  8  tightest jump gap 3.0 dh +0.00 window 4/5  est. attempts 1.1  killY 117
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 2.0 dh +0.00                                window 6/7  (rest 6/7, chained 3/7)
+    3     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 2/5)
+    4     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    5     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 3/5)
+    6     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    7     jump gap 2.0 dh +0.00                                window 6/7  (rest 6/7, chained 3/5)
+    8     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 2/5)
+M4-3       Spring Loaded            SLIME   Z4     len 20.0  steps  3  tightest slime bounce gap 2.0 dh -4.00 curved -60deg/sw14 window 3/4  est. attempts 1.1  killY 114
+    1-2   slime bounce gap 2.0 dh -4.00 curved -60deg/sw14     window 3/4  (rest 3/4, chained 0/0)
+    3-4   slime bounce gap 2.0 dh -4.00 curved -60deg/sw14     window 4/5  (rest 3/4, chained 4/5)
+    5     jump gap 2.0 dh +0.00                                window 8/10  (rest 8/9, chained 8/10)
+B5-1       Dripstone Descent        DROP    BRONZE len 30.0  steps  6  tightest jump gap 5.4 dh -3.00 window 1/2  est. attempts 3.0  killY 103
+    1     jump gap 3.0 dh -1.00                                window 6/7  (rest 6/7, chained 0/0)
+    2     jump gap 5.1 dh -3.00                                window 2/3  (rest 2/2, chained 2/3)
+    3     jump gap 5.4 dh -3.00                                window 1/2  (rest 1/2, chained 1/2)
+    4     jump gap 5.4 dh -3.00                                window 1/2  (rest 1/2, chained 1/1)
+    5     jump gap 5.1 dh -3.00                                window 2/3  (rest 2/2, chained 2/3)
+    6     jump gap 2.0 dh -1.00                                window 7/8  (rest 7/8, chained 4/6)
+B5-2       Crystal Curtain          NEO     SILVER len 33.0  steps  7  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 3.8  killY 103
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 1.0 dh +0.00 curved -25deg/sw0              window 4/5  (rest 4/5, chained 0/4)
+    3     jump gap 1.0 dh +0.00 curved -30deg/sw0              window 4/5  (rest 4/5, chained 0/4)
+    4     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    5     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    6     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    7     jump gap 2.0 dh +0.00                                window 9/10  (rest 8/9, chained 9/10)
+B5-3       Runaway Rails            BEAM    GOLD   len 24.0  steps  5  tightest jump gap 4.0 dh +0.00 window 1/1  est. attempts 10.1  killY 106
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 4.0 dh +0.00                                window 1/1  (rest 0/1, chained 1/1)
+    3     jump gap 3.0 dh +1.00                                window 2/2  (rest 1/2, chained 2/2)
+    4     jump gap 4.0 dh +0.00                                window 1/1  (rest 0/1, chained 1/1)
+    5     jump gap 3.0 dh +0.00                                window 6/6  (rest 5/6, chained 6/6)
+M5-1       Geode Steps              POST    Z5     len 22.0  steps  6  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 2.0  killY 117
+    1     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 0/0)
+    2     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    3     jump gap 3.0 dh +0.00                                window 5/5  (rest 4/5, chained 5/5)
+    4     jump gap 3.0 dh +1.00                                window 2/2  (rest 1/2, chained 2/2)
+    5     jump gap 3.0 dh +0.00                                window 5/5  (rest 4/5, chained 5/5)
+    6     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 3/5)
+M5-2       Lantern Line             HANG    Z5     len 25.0  steps  5  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 1.6  killY 119
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    4     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 4/5)
+    5     jump gap 2.0 dh +0.00                                window 9/10  (rest 8/9, chained 9/10)
+  M5-3 timed run 1..6: 20 good start ticks per 90-tick cycle (window 20)
+M5-3       Rattling Lift            TIMED   Z5     len 22.0  steps  7  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 1.7  killY 120
+    1     jump gap 2.0 dh +0.00                                window 7/8  (rest 7/8, chained 0/0)
+    2     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/2)
+    4     jump gap 2.0 dh +0.00                                window 6/7  (rest 6/7, chained 4/5)
+    5     jump gap 3.0 dh +0.00                                window 4/5  (rest 4/5, chained 2/5)
+    6     jump gap 2.0 dh +1.00                                window 4/5  (rest 4/5, chained 3/5)
+    7     jump gap 2.0 dh +1.00                                window 3/4  (rest 3/4, chained 0/3)
+E-EASY-1   Honeycomb Hop            UP      EASY   len 17.1  steps  5  tightest jump gap 1.0 dh +1.00 window 9/9  est. attempts 1.0  killY 124
+    1     jump (walk/drop) gap 1.0 dh +0.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    2     jump gap 1.0 dh +1.00                                window 9/9  (rest 8/9, chained 9/9)
+    3     jump gap 1.0 dh +1.00                                window 9/9  (rest 8/9, chained 9/9)
+    4     jump (walk/drop) gap 1.0 dh +0.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    5     jump gap 1.0 dh +0.00                                window 11/12  (rest 11/11, chained 11/12)
+E-EASY-2   Bloom Stepping           GAP     EASY   len 15.0  steps  4  tightest jump gap 2.0 dh +0.00 window 7/9  est. attempts 1.0  killY 126
+    1     jump gap 1.0 dh +0.00                                window 11/11  (rest 11/11, chained 0/0)
+    2     jump gap 2.0 dh +0.00                                window 7/9  (rest 7/8, chained 7/9)
+    3     jump gap 2.0 dh +0.00                                window 8/8  (rest 7/8, chained 8/8)
+    4     jump gap 1.0 dh +0.00                                window 11/12  (rest 11/11, chained 9/12)
+  warn  E-MEDIUM-1: decoy standable block at foothold height near the route: -58,132,628 ladder
+E-MEDIUM-1 Take the L               R81     MEDIUM len 34.0  steps 11  tightest jump gap 3.0 dh +0.00 window 1/2  est. attempts 5.5  killY 124
+    1     ladder catch (walk/drop) gap 0.0 dh +0.00            window 6/6  (rest 0/0, chained 0/0) trivial
+    2     ladder exit gap 0.0 dh +1.00                         window 46/46  (rest 0/0, chained 0/0)
+    3     jump gap 2.0 dh +1.00                                window 2/2  (rest 2/2, chained 2/2)
+    4     jump gap 1.0 dh -1.00 curved 35deg/sw0               window 2/5  (rest 2/5, chained 2/2)
+    5     jump gap 3.0 dh +0.00                                window 1/2  (rest 1/2, chained 0/1)
+    6     jump gap 1.0 dh -1.00 curved 35deg/sw0               window 2/5  (rest 2/5, chained 2/2)
+    7     jump gap 3.0 dh +0.00                                window 1/2  (rest 1/2, chained 0/1)
+    8     jump gap 1.0 dh -1.00 curved 35deg/sw0               window 2/5  (rest 2/5, chained 2/2)
+    9     jump gap 3.0 dh +0.00                                window 1/2  (rest 1/2, chained 0/1)
+    10    jump gap 1.0 dh -1.00 curved 35deg/sw0               window 2/5  (rest 2/5, chained 2/2)
+    11    jump gap 3.0 dh -1.00                                window 4/5  (rest 4/5, chained 3/5)
+  warn  E-MEDIUM-2: decoy standable block at foothold height near the route: -62,128,660 netherrack
+  warn  E-MEDIUM-2: decoy standable block at foothold height near the route: -62,128,661 polished_granite
+  warn  E-MEDIUM-2: decoy standable block at foothold height near the route: -62,128,662 polished_granite
+  warn  E-MEDIUM-2: decoy standable block at foothold height near the route: -61,128,661 netherrack
+  warn  E-MEDIUM-2: ... 6 more decoys
+E-MEDIUM-2 Lighthouse Ladder        LADDER  MEDIUM len 14.7  steps  5  tightest jump gap 3.0 dh +1.00 window 1/2  est. attempts 2.4  killY 123
+    1     ladder catch gap 3.0 dh -1.00 curved 30deg/sw4       window 3/5  (rest 3/5, chained 0/0)
+    2     ladder exit gap 0.0 dh +1.00                         window 43/43  (rest 0/0, chained 0/0)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    4     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    5     jump gap 2.0 dh +0.00                                window 8/9  (rest 8/9, chained 8/9)
+E-HARD-1   Spine Scramble           UP      HARD   len 11.5  steps  9  tightest jump gap 4.0 dh +0.00 window 1/1  est. attempts 13.0  killY 124
+    1     jump (walk/drop) gap 1.0 dh +0.00                    window 6/6  (rest 0/0, chained 0/0) trivial
+    2     jump gap 2.2 dh +1.00                                window 4/5  (rest 4/5, chained 3/4)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    4     jump gap 4.0 dh +0.00                                window 1/1  (rest 0/1, chained 1/1)
+    5     ladder catch (walk/drop) gap 0.0 dh +0.00            window 6/6  (rest 0/0, chained 0/0) trivial
+    6     ladder exit gap 0.0 dh +1.00                         window 41/41  (rest 0/0, chained 0/0)
+    7     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    8     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 0/2)
+    9     jump gap 1.0 dh +1.00 curved -35deg/sw0              window 2/2  (rest 2/2, chained 0/0)
+  E-HARD-2 timed run 3..7: 31 good start ticks per 60-tick cycle (window 31)
+E-HARD-2   Missing Treads           SPIRAL  HARD   len 11.4  steps  8  tightest jump gap 4.0 dh +0.00 window 0/1  est. attempts 22.6  killY 135
+    1     jump gap 4.0 dh +0.00                                window 0/1  (rest 0/1, chained 0/0)
+    2     jump gap 2.8 dh +1.00                                window 1/2  (rest 1/2, chained 0/0)
+    3     jump gap 3.0 dh +1.00                                window 1/2  (rest 1/2, chained 1/1)
+    4     jump gap 1.0 dh +1.00                                window 7/8  (rest 7/8, chained 6/6)
+    5     jump gap 2.8 dh +1.00                                window 2/3  (rest 2/3, chained 0/2)
+    6     jump gap 1.0 dh +1.00                                window 7/8  (rest 7/8, chained 5/6)
+    7     jump gap 1.0 dh +1.00                                window 7/8  (rest 7/8, chained 4/7)
+    8     jump gap 1.0 dh +0.00                                window 6/7  (rest 6/7, chained 4/7)
+
+== block overlaps (A x B = blocks of A overwritten by B)
+  B2-2 x B2-3: 16 blocks, first at 54,106,147
+  B5-1 x hub5: 1 blocks, first at -49,127,515
+  E-HARD-1 x E-HARD-2: 4 blocks, first at -48,139,638
+  walkway1 x hub2: 9 blocks, first at -11,97,135
+  walkway2 x hub3: 9 blocks, first at -59,109,281
+  walkway3 x hub4: 9 blocks, first at -60,119,400
+  walkway4 x hub5: 9 blocks, first at -60,121,507
+  walkway5 x fork: 3 blocks, first at -60,128,607
+overlapping pairs: 0
+
+== course checks
+kill-volume overlaps: 0
+pad blocks: 324 (stray 0)
+timed obstacles: [B4-1, B4-3, E-HARD-2, M4-2, M5-3]
+stage 1 est. attempts: main avg 1.64 (max 2.51)  bronze 1.38  silver 2.79  gold 12.44
+  ERROR bronze B1-1 (1.4) not harder than the hardest main obstacle of stage 1 (2.5)
+stage 2 est. attempts: main avg 1.34 (max 1.84)  bronze 3.15  silver 4.30  gold 10.06
+  ERROR main line does not ramp: stage 2 (1.3) easier than stage 1
+stage 3 est. attempts: main avg 1.32 (max 1.65)  bronze 1.11  silver 5.26  gold 10.59
+  ERROR bronze B3-1 (1.1) not harder than the hardest main obstacle of stage 3 (1.6)
+stage 4 est. attempts: main avg 1.31 (max 1.73)  bronze 2.79  silver 3.87  gold 9.67
+stage 5 est. attempts: main avg 1.78 (max 1.99)  bronze 3.02  silver 3.84  gold 10.08
+  ERROR main line ramp too flat (stage 5 1.8 vs stage 1 1.6)
+Runaway Rails (owner calibration, floor of gold): est. attempts 10.08
+endings est. attempts: easy 1.01  medium 3.96  hard 17.80
+connection post-pass: ok
+staircases: 0 lanes, problems 0
+bounds: x -149..101  y 79..165  z -10..714
+distinct block types: 243
+label overlaps: 0
+
+SUMMARY steps 262, footholds 265 (tiny objects 20), decoys 60, bypasses 1, kill overlaps 0, catch ledges 1780 (info)
+RESULT: FAIL  errors 4  warnings 67
+
+(generated + validated in 223675 ms)
