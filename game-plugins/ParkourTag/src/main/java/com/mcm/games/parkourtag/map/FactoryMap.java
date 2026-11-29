@@ -1,137 +1,118 @@
 package com.mcm.games.parkourtag.map;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Factory (MCC 14, the first non-box Parkour Tag arena), recreated from the official Noxcrew MCC 14 update top-down
- * (research/mcc_archive/parkour_tag/pt-3/frames/m14_041*_factory_topdown_*.jpg, levelled 33 degrees and traced at
- * about 26 px per block), plus the official render and POV stills (pt-1/frames/parkourtag_factory_*.png,
- * 000044/000046/000049) and Zibly's Factory rebuild. The layout is the PLAN table below; tools/factory_plan.py draws
- * previews/factory_trace.png from it.
+ * Factory (MCC 14, the first non-box Parkour Tag arena), recreated from the official Noxcrew MCC 14 update shots
+ * (research/mcc_archive/parkour_tag/pt-3/frames/m14_041*_factory_*.jpg), the official render and POV stills
+ * (pt-1/frames/parkourtag_factory_*.png, 000044/000046/000049) and Zibly's Factory rebuild.
  *
- * <p>Orientation: north (az 0) has the slate roof and the grey/cyan block, the orange pipe crosses the east half,
- * the green clock-face yard is south-east and the sand ramp roof is south-west. The two cages are the loading bays at
- * the north and south ends (the reference shows no cage position, so those two are the one assumption).
- * Palette: light-grey stone floor and walls, red slab awnings on white pillars, orange pipes, yellow/black hazard
- * checks, cyan windows, green wall, blue banner walls.
+ * <p>Rebuilt after the owner's playtest ("very buggy"; Stadium is the bar), see AUDIT_factory.md. The layout is a
+ * chase course, not a trace: a ring of factory buildings around the yard (loading docks, stepped slate / sand roofs,
+ * corner blocks, side buildings), the big orange pipe as a bridge across the middle with the street running under
+ * it, an orange arch pipe in each half, and red awnings on white posts with crates as the step-ups from the street.
+ * Every high route has a way down and every street has a way up, so there are loops at street, awning and roof level.
+ *
+ * <p>The geometry is 180-degree symmetric about the yard centre so both teams get the same start; the two halves
+ * use different themes (north: slate roof, grey/cyan blocks, red-roof house; south: sand roof, green clock block,
+ * teal house). Cages: the loading-bay doors in the middle of the north and south walls, opening onto the dock at
+ * awning-roof height (h5), like Stadium's raised start rooms.
+ *
+ * <p>Heights: the street surface is y {@link #Y0}; "h" is a standing surface at y Y0 + h (feet at Y0 + h + 1).
+ * Jumps follow the PtPreview rules: up 1 over at most a 1-block gap, level over at most 2, down over at most 2.
  */
 public final class FactoryMap implements PtMap {
     static final int M = 8;
-    static final int W = 34, D = 32;
+    static final int W = 32, D = 30;
     static final int Y0 = 1;
-    static final int WALL = 11;
-
-    /** kind name ax0 az0 ax1 az1 h | source. h = standing height above the street. */
-    public static final String PLAN = """
-            slate  slateRoof    8  1 14  6 7 | m14_0416 dark slate stepped roof (top centre), rising north
-            grey   neBlock     20  0 25  3 8 | m14_0416 big grey block (top right) with cyan strip
-            cyan   neCyan      23  4 27  5 5 | m14_0416 cyan windows right of it
-            grey   nwVent       3  5  7  9 7 | m14_0416 grey block with fan vent (top left)
-            wood   redRoof      1 10  5 14 5 | m14_0416 brown-red roof house (west)
-            yellow yellowAwn    1 15  4 17 3 | m14_0416 yellow awning under it
-            white  westWall     6 15  7 24 6 | m14_0416 white vent-panel wall (west corridor)
-            orange swOrange     0 20  3 23 3 | m14_0416 small orange roof (south-west)
-            cyan   swTeal       3 24  6 27 3 | m14_0416 teal block (south-west)
-            rampS  sandRoof     7 23 13 29 5 | m14_0416 sand roof rising south (bottom left); Zibly sand awning
-            green  clockYard   25 24 32 31 4 | m14_0416 dark green wall roof with two clock faces (south-east)
-            grey   centreGrey  19 25 24 29 4 | m14_0416 grey block south of centre
-            orange pipeEast    20 18 33 20 6 | m14_0416 giant orange pipe across the east half
-            orange pipeStem    16 22 17 26 4 | m14_0416 orange pipe stem going south
-            orange pipeElbow   16 27 19 29 3 | m14_0416 orange elbow along the south; owner: was x13-19 and sealed the south cage in, now a 2-wide street (x14-15) runs from the cage north
-            orange archA       23  5 27  7 6 | m14_0416 orange arch pipes (upper right)
-            orange archB       26  9 31 11 5 | m14_0416 second orange arch
-            leaf   leaves      21  6 23  8 3 | m14_0416 leaf block cluster
-            cyan   cyanStrip   20 12 28 13 3 | m14_0416 cyan wall strip (right of the dark court)
-            red    ventBlocks  30 13 32 16 2 | m14_0416 red vent blocks east edge
-            floor  darkCourt   21  8 28 16 0 | m14_0416 black loading-dock floor (right of centre)
-            hazard hazardW      7 12  8 14 0 | m14_0416 yellow/black tape (west)
-            hazard hazardS     14 28 18 28 0 | m14_0416 yellow/black tape (south)
-            pad    pad01       13  8 14  9 2 | m14_0416 red slab awning centre
-            pad    pad02       10  9 11 10 3 | m14_0416 red awning
-            pad    pad03       13 12 14 13 2 | m14_0416 red awning
-            pad    pad04       15 14 17 16 3 | m14_0416 big red/white box (centre)
-            pad    pad05        9 17 10 18 2 | m14_0416 red awning
-            pad    pad06       11 19 12 20 3 | m14_0416 red awning
-            pad    pad07       14 19 15 20 2 | m14_0416 red awning
-            pad    pad08       12 21 13 22 3 | m14_0416 red awning
-            pad    pad09       18 13 19 14 2 | m14_0416 red awning (right of centre)
-            pad    pad10       20 11 21 12 3 | m14_0416 red awning
-            pad    pad11       16  8 17  9 3 | m14_0416 red awning
-            pad    pad12       17 16 18 17 2 | m14_0416 red awning
-            pad    pad13       17 20 18 21 3 | m14_0416 red awning
-            pad    pad14       19 22 20 23 2 | m14_0416 red awning
-            step   crate01     12  6 12  6 1 | m14_0416 crate by the slate roof
-            step   crate02     11 12 11 12 1 | m14_0416 crate
-            step   crate03     15 18 15 18 1 | m14_0416 crate
-            step   crate04     19 15 19 15 1 | m14_0416 crate
-            step   crate05      9 20  9 20 1 | m14_0416 crate
-            step   crate06     16 11 16 11 1 | m14_0416 crate
-            step   crate07     22 17 22 17 1 | m14_0416 crate by the pipe
-            step   crate08     29 12 29 12 1 | m14_0416 crate east
-            step   crate09      8 11  8 11 1 | m14_0416 crate west
-            step   crate10     23 22 23 22 1 | m14_0416 crate
-            step   crate11     12 26 12 26 1 | m14_0416 crate by the pipe elbow
-            step   stair01     13 26 13 26 2 | m14_0416 step up to the elbow
-            step   crate12     10 22 10 22 1 | m14_0416 crate by the sand roof
-            step   crate13     11  7 11  7 1 | m14_0416 crate by the slate roof
-            step   bayStep1    17 30 17 30 1 | owner: second way out of the south bay, crates up onto the pipe elbow
-            step   bayStep2    18 30 18 30 2 | owner: second way out of the south bay
-            bridge bridgeN1    15  1 16  1 7 | owner: upper parkour loop - slate roof to the grey block, 2-gap jump
-            bridge bridgeN2    19  1 19  1 7 | owner: upper loop (then up onto the grey block)
-            bridge bridgeNW     7  1  7  4 7 | owner: upper loop - fan-vent block to the slate roof top
-            pad    padNW        2  9  2  9 6 | owner: upper loop - red roof up to the fan-vent block
-            bridge bridgeW      6 14  6 14 5 | owner: upper loop - white wall down to the red roof
-            pad    padW1        8 22  8 22 3 | owner: upper loop - pad chain from the sand roof up to the white wall
-            pad    padW2        8 20  8 20 4 | owner: upper loop
-            pad    padW3        8 18  8 18 5 | owner: upper loop
-            bridge bridgeS1    14 26 15 26 4 | owner: upper loop - sand roof to the pipe stem over the new street
-            bridge bridgeSE1   21 21 21 21 5 | owner: upper loop - big pipe down to the grey block, 2-gap jump
-            bridge bridgeSE2   21 24 21 24 5 | owner: upper loop
-            bridge bridgeE1    29 12 29 13 5 | owner: upper loop - second arch to the big pipe, 2-gap jump
-            bridge bridgeE2    29 16 29 17 5 | owner: upper loop
-            """;
-
-    record Feature(String kind, String name, int x0, int z0, int x1, int z1, int h) {}
-
-    static final List<Feature> FEATURES = parse();
-
-    private static List<Feature> parse() {
-        List<Feature> out = new ArrayList<>();
-        for (String line : PLAN.split("\n")) {
-            String[] parts = line.split("\\|")[0].trim().split("\\s+");
-            if (parts.length < 7) continue;
-            out.add(new Feature(parts[0], parts[1], Integer.parseInt(parts[2]), Integer.parseInt(parts[3]),
-                    Integer.parseInt(parts[4]), Integer.parseInt(parts[5]), Integer.parseInt(parts[6])));
-        }
-        return out;
-    }
+    static final int WALL = 13;
+    static final int ROOF = Y0 + 17;
 
     private final List<Cage> cages = List.of(
-            new Cage(M + 17, Y0 + 1, M - 1, 0, 1, "orange_concrete", "black_concrete"),
-            new Cage(M + 17, Y0 + 1, M + D, 0, -1, "orange_concrete", "black_concrete"));
+            new Cage(M + 15, Y0 + 6, M - 1, 0, 1, "orange_concrete", "black_concrete"),
+            new Cage(M + 16, Y0 + 6, M + D, 0, -1, "orange_concrete", "black_concrete"));
 
     @Override public String id() { return "factory"; }
     @Override public String displayName() { return "Factory"; }
     @Override public boolean finished() { return true; }
     @Override public int sizeX() { return W + 2 * M; }
-    @Override public int sizeY() { return Y0 + 30; }
+    @Override public int sizeY() { return Y0 + 22; }   // covers the pylon top (Y0 + 20) and the barrier roof
     @Override public int sizeZ() { return D + 2 * M; }
     @Override public List<Cage> cages() { return cages; }
     @Override public int[] playBox() { return new int[]{M, M, M + W - 1, M + D - 1}; }
-    @Override public double[] spectator() { return new double[]{M + 17.5, Y0 + 18, M + 16.5, 0, 90}; }
+    @Override public double[] spectator() { return new double[]{M + 16.0, ROOF + 3, M + 15.0, 0, 90}; }
     @Override public boolean pitKeep(int x, int y, int z, String b) {
         boolean outside = x < M || x >= M + W || z < M || z >= M + D;
-        return !(outside && (b.contains("stone_bricks") || b.contains("blue_concrete") || b.contains("green_concrete")
-                || b.contains("light_gray_concrete") || b.contains("white_concrete")));
+        return !outside || y <= Y0 + 7;
     }
 
-    private static int top(int h) { return Y0 + h; }
-
-    /** Corner chamfers: the footprint is an octagon-ish yard (the MCC perimeter steps in and out). */
-    private static boolean cut(int x, int z) {
-        int c = 5;
+    /** Corner chamfers: the yard is an octagon (the MCC perimeter steps in at the corners). */
+    static boolean cut(int x, int z) {
+        int c = 4;
         return x + z < c || (W - 1 - x) + z < c || x + (D - 1 - z) < c || (W - 1 - x) + (D - 1 - z) < c;
+    }
+
+    /** One half of the yard, drawn in the north frame and optionally turned 180 degrees about the centre. */
+    private static final class Half {
+        final Painter p;
+        final boolean rot;
+        final boolean north;
+
+        Half(Painter p, boolean rot) { this.p = p; this.rot = rot; this.north = !rot; }
+
+        void set(int x, int y, int z, String b) {
+            if (!rot) { p.set(x, y, z, b); return; }
+            p.set(W - 1 - x, y, D - 1 - z, turn(b));
+        }
+
+        static String turn(String b) {
+            if (!b.contains("facing=")) return b;
+            return b.replace("facing=north", "facing=X").replace("facing=south", "facing=north").replace("facing=X", "facing=south")
+                    .replace("facing=east", "facing=X").replace("facing=west", "facing=east").replace("facing=X", "facing=west");
+        }
+
+        void fill(int x0, int y0, int z0, int x1, int y1, int z1, String b) {
+            for (int x = Math.min(x0, x1); x <= Math.max(x0, x1); x++)
+                for (int y = Math.min(y0, y1); y <= Math.max(y0, y1); y++)
+                    for (int z = Math.min(z0, z1); z <= Math.max(z0, z1); z++)
+                        if (!cut(x, z)) set(x, y, z, b);
+        }
+
+        /** Solid building: body from the street up, roof layer at h. Window band on the street faces when tall. */
+        void block(int x0, int z0, int x1, int z1, int h, String body, String roof, String window) {
+            fill(x0, Y0 + 1, z0, x1, Y0 + h - 1, z1, body);
+            fill(x0, Y0 + h, z0, x1, Y0 + h, z1, roof);
+            if (window == null || h < 4) return;
+            for (int x = x0; x <= x1; x++)
+                for (int z = z0; z <= z1; z++) {
+                    boolean edge = x == x0 || x == x1 || z == z0 || z == z1;
+                    boolean wallSide = x == 0 || x == W - 1 || z == 0;
+                    if (edge && !wallSide && !cut(x, z) && Math.floorMod(x + z, 3) != 0) set(x, Y0 + h - 2, z, window);
+                }
+        }
+
+        /** Red awning (MCC: red slab roof on a thin white post). One-block roof at h, post under (px, pz). */
+        void awning(int x0, int z0, int x1, int z1, int h, int px, int pz) {
+            fill(x0, Y0 + h, z0, x1, Y0 + h, z1, "red_concrete");
+            if (px >= 0) fill(px, Y0 + 1, pz, px, Y0 + h - 1, pz, "white_concrete");
+        }
+
+        /** Crate stack, h 1 or 2 (spruce body, barrel lid). */
+        void crate(int x, int z, int h) {
+            fill(x, Y0 + 1, z, x, Y0 + h - 1, z, "spruce_planks");
+            set(x, Y0 + h, z, "barrel[facing=up,open=false]");
+        }
+
+        /** White vent box with a red top (the MCC "pads"), h 2. */
+        void ventBox(int x, int z, int h) {
+            fill(x, Y0 + 1, z, x, Y0 + h - 1, z, "white_concrete");
+            set(x, Y0 + h, z, "red_concrete");
+        }
+
+        /** Ladder from the street to the roof level h; the block behind it must be solid all the way. */
+        void ladder(int x, int z, String facing, int h) {
+            for (int y = Y0 + 1; y <= Y0 + h; y++) set(x, y, z, "ladder[facing=" + facing + "]");
+        }
     }
 
     @Override
@@ -139,27 +120,26 @@ public final class FactoryMap implements PtMap {
         Painter p = new Painter(sink, M);
         floor(p);
         enclosure(p);
-        for (Feature f : FEATURES) building(p, f);
-        details(p);
+        for (boolean rot : new boolean[]{false, true}) half(new Half(p, rot));
+        pipe(p);
         for (Cage c : cages) {
             for (int l = -3; l <= 3; l++) for (int d = 0; d <= Cage.DEPTH + 1; d++) {
                 int[] a = c.at(l, d, 0);
                 for (int y = 0; y < a[1] - 1; y++) sink.set(a[0], y, a[2], "stone_bricks");
             }
             c.build(sink);
-            // hazard checks around the loading-bay door (reference: black/yellow bay frames)
-            for (int l = -3; l <= 3; l++) for (int dy = -1; dy <= Cage.HEIGHT; dy++) {
-                boolean frame = Math.abs(l) == 3 || dy == Cage.HEIGHT;
-                if (!frame) continue;
+            // yellow / black loading-bay frame around the door (reference: hazard-check bay frames)
+            for (int l = -3; l <= 3; l++) for (int dy = 0; dy <= Cage.HEIGHT; dy++) {
+                if (Math.abs(l) != 3 && dy != Cage.HEIGHT) continue;
                 int[] a = c.at(l, 0, dy);
-                sink.set(a[0], a[1], a[2], (Math.floorMod(l + dy, 2) == 0) ? "yellow_concrete" : "black_concrete");
+                sink.set(a[0], a[1], a[2], Math.floorMod(l + dy, 2) == 0 ? "yellow_concrete" : "black_concrete");
             }
         }
         containment(p);
     }
 
     private void floor(Painter p) {
-        p.fill(0, 0, 0, W - 1, 0, D - 1, "stone");
+        p.fill(0, 0, 0, W - 1, Y0 - 1, D - 1, "stone");
         for (int x = 0; x < W; x++)
             for (int z = 0; z < D; z++) {
                 int hsh = Math.floorMod(x * 29 + z * 13, 9);
@@ -169,139 +149,146 @@ public final class FactoryMap implements PtMap {
             }
     }
 
-    /** Stone-brick facade walls with windows and banner bands; the corner chamfers are solid blocks. */
+    /** Stone-brick facade walls (blue banner bands north/south, green west, grey windows east); corners solid. */
     private void enclosure(Painter p) {
         int h = Y0 + WALL;
         for (int x = -2; x <= W + 1; x++)
             for (int z = -2; z <= D + 1; z++) {
                 boolean inside = x >= 0 && x < W && z >= 0 && z < D && !cut(x, z);
-                if (inside) continue;
-                p.fill(x, 0, z, x, h, z, "stone_bricks");
+                if (!inside) p.fill(x, 0, z, x, h, z, "stone_bricks");
             }
-        // chamfer fill is also floor-level solid: top it with grey roof
         for (int x = 0; x < W; x++) for (int z = 0; z < D; z++) if (cut(x, z)) p.set(x, h, z, "light_gray_concrete");
-        // banner bands on the four inner faces: blue (north/south), green (west), grey windows (east)
         for (int x = 0; x < W; x++)
-            for (int y = Y0 + 5; y <= Y0 + 9; y++) {
+            for (int y = Y0 + 7; y <= Y0 + 10; y++) {
                 p.set(x, y, -1, "blue_concrete");
                 p.set(x, y, D, "blue_concrete");
             }
         for (int z = 0; z < D; z++)
-            for (int y = Y0 + 4; y <= Y0 + 9; y++) {
+            for (int y = Y0 + 7; y <= Y0 + 12; y++) {
                 p.set(-1, y, z, "green_concrete");
-                if (z % 4 != 1) p.set(W, y, z, "stone_bricks"); else p.set(W, y, z, "black_stained_glass");
+                if (y <= Y0 + 10) p.set(W, y, z, z % 4 == 1 ? "black_stained_glass" : "light_gray_concrete");
             }
-        // MCC lettering on the north banner (white blocks, seen from the court), south banner repeated
-        p.text("MCC", 4, Y0 + 9, -1, 1, 0, "white_concrete", null);
-        p.text("MCC", 25, Y0 + 9, D, 1, 0, "white_concrete", null);
-        // orange / black hazard band along the base of the north and south walls
+        // MCC lettering on the green west wall, above every building (the north / south walls hold the bay doors)
+        p.text("MCC", -1, Y0 + 12, 23, 0, -1, "white_concrete", null);
+        // the blue pylon landmark, built into the east wall above the wall top (outside the play area)
+        p.fill(W + 1, Y0 + 1, 14, W + 2, Y0 + 20, 15, "white_concrete");
+        p.fill(W, Y0 + WALL + 1, 13, W, Y0 + 20, 16, "blue_concrete");
+        p.fill(W, Y0 + 20, 12, W + 2, Y0 + 20, 17, "orange_concrete");
+    }
+
+    /**
+     * The giant orange pipe: a 2-wide bridge across the yard (z 14-15) at h5, the street runs underneath (3 high).
+     * It enters both side walls. Two orange risers with ladders and two white posts hold it up.
+     */
+    private void pipe(Painter p) {
         for (int x = 0; x < W; x++) {
-            p.set(x, Y0 + 1, -1, Math.floorMod(x, 2) == 0 ? "yellow_concrete" : "black_concrete");
-            p.set(x, Y0 + 1, D, Math.floorMod(x, 2) == 0 ? "yellow_concrete" : "black_concrete");
+            boolean flange = x % 6 == 3;
+            for (int z = 14; z <= 15; z++) {
+                p.set(x, Y0 + 4, z, flange ? "orange_terracotta" : "orange_concrete");
+                p.set(x, Y0 + 5, z, flange ? "orange_terracotta" : "orange_concrete");
+            }
         }
-        // the blue pylon (landmark): white column with blue banner and orange pipe elbows, east end of the pipe
-        p.fill(32, Y0 + 1, 17, 33, Y0 + 24, 18, "white_concrete");
-        p.fill(32, Y0 + 6, 16, 33, Y0 + 24, 16, "blue_concrete");
-        p.fill(32, Y0 + 24, 14, 33, Y0 + 24, 20, "orange_concrete");
+        // risers (orange pipe columns, ladder on the street side) and white posts, point-symmetric
+        p.fill(15, Y0 + 1, 14, 15, Y0 + 3, 14, "orange_terracotta");
+        p.fill(16, Y0 + 1, 15, 16, Y0 + 3, 15, "orange_terracotta");
+        for (int y = Y0 + 1; y <= Y0 + 5; y++) {
+            p.set(15, y, 13, "ladder[facing=north]");
+            p.set(16, y, 16, "ladder[facing=south]");
+        }
+        p.fill(7, Y0 + 1, 14, 7, Y0 + 3, 14, "white_concrete");
+        p.fill(24, Y0 + 1, 15, 24, Y0 + 3, 15, "white_concrete");
     }
 
-    private void building(Painter p, Feature f) {
-        int h = f.h();
-        switch (f.kind()) {
-            case "floor" -> {
-                for (int x = f.x0(); x <= f.x1(); x++) for (int z = f.z0(); z <= f.z1(); z++) p.set(x, Y0, z, "black_concrete");
-            }
-            case "hazard" -> {
-                for (int x = f.x0(); x <= f.x1(); x++) for (int z = f.z0(); z <= f.z1(); z++)
-                    p.set(x, Y0, z, Math.floorMod(x + z, 2) == 0 ? "yellow_concrete" : "black_concrete");
-            }
-            case "step" -> p.fill(f.x0(), Y0 + 1, f.z0(), f.x1(), top(h), f.z1(), "spruce_planks");
-            case "bridge" -> {   // catwalk: only the walking layer, so the street underneath stays open
-                for (int x = f.x0(); x <= f.x1(); x++) for (int z = f.z0(); z <= f.z1(); z++)
-                    p.set(x, top(h), z, Math.floorMod(x + z, 2) == 0 ? "yellow_concrete" : "black_concrete");
-            }
-            case "pad" -> {
-                p.fill(f.x0(), Y0 + 1, f.z0(), f.x1(), top(h) - 1, f.z1(), "white_concrete");
-                p.fill(f.x0(), top(h), f.z0(), f.x1(), top(h), f.z1(), "red_concrete");
-            }
-            case "slate" -> {
-                int rows = f.z1() - f.z0() + 1;   // highest at the north row
-                for (int i = 0; i < rows; i++) {
-                    int z = f.z0() + i, hh = h - i;
-                    p.fill(f.x0(), Y0 + 1, z, f.x1(), top(hh) - 1, z, "deepslate_tiles");
-                    p.fill(f.x0(), top(hh), z, f.x1(), top(hh), z, "polished_deepslate");
-                }
-            }
-            case "rampS" -> {
-                int rows = f.z1() - f.z0() + 1;   // highest at the south row
-                for (int i = 0; i < rows; i++) {
-                    int z = f.z0() + i, hh = Math.max(1, h - (rows - 1 - i) / 2 * 1 - (rows - 1 - i) % 2 * 0);
-                    hh = Math.max(2, h - (rows - 1 - i) / 2);
-                    p.fill(f.x0(), Y0 + 1, z, f.x1(), top(hh) - 1, z, "smooth_sandstone");
-                    p.fill(f.x0(), top(hh), z, f.x1(), top(hh), z, "cut_sandstone");
-                }
-            }
-            default -> {
-                String body = switch (f.kind()) {
-                    case "white" -> "white_concrete";
-                    case "cyan" -> "cyan_concrete";
-                    case "green" -> "green_concrete";
-                    case "orange" -> "orange_concrete";
-                    case "wood" -> "red_terracotta";
-                    case "yellow" -> "yellow_concrete";
-                    case "red" -> "red_concrete";
-                    case "leaf" -> "oak_leaves[persistent=true]";
-                    default -> "stone_bricks";
-                };
-                String roof = switch (f.kind()) {
-                    case "grey" -> "light_gray_concrete";
-                    case "wood" -> "red_terracotta";
-                    case "leaf" -> "oak_leaves[persistent=true]";
-                    default -> body;
-                };
-                p.fill(f.x0(), Y0 + 1, f.z0(), f.x1(), top(h) - 1, f.z1(), body);
-                p.fill(f.x0(), top(h), f.z0(), f.x1(), top(h), f.z1(), roof);
-                if (f.kind().equals("grey") || f.kind().equals("white") || f.kind().equals("cyan")) {
-                    for (int x = f.x0(); x <= f.x1(); x++)
-                        for (int z = f.z0(); z <= f.z1(); z++) {
-                            boolean edge = x == f.x0() || x == f.x1() || z == f.z0() || z == f.z1();
-                            if (edge && h >= 4 && (x + z) % 3 == 1) p.set(x, Y0 + 3, z, "black_stained_glass");
-                        }
-                }
-            }
-        }
-    }
+    /** One half (north frame: z 0..13). The south half is the same geometry turned 180 degrees, other theme. */
+    private void half(Half t) {
+        boolean n = t.north;
+        String roofStep = n ? "polished_deepslate" : "cut_sandstone";
+        String bodyStep = n ? "deepslate_tiles" : "smooth_sandstone";
+        String cornerBody = n ? "stone_bricks" : "green_concrete";
+        String cornerRoof = n ? "light_gray_concrete" : "green_terracotta";
+        String houseBody = n ? "white_concrete" : "white_concrete";
+        String houseRoof = n ? "red_terracotta" : "cyan_terracotta";
+        String sideBody = n ? "cyan_concrete" : "light_gray_concrete";
+        String sideRoof = n ? "light_gray_concrete" : "stone_bricks";
+        String sideWin = n ? "black_stained_glass" : "cyan_stained_glass";
+        String westBody = n ? "white_concrete" : "cyan_concrete";
 
-    private void details(Painter p) {
-        // clock faces on the green yard roof (two, white ring with black hands)
-        for (int[] c : new int[][]{{28, 26}, {28, 29}}) {
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
-                p.set(c[0] + dx, top(4), c[1] + dz, (dx == 0 && dz == 0) ? "black_concrete" : "white_concrete");
+        // ---- ring: dock, wings, stepped roof, corner block, side buildings
+        // loading dock in front of the cage (h5), hazard face
+        t.block(12, 0, 18, 1, 5, "stone_bricks", "polished_andesite", null);
+        for (int x = 12; x <= 18; x++) for (int y = Y0 + 1; y <= Y0 + 4; y++)
+            t.set(x, y, 1, Math.floorMod(x + y, 2) == 0 ? "yellow_concrete" : "black_concrete");
+        // west wing shelf (h4) and the house (h4) in the corner
+        t.block(9, 0, 11, 1, 4, "stone_bricks", "polished_andesite", null);
+        t.block(0, 0, 8, 5, 4, houseBody, houseRoof, "black_stained_glass");
+        // yellow awning on the house's yard face, crate steps up to it
+        t.fill(4, Y0 + 3, 6, 7, Y0 + 3, 6, "yellow_concrete");
+        t.crate(5, 8, 1);
+        t.crate(5, 7, 2);
+        // west building with vent dots (h5), on the side wall
+        t.block(0, 6, 2, 12, 5, westBody, "light_gray_concrete", null);
+        for (int z = 7; z <= 12; z += 2) t.set(2, Y0 + 3, z, "light_gray_concrete");
+        t.ladder(3, 10, "east", 5);
+        // stepped roof rising east from the dock (h5 -> h7), z 0..4
+        int[] stepH = {5, 5, 6, 6, 7, 7, 7};
+        for (int i = 0; i < stepH.length; i++) {
+            int x = 19 + i;
+            t.fill(x, Y0 + 1, 0, x, Y0 + stepH[i] - 1, 4, bodyStep);
+            t.fill(x, Y0 + stepH[i], 0, x, Y0 + stepH[i], 4, roofStep);
         }
-        // grey parapet ring on the green yard (reference: grey wall ring)
-        for (int x = 25; x <= 32; x++) for (int z = 24; z <= 31; z++) {
-            boolean edge = x == 25 || x == 32 || z == 24 || z == 31;
-            if (edge) p.set(x, top(5), z, "stone_bricks");
+        t.ladder(24, 5, "south", 7);
+        // corner block (h7): north grey with cyan strip and fan vent, south green with clock faces
+        t.block(26, 0, 31, 6, 7, cornerBody, cornerRoof, n ? "cyan_concrete" : "white_concrete");
+        t.ladder(27, 7, "south", 7);
+        if (n) {
+            t.fill(28, Y0 + 8, 1, 30, Y0 + 8, 3, "chiseled_stone_bricks");
+            t.set(29, Y0 + 8, 2, "iron_block");
+        } else {
+            for (int[] c : new int[][]{{27, 3}, {30, 2}}) {   // clock faces on the roof
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+                    t.set(c[0] + dx, Y0 + 7, c[1] + dz, (dx == 0 && dz == 0) ? "black_concrete" : "white_concrete");
+            }
         }
-        // vent-panel dots on the west wall (white concrete with grey dots)
-        for (int z = 15; z <= 24; z++) if (z % 2 == 0) p.set(6, Y0 + 3, z, "light_gray_concrete");
-        // ladders up the facades (reference: ladders and iron rails link street, awnings and roofs): x, z, facing, roof h
-        Object[][] ladders = {
-                {8, 7, "east", 7}, {21, 4, "south", 8}, {6, 12, "east", 5}, {8, 19, "east", 6}, {28, 23, "north", 5},
-                {21, 21, "south", 6}, {15, 24, "west", 4}, {24, 8, "west", 6}, {31, 12, "north", 5},
-                {26, 4, "west", 5}, {3, 18, "east", 3}};
-        for (Object[] l : ladders) {
-            for (int y = Y0 + 1; y <= top((Integer) l[3]) + 1; y++) p.set((Integer) l[0], y, (Integer) l[1], "ladder[facing=" + l[2] + "]");
-        }
+        // side building off the wall (h6), the street goes round it (x 31 alley, z 7-8 and z 13)
+        t.block(27, 9, 30, 12, 6, sideBody, sideRoof, sideWin);
+        t.ladder(26, 10, "west", 6);
+
+        // ---- yard: workshop, awnings, arch pipe, crates
+        // workshop (h4) with a ladder; the house jumps to it, it jumps to the awning by the pipe
+        t.block(8, 7, 11, 10, 4, "polished_andesite", "light_gray_concrete", "black_stained_glass");
+        t.ladder(12, 9, "east", 4);
+        t.awning(10, 12, 11, 12, 4, 10, 12);
+        // awnings below the dock: drop from the dock, hop across to the stepped roof
+        t.awning(13, 3, 14, 4, 3, 13, 3);
+        t.awning(16, 4, 17, 5, 4, 17, 5);
+        t.crate(12, 6, 1);
+        t.ventBox(13, 6, 2);
+        // orange arch pipe over the street (h5): stepped roof -> arch -> big pipe
+        t.fill(21, Y0 + 5, 6, 22, Y0 + 5, 11, "orange_concrete");
+        t.fill(21, Y0 + 1, 6, 22, Y0 + 4, 6, "orange_terracotta");
+        t.fill(21, Y0 + 1, 11, 22, Y0 + 4, 11, "orange_terracotta");
+        // the red/white box in the middle of the yard (h6): ladder up, catwalk to the big pipe, drops to the awnings
+        t.block(14, 8, 16, 10, 6, "white_concrete", "red_concrete", "black_stained_glass");
+        t.ladder(17, 9, "east", 6);
+        t.fill(13, Y0 + 5, 11, 14, Y0 + 5, 13, "polished_andesite");
+        // leaf bush and crates in the east yard: crate -> vent box -> awning -> big pipe
+        t.fill(24, Y0 + 1, 9, 25, Y0 + 2, 10, "oak_leaves[persistent=true]");
+        t.crate(24, 11, 1);
+        t.crate(19, 8, 1);
+        t.crate(19, 9, 2);
+        t.ventBox(19, 10, 3);
+        t.awning(19, 12, 20, 12, 4, 20, 12);
+        // hazard tape on the street
+        for (int x = 3; x <= 6; x++) t.set(x, Y0, 12, Math.floorMod(x, 2) == 0 ? "yellow_concrete" : "black_concrete");
+        if (!n) for (int x = 13; x <= 16; x++) t.set(x, Y0, 2, Math.floorMod(x, 2) == 0 ? "yellow_concrete" : "black_concrete");
     }
 
     private void containment(Painter p) {
-        int roof = Y0 + 26;
         for (int x = -1; x <= W; x++)
             for (int z = -1; z <= D; z++) {
                 boolean ring = x == -1 || x == W || z == -1 || z == D;
-                if (ring) p.fill(x, Y0 + WALL + 1, z, x, roof, z, "barrier");
-                p.set(x, roof, z, "barrier");
+                if (ring) p.fill(x, Y0 + WALL + 1, z, x, ROOF, z, "barrier");
+                p.set(x, ROOF, z, "barrier");
             }
     }
 }
