@@ -12,6 +12,7 @@ public final class BuildMartPlugin extends JavaPlugin {
         game.enable();
         getServer().getPluginManager().registerEvents(game, this);
         getServer().getPluginManager().registerEvents(game.trolley, this);
+        getServer().getPluginManager().registerEvents(game.locator, this);
         var cmd = getCommand("bm");
         if (cmd != null) cmd.setExecutor(game);
         McmApi.registerGame(this, game);

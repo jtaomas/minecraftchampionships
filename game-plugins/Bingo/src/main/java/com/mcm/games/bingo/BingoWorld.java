@@ -134,7 +134,7 @@ public final class BingoWorld {
             configure(existing);
             return existing;
         }
-        long seed = ThreadLocalRandom.current().nextLong();
+        long seed = Long.getLong("mcmbingo.seed", ThreadLocalRandom.current().nextLong()); // property: tests only
         WorldCreator wc = new WorldCreator(NAME)
                 .environment(World.Environment.NORMAL)
                 .type(WorldType.NORMAL)
@@ -147,7 +147,7 @@ public final class BingoWorld {
             return null;
         }
         biomes.attachVanilla(w.vanillaBiomeProvider());
-        w.getPopulators().add(new ExtraCaves(settings.caveChance, settings.caveEntranceShare));
+        w.getPopulators().add(new ExtraCaves(settings.caveSystems, settings.caveEntrances, settings.caveOre));
         log.info("Generated " + NAME + " with seed " + seed);
         configure(w);
         // Don't keep spawn chunks loaded and ticking for the whole session; each game preloads its own area.

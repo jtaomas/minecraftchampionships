@@ -1463,7 +1463,7 @@ final class TgttosGame implements McmGame {
             dir = victim.getLocation().toVector().subtract(shooter.getLocation().toVector()).setY(0);
         String mode = victim.isInsideVehicle() ? "boat" : victim.isGliding() ? "gliding" : "on foot";
         if (s.logSnowballs) plugin.getLogger().info("TGTTOS snowball " + who + " (via " + via + ", " + mode + ") ACCEPTED");
-        knock(victim, v, dir, s.kbSnowH, s.kbSnowV);
+        knock(victim, v, dir, snowStrength(victim, dir), s.kbSnowV);
         if (s.kEnabled) v.protection = Math.min(s.protMax, v.protection + s.protPerHit);
         McmFx.soundAt(victim.getLocation(), Sound.BLOCK_SNOW_BREAK, 1f, 1.2f);
         if (s.kEnabled && s.snowKarma && shooter != null) {
@@ -1476,6 +1476,16 @@ final class TgttosGame implements McmGame {
                 }
             }
         }
+    }
+
+    /** Horizontal snowball push: kbSnowBack when the ball travels the way the victim faces (hit in the back),
+     *  kbSnowFront when it travels against it (hit in the face), a smooth blend in between. */
+    private double snowStrength(Player victim, Vector travel) {
+        Vector look = victim.getLocation().getDirection().setY(0);
+        if (look.lengthSquared() < 1e-6 || travel.lengthSquared() < 1e-6) return (s.kbSnowBack + s.kbSnowFront) / 2;
+        double dot = look.normalize().dot(travel.clone().normalize());   // +1 from behind, -1 head-on
+        double t = (1 - dot) / 2;                                        // 0 behind .. 1 front
+        return s.kbSnowBack + (s.kbSnowFront - s.kbSnowBack) * t;
     }
 
     private void knock(Player victim, Racer v, Vector dirIn, double h, double up) {

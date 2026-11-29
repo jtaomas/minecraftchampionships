@@ -28,6 +28,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Chest;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
@@ -95,6 +96,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
+import java.lang.reflect.Method;
 
 /**
  * Modern 1.21.1 MCC-faithful Survival Games / Hunger Games (id: hungergames).
@@ -108,6 +110,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private record AttackRecord(UUID attackerId, long timestampMs) {}
 
+    /** One border step: wait {@code wait}s ("NEXT SHRINK"), then shrink over {@code shrink}s to {@code radius}. */
+    private record BorderStage(int waitSeconds, int shrinkSeconds, double radius) {}
+
     private static final class CoinCrate {
         final Location loc;
         CrateState state;
@@ -115,6 +120,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         UUID breakerId;
         int breakTicksDone;
         final int breakTicksTotal;
+        /** Original block under the crate if the game had to place a base there (restored on break / cleanup). */
+        Location baseLoc;
+        BlockData baseOriginal;
 
         CoinCrate(Location loc, int dropSecondsLeft, int breakTicksTotal) {
             this.loc = loc;
@@ -128,8 +136,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
     }
 
-    private static final int INFINITE_XP_LEVEL = 30;
-    private static final int IMPORTED_CHEST_SCAN_CAP = 140;
+    /** MCC shows level 99 (infinite XP). Reset to this after every enchant / anvil use. */
+    private static final int INFINITE_XP_LEVEL = 99;
     private static final int MAX_CHUNKS_SCANNED_PER_TICK = 8;
     private static final long CHUNK_SCAN_BUDGET_NANOS = 12_000_000L;
     private static final double DEFAULT_MAX_HEALTH = 20.0;
@@ -170,7 +178,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private BukkitTask importedScanTask;
     private BukkitTask crateVisualTask;
 
-    private final List<Location> importedPedestals = new ArrayList<>();
+    private final TeamPads teamPads = new TeamPads();
     private final List<ImportedChest> importedChests = new ArrayList<>();
     private final Set<UUID> alive = new LinkedHashSet<>();
     private final Map<UUID, String> sideOfPlayer = new HashMap<>();
@@ -184,14 +192,32 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private int nextCrateScheduleIdx;
 
     private int phaseSecondsLeft;
+    private int phaseTotalSeconds;
     private int gameSecondsLeft;
     private int gameTotalSeconds;
+    /** Seconds since PvP started (keeps counting in overtime, unlike gameSecondsLeft). */
+    private int activeElapsed;
+    private boolean overtime;
     private boolean chestsRefilled;
     private boolean lastStandStarted;
     private int lastStandDecayTick;
     private double borderStartRadius;
     private double borderLastStandRadius;
-    private int borderShrinkTotalSeconds;
+    private final List<BorderStage> stages = new ArrayList<>();
+    private int stageIdx;
+    private boolean stageShrinking;
+    private int stageSecondsLeft;
+    private int stageTotalSeconds;
+    private boolean stageWarned;
+    /** Radius the border is heading to (or sitting at) right now. */
+    private double borderTargetRadius;
+    /** Elapsed second at which the final shrink ends and Last Stand starts (for crate scheduling). */
+    private int lastStandStartElapsed;
+    /** More than one side took part, so the game ends when one side is left (overtime) rather than on a timer. */
+    private boolean multiSide;
+    private int startPlayers;
+    private Method timerLabelMethod;
+    private boolean timerLabelLookedUp;
 
     public SurvivalGamesGame(SurvivalGamesPlugin plugin) {
         this.plugin = plugin;
@@ -214,7 +240,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     @Override
     public String description() {
-        return "1.21.1 MCC Survival Games with infinite XP enchanting, 3-state Coin Crates, and Last Stand.";
+        return "MCC Survival Games: team spawn pads, staged border, coin crates, Last Stand and overtime.";
     }
 
     @Override
@@ -308,11 +334,17 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         this.nextCrateScheduleIdx = 0;
         this.playerPlacedBlocks.clear();
         this.playerPlacedBoats.clear();
-        this.importedPedestals.clear();
         this.importedChests.clear();
         this.chestsRefilled = false;
         this.lastStandStarted = false;
         this.lastStandDecayTick = 0;
+        this.activeElapsed = 0;
+        this.overtime = false;
+        this.stages.clear();
+        this.stageIdx = 0;
+        this.stageShrinking = false;
+        this.multiSide = false;
+        this.startPlayers = 0;
         this.activeImported = null;
         this.activeMap = null;
 
@@ -331,6 +363,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                     this.activeImported = imported.get(configuredDefault);
                 } else if (SgMapRegistry.ids().contains(configuredDefault)) {
                     this.activeMap = SgMapRegistry.byId(configuredDefault);
+                } else {
+                    plugin.getLogger().warning("config default-map '" + configuredDefault + "' is not a known map (available: "
+                            + String.join(", ", maps()) + "); picking a random map instead. Leave default-map empty for random.");
                 }
             }
             if (this.activeImported == null && this.activeMap == null) {
@@ -344,12 +379,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             }
         }
 
-        for (Map.Entry<String, List<Player>> entry : ctx.sides().entrySet()) {
-            for (Player p : entry.getValue()) {
-                alive.add(p.getUniqueId());
-                sideOfPlayer.put(p.getUniqueId(), entry.getKey());
-            }
-        }
+        // alive / sideOfPlayer are snapshotted in onArenaBuilt, at the moment players are teleported, so nobody who
+        // joins while the arena builds is left outside the game state.
 
         if (activeImported != null) {
             ctx.broadcast(ChatColor.GOLD + "Loading imported map " + ChatColor.YELLOW + activeImported.displayName()
@@ -359,6 +390,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
 
         this.world = plugin.getGameWorld();
+        int repaired = TeamPads.restoreFromJournal(world, padJournalFile());
+        if (repaired > 0) plugin.getLogger().warning("Restored " + repaired + " block(s) from a crashed game's team-pad journal.");
         WorldBorder border = world.getWorldBorder();
         int initialRadius = plugin.getConfig().getInt("border.initial-radius", activeMap.radius());
         this.borderStartRadius = initialRadius;
@@ -447,7 +480,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     }
 
     private void scanImportedChestsAndPedestals(ImportedSgWorld imp, World loaded, int gen) {
-        int scanR = Math.min(imp.radius(), IMPORTED_CHEST_SCAN_CAP);
+        int scanR = imp.radius();   // whole map radius: outer chests are filled too
         int minCx = (imp.centerX() - scanR) >> 4;
         int maxCx = (imp.centerX() + scanR) >> 4;
         int minCz = (imp.centerZ() - scanR) >> 4;
@@ -505,131 +538,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             if (idx[0] >= chunks.size()) {
                 importedScanTask.cancel();
                 importedScanTask = null;
-                findImportedPedestals(imp, loaded);
-                plugin.getLogger().info("Prepared imported SG map '" + imp.id() + "': "
-                        + importedChests.size() + " chests, " + importedPedestals.size() + " pedestals.");
+                plugin.getLogger().info("Prepared imported SG map '" + imp.id() + "': " + importedChests.size() + " chests.");
                 onArenaBuilt();
             }
         }, 1L, 1L);
-    }
-
-    private void findImportedPedestals(ImportedSgWorld imp, World w) {
-        importedPedestals.clear();
-        int[] radii = {14, 15, 13, 16, 12, 17, 11, 10, 9, 8, 7, 18, 19, 6, 5, 20, 21, 22, 4};
-        int[] searchRadii = {8, 7, 10, 12, 14, 6, 16, 5, 9, 11, 13, 15, 18};
-        int minY = Math.max(w.getMinHeight() + 1, imp.centerY() - 16);
-        int maxY = Math.min(w.getMaxHeight() - 3, imp.centerY() + 20);
-        Set<Long> usedXZ = new HashSet<>();
-
-        for (int i = 0; i < 24; i++) {
-            double angle = (2.0 * Math.PI * i) / 24.0;
-            Location found = null;
-            int chosenX = 0, chosenZ = 0;
-
-            for (int r : radii) {
-                int px = imp.centerX() + (int) Math.round(Math.cos(angle) * r);
-                int pz = imp.centerZ() + (int) Math.round(Math.sin(angle) * r);
-                if (usedXZ.contains(packXZ(px, pz))) continue;
-                found = findSafePedestalY(w, px, pz, imp.centerY(), minY, maxY, imp.centerX(), imp.centerZ());
-                if (found != null) { chosenX = px; chosenZ = pz; break; }
-            }
-            if (found == null) {
-                outer:
-                for (int r : searchRadii) {
-                    for (int deg = 4; deg <= 44; deg += 4) {
-                        for (int sgn = -1; sgn <= 1; sgn += 2) {
-                            double a = angle + Math.toRadians(deg * sgn);
-                            int px = imp.centerX() + (int) Math.round(Math.cos(a) * r);
-                            int pz = imp.centerZ() + (int) Math.round(Math.sin(a) * r);
-                            if (usedXZ.contains(packXZ(px, pz))) continue;
-                            found = findSafePedestalY(w, px, pz, imp.centerY(), minY, maxY, imp.centerX(), imp.centerZ());
-                            if (found != null) { chosenX = px; chosenZ = pz; break outer; }
-                        }
-                    }
-                }
-            }
-            if (found == null) {
-                spiral:
-                for (int dist = 1; dist <= 22; dist++) {
-                    for (int dx = -dist; dx <= dist; dx++) {
-                        for (int dz = -dist; dz <= dist; dz++) {
-                            if (Math.abs(dx) != dist && Math.abs(dz) != dist) continue;
-                            int px = imp.centerX() + dx;
-                            int pz = imp.centerZ() + dz;
-                            if (usedXZ.contains(packXZ(px, pz))) continue;
-                            found = findSafePedestalY(w, px, pz, imp.centerY(), minY, maxY, imp.centerX(), imp.centerZ());
-                            if (found != null) { chosenX = px; chosenZ = pz; break spiral; }
-                        }
-                    }
-                }
-            }
-            if (found == null) {
-                found = findSafePedestalY(w, imp.centerX(), imp.centerZ(), imp.centerY(), minY, maxY, imp.centerX(), imp.centerZ());
-                chosenX = imp.centerX();
-                chosenZ = imp.centerZ();
-            }
-            if (found == null) {
-                found = new Location(w, imp.centerX() + 0.5, imp.centerY() + 1.0, imp.centerZ() + 0.5);
-                chosenX = imp.centerX();
-                chosenZ = imp.centerZ();
-            }
-            usedXZ.add(packXZ(chosenX, chosenZ));
-            importedPedestals.add(found);
-        }
-    }
-
-    private static long packXZ(int x, int z) {
-        return (((long) x) << 32) | (z & 0xFFFFFFFFL);
-    }
-
-    private static Location findSafePedestalY(World w, int px, int pz, int targetY, int minY, int maxY, int cx, int cz) {
-        int maxOffset = Math.max(targetY - minY, maxY - targetY);
-        for (int offset = 0; offset <= maxOffset; offset++) {
-            for (int sign = 0; sign < (offset == 0 ? 1 : 2); sign++) {
-                int y = sign == 0 ? targetY + offset : targetY - offset;
-                if (y < minY || y > maxY) continue;
-                Block ground = w.getBlockAt(px, y, pz);
-                Block above1 = w.getBlockAt(px, y + 1, pz);
-                Block above2 = w.getBlockAt(px, y + 2, pz);
-                if (isSafeSpawnGround(ground.getType()) && isPassableDry(above1) && isPassableDry(above2)) {
-                    float yaw = (float) Math.toDegrees(Math.atan2(-(cx - px), cz - pz));
-                    return new Location(w, px + 0.5, y + 1.0, pz + 0.5, yaw, 0f);
-                }
-            }
-        }
-        return null;
-    }
-
-    private static boolean isSafeSpawnGround(Material m) {
-        String nm = m.name();
-        return m.isSolid()
-                && !nm.endsWith("_LEAVES")
-                && !nm.endsWith("_FENCE")
-                && !nm.endsWith("_FENCE_GATE")
-                && !nm.endsWith("_WALL")
-                && m != Material.BARRIER
-                && m != Material.CHEST
-                && m != Material.TRAPPED_CHEST
-                && m != Material.BARREL
-                && m != Material.ENDER_CHEST
-                && m != Material.CRAFTING_TABLE
-                && m != Material.ENCHANTING_TABLE
-                && m != Material.CACTUS
-                && m != Material.MAGMA_BLOCK
-                && m != Material.CAMPFIRE
-                && m != Material.SOUL_CAMPFIRE
-                && m != Material.POWDER_SNOW
-                && m != Material.POINTED_DRIPSTONE;
-    }
-
-    private static boolean isPassableDry(Block b) {
-        Material m = b.getType();
-        return b.isPassable()
-                && !b.isLiquid()
-                && m != Material.FIRE
-                && m != Material.SOUL_FIRE
-                && m != Material.SWEET_BERRY_BUSH
-                && m != Material.COBWEB;
     }
 
     private static void deleteRecursivelyWithRetry(Path dir) throws IOException {
@@ -685,60 +597,99 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         });
     }
 
-    private List<Location> activePedestals() {
-        List<Location> list = activeImported != null ? importedPedestals : arenaBuilder.getPedestals();
-        if (!list.isEmpty()) return list;
-        return List.of(new Location(world, activeCenterX() + 0.5, activeCenterY() + 1.0, activeCenterZ() + 0.5));
+    private Path padJournalFile() {
+        return plugin.getDataFolder().toPath().resolve("team-pads.journal");
     }
 
     private void onArenaBuilt() {
         if (!running || ctx == null) return;
 
-        List<Location> pedestals = activePedestals();
-        // Order participants grouped by team side so teammates spawn on adjacent pedestals (MCC style).
-        List<Player> orderedPlayers = new ArrayList<>();
+        // Snapshot of who plays, taken at the moment players are teleported (closes the "ghost player" window of
+        // anyone joining while the arena builds).
+        alive.clear();
+        sideOfPlayer.clear();
+        eliminationOrder.clear();
+        List<String> groupKeys = new ArrayList<>();
+        List<List<Player>> groups = new ArrayList<>();
         Set<UUID> added = new HashSet<>();
-        for (List<Player> sidePlayers : ctx.sides().values()) {
-            for (Player p : sidePlayers) {
+        for (Map.Entry<String, List<Player>> entry : ctx.sides().entrySet()) {
+            List<Player> grp = new ArrayList<>();
+            for (Player p : entry.getValue()) {
                 if (p != null && p.isOnline() && added.add(p.getUniqueId())) {
-                    orderedPlayers.add(p);
+                    grp.add(p);
+                    alive.add(p.getUniqueId());
+                    sideOfPlayer.put(p.getUniqueId(), entry.getKey());
                 }
+            }
+            if (!grp.isEmpty()) {
+                groupKeys.add(entry.getKey());
+                groups.add(grp);
             }
         }
         for (Player p : ctx.participants()) {
             if (p != null && p.isOnline() && added.add(p.getUniqueId())) {
-                orderedPlayers.add(p);
+                String key = "SOLO:" + p.getUniqueId();
+                alive.add(p.getUniqueId());
+                sideOfPlayer.put(p.getUniqueId(), key);
+                groupKeys.add(key);
+                groups.add(new ArrayList<>(List.of(p)));
             }
         }
+        startPlayers = alive.size();
+        multiSide = groups.size() > 1;
 
-        for (int i = 0; i < orderedPlayers.size(); i++) {
-            Player p = orderedPlayers.get(i);
-            Location spawn = pedestals.get(i % pedestals.size()).clone();
-            if (i >= pedestals.size()) {
-                double offsetAngle = (2.0 * Math.PI * (i / pedestals.size())) / 4.0;
-                spawn.add(Math.cos(offsetAngle) * 0.35, 0.0, Math.sin(offsetAngle) * 0.35);
+        // One coloured spawn pad per team, built around the map centre (any map).
+        teamPads.restore(world);
+        List<Material> concretes = new ArrayList<>();
+        List<Integer> sizes = new ArrayList<>();
+        for (int g = 0; g < groups.size(); g++) {
+            String key = groupKeys.get(g);
+            concretes.add(TeamPads.concreteFor(key.startsWith("TEAM:") ? key.substring(5) : null));
+            sizes.add(groups.get(g).size());
+        }
+        int padMin = 24;
+        int padMax = Math.max(padMin, Math.min(48, activeMapRadius() - 12));
+        teamPads.build(world, activeCenterX(), activeCenterZ(), concretes, sizes, this::findSafeTopY, padMin, padMax);
+        if (activeImported == null) teamPads.saveJournal(padJournalFile());
+        StringBuilder padLog = new StringBuilder();
+        int slotCount = 0;
+        for (TeamPads.Pad pad : teamPads.pads()) {
+            slotCount += pad.slots().size();
+            padLog.append(" [").append(pad.concrete().name().replace("_CONCRETE", "")).append(' ')
+                    .append(pad.cx()).append(',').append(pad.y()).append(',').append(pad.cz()).append(']');
+        }
+        plugin.getLogger().info("Team pads on " + activeMapId() + ": " + teamPads.pads().size() + " pads, " + slotCount
+                + " slots for " + startPlayers + " players:" + padLog);
+
+        for (int g = 0; g < groups.size(); g++) {
+            TeamPads.Pad pad = teamPads.pads().get(g);
+            List<Player> grp = groups.get(g);
+            for (int j = 0; j < grp.size(); j++) {
+                Player p = grp.get(j);
+                Location spawn = pad.slots().get(j % pad.slots().size()).clone();
+                p.leaveVehicle();
+                p.teleport(spawn);
+                p.setGameMode(GameMode.SURVIVAL);
+                resetMaxHealth(p);
+                p.setHealth(DEFAULT_MAX_HEALTH);
+                p.setFoodLevel(20);
+                p.setSaturation(20.0f); // MCC 8+: full saturation at start
+                p.setLevel(INFINITE_XP_LEVEL);
+                p.setExp(0f);
+                p.getInventory().clear();
+                giveStarterKit(p);
             }
-            p.leaveVehicle();
-            p.teleport(spawn);
-            p.setGameMode(GameMode.SURVIVAL);
-            resetMaxHealth(p);
-            p.setHealth(DEFAULT_MAX_HEALTH);
-            p.setFoodLevel(20);
-            p.setSaturation(20.0f); // MCC 8+: full saturation at start
-            p.setLevel(INFINITE_XP_LEVEL);
-            p.setExp(0f);
-            p.getInventory().clear();
-            giveStarterKit(p);
         }
 
         gameTotalSeconds = Math.max(30, plugin.getConfig().getInt("timings.game-seconds", 660));
         gameSecondsLeft = gameTotalSeconds;
+        activeElapsed = 0;
+        overtime = false;
         borderLastStandRadius = plugin.getConfig().getDouble("border.last-stand-radius", 20.0);
-        int lastStandAt = getLastStandTriggerRemainingSeconds();
-        borderShrinkTotalSeconds = Math.max(15, gameTotalSeconds - lastStandAt);
-        scheduleCoinCrates(lastStandAt);
+        buildBorderStages();
+        scheduleCoinCrates(lastStandStartElapsed);
 
-        int countdown = Waits.seconds(plugin.getConfig().getInt("timings.countdown-seconds", 10));
+        int countdown = Waits.seconds(plugin.getConfig().getInt("timings.countdown-seconds", 15));
         if (countdown <= 0) {
             startGraceOrActive();
             return;
@@ -746,22 +697,60 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
         phase = Phase.COUNTDOWN;
         phaseSecondsLeft = countdown;
+        phaseTotalSeconds = countdown;
         startTickLoop();
+        updateHudTimer();
+        updateSidebar();
     }
 
-    private int getLastStandTriggerRemainingSeconds() {
-        int configured = plugin.getConfig().getInt("timings.last-stand-at-remaining-seconds", 90);
-        return Math.max(5, Math.min(gameTotalSeconds - 10, configured));
+    /**
+     * Staged border (MCC: NEXT SHRINK -> SHRINKING -> ... -> FINAL SHRINK -> LAST STAND). MCC does not publish its
+     * schedule (research: "phases are on the order of 20-60 seconds ... first shrink ~5 min in"), so the defaults are
+     * ours, inside those observations. Each stage: wait N s, then shrink over M s to P % of the starting radius; the
+     * last stage always shrinks to border.last-stand-radius.
+     */
+    private void buildBorderStages() {
+        stages.clear();
+        double start = Math.max(borderLastStandRadius + 4.0, borderStartRadius);
+        List<Map<?, ?>> raw = plugin.getConfig().getMapList("border.stages");
+        List<int[]> parsed = new ArrayList<>();
+        for (Map<?, ?> m : raw) {
+            int wait = toInt(m.get("wait"), 60);
+            int shrink = toInt(m.get("shrink"), 30);
+            int pct = toInt(m.get("radius-percent"), 50);
+            parsed.add(new int[]{Math.max(1, wait), Math.max(1, shrink), pct});
+        }
+        if (parsed.isEmpty()) {
+            parsed.add(new int[]{300, 45, 60});
+            parsed.add(new int[]{90, 40, 35});
+            parsed.add(new int[]{60, 30, 0});
+        }
+        double prev = start;
+        int elapsed = 0;
+        for (int i = 0; i < parsed.size(); i++) {
+            int[] st = parsed.get(i);
+            boolean last = i == parsed.size() - 1;
+            double radius = last ? Math.min(prev, borderLastStandRadius)
+                    : Math.max(borderLastStandRadius + 2.0, Math.min(prev - 1.0, start * st[2] / 100.0));
+            stages.add(new BorderStage(st[0], st[1], radius));
+            prev = radius;
+            elapsed += st[0] + st[1];
+        }
+        lastStandStartElapsed = elapsed;
     }
 
-    private void scheduleCoinCrates(int lastStandAt) {
+    private static int toInt(Object o, int def) {
+        return o instanceof Number n ? n.intValue() : def;
+    }
+
+    private void scheduleCoinCrates(int activeSpanSeconds) {
         scheduledCrateElapsed.clear();
         nextCrateScheduleIdx = 0;
         int crateCount = Math.max(0, plugin.getConfig().getInt("timings.crate-count", 4));
         if (crateCount == 0) return;
 
         int dropSeconds = Math.max(3, plugin.getConfig().getInt("timings.crate-drop-seconds", 20));
-        int activeSpan = Math.max(10, gameTotalSeconds - lastStandAt);
+        int activeSpan = Math.max(10, activeSpanSeconds);
         int earliest = Math.min(35, Math.max(6, activeSpan / 5));
         int latest = Math.max(earliest, activeSpan - dropSeconds - 4);
 
@@ -833,13 +822,15 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
         phase = Phase.GRACE;
         phaseSecondsLeft = grace;
-        ctx.broadcast(ChatColor.GREEN + "GO! " + ChatColor.YELLOW + "Grace period active for " + grace + "s! Enchanting & anvils have infinite Lv.30!");
+        phaseTotalSeconds = grace;
+        ctx.broadcast(ChatColor.GREEN + "GO! " + ChatColor.YELLOW + "Grace period active for " + grace + "s! Enchanting & anvils have infinite levels!");
         for (Player p : ctx.participants()) {
             p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.2f);
         }
         if (mainTask == null) {
             startTickLoop();
         }
+        updateHudTimer();
     }
 
     private void startActivePhase() {
@@ -848,14 +839,78 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         for (Player p : ctx.participants()) {
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.0f);
         }
-
-        WorldBorder border = world.getWorldBorder();
-        double targetDiameter = Math.min(border.getSize(), borderLastStandRadius * 2.0);
-        border.setSize(targetDiameter, Math.max(15, borderShrinkTotalSeconds));
+        activeElapsed = 0;
+        borderTargetRadius = world.getWorldBorder().getSize() / 2.0;
+        if (stages.isEmpty()) {
+            startLastStand();
+        } else {
+            beginStage(0);
+        }
 
         startCrateVisualTask();
         if (mainTask == null) {
             startTickLoop();
+        }
+        updateHudTimer();
+    }
+
+    private void beginStage(int idx) {
+        stageIdx = idx;
+        stageShrinking = false;
+        stageWarned = false;
+        stageTotalSeconds = stages.get(idx).waitSeconds();
+        stageSecondsLeft = stageTotalSeconds;
+    }
+
+    private boolean isFinalStage() {
+        return stageIdx >= stages.size() - 1;
+    }
+
+    private void tickBorderStages() {
+        if (stageIdx >= stages.size()) return;
+        BorderStage st = stages.get(stageIdx);
+        stageSecondsLeft--;
+        if (!stageShrinking) {
+            if (!stageWarned && stageSecondsLeft <= 30 && stageSecondsLeft > 0) {
+                stageWarned = true;
+                int secs = stageSecondsLeft;
+                ctx.broadcast(ChatColor.RED + "[!] " + ChatColor.GRAY + "The border will start shrinking in " + secs + " seconds.");
+                for (Player p : ctx.participants()) {
+                    p.sendTitle("", ChatColor.GOLD + (isFinalStage() ? "Final shrink" : "Border shrinking")
+                            + " in " + secs + "s", 0, 30, 10);
+                    p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 0.8f, 1.0f);
+                }
+            }
+            if (stageSecondsLeft <= 0) {
+                stageShrinking = true;
+                stageTotalSeconds = st.shrinkSeconds();
+                stageSecondsLeft = st.shrinkSeconds();
+                borderTargetRadius = st.radius();
+                world.getWorldBorder().setSize(st.radius() * 2.0, Math.max(1, st.shrinkSeconds()));
+                boolean fin = isFinalStage();
+                ctx.broadcast(ChatColor.RED + "[!] " + ChatColor.GRAY + (fin ? "The border is making its final shrink!" : "The border is shrinking!"));
+                for (Player p : ctx.participants()) {
+                    p.sendTitle(ChatColor.RED + "" + ChatColor.BOLD + (fin ? "FINAL SHRINK!" : "BORDER SHRINKING!"),
+                            ChatColor.YELLOW + "Get inside the border", 0, 50, 15);
+                    p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, 0.8f, 1.0f);
+                }
+            }
+        } else if (stageSecondsLeft <= 0) {
+            if (isFinalStage()) {
+                stageIdx = stages.size();
+                startLastStand();
+            } else {
+                beginStage(stageIdx + 1);
+            }
+        }
+    }
+
+    private void startOvertime() {
+        overtime = true;
+        ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "OVERTIME! " + ChatColor.RED + "The game goes on until one team is left!");
+        for (Player p : ctx.participants()) {
+            p.sendTitle(ChatColor.DARK_RED + "" + ChatColor.BOLD + "OVERTIME!", ChatColor.RED + "Last team standing wins", 0, 50, 15);
+            p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.6f, 0.8f);
         }
     }
 
@@ -869,11 +924,59 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         crateVisualTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickCrates5Ticks, 5L, 5L);
     }
 
+    /** Boss bar label + time for the current phase (MCC: GAME STARTING IN / GRACE PERIOD / NEXT SHRINK / SHRINKING / FINAL SHRINK / LAST STAND / OVERTIME!). */
+    private void updateHudTimer() {
+        if (ctx == null) return;
+        String label;
+        int secs, total;
+        boolean showTime = true;
+        switch (phase) {
+            case COUNTDOWN -> { label = "GAME STARTING IN"; secs = phaseSecondsLeft; total = Math.max(1, phaseTotalSeconds); }
+            case GRACE -> { label = "GRACE PERIOD"; secs = phaseSecondsLeft; total = Math.max(1, phaseTotalSeconds); }
+            case ACTIVE, LAST_STAND -> {
+                if (overtime) {
+                    label = "OVERTIME!"; secs = 1; total = 1; showTime = false;
+                } else if (phase == Phase.LAST_STAND) {
+                    label = "LAST STAND"; secs = gameSecondsLeft; total = gameTotalSeconds;
+                } else if (stageShrinking) {
+                    label = isFinalStage() ? "FINAL SHRINK" : "SHRINKING"; secs = stageSecondsLeft; total = Math.max(1, stageTotalSeconds);
+                } else {
+                    label = "NEXT SHRINK"; secs = stageSecondsLeft; total = Math.max(1, stageTotalSeconds);
+                }
+            }
+            default -> { return; }
+        }
+        ctx.setTimer(Math.max(0, secs), Math.max(1, total));
+        setTimerLabel(label, showTime);
+    }
+
+    /**
+     * Sets the core boss bar label. Needs a core with {@code setTimerLabel(String, boolean)} (added with this change);
+     * on an older core the call is skipped and the bar keeps the core's fixed "TIME LEFT" label.
+     */
+    private void setTimerLabel(String label, boolean showTime) {
+        try {
+            if (!timerLabelLookedUp) {
+                timerLabelLookedUp = true;
+                try {
+                    Method m = ctx.getClass().getMethod("setTimerLabel", String.class, boolean.class);
+                    m.setAccessible(true);
+                    timerLabelMethod = m;
+                } catch (ReflectiveOperationException | RuntimeException ex) {
+                    plugin.getLogger().info("Core has no setTimerLabel(): boss bar keeps the fixed 'TIME LEFT' label.");
+                }
+            }
+            if (timerLabelMethod != null) timerLabelMethod.invoke(ctx, label, showTime);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            timerLabelMethod = null;
+        }
+    }
+
     private void tickSecond() {
         if (!running || ctx == null) return;
 
         if (phase == Phase.COUNTDOWN) {
-            ctx.setTimer(phaseSecondsLeft, Math.max(1, phaseSecondsLeft));
+            updateHudTimer();
             for (Player p : ctx.participants()) {
                 p.sendTitle(ChatColor.GOLD + "" + phaseSecondsLeft, ChatColor.YELLOW + "Prepare for Survival Games!", 0, 22, 5);
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, 1.0f);
@@ -886,25 +989,33 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
 
         if (phase == Phase.GRACE) {
-            ctx.setTimer(gameSecondsLeft, gameTotalSeconds);
             if (--phaseSecondsLeft <= 0) {
                 startActivePhase();
             }
+            updateHudTimer();
             updateCompassAndActionBar();
             updateSidebar();
             return;
         }
 
-        // ACTIVE or LAST_STAND
-        gameSecondsLeft--;
-        ctx.setTimer(Math.max(0, gameSecondsLeft), gameTotalSeconds);
+        // ACTIVE or LAST_STAND (and overtime)
+        activeElapsed++;
+        if (gameSecondsLeft > 0) gameSecondsLeft--;
+        if (!overtime && gameSecondsLeft <= 0) {
+            if (multiSide) {
+                startOvertime();
+            } else {
+                endGame("Time's up!");
+                return;
+            }
+        }
 
-        int elapsed = gameTotalSeconds - gameSecondsLeft;
-        int refillAt = plugin.getConfig().getInt("timings.refill-at-elapsed-seconds", 270);
+        int elapsed = activeElapsed;
+        int refillAt = plugin.getConfig().getInt("timings.refill-at-elapsed-seconds", 0);
         if (refillAt > 0 && !chestsRefilled && elapsed >= refillAt) {
             chestsRefilled = true;
             refillActiveChests();
-            ctx.broadcast(ChatColor.AQUA + "★ ALL CHESTS REFILLED WITH UPGRADED LOOT! ★");
+            ctx.broadcast(ChatColor.AQUA + "All chests have been restocked.");
         }
 
         if (phase == Phase.ACTIVE
@@ -915,32 +1026,28 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
 
         tickIncomingCrates();
-
-        int lastStandAt = getLastStandTriggerRemainingSeconds();
-        if (!lastStandStarted && gameSecondsLeft <= lastStandAt) {
-            startLastStand();
-        }
+        tickBorderStages();
         if (phase == Phase.LAST_STAND) {
             tickLastStandDecay();
         }
 
+        checkWinCondition();
+        if (!running) return;
+
+        updateHudTimer();
         updateCompassAndActionBar();
         updateSidebar();
-
-        if (gameSecondsLeft <= 0) {
-            endGame("Time's up!");
-        }
     }
 
     private void refillActiveChests() {
         if (activeImported == null) {
-            arenaBuilder.refillChests(world);
+            arenaBuilder.restockChests(world);
             return;
         }
         for (ImportedChest entry : importedChests) {
             Block b = world.getBlockAt(entry.x(), entry.y(), entry.z());
             if (b.getState() instanceof Chest chest) {
-                LootTable.fill(chest.getBlockInventory(), entry.tier());
+                LootTable.refill(chest.getBlockInventory(), entry.tier());
             }
         }
     }
@@ -964,12 +1071,14 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         int dropSeconds = Math.max(3, plugin.getConfig().getInt("timings.crate-drop-seconds", 20));
         int breakSeconds = Math.max(1, plugin.getConfig().getInt("timings.crate-break-seconds", 6));
 
-        double currentRadius = world.getWorldBorder().getSize() / 2.0;
-        double ratePerSec = borderShrinkTotalSeconds > 0
-                ? Math.max(0.0, (borderStartRadius - borderLastStandRadius) / borderShrinkTotalSeconds)
-                : 0.0;
-        double projectedRadius = Math.max(borderLastStandRadius,
-                currentRadius - ratePerSec * (dropSeconds + breakSeconds + 4));
+        // The crate must still be inside the border when it lands and is broken: use the radius the border is
+        // heading to (or the next stage's radius if a shrink starts before the crate lands).
+        double projectedRadius = Math.min(world.getWorldBorder().getSize() / 2.0, borderTargetRadius);
+        int horizon = dropSeconds + breakSeconds + 4;
+        if (!stageShrinking && stageIdx < stages.size() && stageSecondsLeft <= horizon) {
+            projectedRadius = Math.min(projectedRadius, stages.get(stageIdx).radius());
+        }
+        projectedRadius = Math.max(borderLastStandRadius, projectedRadius);
         double maxR = Math.max(4.0, projectedRadius - 6.0);
         double minR = Math.min(6.0, maxR * 0.4);
 
@@ -1003,9 +1112,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         CoinCrate crate = new CoinCrate(chosen, dropSeconds, breakSeconds * 20);
         activeCrates.add(crate);
 
-        ctx.broadcast(ChatColor.WHITE + "★ COIN CRATE incoming in " + dropSeconds + "s at "
+        ctx.broadcast(ChatColor.GOLD + "★ COIN CRATE incoming in " + dropSeconds + "s at "
                 + ChatColor.AQUA + chosen.getBlockX() + ", " + chosen.getBlockY() + ", " + chosen.getBlockZ()
-                + ChatColor.GRAY + " (White Beacon — follow your Compass!)");
+                + ChatColor.GRAY + " (white beam, your compass points to the nearest crate)");
     }
 
     private void tickIncomingCrates() {
@@ -1022,6 +1131,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         crate.state = CrateState.LANDED;
         Block base = world.getBlockAt(crate.loc.getBlockX(), crate.loc.getBlockY() - 1, crate.loc.getBlockZ());
         if (!base.getType().isSolid() || base.isLiquid()) {
+            crate.baseLoc = base.getLocation();
+            crate.baseOriginal = base.getBlockData();
             base.setType(Material.GOLD_BLOCK, false);
         }
         Block block = world.getBlockAt(crate.loc);
@@ -1036,7 +1147,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
         ctx.broadcast(ChatColor.GREEN + "★ COIN CRATE LANDED at "
                 + ChatColor.AQUA + crate.loc.getBlockX() + ", " + crate.loc.getBlockY() + ", " + crate.loc.getBlockZ()
-                + ChatColor.GRAY + " (Green Beacon — break to claim +180 team coins!)");
+                + ChatColor.GRAY + " (green beam, break it to claim " + plugin.getConfig().getInt("coins.airdrop", 180) + " team coins!)");
     }
 
     private void tickCrates5Ticks() {
@@ -1082,9 +1193,11 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     }
 
     private void spawnBeaconBeam(Location center, Color color) {
-        Particle.DustOptions dust = new Particle.DustOptions(color, 1.8f);
-        for (double dy = 0.8; dy <= 34.0; dy += 1.6) {
-            world.spawnParticle(Particle.DUST, center.getX(), center.getY() + dy, center.getZ(), 1, 0.08, 0.1, 0.08, 0.0, dust);
+        // force=true: sent to every player within 512 blocks instead of only the ~32 blocks of a normal spawnParticle,
+        // so the beam is visible across the whole map.
+        Particle.DustOptions dust = new Particle.DustOptions(color, 2.6f);
+        for (double dy = 0.8; dy <= 90.0; dy += 1.8) {
+            world.spawnParticle(Particle.DUST, center.getX(), center.getY() + dy, center.getZ(), 1, 0.08, 0.1, 0.08, 0.0, dust, true);
         }
     }
 
@@ -1102,6 +1215,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private void completeCoinCrateBreak(CoinCrate crate, Player breaker) {
         world.getBlockAt(crate.loc).setType(Material.AIR, false);
+        restoreCrateBase(crate);
         world.playSound(crate.center(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
         world.spawnParticle(Particle.TOTEM_OF_UNDYING, crate.center(), 24, 0.4, 0.5, 0.4, 0.1);
 
@@ -1111,11 +1225,15 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             if (pts > 0) ctx.addTeamCoins(side, pts, "Coin Crate");
             ctx.broadcast(ctx.sideLabel(side) + ChatColor.LIGHT_PURPLE + " broke open a Coin Crate! (+" + pts + " team coins)");
         }
+        // MCC since MCC 18: coin crates hold coins only. No gear drops.
+    }
 
-        Location dropOrigin = crate.center().add(0.0, 0.25, 0.0);
-        for (ItemStack item : LootTable.createCrateBurst()) {
-            world.dropItemNaturally(dropOrigin, item);
+    private void restoreCrateBase(CoinCrate crate) {
+        if (crate.baseLoc != null && crate.baseOriginal != null && world != null) {
+            world.getBlockAt(crate.baseLoc).setBlockData(crate.baseOriginal, false);
         }
+        crate.baseLoc = null;
+        crate.baseOriginal = null;
     }
 
     private CoinCrate findCrateAt(Location blockLoc) {
@@ -1142,6 +1260,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     }
 
     private void startLastStand() {
+        if (lastStandStarted) return;
         lastStandStarted = true;
         lastStandDecayTick = 0;
         phase = Phase.LAST_STAND;
@@ -1149,6 +1268,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         ctx.broadcast(ChatColor.DARK_RED + "⚔ LAST STAND! " + ChatColor.RED
                 + "Max health now decays by 0.5❤ every " + interval + "s down to 1❤!");
         for (Player p : ctx.participants()) {
+            p.sendTitle(ChatColor.DARK_RED + "" + ChatColor.BOLD + "LAST STAND", ChatColor.RED + "Max health is draining", 0, 50, 15);
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_AMBIENT, 0.7f, 1.0f);
         }
     }
@@ -1176,33 +1296,41 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     }
 
     private void updateCompassAndActionBar() {
-        CoinCrate focusCrate = findFocusCrate();
         Location centerLoc = new Location(world, activeCenterX() + 0.5, activeCenterY(), activeCenterZ() + 0.5);
+        WorldBorder wb = world.getWorldBorder();
+        double bcx = wb.getCenter().getX(), bcz = wb.getCenter().getZ();
+        double half = wb.getSize() / 2.0;
 
         for (UUID uuid : alive) {
             Player p = Bukkit.getPlayer(uuid);
-            if (p == null || !p.isOnline()) continue;
+            if (p == null || !p.isOnline() || !p.getWorld().equals(world)) continue;
 
-            if (focusCrate != null) {
-                p.setCompassTarget(focusCrate.loc);
-            } else {
-                p.setCompassTarget(centerLoc);
-            }
+            // Compass: the nearest crate to THIS player (incoming crates too, as in MCC), else the map centre.
+            CoinCrate focusCrate = nearestCrate(p);
+            p.setCompassTarget(focusCrate != null ? focusCrate.loc : centerLoc);
 
             if (isBreakingAnyCrate(uuid)) {
                 continue;
             }
 
+            Location pl = p.getLocation();
+            double edge = half - Math.max(Math.abs(pl.getX() - bcx), Math.abs(pl.getZ() - bcz));
+            double targetEdge = borderTargetRadius - Math.max(Math.abs(pl.getX() - bcx), Math.abs(pl.getZ() - bcz));
+
             String barText;
-            if (phase == Phase.GRACE) {
+            if (edge < 0) {
+                barText = ChatColor.RED + "" + ChatColor.BOLD + "⚠ OUTSIDE THE BORDER!" + ChatColor.RED + " Move inside now ("
+                        + (int) Math.ceil(-edge) + "m)";
+            } else if (stageShrinking && targetEdge < 0) {
+                barText = ChatColor.RED + "" + ChatColor.BOLD + "BORDER SHRINKING!" + ChatColor.YELLOW + " Move "
+                        + (int) Math.ceil(-targetEdge) + "m inward";
+            } else if (phase == Phase.GRACE) {
                 barText = ChatColor.GREEN + "GRACE PERIOD: " + ChatColor.WHITE + phaseSecondsLeft + "s"
-                        + ChatColor.GRAY + " • Loot & Enchant (Lv.30)";
+                        + ChatColor.GRAY + " • Loot & enchant (infinite levels)";
             } else if (focusCrate != null) {
-                int dist = p.getWorld().equals(world)
-                        ? (int) Math.round(p.getLocation().distance(focusCrate.center()))
-                        : 0;
+                int dist = (int) Math.round(pl.distance(focusCrate.center()));
                 if (focusCrate.state == CrateState.INCOMING) {
-                    barText = ChatColor.WHITE + "Coin Crate incoming in " + focusCrate.dropSecondsLeft + "s"
+                    barText = ChatColor.GOLD + "Coin Crate incoming in " + focusCrate.dropSecondsLeft + "s"
                             + ChatColor.GRAY + " (" + dist + "m)";
                 } else if (focusCrate.state == CrateState.BREAKING) {
                     barText = ChatColor.RED + "Coin Crate CONTESTED at "
@@ -1216,13 +1344,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             } else if (phase == Phase.LAST_STAND) {
                 AttributeInstance attr = p.getAttribute(Attribute.GENERIC_MAX_HEALTH);
                 double hearts = attr != null ? attr.getBaseValue() / 2.0 : 10.0;
-                int borderR = (int) (world.getWorldBorder().getSize() / 2.0);
+                int borderR = (int) (half);
                 barText = ChatColor.DARK_RED + "⚔ LAST STAND" + ChatColor.GRAY + " • "
                         + ChatColor.RED + String.format(Locale.ROOT, "Max %.1f❤", hearts)
                         + ChatColor.GRAY + " • Border " + ChatColor.AQUA + borderR + "m";
             } else {
-                int borderR = (int) (world.getWorldBorder().getSize() / 2.0);
-                int elapsed = gameTotalSeconds - gameSecondsLeft;
+                int borderR = (int) half;
+                int elapsed = activeElapsed;
                 String nextStr = nextCrateScheduleIdx < scheduledCrateElapsed.size()
                         ? " • Next Crate in " + Math.max(0, scheduledCrateElapsed.get(nextCrateScheduleIdx) - elapsed) + "s"
                         : "";
@@ -1232,14 +1360,17 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
     }
 
-    private CoinCrate findFocusCrate() {
+    private CoinCrate nearestCrate(Player p) {
+        CoinCrate best = null;
+        double bestSq = Double.MAX_VALUE;
         for (CoinCrate c : activeCrates) {
-            if (c.state == CrateState.BREAKING) return c;
+            double d = p.getLocation().distanceSquared(c.center());
+            if (d < bestSq) {
+                bestSq = d;
+                best = c;
+            }
         }
-        for (CoinCrate c : activeCrates) {
-            if (c.state == CrateState.LANDED) return c;
-        }
-        return activeCrates.isEmpty() ? null : activeCrates.get(0);
+        return best;
     }
 
     private boolean isBreakingAnyCrate(UUID playerId) {
@@ -1249,15 +1380,37 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         return false;
     }
 
+    /** Player-facing phase name (MCC HUD wording), never the raw enum. */
+    private String phaseLabel() {
+        return switch (phase) {
+            case IDLE, BUILDING -> "Loading";
+            case COUNTDOWN -> "Starting";
+            case GRACE -> "Grace Period";
+            case ACTIVE, LAST_STAND -> {
+                if (overtime) yield "Overtime!";
+                if (phase == Phase.LAST_STAND) yield "Last Stand";
+                if (stageShrinking) yield isFinalStage() ? "Final Shrink" : "Shrinking";
+                yield "Next Shrink";
+            }
+        };
+    }
+
     private void updateSidebar() {
         if (ctx == null) return;
         List<String> lines = new ArrayList<>();
         lines.add(ChatColor.YELLOW + "Map: " + ChatColor.WHITE + activeMapDisplayName());
-        lines.add(ChatColor.YELLOW + "Phase: " + ChatColor.WHITE + phase.name());
-        lines.add(ChatColor.YELLOW + "Alive: " + ChatColor.GREEN + alive.size());
+        lines.add(ChatColor.YELLOW + "Phase: " + ChatColor.WHITE + phaseLabel());
+        lines.add(ChatColor.YELLOW + "Players Remaining: " + ChatColor.GREEN + alive.size() + ChatColor.GRAY + "/" + startPlayers);
+        if (multiSide) {
+            lines.add(ChatColor.YELLOW + "Teams: " + ChatColor.GREEN + countLivingSides() + ChatColor.GRAY + "/" + countStartSides());
+        }
         int borderRadius = world != null ? (int) (world.getWorldBorder().getSize() / 2.0) : activeMapRadius();
-        lines.add(ChatColor.YELLOW + "Border: " + ChatColor.AQUA + borderRadius + "m");
+        lines.add(ChatColor.YELLOW + "Border: " + (stageShrinking ? ChatColor.RED : ChatColor.AQUA) + borderRadius + "m");
         ctx.setSidebarLines(lines);
+    }
+
+    private int countStartSides() {
+        return new HashSet<>(sideOfPlayer.values()).size();
     }
 
     private void handleElimination(UUID victimId, Player killer) {
@@ -1320,7 +1473,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private void checkWinCondition() {
         if (!running || finished.get()) return;
-        if (ctx.sides().size() <= 1) return; // Solo or single-team admin testing
+        if (!multiSide) return; // Solo or single-team admin testing: only the timer ends it
+        if (phase != Phase.ACTIVE && phase != Phase.LAST_STAND) return;
 
         Set<String> livingSides = new LinkedHashSet<>();
         for (UUID uuid : alive) {
@@ -1334,7 +1488,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     }
 
     private void awardTeamPlacements() {
-        if (ctx.sides().size() <= 1 || phase == Phase.BUILDING) return;
+        if (!multiSide || phase == Phase.BUILDING || phase == Phase.COUNTDOWN || phase == Phase.GRACE) return;
 
         List<String> living = new ArrayList<>();
         Set<String> livingSet = new LinkedHashSet<>();
@@ -1354,18 +1508,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         int[] bonuses = McmCoins.toIntArray(plugin.getConfig().getList("coins.placement"),
                 new int[]{650, 600, 560, 520, 480, 450, 420, 390, 360, 330});
 
-        // Tie-average placement pool across surviving teams if time expires with multiple teams alive.
-        if (!living.isEmpty()) {
-            double totalPool = 0.0;
-            for (int r = 1; r <= living.size(); r++) {
-                totalPool += McmCoins.placementOrLast(bonuses, r);
-            }
-            double avgPool = totalPool / living.size();
-            String label = living.size() == 1 ? "Team Placement #1" : "Team Placement #1 (Tied)";
-            if (avgPool > 0) {
-                for (String side : living) {
-                    ctx.addTeamCoins(side, avgPool, label);
-                }
+        // Overtime plays on until one team is left, so normally exactly one team is living here (placement 1).
+        // If an admin stops the game with several teams alive they are all ranked equal by elimination order: the
+        // survivors take the top places in the order of their side key. No averaging.
+        for (int i = 0; i < living.size(); i++) {
+            int pool = McmCoins.placementOrLast(bonuses, i + 1);
+            if (pool > 0) {
+                ctx.addTeamCoins(living.get(i), pool, "Team Placement #" + (i + 1));
             }
         }
 
@@ -1416,6 +1565,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 if (c.state != CrateState.INCOMING) {
                     world.getBlockAt(c.loc).setType(Material.AIR, false);
                 }
+                restoreCrateBase(c);
             }
             for (Location loc : playerPlacedBlocks) {
                 world.getBlockAt(loc).setType(Material.AIR, false);
@@ -1426,11 +1576,17 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 }
             }
             world.getWorldBorder().reset();
+            restorePads();
         }
         activeCrates.clear();
         playerPlacedBlocks.clear();
         playerPlacedBoats.clear();
         lastAttacker.clear();
+    }
+
+    private void restorePads() {
+        teamPads.restore(world);
+        if (activeImported == null) TeamPads.deleteJournal(padJournalFile());
     }
 
     private void unloadImportedRuntimeWorld() {
@@ -1499,11 +1655,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         sideOfPlayer.clear();
         eliminationOrder.clear();
         lastAttacker.clear();
-        activeCrates.clear();
         scheduledCrateElapsed.clear();
-        importedPedestals.clear();
         importedChests.clear();
         if (world != null) {
+            for (CoinCrate c : activeCrates) {
+                if (c.state != CrateState.INCOMING) world.getBlockAt(c.loc).setType(Material.AIR, false);
+                restoreCrateBase(c);
+            }
             for (Location loc : playerPlacedBlocks) {
                 world.getBlockAt(loc).setType(Material.AIR, false);
             }
@@ -1515,7 +1673,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 }
             }
             world.getWorldBorder().reset();
+            restorePads();
         }
+        activeCrates.clear();
         unloadImportedRuntimeWorld();
         world = null;
         activeImported = null;
@@ -1597,6 +1757,20 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 e.setDamage(maxMaceDmg);
             }
         }
+
+    }
+
+    /**
+     * Kill-credit record and crate interruption, only for hits that really landed (another plugin cancelling the
+     * damage, or friendly fire, must not count).
+     */
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPvPLanded(EntityDamageByEntityEvent e) {
+        if (!isInGameWorld(e.getEntity())) return;
+        if (!(e.getEntity() instanceof Player victim)) return;
+        Player attacker = resolveAttacker(e.getDamager());
+        if (attacker == null || attacker.getUniqueId().equals(victim.getUniqueId())) return;
+        if (phase != Phase.ACTIVE && phase != Phase.LAST_STAND) return;
 
         lastAttacker.put(victim.getUniqueId(), new AttackRecord(attacker.getUniqueId(), System.currentTimeMillis()));
 
@@ -1728,11 +1902,46 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
-        resetMaxHealth(e.getPlayer());
+        Player quitter = e.getPlayer();
+        resetMaxHealth(quitter);
         if (!running || ctx == null) return;
-        if (alive.contains(e.getPlayer().getUniqueId())) {
-            handleElimination(e.getPlayer().getUniqueId(), null);
+        UUID id = quitter.getUniqueId();
+        if (!alive.contains(id)) return;
+
+        boolean pvpOn = phase == Phase.ACTIVE || phase == Phase.LAST_STAND;
+        // A player who quits drops what they carry (once they have anything worth dropping: grace and later).
+        if (pvpOn || phase == Phase.GRACE) {
+            dropInventoryOnQuit(quitter);
         }
+        if (pvpOn) {
+            handleElimination(id, null);
+        } else {
+            // Before PvP starts (build / countdown / grace) a quit is not an elimination: no outlive coins for the
+            // others, no place in the elimination order, no win-check.
+            alive.remove(id);
+            lastAttacker.remove(id);
+            updateSidebar();
+        }
+    }
+
+    private void dropInventoryOnQuit(Player p) {
+        World w = p.getWorld();
+        Location at = p.getLocation();
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        List<ItemStack> drops = new ArrayList<>();
+        for (ItemStack it : inv.getContents()) {
+            if (it != null && !it.getType().isAir() && !isCrateTracker(it)) drops.add(it);
+        }
+        inv.clear();
+        for (ItemStack it : drops) {
+            w.dropItemNaturally(at, it);
+        }
+    }
+
+    private static boolean isCrateTracker(ItemStack it) {
+        if (it.getType() != Material.COMPASS) return false;
+        ItemMeta meta = it.getItemMeta();
+        return meta != null && meta.hasDisplayName() && meta.getDisplayName().contains("Crate Tracker");
     }
 
     @EventHandler

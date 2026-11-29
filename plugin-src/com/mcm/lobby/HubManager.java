@@ -212,7 +212,14 @@ public final class HubManager implements Listener, McmLobby.Venue {
             final HubLayout fl = lay;
             Bukkit.getScheduler().runTask(plugin, () -> {
                 layout = fl;
-                if (!place) { building = false; finishReady(); return; }
+                if (!place) {
+                    building = false;
+                    finishReady();
+                    // an already-built hub of this generator version: apply the one-off in-place fixes it lacks
+                    try { HubPatches.applyPending(plugin, world, vox, layout.minY, layout.maxY, this::data); }
+                    catch (Throwable t) { plugin.getLogger().log(Level.WARNING, "[hub] patches", t); }
+                    return;
+                }
                 placeAll(vox, clearFirst);
             });
         });
@@ -392,6 +399,8 @@ public final class HubManager implements Listener, McmLobby.Venue {
         tasks.clear();
         // leaderboard + team booth label refresh
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::refreshDisplays, 40L, 40L));
+        // safety net: anyone stranded in a pit / below the island goes back to the lobby spawn
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::safetyNet, 40L, SAFETY_PERIOD));
         // shimmering team booth particle rings
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
             double phase = 0;
@@ -476,6 +485,48 @@ public final class HubManager implements Listener, McmLobby.Venue {
                 return;
             }
         }
+    }
+
+    /** How often the stranded-player check runs (ticks), and how long a player may sit in a pit before being returned. */
+    private static final long SAFETY_PERIOD = 10L;
+    private static final int SAFETY_STUCK_TICKS = 40;
+    /** Below this y nobody in the hub is on the island any more (the sea floor is at y52); the dome pit has its own rescue. */
+    private static final double SAFETY_MIN_Y = 45.0;
+    private final Map<UUID, Integer> stuckTicks = new HashMap<>();
+
+    /**
+     * Anyone in the hub (adventure or survival: nobody can build or dig out) who has fallen below the island, or who
+     * has sat in a known pit for about two seconds, is put back at the lobby spawn. The pits themselves are filled
+     * by the generator (see {@link HubVenue#groundRing}); this covers a hub that was built before that fix and any
+     * hole a hand edit leaves behind.
+     */
+    private void safetyNet() {
+        if (!ready || world == null || layout == null) return;
+        Set<UUID> seen = new HashSet<>();
+        for (Player p : world.getPlayers()) {
+            GameMode gm = p.getGameMode();
+            if (gm != GameMode.ADVENTURE && gm != GameMode.SURVIVAL) continue;
+            if (p.isDead() || p.isFlying() || p.isGliding() || p.isInsideVehicle()) continue;
+            Location l = p.getLocation();
+            boolean fell = l.getY() < SAFETY_MIN_Y;
+            boolean pit = HubVenue.inPit(l.getX(), l.getY(), l.getZ());
+            if (!fell && !pit) continue;
+            UUID id = p.getUniqueId();
+            seen.add(id);
+            int t = stuckTicks.merge(id, (int) SAFETY_PERIOD, Integer::sum);
+            if (!fell && t < SAFETY_STUCK_TICKS) continue;
+            stuckTicks.remove(id);
+            seen.remove(id);
+            Location back = spawn();
+            if (back == null) continue;
+            p.setFallDistance(0f);
+            p.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+            p.teleport(back);
+            p.sendMessage("§eYou were returned to the lobby spawn.");
+            plugin.getLogger().info("[hub] safety net: returned " + p.getName() + " from "
+                    + l.getBlockX() + "," + l.getBlockY() + "," + l.getBlockZ() + (fell ? " (fell)" : " (stuck in a pit)"));
+        }
+        stuckTicks.keySet().retainAll(seen);
     }
 
     /** v6: anyone who drops into the recreation's 42-deep pit is put back on the terrace instead of stranded. */

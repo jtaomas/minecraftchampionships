@@ -75,6 +75,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     private World world;
     private MallMap map;
     final Trolley trolley;
+    final Locator locator;
 
     private McmGameContext ctx;
     private boolean running, playing;
@@ -133,6 +134,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         kitKey = new NamespacedKey(plugin, "kit");
         bookKey = new NamespacedKey(plugin, "book");
         trolley = new Trolley(plugin, this);
+        locator = new Locator(plugin, this);
         loadConfig();
     }
 
@@ -339,6 +341,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
 
     private void resetPlayers() {
         trolley.removeAll();
+        locator.clearAll();
         for (UUID id : new ArrayList<>(sideOf.keySet())) {
             Player p = Bukkit.getPlayer(id);
             if (p == null) continue;
@@ -384,13 +387,44 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
 
     Team teamOf(Player p) { String s = sideOf.get(p.getUniqueId()); return s == null ? null : teams.get(s); }
 
+    World world() { return world; }
+    MallMap map() { return map; }
+    boolean playing() { return playing; }
+    long tickNow() { return tick; }
+
+    /**
+     * What the team's three plots still need, per shopping item: the build's list minus the correct blocks already placed
+     * (a wrongly placed block does not count; it has to be fixed). Items nobody needs any more are left out.
+     */
+    Map<Material, Integer> remaining(Team t) {
+        Map<Material, Integer> out = new LinkedHashMap<>();
+        for (int s = 0; s < 3; s++) {
+            BuildDef d = t.slot[s];
+            if (d == null) continue;
+            for (var e : d.materials.entrySet()) out.merge(e.getKey(), e.getValue(), Integer::sum);
+            int px = MallMap.plotX(t.room, s) - 3, pz = MallMap.copyZ() - 3;
+            for (int y = 0; y < d.height; y++)
+                for (int z = 0; z < 7; z++)
+                    for (int x = 0; x < 7; x++) {
+                        BlockData want = d.cells[y][z][x];
+                        if (want == null) continue;
+                        Material item = BuildDef.shopItem(want);
+                        if (item == null) continue;
+                        String have = Canonical.of(world.getBlockAt(px + x, MallMap.PLOT_FLOOR_Y + 1 + y, pz + z).getBlockData());
+                        if (have.equals(d.canon[y][z][x])) out.merge(item, -BuildDef.shopCount(want), Integer::sum);
+                    }
+        }
+        out.values().removeIf(n -> n <= 0);
+        return out;
+    }
+
     boolean isParticipant(Player p) { return running && sideOf.containsKey(p.getUniqueId()); }
 
     boolean trolleyAllowed(Player p) {
         return playing && isParticipant(p) && p.getWorld() == world && MallMap.inMall(p.getLocation().getX(), p.getLocation().getZ());
     }
 
-    private ItemStack kit(Material m, String name) {
+    ItemStack kit(Material m, String name) {
         ItemStack it = new ItemStack(m);
         ItemMeta meta = it.getItemMeta();
         meta.displayName(Component.text(name).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
@@ -428,6 +462,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         p.getInventory().setItem(2, kit(Material.DIAMOND_SHOVEL, "Shovel"));
         p.getInventory().setItem(3, kit(Material.SHEARS, "Shears"));
         p.getInventory().setItem(Trolley.SLOT, trolley.item());
+        p.getInventory().setItem(Locator.SLOT, locator.item());
         Team t = teamOf(p);
         if (bookEnabled && t != null) p.getInventory().setItem(8, book(t));
     }
@@ -482,6 +517,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                 if (playing) portal(p);
             }
         }
+        locator.tick(tick);
         if (tick % 4 == 0) blockTitles();
         if (tick % 10 == 0 && !map.leds.isEmpty()) {
             // data-centre status lights: a few rack lamps flicker on and off
@@ -574,7 +610,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     /** MCC 7 "block titles": the name of the block you look at, in green above the hotbar; your plot progress on your plot. */
     private void blockTitles() {
         for (Player p : online()) {
-            if (p.getWorld() != world) continue;
+            if (p.getWorld() != world || locator.has(p)) continue;
             Team t = teamOf(p);
             String msg = null;
             if (t != null && playing) {
@@ -1359,6 +1395,8 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                 + "that you must copy in the neighbouring build plots. As you complete builds, new ones will spawn.");
         broadcast("§fUse your trolley to make traversing Build Mart faster. "
                 + "§c- But be careful you don't fall in any holes, as you'll lose all the resources you're carrying.");
+        broadcast("§b§lBlock Finder§f: right-click the compass in slot 6, pick a block your plots still need, and it glows on "
+                + "its shelf for you (arrow, distance and department in the action bar). You still have to walk there and mine it.");
         broadcast("§7Extra tips: use the provided furnaces and crafting tables to create anything you can't find around Build Mart.");
         // MCC Pride 25 Blueprint Update + MCC 14 gold builds (big_sales.wikitext, bm-2/notes.md)
         broadcast("§b§lBlueprint Gallery§f: the pads in the mall plaza. Right-click the red button on the post in front of a "
@@ -1535,7 +1573,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] a) {
         if (a.length == 0) {
             say(sender, "/bm status | fast | fill <team> <slot> [rotate] | clear <team> <slot> | assign <team> <build> | "
-                    + "list | stock | regen | tp <mall|room> [n] | dump <mall|room|plot> | preview <build> [slot] | kit <player> | "
+                    + "list | stock | needcheck | regen | tp <mall|room> [n] | dump <mall|room|plot> | preview <build> [slot] | kit <player> | "
                     + "gallery [restock] | gold [now|clear] | reload");
             return true;
         }
@@ -1548,6 +1586,25 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                             + map.labels.size() + " labels, " + map.leds.size() + " blinking lamps: ");
                     sb.append(map.stockSummary());
                     n.forEach((m, c) -> sb.append(' ').append(m.name().toLowerCase()).append('=').append(c));
+                    say(sender, sb.toString());
+                    plugin.getLogger().info(sb.toString());
+                }
+                case "needcheck" -> {
+                    // every build's shopping list (BuildDef.materials, the game's own canonical item) against the mall stock + counters
+                    Set<Material> have = new TreeSet<>();
+                    for (BlockData bd : map.stock.values()) have.add(BuildDef.itemOf(bd));
+                    for (MallMap.Counter c : map.counters) have.add(c.item());
+                    Map<Material, List<String>> miss = new TreeMap<>();
+                    Set<Material> needed = new HashSet<>();
+                    for (BuildDef d : builds)
+                        for (Material m : d.materials.keySet()) {
+                            needed.add(m);
+                            if (!have.contains(m)) miss.computeIfAbsent(m, k -> new ArrayList<>()).add(d.id);
+                        }
+                    StringBuilder sb = new StringBuilder("needcheck: " + builds.size() + " builds need " + needed.size()
+                            + " items, mall sells " + have.size() + ", MISSING " + miss.size());
+                    miss.forEach((m, ids) -> sb.append(" | ").append(m.name().toLowerCase()).append(" <- ").append(String.join(",", ids)));
+                    sb.append(" || ").append(map.stockSummary());
                     say(sender, sb.toString());
                     plugin.getLogger().info(sb.toString());
                 }

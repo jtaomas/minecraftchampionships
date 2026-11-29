@@ -1,0 +1,8 @@
+# Live feedback: /pfb and /gfb from these players go to Claude on the server PC, and Claude replies in game.
+# Names are case-insensitive. Edits apply immediately (no restart).
+
+enabled: true
+players:
+- afein
+- owopbruh
+- vortorix

@@ -2,22 +2,30 @@
 # Wiki-researched MCC rules vs configurable defaults are documented in README.md.
 
 prefer-imported-maps: true
-default-map: turbulence
+# Empty = random map every game. A name that is not an installed/imported or procedural map is ignored with a warning in the log.
+default-map: ""
 
 timings:
-  countdown-seconds: 10
+  countdown-seconds: 15                # MCC: ~15 s (GAME STARTING IN 00:12-00:16)
   grace-seconds: 25                    # MCC 16+: 25s grace period
   game-seconds: 660                    # MCC 17+: 11 minutes
-  refill-at-elapsed-seconds: 270       # Configurable default (0 to disable)
+  refill-at-elapsed-seconds: 0         # MCC has no chest refill: 0 = off. If you set seconds, empty slots are restocked and nothing is deleted.
   crate-count: 4                       # MCC 18+: 4 Coin Crates per game
   crate-drop-seconds: 20               # Configurable drop countdown (MCC 19+: longer descent)
   crate-break-seconds: 6               # Configurable fixed break duration (tools do not speed up)
-  last-stand-at-remaining-seconds: 90  # MCC 25+: Last Stand phase
   last-stand-decay-interval-seconds: 3 # MCC 25+: -0.5 heart every 3s down to 1 heart
 
 border:
   initial-radius: 124
   last-stand-radius: 20                # MCC 25+: larger Last Stand arena (not 1 block)
+  # Staged border. MCC does not publish its schedule (research: phases of ~20-60 s, first shrink ~5 min in), so these are ours.
+  # Each stage: wait N seconds (NEXT SHRINK, 30 s warning), then shrink over M seconds (SHRINKING) to radius-percent of the start radius.
+  # The LAST stage is the FINAL SHRINK and always goes to last-stand-radius; Last Stand starts when it ends.
+  # The 11:00 game clock (game-seconds) runs from the end of grace; at 0:00 with 2+ teams alive OVERTIME! begins and play continues.
+  stages:
+    - { wait: 300, shrink: 45, radius-percent: 60 }
+    - { wait: 90, shrink: 40, radius-percent: 35 }
+    - { wait: 60, shrink: 30, radius-percent: 0 }
 
 combat:
   mace-max-damage: 11.0                # Nerfed cap on 1.21 Mace raw hit damage (5.5 hearts pre-armor)

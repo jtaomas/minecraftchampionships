@@ -143,6 +143,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     private int roundNumber = 1;
     private int maxRounds = 1;
     private int timeLeft = 0;
+    /** Boss bar label set by the running external game (null = "TIME LEFT"); timerShowTime false = label only. */
+    private String timerLabel;
+    private boolean timerShowTime = true;
     private int totalDuration = 180;
     private int startFreezeTicks = 0;
     private boolean gracePeriod = false;
@@ -214,6 +217,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     void openMapEdit(Player p) { if (mapEdit != null) mapEdit.openMenu(p); }
     private com.mcm.mapedit.MapEditManager mapEdit;
     private FeedbackLog feedback;
+    private FeedbackBridge feedbackBridge;
+    FeedbackBridge feedbackBridge() { return feedbackBridge; }
     private final Map<Location, BlockData> podiumOriginal = new LinkedHashMap<>();
     private final List<UUID> podiumPlayers = new ArrayList<>();
     private Location podiumCenter;
@@ -473,6 +478,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         mapEdit = new com.mcm.mapedit.MapEditManager(this);
         mapEdit.enable();
         feedback = new FeedbackLog(this);
+        try { feedbackBridge = new FeedbackBridge(this); feedbackBridge.start(); }
+        catch (Throwable t) { getLogger().warning("live feedback bridge failed to start: " + t); feedbackBridge = null; }
         Bukkit.getPluginManager().registerEvents(new FishHookFix(this), this);
         Bukkit.getPluginManager().registerEvents(new ChatLog(this), this);
         adminTools.enable();
@@ -532,6 +539,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (feedbackBridge != null) feedbackBridge.stop();
         scoring.save();
         CoinFeedback.shutdown();
         if (packServer != null) packServer.stop();
@@ -3829,7 +3837,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             String ev = getConfig().getString("hud.event-name", "MINECRAFT CHAMPIONSHIPS").toUpperCase(Locale.ROOT);
             String title = lobby
                     ? ChatColor.YELLOW + "" + ChatColor.BOLD + ev
-                    : ChatColor.YELLOW + "TIME LEFT: " + ChatColor.WHITE + String.format(Locale.ROOT, "%02d:%02d", Math.max(0, timeLeft) / 60, Math.max(0, timeLeft) % 60);
+                    : (timerLabel != null && !timerShowTime ? ChatColor.YELLOW + timerLabel
+                    : ChatColor.YELLOW + (timerLabel != null ? timerLabel : "TIME LEFT") + ": " + ChatColor.WHITE + String.format(Locale.ROOT, "%02d:%02d", Math.max(0, timeLeft) / 60, Math.max(0, timeLeft) % 60));
             bossBar.setTitle(title);
             bossBar.setProgress(lobby ? 1.0 : Math.max(0.0, Math.min(1.0, (double) timeLeft / Math.max(1, totalDuration))));
         }
@@ -3847,7 +3856,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 if (pack) bossBar.removePlayer(p);
                 else if (!bossBar.getPlayers().contains(p)) bossBar.addPlayer(p);
             }
-            hud.bossBar(p, true, lobby ? state.event() : "TIME LEFT", lobby ? -1 : Math.max(0, timeLeft), progress);
+            hud.bossBar(p, true, lobby ? state.event() : (timerLabel != null ? timerLabel : "TIME LEFT"),
+                    lobby || (timerLabel != null && !timerShowTime) ? -1 : Math.max(0, timeLeft), progress);
             hud.sidebar(p, state);
         }
     }
@@ -4144,6 +4154,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         maxRounds = 1;
         startFreezeTicks = 0;
         timeLeft = 0;
+        timerLabel = null;
+        timerShowTime = true;
         totalDuration = 1;
         alivePlayers.clear();
         finishOrder.clear();
@@ -4207,6 +4219,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         if (activeExternal == null) return;
         McmGame g = activeExternal;
         activeExternal = null;
+        timerLabel = null;
+        timerShowTime = true;
         if (activeCtx != null) activeCtx.done = true;
         activeCtx = null;
         try { g.stop(); } catch (Throwable t) { getLogger().log(Level.SEVERE, "Game '" + g.id() + "' failed to stop cleanly", t); }
@@ -4368,6 +4382,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             totalDuration = Math.max(1, totalSeconds);
         }
 
+        @Override public void setTimerLabel(String label, boolean showTime) {
+            if (done) return;
+            timerLabel = label;
+            timerShowTime = showTime;
+        }
+
         @Override public void setSidebarLines(List<String> lines) {
             if (done) return;
             externalSidebar.clear();
@@ -4382,6 +4402,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             Runnable end = () -> {
                 if (activeExternal == game) {
                     activeExternal = null;
+                    timerLabel = null;
+                    timerShowTime = true;
                     activeCtx = null;
                     finishedNameOverride = game.displayName();
                     endCurrentEvent(reason == null ? "Finished" : reason);

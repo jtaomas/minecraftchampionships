@@ -6,7 +6,7 @@ import java.util.List;
 
 /** Values from plugins/McmBingo/config.yml (all "defaults, not researched" unless the README says otherwise). */
 final class Settings {
-    int[] bingoMix = {0, 9, 10, 5, 1};
+    int[] bingoMix = {0, 13, 7, 4, 1};
     int[] lockoutMix = {0, 6, 10, 6, 3};
     int woodCap = 2;
     // MCC coins (base x1.0, team pools shared amongst the team). See game-plugins/COINS.md.
@@ -22,7 +22,7 @@ final class Settings {
     boolean topBlockedInCombat = true;
     int combatSeconds = 8;
     int finderCooldown = 20;
-    int finderRadiusChunks = 2;
+    int finderRadiusChunks = 6;
     int teleportCooldown = 45;
     int beef = 64;
 
@@ -31,8 +31,9 @@ final class Settings {
     long startTime = 0;
 
     boolean placeStructures = true;
-    double caveChance = 0.06;
-    double caveEntranceShare = 0.3;
+    double caveSystems = 0.05;
+    double caveEntrances = 1.4;
+    double caveOre = 1.0;
 
     boolean debugTiming = false;
 
@@ -54,15 +55,16 @@ final class Settings {
         s.topBlockedInCombat = c.getBoolean("top.blocked-in-combat", s.topBlockedInCombat);
         s.combatSeconds = Math.max(0, c.getInt("top.combat-seconds", s.combatSeconds));
         s.finderCooldown = Math.max(1, c.getInt("cave-finder.cooldown-seconds", s.finderCooldown));
-        s.finderRadiusChunks = Math.max(1, Math.min(4, c.getInt("cave-finder.radius-chunks", s.finderRadiusChunks)));
+        s.finderRadiusChunks = Math.max(2, Math.min(8, c.getInt("cave-finder.scan-radius-chunks", s.finderRadiusChunks)));
         s.teleportCooldown = Math.max(0, c.getInt("card.teleport-cooldown-seconds", s.teleportCooldown));
         s.beef = Math.max(0, Math.min(64, c.getInt("kit.cooked-beef", s.beef)));
         s.mobSpawning = c.getBoolean("world.mob-spawning", s.mobSpawning);
         s.daylightCycle = c.getBoolean("world.daylight-cycle", s.daylightCycle);
         s.startTime = Math.floorMod(c.getLong("world.start-time", s.startTime), 24000L);
         s.placeStructures = c.getBoolean("world.place-structures", s.placeStructures);
-        s.caveChance = c.getDouble("world.extra-cave-chance-per-chunk", s.caveChance);
-        s.caveEntranceShare = c.getDouble("world.extra-cave-entrance-share", s.caveEntranceShare);
+        s.caveSystems = c.getDouble("world.cave-systems-per-chunk", s.caveSystems);
+        s.caveEntrances = c.getDouble("world.cave-entrances-per-system", s.caveEntrances);
+        s.caveOre = c.getDouble("world.cave-ore-scale", s.caveOre);
         s.debugTiming = c.getBoolean("debug-timing", false);
         return s;
     }

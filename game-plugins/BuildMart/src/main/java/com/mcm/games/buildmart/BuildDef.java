@@ -96,15 +96,21 @@ final class BuildDef {
 
     /** Shopping list: a door/bed counts once, a double slab as 2 slabs, a portal as nothing (lit with flint and steel). */
     private void countMaterial(BlockData bd) {
-        Material m = bd.getMaterial();
-        if (m == Material.NETHER_PORTAL) return;
-        if (bd instanceof Bisected bi && !(bd instanceof org.bukkit.block.data.type.Stairs)
-                && !(bd instanceof org.bukkit.block.data.type.TrapDoor) && bi.getHalf() == Bisected.Half.TOP) return;
-        if (bd instanceof Bed bed && bed.getPart() == Bed.Part.HEAD) return;
-        Material item = itemOf(bd);
-        int n = (bd instanceof Slab s && s.getType() == Slab.Type.DOUBLE) ? 2 : 1;
-        materials.merge(item, n, Integer::sum);
+        Material item = shopItem(bd);
+        if (item != null) materials.merge(item, shopCount(bd), Integer::sum);
     }
+
+    /** The item a block costs on the shopping list, or null when it is free (top half of a door, bed head, portal). */
+    static Material shopItem(BlockData bd) {
+        Material m = bd.getMaterial();
+        if (m == Material.NETHER_PORTAL) return null;
+        if (bd instanceof Bisected bi && !(bd instanceof org.bukkit.block.data.type.Stairs)
+                && !(bd instanceof org.bukkit.block.data.type.TrapDoor) && bi.getHalf() == Bisected.Half.TOP) return null;
+        if (bd instanceof Bed bed && bed.getPart() == Bed.Part.HEAD) return null;
+        return itemOf(bd);
+    }
+
+    static int shopCount(BlockData bd) { return (bd instanceof Slab s && s.getType() == Slab.Type.DOUBLE) ? 2 : 1; }
 
     static Material itemOf(BlockData bd) {
         Material m = bd.getMaterial();

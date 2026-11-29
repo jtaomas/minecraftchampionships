@@ -1,0 +1,88 @@
+# View-only classic Survival Games maps shown in Map Edit > Hunger Games (see SgViewEdit).
+# Each needs a world folder sgview_<id> in the server root. spawn = where the op appears.
+maps:
+  avaricia:
+    name: "Avaricia"
+    credit: "SG Arena Contest map"
+    icon: GOLD_BLOCK
+    spawn: [0, 65, 0]
+  destinys_shiver:
+    name: "Destiny's Shiver"
+    credit: ""
+    icon: ICE
+    spawn: [-4565, 60, 592]
+  eye_of_horus:
+    name: "The Eye of Horus"
+    credit: ""
+    icon: SANDSTONE
+    spawn: [-15, 64, 208]
+  atlantis:
+    name: "Atlantis: The Lost Empire"
+    credit: ""
+    icon: PRISMARINE
+    spawn: [-93, 24, 550]
+  excavation_zero:
+    name: "Excavation Zero"
+    credit: ""
+    icon: IRON_PICKAXE
+    spawn: [-1337, 16, -60]
+  la_brocanterie:
+    name: "La Brocanterie"
+    credit: "by Schnogot"
+    icon: CHEST
+    spawn: [1, 68, 16]
+  baroque:
+    name: "Baroque"
+    credit: ""
+    icon: QUARTZ_PILLAR
+    spawn: [-24, 69, -64]
+  section_six:
+    name: "Section Six"
+    credit: ""
+    icon: IRON_BARS
+    spawn: [8, 68, 8]
+  aura_valley:
+    name: "Aura Valley"
+    credit: "by Infinitas_Codex"
+    icon: AMETHYST_BLOCK
+    spawn: [0, 64, -65]
+  balrog:
+    name: "Balrog"
+    credit: "by maxmar628"
+    icon: MAGMA_BLOCK
+    spawn: [-46, 9, -628]
+  destinys_shiv:
+    name: "Destiny's Shiv"
+    credit: "by maxmar628 (cropped copy of Destiny's Shiver)"
+    icon: PACKED_ICE
+    spawn: [-4544, 63, 579]
+  fortaleza:
+    name: "Fortaleza"
+    credit: "by maxmar628"
+    icon: STONE_BRICKS
+    spawn: [-289, 67, 1166]
+  gaia_station:
+    name: "Gaia Station"
+    credit: ""
+    icon: BEACON
+    spawn: [0, 94, 0]
+  imaginaerum:
+    name: "Imaginaerum"
+    credit: "by WHEREDRAG0NRULES"
+    icon: ENCHANTING_TABLE
+    spawn: [1075, 35, 519]
+  sg4_revamped:
+    name: "SG4 Revamped"
+    credit: "hive.sexy server world"
+    icon: SPRUCE_LOG
+    spawn: [25, 35, 33]
+  survival_games_7:
+    name: "Survival Games 7"
+    credit: "hive.sexy server world"
+    icon: OAK_LOG
+    spawn: [-24, 53, -72]
+  winter_wonderland:
+    name: "Winter Wonderland"
+    credit: "hive.sexy server world"
+    icon: SNOW_BLOCK
+    spawn: [53, 16, -73]

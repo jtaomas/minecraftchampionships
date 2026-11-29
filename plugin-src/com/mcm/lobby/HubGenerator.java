@@ -591,6 +591,13 @@ public final class HubGenerator {
         }
     }
 
+    /** Re-record a natural (grass) column whose ground was raised to {@code top}; it stays open for vegetation. */
+    void raised(int x, int z, int top) {
+        if (!inMap(x, z)) return;
+        surf[idx(x, z)] = 2;
+        h[idx(x, z)] = top;
+    }
+
     /** Mark a column as built (structure/paved) at the given top height. */
     void paved(int x, int z, int top) {
         if (!inMap(x, z)) return;

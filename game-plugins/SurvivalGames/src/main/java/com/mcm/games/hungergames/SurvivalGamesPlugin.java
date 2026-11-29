@@ -22,6 +22,7 @@ public final class SurvivalGamesPlugin extends JavaPlugin {
     private World gameWorld;
     private SurvivalGamesGame game;
     private Map<String, ImportedSgWorld> importedWorlds = Map.of();
+    private SgViewEdit viewEdit;
 
     @Override
     public void onEnable() {
@@ -36,6 +37,12 @@ public final class SurvivalGamesPlugin extends JavaPlugin {
         this.game = new SurvivalGamesGame(this);
         getServer().getPluginManager().registerEvents(game, this);
         McmApi.registerGame(this, game);
+        try {
+            viewEdit = new SgViewEdit(this);
+            McmApi.registerMapEditable(this, game.id(), viewEdit);   // view-only classic maps in /mcm mapedit (older cores skip it)
+        } catch (Throwable t) {
+            getLogger().info("Map Edit is not available on this core (" + t.getClass().getSimpleName() + ").");
+        }
     }
 
     public Map<String, ImportedSgWorld> getImportedWorlds() {
@@ -44,6 +51,9 @@ public final class SurvivalGamesPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (viewEdit != null) {
+            try { viewEdit.shutdown(); } catch (Throwable ignored) { }
+        }
         if (game != null) {
             game.stop();
         }
