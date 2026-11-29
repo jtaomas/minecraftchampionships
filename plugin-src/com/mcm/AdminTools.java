@@ -194,7 +194,8 @@ final class AdminTools implements Listener {
             e.setCancelled(true);
             if (e.getClickedInventory() == top && p.isOp()) {
                 int slot = e.getRawSlot();
-                Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) menuClick(p, menu, slot); });
+                boolean right = e.isRightClick();
+                Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) menuClick(p, menu, slot, right); });
             }
             return;
         }
@@ -247,7 +248,7 @@ final class AdminTools implements Listener {
     void openMain(Player p) {
         if (!p.isOp()) { p.sendMessage(ChatColor.RED + "Only tournament admins (OPs) can use the Admin Tools."); return; }
         Menu m = new Menu(Kind.MAIN, null);
-        Inventory inv = Bukkit.createInventory(m, 27, T_MAIN);
+        Inventory inv = Bukkit.createInventory(m, 36, T_MAIN);
         m.inv = inv;
         boolean fast = McmApi.isFastTest();
         String running = plugin.runningGameId();
@@ -299,6 +300,21 @@ final class AdminTools implements Listener {
             inv.setItem(24, button(Material.ENDER_EYE, ChatColor.GOLD + "" + ChatColor.BOLD + "MCC lobby",
                     ChatColor.GRAY + "Teleport to the MCC hub island.", ChatColor.DARK_GRAY + "/mcm lobby tp"));
         }
+        // Teams row: count, size, auto-balance (locked while a championship runs)
+        int count = plugin.adminTeamCount(), size = plugin.adminTeamSize();
+        String lock = plugin.adminTeamsLocked() ? ChatColor.RED + "Locked while the championship runs." : "";
+        inv.setItem(29, button(Material.CYAN_BANNER, ChatColor.AQUA + "" + ChatColor.BOLD + "Teams in event: " + ChatColor.YELLOW + count,
+                ChatColor.GRAY + "In: " + plugin.adminTeamNames(0, count),
+                count < 10 ? ChatColor.DARK_GRAY + "Out: " + ChatColor.stripColor(plugin.adminTeamNames(count, 10)) : "",
+                ChatColor.GRAY + "Teams are used in colour order; closed teams' players", ChatColor.GRAY + "are unteamed.",
+                ChatColor.YELLOW + "Left-click: +1   Right-click: -1" + ChatColor.DARK_GRAY + "  (/mcm team count)", lock));
+        inv.setItem(31, button(Material.REPEATER, ChatColor.AQUA + "" + ChatColor.BOLD + "Team size: " + ChatColor.YELLOW + plugin.adminTeamSizeLabel(),
+                ChatColor.GRAY + "Players per full team (1-5).",
+                ChatColor.YELLOW + "Left-click: +1   Right-click: -1" + ChatColor.DARK_GRAY + "  (/mcm teamsize)", lock));
+        inv.setItem(33, button(Material.RED_WOOL, ChatColor.GREEN + "" + ChatColor.BOLD + "Auto-balance teams",
+                ChatColor.GRAY + "Spread every online non-staff player across the",
+                ChatColor.GRAY + "" + count + " teams in use, up to " + size + " each.",
+                ChatColor.YELLOW + "Click to balance", lock));
         p.openInventory(inv);
     }
 
@@ -346,7 +362,7 @@ final class AdminTools implements Listener {
         p.openInventory(inv);
     }
 
-    private void menuClick(Player p, Menu m, int slot) {
+    private void menuClick(Player p, Menu m, int slot, boolean right) {
         if (!p.isOp()) { p.closeInventory(); return; }
         switch (m.kind) {
             case MAIN -> {
@@ -368,6 +384,9 @@ final class AdminTools implements Listener {
                     case 20 -> plugin.goMm(p);
                     case 22 -> plugin.openController(p);
                     case 24 -> { if (plugin.hasHub()) plugin.goHub(p); }
+                    case 29 -> { plugin.adminSetTeamCount(plugin.adminTeamCount() + (right ? -1 : 1)); openMain(p); }
+                    case 31 -> { plugin.adminSetTeamSize(plugin.adminTeamSize() + (right ? -1 : 1)); openMain(p); }
+                    case 33 -> { p.closeInventory(); plugin.adminAutoBalance(); }
                     default -> { return; }
                 }
                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);

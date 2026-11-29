@@ -869,12 +869,24 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             }
             plugin.getLogger().info("Hole in the Wall late join: " + player.getName() + " watches round " + round + ", plays from the next");
             SpectatorGuard.makeSpectator(player, arena.spectatorPoint());
+            keepSpectating(player);
             player.sendMessage("§a§lHole in the Wall §7is in progress — you watch this round and play from the next one.");
             return true;
         }
         SpectatorGuard.makeSpectator(player, arena.spectatorPoint());
         player.sendMessage("§a§lHole in the Wall §7is in progress — you are spectating.");
         return true;
+    }
+
+    /** Multiverse re-applies the arena world's own game mode a few ticks after a world change: put a watcher back. */
+    private void keepSpectating(Player p) {
+        final UUID id = p.getUniqueId();
+        for (long delay : new long[]{3L, 12L, 40L}) Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Player q = Bukkit.getPlayer(id);
+            if (q != null && state != State.IDLE && !alive.contains(id) && q.getGameMode() != GameMode.SPECTATOR) {
+                SpectatorGuard.makeSpectator(q, arena.spectatorPoint());
+            }
+        }, delay);
     }
 
     private boolean checkEnd() {

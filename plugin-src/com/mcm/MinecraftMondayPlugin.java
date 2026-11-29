@@ -764,6 +764,40 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         return true;
     }
 
+    /** Sets how many teams are in use (first n of TEAM_NAMES), saves teams.count, unteams members of closed teams. */
+    private boolean setTeamCount(int n) {
+        if (teamsLocked()) { for (Player op : Bukkit.getOnlinePlayers()) if (op.isOp()) tellTeamsLocked(op); return false; }
+        scoring.setActiveTeams(n);
+        getConfig().set("teams.count", scoring.getActiveTeams());
+        saveConfig();
+        int freed = 0;
+        for (int i = scoring.getActiveTeams(); i < TeamScoring.TEAM_NAMES.length; i++) {
+            for (UUID u : scoring.registeredMembers(TeamScoring.TEAM_NAMES[i])) { scoring.setTeam(u, null); freed++; }
+        }
+        broadcast(ChatColor.AQUA + "Teams in use: " + ChatColor.YELLOW + scoring.getActiveTeams() + ChatColor.AQUA + "."
+                + (freed > 0 ? ChatColor.GRAY + " " + freed + " player(s) of closed teams are unteamed." : ""));
+        refreshTeamViews();
+        return true;
+    }
+
+    // Admin Tools team row
+    int adminTeamCount() { return scoring.getActiveTeams(); }
+    int adminTeamSize() { return scoring.getMaxTeamSize(); }
+    String adminTeamSizeLabel() { return scoring.getTeamSizeLabel(); }
+    boolean adminTeamsLocked() { return teamsLocked(); }
+    String adminTeamNames(int from, int to) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = Math.max(0, from); i < Math.min(to, TeamScoring.TEAM_NAMES.length); i++) {
+            String t = TeamScoring.TEAM_NAMES[i];
+            if (sb.length() > 0) sb.append(ChatColor.GRAY).append(", ");
+            sb.append(scoring.teamColor(t)).append(t);
+        }
+        return sb.toString();
+    }
+    void adminSetTeamCount(int n) { setTeamCount(Math.max(1, Math.min(TeamScoring.TEAM_NAMES.length, n))); }
+    void adminSetTeamSize(int n) { setTeamSize(Math.max(1, Math.min(5, n))); }
+    void adminAutoBalance() { randomizeTeams(); }
+
     private void randomizeTeams() {
         if (teamsLocked()) { for (Player op : Bukkit.getOnlinePlayers()) if (op.isOp()) tellTeamsLocked(op); return; }
         List<Player> eligible = new ArrayList<>();
@@ -800,16 +834,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 if (teamsLocked()) { tellTeamsLocked(s); return; }
                 int n;
                 try { n = Integer.parseInt(args[2]); } catch (NumberFormatException ex) { s.sendMessage(ChatColor.YELLOW + "Usage: /mcm team count <1-10>"); return; }
-                scoring.setActiveTeams(n);
-                getConfig().set("teams.count", scoring.getActiveTeams());
-                saveConfig();
-                int freed = 0;
-                for (int i = scoring.getActiveTeams(); i < TeamScoring.TEAM_NAMES.length; i++) {
-                    for (UUID u : scoring.registeredMembers(TeamScoring.TEAM_NAMES[i])) { scoring.setTeam(u, null); freed++; }
-                }
-                broadcast(ChatColor.AQUA + "Teams in use: " + ChatColor.YELLOW + scoring.getActiveTeams() + ChatColor.AQUA + "."
-                        + (freed > 0 ? ChatColor.GRAY + " " + freed + " player(s) of closed teams are unteamed." : ""));
-                refreshTeamViews();
+                setTeamCount(n);
             }
             case "add" -> {
                 // /mcm team add <player> [team]: fill a partly filled team, best team when no team is named
@@ -1025,10 +1050,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         boolean fastOn = McmApi.isFastTest();
         MenuEntry[] controls = {
                 hubTravelEntry(p),
-                new MenuEntry(makeItem(Material.REPEATER, ChatColor.AQUA + "" + ChatColor.BOLD + "Team Size: " + ChatColor.YELLOW + scoring.getTeamSizeLabel(),
-                        ChatColor.GRAY + "Click to cycle: 1 → 5"), () -> { setTeamSize((scoring.getMaxTeamSize() % 5) + 1); openAdminGui(p); }),
-                new MenuEntry(makeItem(Material.RED_WOOL, ChatColor.GREEN + "" + ChatColor.BOLD + "Auto-Balance Teams",
-                        ChatColor.GRAY + "Teams of " + scoring.getMaxTeamSize()), () -> { p.closeInventory(); randomizeTeams(); }),
+                null, // team size, team count and auto-balance live in the Admin Tools feather (Teams row)
+                null,
                 null,
                 new MenuEntry(makeItem(Material.BARRIER, ChatColor.RED + "" + ChatColor.BOLD + "STOP / RETURN TO LOBBY", ChatColor.GRAY + "/mcm stop"),
                         () -> { p.closeInventory(); championshipMode = false; returnToLobby(ChatColor.YELLOW + "Returned to lobby."); }),
@@ -4909,10 +4932,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         controls[0] = new MenuEntry(makeItem(Material.GRASS_BLOCK, ChatColor.GREEN + "" + ChatColor.BOLD + "Minecraft Monday Lobby",
                 ChatColor.GRAY + "Switch to the Minecraft Monday games", ChatColor.YELLOW + "Click to teleport"), () -> travelToMm(p));
         if (op) {
-            controls[2] = new MenuEntry(makeItem(Material.REPEATER, ChatColor.AQUA + "" + ChatColor.BOLD + "Team Size: " + ChatColor.YELLOW + scoring.getTeamSizeLabel(),
-                    ChatColor.GRAY + "Click to cycle: 1 → 5"), () -> { setTeamSize((scoring.getMaxTeamSize() % 5) + 1); openMccGui(p); });
-            controls[3] = new MenuEntry(makeItem(Material.RED_WOOL, ChatColor.GREEN + "" + ChatColor.BOLD + "Auto-Balance Teams",
-                    ChatColor.GRAY + "Teams of " + scoring.getMaxTeamSize()), () -> { p.closeInventory(); randomizeTeams(); });
+            // team size, team count and auto-balance moved to the Admin Tools feather (Teams row)
             controls[5] = new MenuEntry(makeItem(Material.BARRIER, ChatColor.RED + "" + ChatColor.BOLD + "STOP / RETURN TO LOBBY", ChatColor.GRAY + "/mcm stop"),
                     () -> { p.closeInventory(); championshipMode = false; returnToLobby(ChatColor.YELLOW + "Returned to lobby."); });
             controls[6] = new MenuEntry(makeItem(Material.ARROW, ChatColor.GOLD + "" + ChatColor.BOLD + "Skip",
