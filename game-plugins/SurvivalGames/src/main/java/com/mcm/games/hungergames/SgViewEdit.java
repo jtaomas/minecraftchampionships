@@ -40,7 +40,7 @@ import java.util.logging.Level;
  *
  * <p>Metadata (names, authors, icons, spawn) comes from the bundled {@code viewmaps.yml}.
  */
-final class SgViewEdit implements McmMapEditable {
+final class SgViewEdit implements McmMapEditable, org.bukkit.event.Listener {
     static final String WORLD_PREFIX = "sgview_";
     /** Edits are tracked within this many blocks of the spawn (x and z); y from -16 to +32. */
     private static final int R = 24, DOWN = 16, UP = 32;
@@ -69,7 +69,20 @@ final class SgViewEdit implements McmMapEditable {
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "SG view maps: could not read viewmaps.yml", t);
         }
+        Bukkit.getPluginManager().registerEvents(this, plugin);
         plugin.getLogger().info("SG view maps: " + maps.size() + " view-only map(s) listed in Map Edit");
+    }
+
+    /** Safety net: whatever the world files still hold, no entity (old mobs, items, projectiles) ever lives in a view world. */
+    @org.bukkit.event.EventHandler
+    public void onEntitiesLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        if (!e.getWorld().getName().startsWith(WORLD_PREFIX)) return;
+        for (org.bukkit.entity.Entity en : e.getEntities()) if (!(en instanceof Player)) en.remove();
+    }
+
+    @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.LOWEST)
+    public void onSpawn(org.bukkit.event.entity.EntitySpawnEvent e) {
+        if (e.getLocation().getWorld() != null && e.getLocation().getWorld().getName().startsWith(WORLD_PREFIX) && !(e.getEntity() instanceof Player)) e.setCancelled(true);
     }
 
     private File folder(String id) { return new File(Bukkit.getWorldContainer(), WORLD_PREFIX + id); }
