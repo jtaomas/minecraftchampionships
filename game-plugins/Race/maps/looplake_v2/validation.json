@@ -1,0 +1,31 @@
+{
+ "F1 easy": {
+  "no_ice": 0,
+  "blocked": 0,
+  "width_min": 18,
+  "width_median": 19.0
+ },
+ "F2 easy": {
+  "no_ice": 0,
+  "blocked": 0,
+  "width_min": 18,
+  "width_median": 19.0
+ },
+ "F3 easy": {
+  "no_ice": 0,
+  "blocked": 0,
+  "width_min": 18,
+  "width_median": 19.0
+ },
+ "F4 easy": {
+  "no_ice": 0,
+  "blocked": 0,
+  "width_min": 10,
+  "width_median": 19.0
+ },
+ "hard": {
+  "no_ice": 11,
+  "blocked": 36,
+  "width_min": 1
+ }
+}

@@ -90,13 +90,24 @@ def render(map_dir, out_dir):
     draw_overlay(im, -272, 100, sc)
     im.save(os.path.join(out_dir, "built_full.png"))
     # per fork
-    forks = {f["id"]: f for f in y["forks"]}
-    ranges = {"F1": (-135, 340, 25, 430), "F2": (-240, 285, -80, 435), "F3": (-160, 150, -45, 280), "F4": (-80, 125, 125, 200)}
-    for fid, (x1, z1, x2, z2) in ranges.items():
-        sc = max(2, min(8, int(1500 / (x2 - x1))))
-        im = llgrid.top_view(g, x1, z1, x2, z2, scale=sc).convert("RGB")
-        draw_overlay(im, x1, z1, sc)
-        d = ImageDraw.Draw(im); d.text((6, 4), "%s - built blocks (top view); movers: red slow / orange shove / white kill; dashed=rest, filled=extended; gates: yellow shared, red hard, green easy" % fid, font=fb, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
+    rep = json.load(open(os.path.join(map_dir, "build_report.json")))
+    here = os.path.dirname(os.path.abspath(__file__))
+    rf = {f["id"]: f for f in json.load(open(os.path.join(here, "rev2_forks.json")))["forks"]}
+    HL = np.array(rep["hard_line"])
+    for fid, f in rf.items():
+        pts_ = np.vstack([HL[f["e0"] - 30:f["e1"] + 30], np.array(f["easy"])])
+        x1, z1 = (pts_.min(0) - 20).astype(int); x2, z2 = (pts_.max(0) + 20).astype(int)
+        sc = max(2, min(8, int(min(1700 / (x2 - x1), 1150 / (z2 - z1)))))
+        im = llgrid.top_view(g, int(x1), int(z1), int(x2), int(z2), scale=sc).convert("RGB")
+        draw_overlay(im, int(x1), int(z1), sc)
+        d = ImageDraw.Draw(im)
+        c = ctx_for(int(x1), int(z1), sc)
+        d.line([c(p) for p in HL[f["e0"]:f["e1"] + 1]], fill=(255, 80, 80), width=1)
+        d.line([c(p) for p in f["easy"]], fill=(80, 255, 120), width=1)
+        rf_ = rep["forks"][fid]
+        d.rectangle([0, 0, im.size[0], 52], fill=(14, 18, 28))
+        d.text((8, 4), "%s %s - BUILT blocks, top view.  hard cut %d blocks (design line %d)  |  easy %d blocks (%.2fx design hard), R %d, %d %% over water" % (fid, f["name"], round(rf_["hard_blocks_centre_line"]), round(rf_["hard_blocks_design_line"]), round(rf_["easy_blocks"]), rf_["ratio_vs_design_hard"], round(rf_["easy_R"]), round(100 * rf_["easy_over_water"])), font=fb, fill=(255, 205, 60))
+        d.text((8, 28), "red line = hard centre line, green = easy centre line; mover footprints: red slow / orange shove / white kill (dashed = rest, filled = extended); gates: yellow shared, number = order; lamp = red square", font=fm, fill=(200, 210, 230))
         im.save(os.path.join(out_dir, "built_%s.png" % fid))
 
 

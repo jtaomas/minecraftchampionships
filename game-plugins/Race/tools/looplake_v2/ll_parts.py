@@ -7,7 +7,7 @@ from ll_build_util import right, C
 class Parts:
     # ---- pixel letters / banners -------------------------------------------------------------------------------------
     GLYPH = {
-        "H": ["##...##", "##...##", "##...##", "##...##", "#######", "##...##", "##...##", "##...##", "##...##"],
+        "H": ["##.##", "##.##", "##.##", "##.##", "#####", "##.##", "##.##", "##.##", "##.##"],
         "E": ["#######", "##.....", "##.....", "##.....", "#####..", "##.....", "##.....", "##.....", "#######"],
     }
 
@@ -35,8 +35,9 @@ class Parts:
                     blk = C("black") if inl else (C("white") if border else C("lime"))
                 else:
                     stripe = ((int(round(fx)) + (y - y0)) // 2) % 2 == 0
-                    box = (width - gw) / 2.0 - 1.0 <= fx <= (width + gw) / 2.0 + 1.0 and (height - gh) // 2 - 1 <= fy <= (height + gh) // 2
-                    blk = C("black") if inl else (C("white") if (box or border) else (C("red") if stripe else C("white")))
+                    box = (width - gw) / 2.0 <= fx <= (width + gw) / 2.0 and (height - gh) // 2 <= fy < (height - gh) // 2 + gh
+                    edge = fy < 1 or fy > height - 2
+                    blk = C("black") if (inl or edge) else (C("white") if box else (C("red") if stripe else C("white")))
                 x, z = self.plane(P, T, 0, v)
                 self.g.set(x, y, z, blk)
 
@@ -60,7 +61,7 @@ class Parts:
         """Two-bay H / E gantry at hard-line index i: E in the wide bay (17), H in the narrow side bay (9) on `side` (+1 right, -1 left)."""
         P = self.HLc[i]; T = self.T[i]
         lo, hi = -13.0, 13.0
-        mid = side * 4.0
+        mid = side * 3.0                                  # E bay (16 wide, board 14) and H bay (11 wide, board 9)
         if side > 0: eb, hb = (lo, mid), (mid, hi)
         else: eb, hb = (mid, hi), (lo, mid)
         for v in (lo - 1, mid, hi): self.pillar(P, T, v, 18)
@@ -217,15 +218,15 @@ class Parts:
         PL = self.HLc[j]; TL = self.T[j]; RL = right(TL); hwl = float(self.hw[j])
         along_x = abs(TL[0]) >= abs(TL[1])
         for side in (-1, 1):
-            c = PL + RL * side * (hwl + 1.8)
+            c = PL + RL * side * (hwl + 8.0)             # beyond the rest zones of slabs / logs on the banks
             cx, cz = int(round(c[0])), int(round(c[1]))
 
             def cell(y0, y1):
                 return [cx, y0, cz, cx, y1, cz + 1] if along_x else [cx, y0, cz, cx + 1, y1, cz]
             for k in range(2):
                 px, pz = (cx, cz + k) if along_x else (cx + k, cz)
-                for y in range(-3, 8): self.g.set(px, y, pz, C("black"))
-            red, amber, green = cell(5, 6), cell(3, 4), cell(1, 2)
+                for y in range(-3, 11): self.g.set(px, y, pz, C("black"))
+            red, amber, green = cell(8, 9), cell(5, 6), cell(2, 3)
             for reg in (red, amber, green):
                 for x in range(reg[0], reg[3] + 1):
                     for y in range(reg[1], reg[4] + 1):

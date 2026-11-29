@@ -67,10 +67,10 @@ def run(out_dir):
         bounds = [start] + [x for c, p in zip(seq, pos) for x in (p - ITEM_W[c] / 2.0, p + ITEM_W[c] / 2.0)] + [end]
         gaps = [((bounds[2 * k] + bounds[2 * k + 1]) / 2.0, bounds[2 * k + 1] - bounds[2 * k]) for k in range(len(seq) + 1)]
         tA, tB = e0 + 28, (e0 + e1) // 2
-        cand = [g for g in gaps if g[1] >= 2.4]
-        a = min(cand, key=lambda g: abs(g[0] - tA)); cand2 = [g for g in cand if abs(g[0] - a[0]) > 12]
-        bb = min(cand2, key=lambda g: abs(g[0] - tB))
-        cps_hard[fid] = (int(round(a[0])), int(round(bb[0])))
+        cand = [gp for gp in gaps if gp[1] >= 2.4]
+        candA = sorted(cand, key=lambda gp: abs(gp[0] - tA))
+        candB = sorted(cand, key=lambda gp: abs(gp[0] - tB))
+        cps_hard[fid] = ([int(round(gp[0])) for gp in candA], [int(round(gp[0])) for gp in candB])
         for kind, s in fk["_items"]:
             if kind == "P":
                 hws = float(hw[s])
@@ -139,7 +139,13 @@ def run(out_dir):
     for fid in FORK_ORDER:
         fk = by[fid]; e0, e1 = fk["e0"], fk["e1"]
         Le = np.array(fk["easy"]); Te = np.array([tangent_at(Le, i) for i in range(len(Le))])
-        a, bm = cps_hard[fid]
+        def clear_spot(s_):
+            P_ = HL[s_]; cx, cz = int(round(P_[0])), int(round(P_[1]))
+            return all(g.inb(cx + dx, 0, cz + dz) and "ice" in (g.get(cx + dx, 0, cz + dz) or "") and all(g.get(cx + dx, yy, cz + dz) is None for yy in (1, 2, 3))
+                       for dx in (-2, -1, 0, 1, 2) for dz in (-2, -1, 0, 1, 2))
+        a = next((x for x in cps_hard[fid][0] if clear_spot(x)), cps_hard[fid][0][0])
+        bm = next((x for x in cps_hard[fid][1] if clear_spot(x) and abs(x - a) > 12), cps_hard[fid][1][0])
+        cps_hard[fid] = (a, bm)
         ia, im_ = 28, len(Le) // 2
         entry = order
         oa = branch([(fid + " hard", HL[a], T[a], float(hw[a]) + 2.5), (fid + " easy", Le[ia], Te[ia], 11.0)], "%s start" % fid)
@@ -160,6 +166,25 @@ def run(out_dir):
         rep["forks"][fid] = {"hard_blocks_centre_line": round(Lh, 1), "hard_blocks_design_line": round(Lh_orig, 1), "easy_blocks": round(Le, 1),
                              "ratio_vs_design_hard": round(Le / Lh_orig, 3), "easy_R": round(fk["easy_R"], 1), "easy_over_water": round(fk.get("_water_frac", 0), 3),
                              "items": fk["_items"], "branch_cp": cps_hard[fid], "H_side": fk["_side"], "traps": fk["traps_hard"], "chicanes": fk["chicanes"]}
+
+    views = []
+
+    def view(name, idx_target, back, h=2.6, pitch=1.0, target=None):
+        Pt = HL[idx_target] + 0.5; C0 = HL[max(0, idx_target - back)] + 0.5
+        d = (np.array(target[:2]) if target is not None else Pt) - C0; d /= max(1e-9, float(np.hypot(*d)))
+        views.append({"name": name, "cam": [round(float(C0[0]), 2), h, round(float(C0[1]), 2)], "dir": [round(float(d[0]), 4), round(float(d[1]), 4)], "pitch": pitch})
+    for fid in FORK_ORDER:
+        fk = by[fid]; e0, e1 = fk["e0"], fk["e1"]
+        view(fid + " gantry: E bay (wide, green) and H bay (narrow, red / white)", e0 - 5, 46, h=3.0, pitch=7.0)
+        for kind, s in fk["_items"]:
+            if kind == "P" and fid == "F2":
+                L0 = [l for l in b.lamps if l["name"].startswith("%s %d paddle wheel lamp L" % (fid, s))][0]
+                r = L0["amber"]
+                view("%s paddle wheel: lamp post 30 blocks upstream (left bank), lamps dark in this still" % fid, s - 30, 22, h=3.0, pitch=4.0, target=[r[0] + 0.5, r[2] + 0.5])
+    views.append({"name": "lap line arch (start strip behind)", "cam": [135.5, 2.6, 395.5], "dir": [-1, 0], "pitch": 3.0})
+    views.append({"name": "east U-turn basin (finish lane in, start lane out)", "cam": [100.5, 3.0, 385.5], "dir": [1, 0], "pitch": 4.0})
+    rep["views"] = views
+    rep["hard_line"] = [[round(float(x), 2), round(float(z), 2)] for x, z in HL]
 
     # ------------------------------------------------------------------ 6. write
     os.makedirs(out_dir, exist_ok=True)
@@ -233,7 +258,7 @@ def write_yaml(path, b, cps, forks, no_rev, lap_gate):
     L.append("notes:")
     L.append('  n0: "revision 2: four forks F1..F4, each a hard (existing track, trapped) and an easy lane (19 wide, one-radius arcs, about 1.75x), no medium"')
     L.append('  n1: "2 laps, ordered checkpoints with alternates per branch, shared checkpoints after every rejoin"')
-    open(path, "w", encoding="utf-8").write("\n".join(L) + "\n")
+    open(path, "w", encoding="utf-8", newline="\n").write("\n".join(L) + "\n")
 
 
 if __name__ == "__main__":

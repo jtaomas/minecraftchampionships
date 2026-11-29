@@ -88,8 +88,10 @@ final class FeatureRuntime {
     private final List<Long> fallingAt = new ArrayList<>();
     /** Course markers: [0..N-1] = checkpoints by index in the sorted list, [N] = the lap line. */
     private final List<List<Display>> markers = new ArrayList<>();
-    private final Map<UUID, Integer> markerShown = new HashMap<>();
+    private final Map<UUID, Set<Integer>> markerShown = new HashMap<>();
     private final List<MapFeatures.Checkpoint> sortedCp = new ArrayList<>();
+    /** Signal lamps: last shown state (0 red, 1 amber, 2 green; -1 = nothing set yet). */
+    private final int[] lampShown;
 
     FeatureRuntime(World w, int slot, MapFeatures f, MapPlacer placer, TgMapData data, List<Entity> entities, Plugin plugin) {
         this.w = w; this.f = f; this.placer = placer; this.data = data; this.entities = entities; this.plugin = plugin;
@@ -103,6 +105,8 @@ final class FeatureRuntime {
         trapDropped = new long[f.traps.size()];
         java.util.Arrays.fill(trapArmed, -1);
         java.util.Arrays.fill(trapDropped, -1);
+        lampShown = new int[f.lamps.size()];
+        java.util.Arrays.fill(lampShown, -1);
         sortedCp.addAll(f.checkpoints);
         sortedCp.sort((a, b) -> Integer.compare(a.order(), b.order()));
     }
@@ -158,6 +162,7 @@ final class FeatureRuntime {
             zoneDisplays.add(l);
         }
         for (int i = 0; i < f.toggles.size(); i++) { frame[i] = 0; setIndicators(f.toggles.get(i), false); }
+        lamps(0);
         buildMarkers();
     }
 
@@ -237,7 +242,49 @@ final class FeatureRuntime {
             boolean warn = g.warning(t);
             if (warn != warned[i]) { warned[i] = warn; setIndicators(g, warn); }
         }
+        lamps(t);
         traps(near, occupied);
+    }
+
+    // ------------------------------------------------------------------ signal lamps
+
+    /** Is the rotor's bar lined up with the lane direction (within the window) at tick t? */
+    static boolean barOpen(Mover m, MapFeatures.Lamp l, double t) {
+        double[] a = m.toMap(t, 0, 0, 0), b = m.toMap(t, 1, 0, 0);
+        double bx = b[0] - a[0], bz = b[2] - a[2], bl = Math.sqrt(bx * bx + bz * bz);
+        if (bl < 1e-9) return true;
+        double cos = Math.abs(bx * l.dirX() + bz * l.dirZ()) / bl;
+        return cos >= Math.cos(Math.toRadians(l.window()));
+    }
+
+    /** 0 red, 1 amber, 2 green: what the gate will look like when a boat that sees the lamp now arrives (lead ticks later). */
+    static int lampState(Mover m, MapFeatures.Lamp l, double t) {
+        boolean o1 = barOpen(m, l, t + l.lead()), o2 = barOpen(m, l, t + l.lead() + l.amber());
+        return o1 ? (o2 ? 2 : 1) : 0;
+    }
+
+    private void lamps(long tick) {
+        for (int i = 0; i < f.lamps.size(); i++) {
+            MapFeatures.Lamp l = f.lamps.get(i);
+            Mover m = null;
+            for (Mover mv : f.movers) if (mv.name().equals(l.mover())) { m = mv; break; }
+            if (m == null) continue;
+            int st = lampState(m, l, tick);
+            if (st == lampShown[i]) continue;
+            lampShown[i] = st;
+            paintLamp(l, st);
+            if (plugin.getConfig().getBoolean("debug-hits", false)) plugin.getLogger().info("Race lamp: " + l.name() + " " + new String[]{"red", "amber", "green"}[st] + " tick " + tick);
+        }
+    }
+
+    private void paintLamp(MapFeatures.Lamp l, int st) {
+        for (int k = 0; k < 3; k++) {
+            TgMapData.Region r = l.cells().get(k);
+            for (int x = r.minX(); x <= r.maxX(); x++) for (int y = r.minY(); y <= r.maxY(); y++) for (int z = r.minZ(); z <= r.maxZ(); z++) {
+                String b = k == st ? l.lit().get(k) : data.blocks.get(x, y, z);
+                w.getBlockAt(ox + x, oy + y, oz + z).setBlockData(placer.data(b == null ? "air" : b), false);
+            }
+        }
     }
 
     /** Chevron particles drifting along a boost gate's direction so the pad reads from afar (only when a racer is near). */
@@ -299,31 +346,42 @@ final class FeatureRuntime {
         return d;
     }
 
-    /** Number of marker slots (checkpoints + lap line). */
+    /** Number of marker slots (checkpoint gates + lap line). */
     int markerCount() { return markers.size(); }
 
-    /** Show only marker {@code idx} to this player (-1 = none). */
-    void showMarker(Player p, int idx) {
-        if (markers.isEmpty()) return;
-        Integer cur = markerShown.get(p.getUniqueId());
-        if (cur != null && cur == idx) return;
-        if (cur != null && cur >= 0 && cur < markers.size()) for (Display d : markers.get(cur)) if (d.isValid()) p.hideEntity(plugin, d);
-        if (idx >= 0 && idx < markers.size()) for (Display d : markers.get(idx)) if (d.isValid()) p.showEntity(plugin, d);
-        markerShown.put(p.getUniqueId(), idx);
+    /** Marker slots (indices) of every gate of checkpoint order {@code order} (alternates), or the lap line when order is past the last one. */
+    java.util.Set<Integer> markersFor(int order) {
+        java.util.Set<Integer> out = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < sortedCp.size(); i++) if (sortedCp.get(i).order() == order) out.add(i);
+        if (out.isEmpty() && order > 0 && f.course != null && f.course.lapLine() != null) out.add(sortedCp.size());
+        return out;
     }
 
-    /** Particles on the next gate's top beam, for this player only. */
-    void markerParticles(Player p, int idx) {
-        if (idx < 0) return;
-        Gate g = idx < sortedCp.size() ? sortedCp.get(idx).gate() : (f.course == null ? null : f.course.lapLine());
-        if (g == null) return;
-        double lx = -g.dirZ(), lz = g.dirX();
-        boolean last = idx >= sortedCp.size();
-        Particle.DustOptions dust = new Particle.DustOptions(last ? Color.fromRGB(80, 255, 120) : Color.fromRGB(255, 200, 0), 1.6f);
-        int n = Math.max(3, (int) (g.halfW() * 2 / 2.2));
-        for (int k = 0; k <= n; k++) {
-            double off = (k / (double) n * 2 - 1) * (g.halfW() - 0.4);
-            p.spawnParticle(Particle.DUST, ox + g.cx() + lx * off, oy + g.y0() + 7.7, oz + g.cz() + lz * off, 1, 0, 0, 0, 0, dust);
+    /** Show exactly these marker slots to this player (empty = none). */
+    void showMarkers(Player p, java.util.Set<Integer> want) {
+        if (markers.isEmpty()) return;
+        java.util.Set<Integer> cur = markerShown.getOrDefault(p.getUniqueId(), java.util.Set.of());
+        if (cur.equals(want)) return;
+        for (int i : cur) if (!want.contains(i) && i >= 0 && i < markers.size()) for (Display d : markers.get(i)) if (d.isValid()) p.hideEntity(plugin, d);
+        for (int i : want) if (!cur.contains(i) && i >= 0 && i < markers.size()) for (Display d : markers.get(i)) if (d.isValid()) p.showEntity(plugin, d);
+        markerShown.put(p.getUniqueId(), new java.util.HashSet<>(want));
+    }
+
+    void showMarker(Player p, int idx) { showMarkers(p, idx < 0 ? java.util.Set.of() : java.util.Set.of(idx)); }
+
+    /** Particles on the top beam of the shown gates, for this player only. */
+    void markerParticles(Player p) {
+        for (int idx : markerShown.getOrDefault(p.getUniqueId(), java.util.Set.of())) {
+            Gate g = idx < sortedCp.size() ? sortedCp.get(idx).gate() : (f.course == null ? null : f.course.lapLine());
+            if (g == null) continue;
+            double lx = -g.dirZ(), lz = g.dirX();
+            boolean last = idx >= sortedCp.size();
+            Particle.DustOptions dust = new Particle.DustOptions(last ? Color.fromRGB(80, 255, 120) : Color.fromRGB(255, 200, 0), 1.6f);
+            int n = Math.max(3, (int) (g.halfW() * 2 / 2.2));
+            for (int k = 0; k <= n; k++) {
+                double off = (k / (double) n * 2 - 1) * (g.halfW() - 0.4);
+                p.spawnParticle(Particle.DUST, ox + g.cx() + lx * off, oy + g.y0() + 7.7, oz + g.cz() + lz * off, 1, 0, 0, 0, 0, dust);
+            }
         }
     }
 
@@ -433,6 +491,13 @@ final class FeatureRuntime {
             for (Placement p : g.frames().get(0).blocks()) set(p);
             setIndicators(g, false);
         }
+        for (int i = 0; i < f.lamps.size(); i++)
+            for (TgMapData.Region r : f.lamps.get(i).cells())
+                for (int x = r.minX(); x <= r.maxX(); x++) for (int y = r.minY(); y <= r.maxY(); y++) for (int z = r.minZ(); z <= r.maxZ(); z++) {
+                    String b = data.blocks.get(x, y, z);
+                    w.getBlockAt(ox + x, oy + y, oz + z).setBlockData(placer.data(b == null ? "air" : b), false);
+                }
+        java.util.Arrays.fill(lampShown, -1);
         for (FallingBlock fb : falling) if (fb.isValid()) fb.remove();
         falling.clear(); fallingAt.clear();
         for (int i = 0; i < f.traps.size(); i++) { restoreTrap(f.traps.get(i)); trapArmed[i] = -1; trapDropped[i] = -1; }
@@ -450,14 +515,16 @@ final class FeatureRuntime {
     private static Transformation transform(Mover m, Vis v, double t, boolean running, double grow) {
         float[] q = m.quaternion(t);
         Quaternionf rot = new Quaternionf(q[0], q[1], q[2], q[3]);
+        Quaternionf fy = new Quaternionf().rotateY((float) Math.toRadians(m.frameYaw()));
         double e = m.extension(t);
         if (v.box != null) {
             Box b = v.box;
             Vector3f b0 = new Vector3f((float) b.x0(), (float) b.y0(), (float) b.z0());
             rot.transform(b0);
             Vector3f tr = new Vector3f((float) (m.dx() * e) + b0.x, (float) (m.dy() * e) + b0.y, (float) (m.dz() * e) + b0.z);
+            fy.transform(tr);
             Vector3f sc = new Vector3f((float) (b.x1() - b.x0()), (float) (b.y1() - b.y0()), (float) (b.z1() - b.z0()));
-            return new Transformation(tr, rot, sc, new Quaternionf());
+            return new Transformation(tr, new Quaternionf(fy).mul(rot), sc, new Quaternionf());
         }
         Part p = v.part;
         Quaternionf yaw = new Quaternionf().rotateY((float) Math.toRadians(p.yaw()));
@@ -465,12 +532,13 @@ final class FeatureRuntime {
         Quaternionf left;
         Vector3f tr;
         if (p.fixed()) {
-            left = yaw;
-            tr = c;
+            left = new Quaternionf(fy).mul(yaw);
+            tr = fy.transform(c);
         } else {
             rot.transform(c);
             tr = new Vector3f((float) (m.dx() * e) + c.x, (float) (m.dy() * e) + c.y, (float) (m.dz() * e) + c.z);
-            left = new Quaternionf(rot).mul(yaw);
+            fy.transform(tr);
+            left = new Quaternionf(fy).mul(rot).mul(yaw);
         }
         float g = (float) Math.max(0.0, grow);
         Vector3f sc = new Vector3f((float) p.sx() * (p.warnOnly() ? Math.max(0.001f, g) : 1f), (float) p.sy() * (p.warnOnly() ? Math.max(0.001f, g) : 1f), (float) p.sz() * (p.warnOnly() ? Math.max(0.001f, g) : 1f));
@@ -525,7 +593,7 @@ final class FeatureRuntime {
             if (fx.sound2() != null) sound(cx, cy, cz, fx.sound2(), near, 1.0f);
         }
         if (!warn && was) sound(cx, cy, cz, m.sound(), near, m.motion() == MapFeatures.Motion.ROTOR ? 0.8f : 1.0f);
-        if (m.motion() == MapFeatures.Motion.SLIDER && (warn != (was)))
+        if ((m.motion() == MapFeatures.Motion.SLIDER || m.motion() == MapFeatures.Motion.ROTOR) && (warn != (was)))
             for (Vis v : l) if (v.part == null || !v.part.warnOnly()) v.d.setGlowing(warn);
         if (warn && t % 4 == 0) {
             boolean any = false;
@@ -601,7 +669,7 @@ final class FeatureRuntime {
         for (List<Vis> l : displays) for (Vis v : l) n.merge(v.d.isValid() ? "valid" : "gone", 1, Integer::sum);
         out.add("§7Features: §f" + f.movers.size() + " movers §8(" + n + " displays)§7, " + f.toggles.size() + " toggles, "
                 + f.gates.size() + " bonus gates, " + f.checkpoints.size() + " checkpoints, " + f.refills.size() + " refills, " + f.depots.size() + " depots, " + f.traps.size() + " traps, "
-                + f.zones.size() + " zones, laps " + f.laps + (f.course != null ? ", mandatory course" : "") + (f.laneGuard != null ? ", lane guard" : "") + "; t=" + t);
+                + f.zones.size() + " zones, " + f.forks.size() + " forks, " + f.lamps.size() + " lamps, " + f.noReverse.size() + " no-reverse gates, boat collision " + (f.boatCollision ? "on" : "off") + ", laps " + f.laps + (f.course != null ? ", mandatory course" : "") + (f.laneGuard != null ? ", lane guard" : "") + "; t=" + t);
         for (int i = 0; i < f.traps.size(); i++)
             out.add("§7  trap " + f.traps.get(i).name() + ": " + (trapArmed[i] >= 0 ? "§ecreaking" : trapDropped[i] >= 0 ? "§cdropped" : "§astanding"));
         return out;

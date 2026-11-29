@@ -46,6 +46,14 @@ public final class MapFeatures {
     public final List<Trap> traps = new ArrayList<>();
     /** Boost / slow zones (boat maps: a push along the lane when you pass through, with a cooldown). */
     public final List<Zone> zones = new ArrayList<>();
+    /** Fork metadata (HUD / stats only). */
+    public final List<Fork> forks = new ArrayList<>();
+    /** Signal lamps driven by rotor movers. */
+    public final List<Lamp> lamps = new ArrayList<>();
+    /** Gates that send a racer back when crossed against their direction (rejoin rings: no re-entering a branch). */
+    public final List<Gate> noReverse = new ArrayList<>();
+    /** Boat-boat collision (boat maps): default false = boats pass through each other (scoreboard team, collision rule never). */
+    public boolean boatCollision = false;
     /** Number of laps (1 = point-to-point, the default). With 2+ the lap line must be crossed after the last checkpoint. */
     public int laps = 1;
     /** Mandatory ordered course (checkpoints + lap line); null = old optional checkpoints. */
@@ -64,8 +72,11 @@ public final class MapFeatures {
     /** ... except inside these regions (landing field, ledges). */
     public final List<Region> floorSafe = new ArrayList<>();
 
+    /** Highest checkpoint order (the number of mandatory checkpoints per lap; alternates share an order). */
+    public int lastOrder() { int m = 0; for (Checkpoint c : checkpoints) m = Math.max(m, c.order()); return m; }
+
     public boolean isEmpty() {
-        return movers.isEmpty() && toggles.isEmpty() && gates.isEmpty() && checkpoints.isEmpty() && refills.isEmpty() && depots.isEmpty() && traps.isEmpty() && zones.isEmpty() && course == null && laneGuard == null;
+        return movers.isEmpty() && toggles.isEmpty() && gates.isEmpty() && checkpoints.isEmpty() && refills.isEmpty() && depots.isEmpty() && traps.isEmpty() && zones.isEmpty() && lamps.isEmpty() && noReverse.isEmpty() && course == null && laneGuard == null;
     }
 
     // ================================================================== bonus, checkpoints, refills, depots
@@ -73,9 +84,26 @@ public final class MapFeatures {
     /** Tier: 1 = orange (medium), 2 = red (hard); 3 = brutal (unused since feedback 3, paid like the last tier in bonus.tier-points). */
     public record BonusGate(String group, String name, int tier, Region box) {}
 
-    public record Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate) {
-        public Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats) { this(order, name, trigger, spawns, boats, null); }
+    /**
+     * One checkpoint gate. Several records may share one {@code order} (alternates: one per branch of a fork): passing any of them
+     * satisfies that order, and the racer respawns at the spawn of the gate they actually passed. {@code branch} names the line
+     * ("F2 hard", "F2 easy"; null = shared course).
+     */
+    public record Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate, String branch) {
+        public Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate) { this(order, name, trigger, spawns, boats, gate, null); }
+        public Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats) { this(order, name, trigger, spawns, boats, null, null); }
     }
+
+    /** Fork metadata for the HUD and stats: shared gate orders around the fork and the names of its lines. */
+    public record Fork(String id, String name, int entryOrder, int rejoinOrder, List<String> lines) {}
+
+    /**
+     * Signal lamp for a rotor mover (paddle wheel gate). It shows what the gate will look like {@code lead} ticks from now:
+     * green = the bar is lined up with the lane (within {@code window} degrees either side) and stays so for more than
+     * {@code amber} ticks after arrival, amber = open on arrival but closing within {@code amber} ticks, red = closed.
+     * {@code cells} = the red / amber / green lamp regions; the lit one gets {@code lit[i]}, the others the generator's (dark) blocks.
+     */
+    public record Lamp(String name, String mover, double dirX, double dirZ, double window, int lead, int amber, List<Region> cells, List<String> lit) {}
 
     /**
      * Oriented gate: a slab across the lane. Centre (cx, cz), unit direction of travel (dirX, dirZ), half width across the
@@ -178,32 +206,37 @@ public final class MapFeatures {
      */
     public record Mover(String name, double px, double py, double pz, Motion motion, char axis, double amplitude,
                         double dx, double dy, double dz, int periodTicks, int openTicks, int moveTicks, int closedTicks,
-                        int phaseTicks, List<Box> boxes, boolean solid, String sound, int tier, Fx fx) {
+                        int phaseTicks, List<Box> boxes, boolean solid, String sound, int tier, Fx fx, double frameYaw) {
 
         public static Mover pendulum(String name, double px, double py, double pz, char axis, double ampDeg, int period, int phase, List<Box> boxes) {
-            return new Mover(name, px, py, pz, Motion.PENDULUM, axis, ampDeg, 0, 0, 0, period, 0, 0, 0, phase, boxes, false, "entity.player.attack.sweep", 0, Fx.NONE);
+            return new Mover(name, px, py, pz, Motion.PENDULUM, axis, ampDeg, 0, 0, 0, period, 0, 0, 0, phase, boxes, false, "entity.player.attack.sweep", 0, Fx.NONE, 0);
         }
 
         public static Mover rotor(String name, double px, double py, double pz, char axis, double startDeg, int period, int phase, List<Box> boxes) {
-            return new Mover(name, px, py, pz, Motion.ROTOR, axis, startDeg, 0, 0, 0, period, 0, 0, 0, phase, boxes, false, "block.grindstone.use", 0, Fx.NONE);
+            return new Mover(name, px, py, pz, Motion.ROTOR, axis, startDeg, 0, 0, 0, period, 0, 0, 0, phase, boxes, false, "block.grindstone.use", 0, Fx.NONE, 0);
         }
 
         public static Mover slider(String name, double px, double py, double pz, double dx, double dy, double dz,
                                    int open, int move, int closed, int phase, List<Box> boxes) {
-            return new Mover(name, px, py, pz, Motion.SLIDER, 'y', 0, dx, dy, dz, open + 2 * move + closed, open, move, closed, phase, boxes, false, "block.piston.extend", 0, Fx.NONE);
+            return new Mover(name, px, py, pz, Motion.SLIDER, 'y', 0, dx, dy, dz, open + 2 * move + closed, open, move, closed, phase, boxes, false, "block.piston.extend", 0, Fx.NONE, 0);
         }
 
         public Mover withSolid() {
-            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, true, sound, tier, fx);
+            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, true, sound, tier, fx, frameYaw);
         }
 
         /** Line this mover is aimed at (validators): 0 easy, 1 medium, 2 hard, -1 all lines. */
         public Mover withTier(int t) {
-            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, sound, t, fx);
+            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, sound, t, fx, frameYaw);
+        }
+
+        /** The whole mover frame (pivot, boxes, motion axis, slide) turned {@code yawDeg} about y: lane-aligned traps on diagonal lanes. */
+        public Mover withYaw(double yawDeg) {
+            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, sound, tier, fx, yawDeg);
         }
 
         public Mover withFx(Fx f) {
-            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, sound, tier, f);
+            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, sound, tier, f, frameYaw);
         }
 
         /**
@@ -247,7 +280,7 @@ public final class MapFeatures {
         }
 
         public Mover withSound(String s) {
-            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, s, tier, fx);
+            return new Mover(name, px, py, pz, motion, axis, amplitude, dx, dy, dz, periodTicks, openTicks, moveTicks, closedTicks, phaseTicks, boxes, solid, s, tier, fx, frameYaw);
         }
 
         /** Rotation angle (degrees) at tick t. */
@@ -291,13 +324,22 @@ public final class MapFeatures {
         public double[] toMap(double t, double lx, double ly, double lz) {
             double[] r = rot(angle(t), lx, ly, lz, false);
             double e = extension(t);
-            return new double[]{px + r[0] + dx * e, py + r[1] + dy * e, pz + r[2] + dz * e};
+            double[] q = yaw(frameYaw, r[0] + dx * e, r[1] + dy * e, r[2] + dz * e, false);
+            return new double[]{px + q[0], py + q[1], pz + q[2]};
         }
 
         /** Map -> local (mover frame). */
         public double[] toLocal(double t, double x, double y, double z) {
             double e = extension(t);
-            return rot(angle(t), x - px - dx * e, y - py - dy * e, z - pz - dz * e, true);
+            double[] q = yaw(frameYaw, x - px, y - py, z - pz, true);
+            return rot(angle(t), q[0] - dx * e, q[1] - dy * e, q[2] - dz * e, true);
+        }
+
+        /** Frame yaw about y (same convention as {@link #rot} for axis 'y' and JOML rotateY). */
+        private static double[] yaw(double deg, double x, double y, double z, boolean inverse) {
+            if (deg == 0) return new double[]{x, y, z};
+            double a = Math.toRadians(inverse ? -deg : deg), c = Math.cos(a), s = Math.sin(a);
+            return new double[]{x * c + z * s, y, -x * s + z * c};
         }
 
         private double[] rot(double deg, double x, double y, double z, boolean inverse) {

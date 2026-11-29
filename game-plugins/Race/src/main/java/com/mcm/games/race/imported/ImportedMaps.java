@@ -173,6 +173,22 @@ public final class ImportedMaps {
         int order = 1;
         for (Map<?, ?> m : y.getMapList("checkpoints")) {
             String n = String.valueOf(m.containsKey("name") ? m.get("name") : "cp" + order);
+            int o = m.containsKey("order") ? ((Number) m.get("order")).intValue() : order;
+            if (m.get("gates") instanceof List<?> gl) {
+                // alternates: {order, name, gates: [{gate: {...}, spawn: [x,y,z,yaw], branch: "F2 hard", name: "..."}]}
+                if (gl.isEmpty()) throw new IOException("checkpoint " + n + ": gates is empty");
+                for (Object go : gl) {
+                    Map<?, ?> gm = (Map<?, ?>) go;
+                    MapFeatures.Gate cg = gate((Map<?, ?>) gm.get("gate"));
+                    int[] s = nums(gm.get("spawn"));
+                    Spawn sp = new Spawn(s[0] + 0.5, s[1], s[2] + 0.5, s.length > 3 ? s[3] : num(gm.get("yaw"), 0));
+                    String bn = gm.get("branch") == null ? null : String.valueOf(gm.get("branch"));
+                    String gname = gm.get("name") != null ? String.valueOf(gm.get("name")) : (bn != null ? n + " (" + bn + ")" : n);
+                    f.checkpoints.add(new MapFeatures.Checkpoint(o, gname, cg.bounds(), List.of(sp), kit == Kit.BOAT ? List.of(sp) : List.of(), cg, bn));
+                }
+                order = o + 1;
+                continue;
+            }
             MapFeatures.Gate cgate = m.get("gate") instanceof Map<?, ?> gm ? gate(gm) : null;
             Region trig = cgate != null ? cgate.bounds() : region(nums(m.get("trigger")), "checkpoint trigger");
             List<Spawn> sp = new ArrayList<>();
@@ -180,10 +196,31 @@ public final class ImportedMaps {
             if (m.containsKey("spawn")) { int[] s = nums(m.get("spawn")); sp.add(new Spawn(s[0] + 0.5, s[1], s[2] + 0.5, s.length > 3 ? s[3] : num(m.get("yaw"), 0))); }
             if (sp.isEmpty()) throw new IOException("checkpoint " + n + " needs spawn or spawn-box");
             List<Spawn> boats = kit == Kit.BOAT ? sp : List.of();
-            int o = m.containsKey("order") ? ((Number) m.get("order")).intValue() : order;
             f.checkpoints.add(new MapFeatures.Checkpoint(o, n, trig, sp, boats, cgate));
             order = o + 1;
         }
+        for (Map<?, ?> m : y.getMapList("forks")) {
+            List<String> lines = new ArrayList<>();
+            if (m.get("lines") instanceof List<?> ll) for (Object o : ll) lines.add(String.valueOf(o));
+            f.forks.add(new MapFeatures.Fork(String.valueOf(m.get("id")), String.valueOf(m.containsKey("name") ? m.get("name") : m.get("id")),
+                    m.containsKey("entry") ? ((Number) m.get("entry")).intValue() : 0, m.containsKey("rejoin") ? ((Number) m.get("rejoin")).intValue() : 0, lines));
+        }
+        for (Map<?, ?> m : y.getMapList("no-reverse")) f.noReverse.add(gate(m));
+        for (Map<?, ?> m : y.getMapList("lamps")) {
+            List<?> dv = (List<?>) m.get("dir");
+            double ddx = dbl(dv.get(0)), ddz = dbl(dv.get(1)), dl = Math.sqrt(ddx * ddx + ddz * ddz);
+            if (dl < 1e-6) throw new IOException("lamp dir is zero");
+            List<Region> cells = new ArrayList<>();
+            for (String k : new String[]{"red", "amber", "green"}) cells.add(region(nums(m.get(k)), "lamp " + k));
+            List<String> lit = new ArrayList<>();
+            String[] defLit = {"minecraft:red_concrete", "minecraft:yellow_concrete", "minecraft:lime_concrete"};
+            List<?> ls = m.get("lit") instanceof List<?> l0 ? l0 : List.of();
+            for (int i = 0; i < 3; i++) lit.add(i < ls.size() ? SparseBlocks.normalize(String.valueOf(ls.get(i))) : defLit[i]);
+            f.lamps.add(new MapFeatures.Lamp(String.valueOf(m.get("name")), String.valueOf(m.get("mover")), ddx / dl, ddz / dl,
+                    m.containsKey("window") ? dbl(m.get("window")) : 40, m.containsKey("lead") ? ((Number) m.get("lead")).intValue() : 20,
+                    m.containsKey("amber-ticks") ? ((Number) m.get("amber-ticks")).intValue() : 10, cells, lit));
+        }
+        f.boatCollision = y.getBoolean("boat-collision", false);
         for (Map<?, ?> m : y.getMapList("refills"))
             f.refills.add(new MapFeatures.Refill(String.valueOf(m.get("name")), region(nums(m.get("box")), "refill box"),
                     m.containsKey("rockets") ? ((Number) m.get("rockets")).intValue() : 2));
@@ -210,6 +247,14 @@ public final class ImportedMaps {
                     courseSec.getString("missed-title", "MISSED CHECKPOINT"));
         }
         for (Map<?, ?> m : y.getMapList("zones")) f.zones.add(zone(m));
+        if (kit == Kit.BOAT)                                                       // owner: no boost pads on boat maps (validator)
+            for (MapFeatures.Zone z : f.zones)
+                if (z.kind() == MapFeatures.ZoneKind.BOOST) throw new IOException("zone " + z.name() + ": boost zones are not allowed on boat maps (use kind: slow)");
+        for (MapFeatures.Lamp l : f.lamps) {
+            boolean ok = false;
+            for (MapFeatures.Mover mv : f.movers) ok |= mv.name().equals(l.mover()) && mv.motion() == MapFeatures.Motion.ROTOR;
+            if (!ok) throw new IOException("lamp " + l.name() + ": no rotor mover named " + l.mover());
+        }
         ConfigurationSection lg = y.getConfigurationSection("lane-guard");
         if (lg != null) {
             java.util.Set<String> ok = new java.util.HashSet<>();
@@ -296,6 +341,7 @@ public final class ImportedMaps {
             default -> MapFeatures.Mover.pendulum(name, px, py, pz, axis, amp, period, phase, boxes);
         };
         if (Boolean.TRUE.equals(m.get("solid"))) mv = mv.withSolid();
+        if (m.containsKey("yaw")) mv = mv.withYaw(dbl(m.get("yaw")));
         boolean hasFx = false;
         for (String k : new String[]{"hit", "parts", "warn", "blades", "bite-angle", "shove", "slow-factor", "slow-ticks", "warn-sound", "sound2"}) hasFx |= m.containsKey(k);
         if (!hasFx) return mv;                       // old movers keep the original behaviour (kill, legacy telegraph)
