@@ -490,6 +490,40 @@ public final class ParkourTagGame implements McmGame, Listener {
     @Override
     public boolean onLateJoin(Player player, McmGameContext context) {
         if (!running || world == null) return false;
+        UUID u = player.getUniqueId();
+        Side side = sideOf.get(u);
+        if (side == null) {
+            // A team member who was not online at the start joins his team's side now, so every later round (which
+            // takes the side's online members when it starts) includes him. A team that had nobody online at the
+            // start is not in the schedule, so he cannot be added.
+            String key = com.mcm.api.McmFx.sideKeyOf(context, player);
+            for (Side sd : sides) {
+                if (!(sd.key.equals(key) || sd.key.startsWith(key + "#"))) continue;
+                if (side == null || sd.members.size() < side.members.size()) side = sd;
+            }
+            if (side == null) return false;
+            side.members.add(u);
+            sideOf.put(u, side);
+            everyone.add(u);
+            plugin.getLogger().info("Parkour Tag late join: " + player.getName() + " joins " + stripColor(side.label) + " (" + phase + ")");
+        }
+        if (phase == Phase.BUILDING || phase == Phase.INTRO) {
+            // before the first round: wait with everyone, the round start puts him in his cage
+            resetPlayer(player, GameMode.ADVENTURE);
+            player.teleport(waitSpot());
+            player.sendMessage("§6Parkour Tag §7- you're in! Round 1 starts soon.");
+            return true;
+        }
+        if (phase != Phase.IDLE) {
+            // the round is already set up (cages, hunters, benches): watch it, play from the next round start
+            roles.putIfAbsent(u, Role.BYE);
+            if (roles.get(u) == Role.BYE || !matchOf.containsKey(u)) {
+                clearPlayer(player);
+                SpectatorGuard.makeSpectator(player, spectatorSpot(mapBlockForRound(roundIndex) * arenaCount));
+                player.sendMessage("§6Parkour Tag §7- you're on " + side.label + "§7! This round is already set up: watch it, you play from the next round.");
+                return true;
+            }
+        }
         SpectatorGuard.makeSpectator(player, spectatorSpot(0));
         player.sendMessage("§6Parkour Tag §7is in progress - you are spectating.");
         return true;

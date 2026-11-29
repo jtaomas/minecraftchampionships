@@ -63,7 +63,7 @@ final class PackServer implements Listener {
         port = c.getInt("resource-pack.port", 25581);
         force = c.getBoolean("resource-pack.force", false);
         publicHost = c.getString("resource-pack.public-host", "");
-        prompt = c.getString("resource-pack.prompt", "Block Showdown uses this pack for the MCC look and sounds.");
+        prompt = c.getString("resource-pack.prompt", "Minecraft Championships uses this pack for the MCC look and sounds.");
         try {
             bytes = Files.readAllBytes(f.toPath());
             sha1 = MessageDigest.getInstance("SHA-1").digest(bytes);

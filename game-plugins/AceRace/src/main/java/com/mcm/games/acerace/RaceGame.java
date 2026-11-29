@@ -520,6 +520,20 @@ public final class RaceGame implements McmGame {
 
     @Override
     public boolean onLateJoin(Player player, McmGameContext context) {
+        // A team member who was not online when the race started joins it now (free-for-all against the clock).
+        if ((state == State.PRE || state == State.RACING) && data != null && !racers.containsKey(player.getUniqueId())
+                && context.participants().contains(player) && !data.startGrid.isEmpty()) {
+            int index = racers.size() % data.startGrid.size();
+            Racer r = new Racer(player.getUniqueId(), index);
+            racers.put(player.getUniqueId(), r);
+            teleport(player, data.startGrid.get(index));
+            r.prev = local(player.getLocation());
+            prepare(player);
+            if (state == State.RACING) player.setWalkSpeed(0.2f);
+            player.sendMessage(ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You race from the start.");
+            plugin.getLogger().info("Ace Race late join: " + player.getName() + " joins the race (" + state + ")");
+            return true;
+        }
         McmSpectator.makeSpectator(player, overview());
         return true;
     }

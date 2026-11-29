@@ -1027,6 +1027,20 @@ public final class ParkourWarriorGame implements McmGame {
     public boolean onLateJoin(Player p, McmGameContext context) {
         if (!running() || phase == Phase.PREPARING || course.world() == null) return false;
         Run r = run(p);
+        if (r == null && phase != Phase.ENDING && prog != null && context.participants().contains(p)) {
+            // A team member who was not online when the game started (the core made him a participant) runs from the
+            // start of the course now: one shared course, so he is simply late.
+            String side = McmFx.sideKeyOf(ctx, p);
+            r = new Run(p.getUniqueId(), p.getName(), side, runs.size(), prog.start());
+            runs.put(p.getUniqueId(), r);
+            sideEndings.computeIfAbsent(side, k -> new ArrayList<>());
+            preparePlayer(p, r);
+            teleport(p, course.loc(prog.startSpawn(r.spawnIndex)));
+            r.noFallUntilTick = tick + 20;
+            p.sendMessage(ChatColor.GREEN + "You're in! You run from the start of the course.");
+            plugin.getLogger().info("Parkour Warrior late join: " + p.getName() + " joins the run (" + phase + ")");
+            return true;
+        }
         if (r != null && r.status == Run.Status.ACTIVE && phase != Phase.ENDING) {
             r.online = true;
             preparePlayer(p, r);

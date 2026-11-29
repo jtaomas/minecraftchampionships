@@ -69,6 +69,8 @@ public final class DodgeboltGame implements McmGame, Listener {
     private Arena arena;
     private final Group[] groups = new Group[2];
     private final Map<UUID, Integer> groupOf = new HashMap<>();
+    /** When one side was split into two finalist halves: that side's key (a late member of it joins a half). */
+    private String splitKey;
     private final Set<UUID> alive = new HashSet<>();
     private final Set<UUID> arrowItems = new HashSet<>();
     private final Set<UUID> arrowEntities = new HashSet<>();
@@ -253,6 +255,7 @@ public final class DodgeboltGame implements McmGame, Listener {
 
     private void pickGroups() {
         groupOf.clear();
+        splitKey = null;
         Map<String, List<Player>> sides = ctx.sides();
         List<String> top;
         try {
@@ -274,6 +277,7 @@ public final class DodgeboltGame implements McmGame, Listener {
             // Only one side present: split its players into two halves.
             List<Player> all = new ArrayList<>(ctx.participants());
             String key = top.isEmpty() ? null : top.get(0);
+            splitKey = key;
             if (key != null) all = new ArrayList<>(sides.get(key));
             String base = key == null ? "Finalists" : ChatColor.stripColor(ctx.sideLabel(key));
             ChatColor col = key == null ? ChatColor.WHITE : colorOfSide(key);
@@ -372,6 +376,7 @@ public final class DodgeboltGame implements McmGame, Listener {
                 preparePlayer(p, g);
                 p.teleport(arena.spawn(g, i, list.size()));
                 alive.add(p.getUniqueId());
+                groupOf.put(p.getUniqueId(), g);   // a late finalist (joined after the round before) is a finalist from here on
             }
         }
         state = State.COUNTDOWN;
@@ -1277,8 +1282,29 @@ public final class DodgeboltGame implements McmGame, Listener {
     @Override
     public boolean onLateJoin(Player player, McmGameContext context) {
         if (state == State.IDLE || arena == null) return false;
+        UUID u = player.getUniqueId();
+        boolean finalist = false;
+        for (int g = 0; g < 2; g++) if (groups[g] != null && groups[g].members.contains(u)) finalist = true;
+        if (!finalist && ctx != null && context.participants().contains(player)) {
+            // Only the two finalist teams play the finale: a late team member is a finalist only if his team is one of
+            // them (or the side that was split into two halves, where he joins the smaller half).
+            String key = McmFx.sideKeyOf(context, player);
+            int target = -1;
+            if (groups[0] != null && groups[1] != null) {
+                if (key.equals(groups[0].key)) target = 0;
+                else if (key.equals(groups[1].key)) target = 1;
+                else if (groups[0].key == null && key.equals(splitKey)) target = groups[0].members.size() <= groups[1].members.size() ? 0 : 1;
+            }
+            if (target >= 0) {
+                groups[target].members.add(u);
+                finalist = true;
+                plugin.getLogger().info("Dodgebolt late join: " + player.getName() + " is a finalist for " + ChatColor.stripColor(groups[target].name));
+            }
+        }
         toCrowd(player, null);
-        player.sendMessage(ChatColor.GOLD + "The Dodgebolt finale is in progress - you are watching from the stands.");
+        player.sendMessage(ChatColor.GOLD + (finalist
+                ? "The Dodgebolt finale is under way - watch this round from the stands, you fight from the next round."
+                : "The Dodgebolt finale is in progress - you are watching from the stands."));
         return true;
     }
 }

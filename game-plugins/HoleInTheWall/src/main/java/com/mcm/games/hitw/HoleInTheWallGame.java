@@ -832,6 +832,46 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     @Override
     public boolean onLateJoin(Player player, McmGameContext context) {
         if (state == State.IDLE || arena.world() == null) return false;
+        UUID id = player.getUniqueId();
+        if (!spawns.containsKey(id) && context.participants().contains(player)) {
+            // A team member who was not online at the start: he gets a spawn spot (beside a teammate's if one is
+            // there) so every later round puts him on the platform like everyone else. The round that is already
+            // running is not fair to join, unless the walls have not started yet.
+            String team = context.teamOf(id);
+            Location base = null;
+            if (team != null) {
+                for (Map.Entry<UUID, Location> e : spawns.entrySet()) {
+                    if (team.equals(context.teamOf(e.getKey()))) { base = e.getValue(); break; }
+                }
+            }
+            World w = arena.world();
+            Location loc;
+            if (base != null) {
+                double px = clampIn(base.getX() + (rnd.nextDouble() - 0.5) * 1.8), pz = clampIn(base.getZ() + (rnd.nextDouble() - 0.5) * 1.8);
+                loc = new Location(w, px, Arena.FLOOR_Y + 1, pz);
+                loc.setDirection(new Vector(0.5 - px, 0, 0.5 - pz).lengthSquared() < 0.01 ? new Vector(0, 0, 1) : new Vector(0.5 - px, 0, 0.5 - pz));
+            } else {
+                loc = new Location(w, 0.5 + rnd.nextDouble() * 4 - 2, Arena.FLOOR_Y + 1, 0.5 + rnd.nextDouble() * 4 - 2);
+            }
+            spawns.put(id, loc);
+            participants.add(id);
+            names.put(id, coloredName(player));
+            if (state == State.COUNTDOWN) {
+                alive.add(id);
+                initialCount++;
+                preparePlayer(player);
+                player.teleport(loc);
+                syncGhosts();
+                updateSidebar();
+                player.sendMessage("§a§lHole in the Wall §7- you're in! The walls have not started yet.");
+                plugin.getLogger().info("Hole in the Wall late join: " + player.getName() + " joins round " + round + " before the walls");
+                return true;
+            }
+            plugin.getLogger().info("Hole in the Wall late join: " + player.getName() + " watches round " + round + ", plays from the next");
+            SpectatorGuard.makeSpectator(player, arena.spectatorPoint());
+            player.sendMessage("§a§lHole in the Wall §7is in progress — you watch this round and play from the next one.");
+            return true;
+        }
         SpectatorGuard.makeSpectator(player, arena.spectatorPoint());
         player.sendMessage("§a§lHole in the Wall §7is in progress — you are spectating.");
         return true;
@@ -916,7 +956,12 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         for (UUID id : alive) {
             Player p = Bukkit.getPlayer(id);
             Location sp = spawns.get(id);
-            if (p != null && sp != null) { p.setGameMode(org.bukkit.GameMode.ADVENTURE); p.teleport(sp); p.setFallDistance(0); }
+            if (p != null && sp != null) {
+                p.setGameMode(org.bukkit.GameMode.ADVENTURE);
+                if (p.getInventory().getBoots() == null) preparePlayer(p);   // a late joiner who watched the last round has no boots yet
+                p.teleport(sp);
+                p.setFallDistance(0);
+            }
         }
         state = State.COUNTDOWN;
         countdownTicks = FastTest.secs(COUNTDOWN_SECONDS) * 20;

@@ -404,6 +404,26 @@ public final class BingoGame implements McmGame, Listener {
     @Override
     public boolean onLateJoin(Player player, McmGameContext ctx) {
         if (phase == Phase.IDLE || phase == Phase.PREPARING || world == null) return false;
+        UUID id = player.getUniqueId();
+        if (!sideOf.containsKey(id) && (phase == Phase.COUNTDOWN || phase == Phase.PLAYING)
+                && ctx != null && ctx.participants().contains(player)) {
+            // A team member who was not online when the game started: he collects for his team from now on, with the
+            // same kit and spawn spread as everyone else (his side gets its card if the whole team was missing).
+            String key = com.mcm.api.McmFx.sideKeyOf(ctx, player);
+            if (!sideOrder.contains(key)) sideOrder.add(key);
+            got.putIfAbsent(key, new boolean[25]);
+            linesDone.putIfAbsent(key, new HashSet<>());
+            fullCard.putIfAbsent(key, false);
+            if (!fullCard.get(key)) {
+                sideOf.put(id, key);
+                preparePlayer(player);
+                player.teleport(nextStartSpot());
+                player.sendMessage(txt("§aYou're in! §7You collect for your team from now on."));
+                plugin.getLogger().info("Bingo late join: " + player.getName() + " joins " + key + " (" + phase + ")");
+                updateSidebar();
+                return true;
+            }
+        }
         SpectatorGuard.makeSpectator(player, overview());
         player.sendMessage(txt("§7You joined mid-game and are spectating " + displayName() + "."));
         return true;

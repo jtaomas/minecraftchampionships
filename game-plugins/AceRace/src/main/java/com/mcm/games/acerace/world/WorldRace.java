@@ -739,7 +739,23 @@ public final class WorldRace implements McmGame {
 
     @Override
     public boolean onLateJoin(Player player, McmGameContext context) {
-        if (world == null) return false;
+        if (world == null || map == null) return false;
+        // A team member who was not online when the race started joins it now: a race is a free-for-all against the
+        // clock, so he starts from the grid (behind the open gate once the race is running).
+        if ((state == State.PRE || state == State.RACING) && !racers.containsKey(player.getUniqueId())
+                && context.participants().contains(player)) {
+            List<Location> grid = grid();
+            Location at = grid.get(racers.size() % grid.size());
+            Racer r = new Racer(player.getUniqueId());
+            r.checkpoint = at.clone();
+            racers.put(player.getUniqueId(), r);
+            player.teleport(at);
+            prepare(player);
+            board();
+            player.sendMessage(ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You race from the start of " + map.name + ".");
+            plugin.getLogger().info("Ace Race late join: " + player.getName() + " joins the race (" + state + ")");
+            return true;
+        }
         McmSpectator.makeSpectator(player, startLoc());
         return true;
     }

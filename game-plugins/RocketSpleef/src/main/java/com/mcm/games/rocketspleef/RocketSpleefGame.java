@@ -297,27 +297,8 @@ public final class RocketSpleefGame implements McmGame, Listener {
         startCount = players.size();
         multiSide = ctx.sides().size() > 1;
         List<Location> room = buildDropRoom();
-        for (int i = 0; i < players.size(); i++) {
-            Player p = players.get(i);
-            p.teleport(room.get(i % room.size()));
-            p.setGameMode(GameMode.SURVIVAL);
-            p.getInventory().clear();
-            p.setHealth(p.getMaxHealth());
-            p.setFoodLevel(20);
-            p.setFallDistance(0f);
-            p.setFireTicks(0);
-            p.setVelocity(new Vector());
-            p.setGliding(false);
-            p.setAllowFlight(false);
-            p.setFlying(false);
-            UUID id = p.getUniqueId();
-            alive.add(id);
-            ammo.put(id, Math.min(cfg.clip, cfg.startAmmo));
-            reloadLeft.put(id, 0);
-            nextShotTick.put(id, 0);
-            carry.put(id, 0.0);
-            giveKit(p);
-        }
+        dropSpots = room;
+        for (int i = 0; i < players.size(); i++) seatPlayer(players.get(i), room.get(i % room.size()));
 
         int cd = FastTest.secs(cfg.countdownSeconds);
         phase = Phase.COUNTDOWN;
@@ -325,6 +306,56 @@ public final class RocketSpleefGame implements McmGame, Listener {
         roundTick = 0;
         ctx.broadcast("§6§lRound " + round + "/" + cfg.rounds + " §e- Map: §b" + gen.displayName());
         updateHud();
+    }
+
+    /** Standing spots of this round's drop room (for a team member who joins during the countdown). */
+    private List<Location> dropSpots = List.of();
+
+    /** Puts one player into the round: drop-room spot, survival, clean state, ammo and the full kit. */
+    private void seatPlayer(Player p, Location spot) {
+        p.teleport(spot);
+        p.setGameMode(GameMode.SURVIVAL);
+        p.getInventory().clear();
+        p.setHealth(p.getMaxHealth());
+        p.setFoodLevel(20);
+        p.setFallDistance(0f);
+        p.setFireTicks(0);
+        p.setVelocity(new Vector());
+        p.setGliding(false);
+        p.setAllowFlight(false);
+        p.setFlying(false);
+        UUID id = p.getUniqueId();
+        alive.add(id);
+        ammo.put(id, Math.min(cfg.clip, cfg.startAmmo));
+        reloadLeft.put(id, 0);
+        nextShotTick.put(id, 0);
+        carry.put(id, 0.0);
+        giveKit(p);
+    }
+
+    /**
+     * A team member who joins while the game runs (the core has made him a participant, so every later round
+     * includes him): during the countdown the round has not begun, so he drops in with everyone else; once the floor
+     * is open or between rounds he watches from the stands and plays from the next round.
+     */
+    @Override
+    public boolean onLateJoin(Player p, McmGameContext c) {
+        if (ctx == null || phase == Phase.IDLE || world == null || map == null) return false;
+        UUID id = p.getUniqueId();
+        if (phase == Phase.COUNTDOWN && !alive.contains(id) && !dropSpots.isEmpty() && c.participants().contains(p)) {
+            seatPlayer(p, dropSpots.get(alive.size() % dropSpots.size()));
+            startCount++;
+            p.sendMessage("§aYou're in! §7Round " + round + " is about to begin.");
+            plugin.getLogger().info("Rocket Spleef late join: " + p.getName() + " drops in for round " + round);
+            updateHud();
+            return true;
+        }
+        if (alive.contains(id)) return true;   // still in the round (rejoined before being counted out)
+        p.getInventory().clear();
+        SpectatorGuard.makeSpectator(p, spectatorHome());
+        p.sendMessage("§7Round " + round + " is under way - you watch it and play from the next round.");
+        plugin.getLogger().info("Rocket Spleef late join: " + p.getName() + " watches round " + round + ", plays from the next");
+        return true;
     }
 
     static boolean isLauncher(ItemStack it) {

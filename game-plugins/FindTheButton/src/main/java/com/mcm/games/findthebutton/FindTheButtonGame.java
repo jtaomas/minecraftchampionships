@@ -397,6 +397,20 @@ final class FindTheButtonGame implements McmGame {
         if (ctx == null || world == null) return false;
         Location o = overview();
         if (o == null) return false;   // still building: the core's default spectator mode is fine
+        if ((phase == Phase.INTRO || phase == Phase.COUNTDOWN || phase == Phase.SEARCH)
+                && !finders.contains(player.getUniqueId()) && isParticipant(player)) {
+            // A team member who is not out of this round (not online at the start, or back after a crash) searches
+            // with everyone else: the round clock is shared, so he is simply late.
+            player.closeInventory();
+            names.put(player.getUniqueId(), player.getName());
+            prepare(player, GameMode.ADVENTURE);
+            List<Location> pads = padLocations();
+            if (!pads.isEmpty()) player.teleport(pads.get(ThreadLocalRandom.current().nextInt(pads.size())));
+            player.sendMessage(PREFIX + ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "Find the hidden button.");
+            plugin.getLogger().info("Find the Button late join: " + player.getName() + " searches round " + (round + 1));
+            updateSidebar();
+            return true;
+        }
         player.closeInventory();
         player.getInventory().clear();
         player.setFireTicks(0);

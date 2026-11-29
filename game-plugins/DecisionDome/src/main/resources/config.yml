@@ -9,7 +9,7 @@ dial:
 phases:
   opening-seconds: 5.0
   voting-seconds: 30.0
-  settle-seconds: 13.0
+  settle-seconds: 5.0
   dividers-seconds: 1.5
   tally-seconds: 1.0
   reveal-seconds: 5.0

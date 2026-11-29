@@ -1621,6 +1621,20 @@ final class TgttosGame implements McmGame {
         if (!running || data == null || cur == null || world == null) return false;
         if (phase != Phase.PRE && phase != Phase.RUNNING && phase != Phase.INTERMISSION) return false;
         Racer r = racers.get(p.getUniqueId());
+        if (r == null && c.participants().contains(p)) {
+            // A team member who was not online when the game started (the core made him a participant): he joins
+            // the race now - this round if it has not ended, otherwise from the next round on.
+            r = new Racer(p.getUniqueId(), p.getName(), s.rounds);
+            r.side = McmFx.sideKeyOf(c, p);
+            racers.put(p.getUniqueId(), r);
+            if (r.side != null) {
+                List<UUID> ids = sideMembers.computeIfAbsent(r.side, k -> new ArrayList<>());
+                if (!ids.contains(p.getUniqueId())) ids.add(p.getUniqueId());
+            }
+            watchers.remove(p.getUniqueId());
+            plugin.getLogger().info("TGTTOS late join: " + p.getName() + " joins the game as a new racer (" + r.side + ")");
+            if (phase == Phase.INTERMISSION) p.sendMessage("§aYou're in! §7You race from the next round.");
+        }
         if (r != null && !r.finished && (phase == Phase.PRE || phase == Phase.RUNNING)) {
             placeAtStart(p, r, rnd.nextInt(Math.max(1, data.startSpawns.size())), true);
             p.sendMessage("§aWelcome back! §7You rejoin the race from the start of §e" + cur.map.displayName() + "§7.");

@@ -63,7 +63,7 @@ dropper:
   imported-stages: always # Imported shafts from plugins/MinecraftMondayCore/imported-droppers/: always = every ready one is in the round, the rest
                           # built-in stages; mixed = shuffled into one pool with the built-ins; off = built-in stages only.
 hud:
-  event-name: BLOCK SHOWDOWN # Event name at the top of the MCC-style sidebar and tab list.
+  event-name: MINECRAFT CHAMPIONSHIPS # Event name at the top of the MCC-style sidebar and tab list.
 teams:
   size: 4 # Players per full team (/mcm teamsize <n> changes and saves it). Auto-balance and the team cap count registered members, online or not.
   count: 8 # How many teams are in use (1-10, in the order Red, Orange, Yellow, Lime, Green, Cyan, Aqua, Blue, Purple, Pink): team pads, /team slots, auto-balance, Decision Dome pods.
@@ -95,9 +95,9 @@ coins:
       - decisiondome
     outside-championship: 1.0 # Multiplier for a single game started with /mcm play (not part of a championship). Staging tests can set e.g. 2.5.
 resource-pack:
-  enabled: true # Serve the Block Showdown resource pack over HTTP and send it to players on join.
+  enabled: true # Serve the MCC resource pack over HTTP and send it to players on join.
   file: pack/BlockShowdown_Pack.zip # Path under plugins/MinecraftMondayCore/ (falls back to resourcepack/dist/BlockShowdownPack.zip).
   port: 25581 # Local HTTP port serving the resource pack zip.
   force: false # Disconnect players who decline the resource pack prompt (false for local testing).
   public-host: '' # Optional override hostname for external players; blank uses the hostname each player joined with.
-  prompt: Block Showdown uses this pack for the MCC look and sounds.
+  prompt: Minecraft Championships uses this pack for the MCC look and sounds.

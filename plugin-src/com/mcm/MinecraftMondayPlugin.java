@@ -1586,7 +1586,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         scoring.resetScores();
         broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + (mcc ? "=== MINECRAFT CHAMPIONSHIPS (MCC) STARTING! ===" : "=== MINECRAFT MONDAY CHAMPIONSHIP STARTING! ==="));
         broadcast(ChatColor.YELLOW + "" + playlist.size() + " Events | Holistic Team Split Scoring | Highest Team Total Wins!");
-        startById(playlist.get(playlistIndex));
+        // MCC: the first game is chosen in the Decision Dome too (continueChampionship runs the vote when a vote
+        // provider is installed and there is a choice, else starts the next game after the intermission)
+        if (mcc && currentGame == GameType.LOBBY) continueChampionship();
+        else startById(playlist.get(playlistIndex));
     }
 
     private void startEvent(GameType game) {
@@ -2770,12 +2773,20 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             boolean handled = false;
             boolean eventPlayer = isEventPlayer(p);
             if (eventPlayer && currentGame == GameType.EXTERNAL && activeExternal != null && activeCtx != null) {
+                // A team member who was not online when the game started (crashed before the start, joined late)
+                // is a participant from now on: the game can put him into the running round, and every later
+                // round of the game includes him (games read ctx.participants() when a round starts).
+                boolean teamMember = rejoinTeam != null;
+                if (teamMember) externalParticipants.add(p.getUniqueId());
                 try { handled = activeExternal.onLateJoin(p, activeCtx); } catch (Throwable t) { getLogger().log(Level.WARNING, "onLateJoin failed", t); }
                 // A starter the running game took back is a participant again, and so is anyone the game put back
                 // into play (not SPECTATOR). A new late joiner the game only seats in the stands is not a side:
                 // he must not earn team coins while watching and plays from the next game.
-                if (handled && (externalRoster.contains(p.getUniqueId()) || p.getGameMode() != GameMode.SPECTATOR)) {
+                if (handled && (teamMember || externalRoster.contains(p.getUniqueId()) || p.getGameMode() != GameMode.SPECTATOR)) {
                     externalParticipants.add(p.getUniqueId());
+                } else if (!handled && teamMember && !externalRoster.contains(p.getUniqueId())) {
+                    // the game has no late-join handling: he watches this game and plays from the next one
+                    externalParticipants.remove(p.getUniqueId());
                 }
             }
             if (!eventPlayer && currentGame == GameType.EXTERNAL) {

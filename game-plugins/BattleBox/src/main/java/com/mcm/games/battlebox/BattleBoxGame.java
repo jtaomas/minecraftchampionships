@@ -98,6 +98,12 @@ public final class BattleBoxGame implements McmGame {
     private final List<Match> matches = new ArrayList<>();
     private final List<Side> byes = new ArrayList<>();
     private final Set<UUID> roster = new HashSet<>();
+    /** Players who joined (or came back) after this round's kit phase began: they watch the round, play from the next. */
+    private final Set<UUID> watching = new HashSet<>();
+    /** The match whose arena a watcher without a place in it stays in. */
+    private final Map<UUID, Match> watchMatch = new HashMap<>();
+    /** Late team members who join their side's member list when the next round is prepared. */
+    private final Map<UUID, Side> pendingSide = new HashMap<>();
     private final Map<UUID, String> names = new HashMap<>();
     private final Map<UUID, Match> matchOf = new HashMap<>();
     private final Map<UUID, Kit> kitChoice = new HashMap<>();
@@ -249,6 +255,9 @@ public final class BattleBoxGame implements McmGame {
         matches.clear();
         byes.clear();
         roster.clear();
+        watching.clear();
+        watchMatch.clear();
+        pendingSide.clear();
         names.clear();
         matchOf.clear();
         kitChoice.clear();
@@ -352,6 +361,7 @@ public final class BattleBoxGame implements McmGame {
                 used.add(dye);
                 ChatColor chat = ctx.teamColor(team);
                 Side s = new Side(ctx.sideLabel(key), chat == null ? Side.chatFor(dye) : chat, dye, false);
+                s.teamKey = key;
                 s.members.addAll(ids);
                 sides.add(s);
             } else {
@@ -361,6 +371,7 @@ public final class BattleBoxGame implements McmGame {
         for (int i = 0; i < pendingKeys.size(); i++) {
             DyeColor dye = nextColour(used);
             Side s = new Side(ctx.sideLabel(pendingKeys.get(i)), Side.chatFor(dye), dye, false);
+            s.teamKey = pendingKeys.get(i);
             s.members.addAll(pendingMembers.get(i));
             sides.add(s);
         }
@@ -388,6 +399,7 @@ public final class BattleBoxGame implements McmGame {
             DyeColor dyeB = nextColour(used);
             Side a = new Side(only.label + " A", only.chat, only.dye, false);
             Side b = new Side(Side.chatFor(dyeB) + ChatColor.stripColor(only.label) + " B", Side.chatFor(dyeB), dyeB, false);
+            a.teamKey = b.teamKey = only.teamKey;
             List<UUID> m = new ArrayList<>(only.members);
             Collections.shuffle(m, random);
             for (int i = 0; i < m.size(); i++) (i % 2 == 0 ? a : b).members.add(m.get(i));
@@ -522,6 +534,7 @@ public final class BattleBoxGame implements McmGame {
         for (Player p : players()) {
             if (p.getGameMode() != GameMode.SPECTATOR || !p.getWorld().equals(world) || !roster.contains(p.getUniqueId())) continue;
             Match m = matchOf.get(p.getUniqueId());
+            if (m == null) m = watchMatch.get(p.getUniqueId());
             int slot = m == null ? 0 : m.arena;
             boolean b = m != null && m.isB(m.sideOf(p.getUniqueId()));
             Location o = arenaOrigin(world, slot);
@@ -541,6 +554,13 @@ public final class BattleBoxGame implements McmGame {
 
     /** Create this round's matches and queue their arena copies. startKit runs when the build is done. */
     private void prepareRound() {
+        // late team members who arrived during the last round join their side now: they play from this round on
+        for (Map.Entry<UUID, Side> e : pendingSide.entrySet()) {
+            if (!e.getValue().members.contains(e.getKey())) e.getValue().members.add(e.getKey());
+        }
+        pendingSide.clear();
+        watching.clear();
+        watchMatch.clear();
         matches.clear();
         byes.clear();
         matchOf.clear();
@@ -1187,6 +1207,61 @@ public final class BattleBoxGame implements McmGame {
         if (phase == Phase.FIGHT || matchOf.get(p.getUniqueId()) == null) prep(p, GameMode.SPECTATOR);
     }
 
+    /**
+     * A player who joins while the game runs: a team member who was not online at the start (or came back after a
+     * crash) takes part. Between rounds and before the round's kit phase he is put into his side's match at once; once
+     * the kit phase has begun the round is fixed (even teams, kits, alive lists), so he watches his side's arena and
+     * plays from the next round start. A side that had nobody online at the start is not in the schedule: no entry.
+     */
+    @Override
+    public boolean onLateJoin(Player p, McmGameContext c) {
+        if (!isActive() || phase == Phase.IDLE || sides.isEmpty()) return false;
+        UUID u = p.getUniqueId();
+        Side side = null;
+        for (Side s : sides) if (s.members.contains(u)) { side = s; break; }
+        boolean newMember = false;
+        if (side == null) {
+            String key = McmFx.sideKeyOf(c, p);
+            for (Side s : sides) {
+                if (s.dummy || s.teamKey == null || !s.teamKey.equals(key)) continue;
+                if (side == null || s.members.size() < side.members.size()) side = s;
+            }
+            newMember = true;
+        }
+        if (side == null) return false;
+        roster.add(u);
+        names.put(u, p.getName());
+        boolean roundNotStarted = phase == Phase.INTRO || phase == Phase.BUILDING;
+        if (roundNotStarted) {
+            if (newMember) {
+                side.members.add(u);
+                for (Match m : matches) if (m.a == side || m.b == side) matchOf.put(u, m);
+            }
+            prep(p, GameMode.ADVENTURE);
+            p.teleport(holdSpawn());
+            p.sendMessage(ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You are on " + side.label + ChatColor.GRAY + " for the coming round.");
+            plugin.getLogger().info("Battle Box late join: " + p.getName() + " joins " + side.label + " before round " + (round + 1));
+            return true;
+        }
+        // kit / fight / end of a round: watch it, play from the next round on
+        Match m = matchOf.get(u);
+        if (m == null) for (Match x : matches) if (x.a == side || x.b == side) { m = x; break; }
+        if (newMember) pendingSide.put(u, side);
+        watching.add(u);
+        if (m != null) {
+            watchMatch.put(u, m);
+            prep(p, GameMode.SPECTATOR);
+            p.teleport(overview(m.arena, m.isB(side), Math.floorMod(u.hashCode(), 3)));
+        } else {
+            prep(p, GameMode.SPECTATOR);
+            p.teleport(overview(0, false, 0));
+        }
+        p.sendMessage(ChatColor.GREEN + "You're on " + side.label + ChatColor.GREEN + "! " + ChatColor.GRAY
+                + "This round is already under way - watch it, you play from the next round.");
+        plugin.getLogger().info("Battle Box late join: " + p.getName() + " watches round " + (round + 1) + ", plays from round " + (round + 2));
+        return true;
+    }
+
     void onQuit(Player p) {
         UUID u = p.getUniqueId();
         if (!isActive() || !roster.remove(u)) return;
@@ -1443,6 +1518,7 @@ public final class BattleBoxGame implements McmGame {
             Match m = matchOf.get(u);
             String bar;
             if (phase == Phase.INTRO || phase == Phase.BUILDING) bar = ChatColor.YELLOW + "Battle Box - get ready!";
+            else if (watching.contains(u)) bar = ChatColor.GRAY + "You joined during this round - watching, you play next round";
             else if (m == null) bar = ChatColor.GRAY + "Bye round - spectating";
             else if (m.benched.contains(u)) bar = ChatColor.GRAY + "Sitting out this round (team size " + m.bigSize + " vs " + m.smallSize
                     + ") - watching " + m.opponent(m.sideOf(u)).label;
@@ -1510,6 +1586,7 @@ public final class BattleBoxGame implements McmGame {
     private Set<UUID> activeIds() {
         Set<UUID> s = onlineIds();
         for (Match m : matches) s.removeAll(m.benched);
+        s.removeAll(watching);   // joined after the kit phase began: watching this round, no kit, no fight, no coins
         return s;
     }
 

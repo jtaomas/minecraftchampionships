@@ -155,6 +155,23 @@ public final class FootRaceGame implements McmGame, Listener {
     @Override
     public boolean onLateJoin(Player player, McmGameContext context) {
         if (world == null || state == State.IDLE) return false;
+        if ((state == State.COUNTDOWN || state == State.RACING) && ctx != null
+                && !runners.containsKey(player.getUniqueId()) && context.participants().contains(player)) {
+            // A team member who was not online when the race was lined up runs from the grid now (the race clock is
+            // shared, so he is simply late); his coins come from his own finishing place like everyone's.
+            int slot = runners.size();
+            Runner r = new Runner(player.getUniqueId(), player.getName(), slot);
+            r.lapStartMs = raceStartMs;
+            runners.put(player.getUniqueId(), r);
+            Location at = Track.gridSlot(world, slot);
+            world.getBlockAt(at.getBlockX(), Track.FY, at.getBlockZ())
+                    .setType(padMaterial(com.mcm.api.McmFx.sideKeyOf(ctx, player)), false);
+            preparePlayer(player);
+            player.teleport(at);
+            player.sendMessage("§aYou're in! §7You run from the start line.");
+            plugin.getLogger().info("Foot Race late join: " + player.getName() + " joins the race (" + state + ")");
+            return true;
+        }
         SpectatorGuard.makeSpectator(player, Track.spectatorSpot(world));
         player.sendMessage("§6Foot Race §7is in progress — you are spectating.");
         return true;

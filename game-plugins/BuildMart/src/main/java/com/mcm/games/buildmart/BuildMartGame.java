@@ -309,10 +309,19 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         String side = null;
         String team = c.teamOf(p.getUniqueId());
         if (team != null && teams.containsKey("TEAM:" + team)) side = "TEAM:" + team;
+        else if (team != null && teams.size() < MallMap.ROOMS && c.participants().contains(p)) {
+            // the whole team was missing at the start: it gets the next free build zone now
+            side = "TEAM:" + team;
+            Team t = new Team(side, teams.size());
+            teams.put(side, t);
+            for (int s = 0; s < 3; s++) setSlot(t, s, galleryEnabled ? null : nextBuild(t), false);
+            plugin.getLogger().info("Build Mart late join: " + side + " gets build zone " + t.room);
+        }
         if (side == null) return false;
         sideOf.put(p.getUniqueId(), side);
         preparePlayer(p);
         p.teleport(roomSpawn(teams.get(side)));
+        updateSidebar();
         return true;
     }
 
