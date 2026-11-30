@@ -402,7 +402,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().addDefault("dropper.imported-stages", "always");
         getConfig().addDefault("results.enabled", true);
         getConfig().addDefault("results.min-players", 24);
-        getConfig().addDefault("results.first-number", 2);
+        getConfig().addDefault("results.first-number", 1);
         getConfig().addDefault("results.include-minecraft-monday", false);
         getConfig().addDefault("coins.event-multiplier.enabled", true);
         getConfig().addDefault("coins.event-multiplier.eight-games", Arrays.asList(1.0, 1.5, 1.5, 2.0, 2.0, 2.5, 2.5, 3.0));

@@ -33,7 +33,7 @@ import java.util.logging.Level;
  *       files {@code mm<N>.json}), and only with at least {@code results.min-players} (24) online non-spectator players
  *       on teams at the start. Below that nothing is written; one console line says why.</li>
  *   <li>Progress is saved to {@code results/in_progress.json} after every game (crash safety).</li>
- *   <li>The next number is {@code results/next.txt} (MM: {@code next_mm.txt}), default {@code results.first-number} (2).
+ *   <li>The next number is {@code results/next.txt} (MM: {@code next_mm.txt}), default {@code results.first-number} (1).
  *       It only advances when a championship completes. An aborted one becomes {@code mcc<N>_incomplete.json}.</li>
  *   <li>Authoritative team totals are the core's own team points ({@link TeamScoring#getTeamPoints}); the summed coin
  *       log is stored beside them with a match flag. The winner is the finale's declared side when there is one
@@ -302,7 +302,7 @@ final class ChampionshipResults {
     }
 
     private int readNext() {
-        int first = Math.max(1, plugin.getConfig().getInt("results.first-number", 2));
+        int first = Math.max(1, plugin.getConfig().getInt("results.first-number", 1));
         File f = new File(dir, prefix.equals("mcc") ? "next.txt" : "next_mm.txt");
         int n = prefix.equals("mcc") ? first : 1;
         try {

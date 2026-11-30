@@ -9,8 +9,8 @@ The core logs every real MCC championship and builds the results page itself. No
 | file | meaning |
 |---|---|
 | `mcc<N>.json` | one finished championship: games in order, per-team and per-player coins per game, totals, winner, every coin payment |
-| `index.html` | the page: tabs Results / Per game / History, all MCCs, self-contained (no external requests) |
-| `next.txt` | next number (default start `results.first-number: 2`, MCC1 left no data) |
+| `index.html` | the page: mcc.live-style page: event picker, game strip (click a game for its coins), team standings, player coin standings, skin heads (photos/<name>.png overrides), self-contained (no external requests) |
+| `next.txt` | next number (default start `results.first-number: 1`) |
 | `in_progress.json` | live progress, saved after every game; shown as LIVE in the page; not committed |
 | `mcc<N>_incomplete.json` | a championship that was stopped early; the number is not used up |
 
