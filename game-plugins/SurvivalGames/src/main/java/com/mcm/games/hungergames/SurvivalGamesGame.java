@@ -151,9 +151,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private static final Set<String> SKIPPED_WORLD_ENTRIES = Set.of(
             "uid.dat", "session.lock", "map.yml", "level.dat_old", "playerdata", "stats", "entities"
     );
-    private static final Set<Material> PLACEABLE_BLOCKS = Set.of(
-            Material.OAK_PLANKS, Material.COBBLESTONE, Material.COBWEB, Material.FIRE, Material.TNT, Material.SCAFFOLDING
-    );
+    /** Owner 2026-12-01: no building in any Hunger Games map. Planks/cobblestone are crafting materials only; the
+     *  crafting table is the one block that can be placed (tactical TNT is handled separately: it ignites at once). */
+    private static final Set<Material> PLACEABLE_BLOCKS = Set.of(Material.CRAFTING_TABLE);
     private static final Set<PotionEffectType> HARMFUL_POTION_EFFECTS = Set.of(
             PotionEffectType.INSTANT_DAMAGE,
             PotionEffectType.POISON,
@@ -2405,6 +2405,15 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         } else {
             e.setCancelled(true);
         }
+    }
+
+    /** The 2x2 inventory grid can only make a crafting table; everything else needs a placed crafting table. */
+    @EventHandler
+    public void onPrepareCraft(org.bukkit.event.inventory.PrepareItemCraftEvent e) {
+        if (e.getInventory().getType() != InventoryType.CRAFTING) return;
+        if (!(e.getView().getPlayer() instanceof Player p) || !isInGameWorld(p)) return;
+        ItemStack r = e.getInventory().getResult();
+        if (r != null && r.getType() != Material.CRAFTING_TABLE) e.getInventory().setResult(null);
     }
 
     @EventHandler

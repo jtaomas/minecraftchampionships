@@ -3726,6 +3726,31 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         }
     }
 
+    /**
+     * The lobby hub and the Decision Dome are never diggable or buildable outside creative. A championship puts players in
+     * survival for the next game while they are still standing in the hub or dome (before the game teleports them), and
+     * the dome's own protection ends with its vote, so this guard covers that gap for every game.
+     */
+    private boolean protectedVenue(World w, Player p) {
+        if (w == null || p == null || p.getGameMode() == GameMode.CREATIVE) return false;
+        return (hub != null && hub.isHubWorld(w)) || "mcc_dome".equals(w.getName());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onVenueBreak(BlockBreakEvent e) { if (protectedVenue(e.getBlock().getWorld(), e.getPlayer())) e.setCancelled(true); }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onVenuePlace(BlockPlaceEvent e) { if (protectedVenue(e.getBlock().getWorld(), e.getPlayer())) e.setCancelled(true); }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onVenueBucket(PlayerBucketEmptyEvent e) { if (protectedVenue(e.getBlock().getWorld(), e.getPlayer())) e.setCancelled(true); }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onVenueBucketFill(PlayerBucketFillEvent e) { if (protectedVenue(e.getBlock().getWorld(), e.getPlayer())) e.setCancelled(true); }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onVenueDamage(BlockDamageEvent e) { if (protectedVenue(e.getBlock().getWorld(), e.getPlayer())) e.setCancelled(true); }
+
     @EventHandler
     public void onBlockBreak(BlockBreakEvent e) {
         if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
