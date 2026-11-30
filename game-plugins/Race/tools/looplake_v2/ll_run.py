@@ -111,6 +111,7 @@ def run(out_dir):
         windows[fid] = [(s - ITEM_W[k] // 2 - 2, s + ITEM_W[k] // 2 + 2) for k, s in by[fid]["_items"] if k in "SLCBP"]
     import ll_walls
     ll_walls.build(b, HL, rad, hw, FORK_ORDER, by, windows)
+    ll_walls.build_loop_seam(b, HL, rad)
 
     # direction arrows at every split and rejoin, and before the first sharp turn after each rejoin (map.yml arrows:, animated by the engine)
     g = b.g

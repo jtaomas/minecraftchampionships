@@ -258,7 +258,12 @@ public final class MapFeatures {
 
     /** Extra mover behaviour; {@link #NONE} = the original (kill on hit, no extra telegraph). */
     public record Fx(HitMode hit, double shove, double slowFactor, int slowTicks, int warnTicks, int blades, double biteAngle,
-                     List<Part> parts, String warnSound, String sound2) {
+                     List<Part> parts, String warnSound, String sound2, boolean ignoreImmunity) {
+        /** {@code ignoreImmunity}: the mover also kills a racer in the respawn grace period (Loop Lake pits: the checkpoint spawn is a few blocks before them). */
+        public Fx(HitMode hit, double shove, double slowFactor, int slowTicks, int warnTicks, int blades, double biteAngle,
+                  List<Part> parts, String warnSound, String sound2) {
+            this(hit, shove, slowFactor, slowTicks, warnTicks, blades, biteAngle, parts, warnSound, sound2, false);
+        }
         public static final Fx NONE = new Fx(HitMode.KILL, 0.7, 0.93, 25, 20, 1, 0, List.of(), null, null);
     }
 

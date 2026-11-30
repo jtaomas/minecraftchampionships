@@ -138,8 +138,13 @@ class Parts:
         d = self.mover_base("%s pit" % tag, P, T)
         d["motion"] = "slider"; d["slide"] = [0, 0, 0]
         d["open"] = 1000000; d["move"] = 1; d["closed"] = 1; d["phase"] = 0
-        d["boxes"] = [self.box(-length / 2.0 + 0.4, -depth + 0.4, lo + 0.45, length / 2.0 - 0.4, 0.9, hi + 0.4)]
+        # rev 4 (owner #57, "takes too long to die to the pit"): the cause was the 3 s respawn grace period (RaceGame IMMUNE_TICKS = 60): the checkpoint
+        # spawn is only a few blocks before a pit, the fresh boat drove into the gap while immune, dropped to the floor and was killed when the grace ran out.
+        # Pits now carry ignore-immunity (engine: they kill during the grace period too) and the box is the full footprint of the gap from the pit floor to
+        # 2.5 above the ice (the boat hovers at ice height with gravity off), inset 0.5 at the free-corridor edge so a boat hugging the corridor never triggers.
+        d["boxes"] = [self.box(-length / 2.0 + 0.3, -depth - 0.5, lo + 0.5, length / 2.0 - 0.3, 2.5, hi + 0.4)]
         d["parts"] = []
+        d["ignore-immunity"] = True
         self.hitkeys(d, "kill", warn=0)
         self.items.append(d)
         return cells

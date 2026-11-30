@@ -641,10 +641,14 @@ final class FeatureRuntime {
     // ------------------------------------------------------------------ hit test
 
     /** Is a mover hit by a sphere moving from (x0,y0,z0) to (x1,y1,z1) (local coordinates) this tick? Returns it or null. */
-    HitResult hit(double x0, double y0, double z0, double x1, double y1, double z1, double r) {
+    HitResult hit(double x0, double y0, double z0, double x1, double y1, double z1, double r) { return hit(x0, y0, z0, x1, y1, z1, r, false); }
+
+    /** As above; {@code immuneOnly}: the racer is in the respawn grace period, only movers with {@code ignore-immunity} (pits) count. */
+    HitResult hit(double x0, double y0, double z0, double x1, double y1, double z1, double r, boolean immuneOnly) {
         double len = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0));
         int n = Math.max(1, (int) Math.ceil(len / 0.4));
         for (Mover m : f.movers) {
+            if (immuneOnly && !m.fx().ignoreImmunity()) continue;
             double reach = m.reach() + r + len + 1;
             double dx = x1 - m.px(), dy = y1 - m.py(), dz = z1 - m.pz();
             if (dx * dx + dy * dy + dz * dz > reach * reach) continue;

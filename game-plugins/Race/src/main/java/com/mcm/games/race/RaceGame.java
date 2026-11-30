@@ -1068,12 +1068,12 @@ final class RaceGame implements McmGame {
             }
         }
         boolean immune = tick < r.immuneUntil;
-        if (!mf.movers.isEmpty() && !immune) {
+        if (!mf.movers.isEmpty()) {
             // a racer in a boat is tested with a boat-wide sphere (hull half width 0.69) at hull height and again at rider height, so a boom / slab
             // that visibly touches the boat or the rider's body is a hit (rev 3: the rotating boom missed about half of the time with 0.4)
             double rad = p.isGliding() ? 0.35 : p.isInsideVehicle() && cur.map.kit() == Kit.BOAT ? 0.6 : 0.4;
-            FeatureRuntime.HitResult hr = fx.hit(x0, y0, z0, x1, y1, z1, rad);
-            if (hr == null && !p.isGliding()) hr = fx.hit(x0, y0 + 0.8, z0, x1, y1 + 0.8, z1, rad);
+            FeatureRuntime.HitResult hr = fx.hit(x0, y0, z0, x1, y1, z1, rad, immune);
+            if (hr == null && !p.isGliding()) hr = fx.hit(x0, y0 + 0.8, z0, x1, y1 + 0.8, z1, rad, immune);
             if (hr != null) {
                 MapFeatures.Mover m = hr.mover();
                 if (m.fx().hit() == MapFeatures.HitMode.KILL || p.getVehicle() == null && cur.map.kit() != Kit.BOAT) {

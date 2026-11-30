@@ -385,7 +385,7 @@ public final class ImportedMaps {
         if (Boolean.TRUE.equals(m.get("solid"))) mv = mv.withSolid();
         if (m.containsKey("yaw")) mv = mv.withYaw(dbl(m.get("yaw")));
         boolean hasFx = false;
-        for (String k : new String[]{"hit", "parts", "warn", "blades", "bite-angle", "shove", "slow-factor", "slow-ticks", "warn-sound", "sound2"}) hasFx |= m.containsKey(k);
+        for (String k : new String[]{"hit", "parts", "warn", "blades", "bite-angle", "shove", "slow-factor", "slow-ticks", "warn-sound", "sound2", "ignore-immunity"}) hasFx |= m.containsKey(k);
         if (!hasFx) return mv;                       // old movers keep the original behaviour (kill, legacy telegraph)
         MapFeatures.HitMode hm = MapFeatures.HitMode.valueOf(String.valueOf(m.containsKey("hit") ? m.get("hit") : "kill").toUpperCase(Locale.ROOT));
         List<MapFeatures.Part> parts = new ArrayList<>();
@@ -394,7 +394,8 @@ public final class ImportedMaps {
                 m.containsKey("slow-factor") ? dbl(m.get("slow-factor")) : 0.93, m.containsKey("slow-ticks") ? ((Number) m.get("slow-ticks")).intValue() : 25,
                 m.containsKey("warn") ? ((Number) m.get("warn")).intValue() : 20, m.containsKey("blades") ? ((Number) m.get("blades")).intValue() : 1,
                 m.containsKey("bite-angle") ? dbl(m.get("bite-angle")) : 0, parts,
-                m.get("warn-sound") == null ? null : String.valueOf(m.get("warn-sound")), m.get("sound2") == null ? null : String.valueOf(m.get("sound2")));
+                m.get("warn-sound") == null ? null : String.valueOf(m.get("warn-sound")), m.get("sound2") == null ? null : String.valueOf(m.get("sound2")),
+                Boolean.TRUE.equals(m.get("ignore-immunity")));
         return mv.withFx(fx);
     }
 

@@ -259,7 +259,8 @@
   "F2 lane dividers: 359 wall cells, nose at hard 542 (d_e 5.0), end at 672",
   "F3 lane dividers: 266 wall cells, nose at hard 759 (d_e 5.6), end at 809",
   "F4 lane dividers: 462 wall cells, nose at hard 878 (d_e 5.1), end at 964",
-  "direction signage at the lap-start junction: 248 chevron blocks, 29 arrows total",
+  "loop divider: 27 wall cells (arrival lane / start plaza seam, x < 33)",
+  "direction signage at the lap-start junction: 246 chevron blocks, 29 arrows total",
   "void patrol: found {'void_cols': 17989, 'exposed_hollow_cells': 610894, 'exposed_hollow_cols': 112291, 'hollow_cells_narrow': 233369, 'hollow_cols_narrow': 43114}, filled {'void_cells': 115180, 'hollow_cells': 566525}, remaining {'void_cols': 0, 'exposed_hollow_cells': 0, 'exposed_hollow_cols': 0, 'hollow_cells_narrow': 0, 'hollow_cols_narrow': 0}"
  ],
  "arrows": [
@@ -19478,5 +19479,5 @@
    "hollow_cols_narrow": 0
   }
  },
- "blocks": 1543269
+ "blocks": 1543350
 }

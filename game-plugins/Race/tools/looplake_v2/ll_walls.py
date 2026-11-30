@@ -94,3 +94,43 @@ def build(b, HL, rad, hwb, forks, by, windows):
         total += len(cells)
         b.log.append("%s lane dividers: %d wall cells, nose at hard %d (d_e %.1f), end at %d" % (fid, len(cells), i_n, dE[i_n - idxs[0]], i_m))
     return total
+
+
+# ---- rev 4 (owner #58): the loop's two passes are separated by a wall -------------------------------------------------------------------------
+# East of the original hedge (x >= 32, z 390) the start lane (hard line, running west along z 395) and the arrival lane (hard line, running east along
+# z 385 after its turn at x 19..30) are 10 apart. West of the hedge's end the arrival lane's bend runs into the F1 split plaza of the start lane (the two
+# lane masks overlap in a triangle x 14..30, z 379..388), so a boat could turn from one into the other (and did: "which way is the loop?").
+# The divider continues the hedge: a 1.5 wide wall (same material, theme "H", and height as the lane dividers) on the equal-depth seam of the two lane
+# masks, from the hedge's end north-west to the point where the plaza's tip and the arrival lane's west edge part (x 13).
+LOOP_ARRIVAL = (1300, 1410)      # hard-line indices of the arrival lane (F4 rejoin .. U-turn)
+LOOP_START = (60, 200)           # hard-line indices of the start lane and the F1 split plaza
+LOOP_X_MAX = 33                  # the original hedge (spruce leaves, z 390) takes over from here
+LOOP_SEAM_W = 1.0                # |dist-to-edge(arrival) - dist-to-edge(start)| <= W  -> wall (about 2 thick, no diagonal-only gaps)
+LOOP_NEAR = 2.5                  # only where both lanes are this close (or overlapping)
+
+
+def build_loop_seam(b, HL, rad):
+    g = b.g
+    HL = np.asarray(HL)
+    xs = np.arange(0, LOOP_X_MAX + 2); zs = np.arange(370, 395)
+
+    def edge(idx):
+        best = np.full((len(xs), len(zs)), 1e9)
+        for i in range(*idx):
+            best = np.minimum(best, np.hypot(xs[:, None] + 0.5 - HL[i][0], zs[None, :] + 0.5 - HL[i][1]) - float(rad[i]))
+        return best
+    dA = edge(LOOP_ARRIVAL); dS = edge(LOOP_START)
+    n = 0
+    for ix, x in enumerate(xs):
+        for iz, z in enumerate(zs):
+            if x > LOOP_X_MAX or not (abs(dA[ix, iz] - dS[ix, iz]) <= LOOP_SEAM_W and dA[ix, iz] <= LOOP_NEAR and dS[ix, iz] <= LOOP_NEAR): continue
+            x_, z_ = int(x), int(z)
+            if any(g.get(x_, y, z_) is not None for y in range(1, H + 1)): continue         # the hedge / anything already standing there stays
+            base = g.get(x_, 0, z_)
+            if base is None or "water" in base: g.set(x_, 0, z_, "minecraft:stone_bricks")
+            stripe = ((x_ + z_) // 2) % 2 == 0
+            for y in range(1, H + 1):
+                g.set(x_, y, z_, C("black") if y == H else (C("red") if stripe == (y == 1) else C("white")))
+            n += 1
+    b.log.append("loop divider: %d wall cells (arrival lane / start plaza seam, x < %d)" % (n, LOOP_X_MAX))
+    return n
