@@ -542,6 +542,35 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             }
         }
         if (tick % 20 == 0) second();
+        if (tick % 10 == 0 && galleryEnabled && playing) postHints();
+    }
+
+    /**
+     * pfb #52 (picking a blueprint wasn't obvious): every half second the selection posts throw a red/gold sparkle at
+     * the button, and a racer standing within 3 blocks of a post gets an action-bar prompt naming that build.
+     */
+    private void postHints() {
+        for (GalleryPad pad : gallery) {
+            Location top = new Location(world, pad.x + 0.5, MallMap.FY + 3.6, pad.z + 5.5);
+            boolean live = pad.gold() ? goldOpen && goldBuild != null : pad.build != null;
+            if (live) {
+                world.spawnParticle(Particle.DUST, top, 6, 0.35, 0.35, 0.35, 0,
+                        new Particle.DustOptions((tick / 10) % 2 == 0 ? Color.RED : Color.YELLOW, 1.2f));
+            }
+        }
+        for (Player p : online()) {
+            if (!isParticipant(p) || p.getWorld() != world) continue;
+            Location l = p.getLocation();
+            for (GalleryPad pad : gallery) {
+                double dx = l.getX() - (pad.x + 0.5), dz = l.getZ() - (pad.z + 5.5);
+                if (dx * dx + dz * dz > 9 || Math.abs(l.getY() - (MallMap.FY + 1)) > 3) continue;
+                BuildDef d = pad.gold() ? (goldOpen ? goldBuild : null) : pad.build;
+                if (d == null) break;
+                actionBar(p, "§e§lRIGHT-CLICK §ethe §cred post §eto pick §f" + d.name
+                        + (pad.gold() ? " §6(x" + goldStars + " ★)" : " §e(x" + d.stars + " ★)"));
+                break;
+            }
+        }
     }
 
     private void second() {
@@ -1005,6 +1034,25 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         for (int y = MallMap.FY + 1; y <= MallMap.FY + 3; y++) padPosts.put(MallMap.key(x, y, z), p);
     }
 
+    /**
+     * pfb #52: make the post read as the thing to click - a glowing red outline on the button cap and a
+     * "RIGHT-CLICK" label floating just in front of it (text displays have no hitbox, so clicks still reach the post).
+     */
+    private void postMarkers(GalleryPad p) {
+        int x = p.x, z = p.z + 5;
+        BlockDisplay cap = world.spawn(new Location(world, x - 0.01, MallMap.FY + 3 - 0.01, z - 0.01), BlockDisplay.class, e -> {
+            e.setBlock(Material.RED_CONCRETE.createBlockData());
+            e.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(),
+                    new org.joml.Vector3f(1.02f, 1.02f, 1.02f), new org.joml.AxisAngle4f()));
+            e.setGlowing(true);
+            e.setGlowColorOverride(p.gold() ? Color.YELLOW : Color.RED);
+            e.setPersistent(false);
+            e.addScoreboardTag(ENT_TAG);
+        });
+        entities.add(cap);
+        holo(x + 0.5, MallMap.FY + 1.6, z + 1.4).text(lc("§e§l▶ RIGHT-CLICK ◀\n§fthe red post to pick"));
+    }
+
     /** Red/white striped arch behind the gold pad, with the purple "???" curtain MCC keeps closed between golds. */
     private void goldArch(GalleryPad p) {
         int z = p.z - 5;
@@ -1062,6 +1110,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         }
         setCurtain(true);
         for (GalleryPad p : gallery) {
+            postMarkers(p);
             p.holo = holo(p.x + 0.5, MallMap.FY + 4.2, p.z + 3.8);
             if (p.gold()) p.floorHolo = holo(p.x + 0.5, MallMap.FY + 1.2, p.z + 4.3);
         }
