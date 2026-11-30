@@ -12,7 +12,7 @@ Game id `skyblockle`, display name "Sky Blockle", plugin `McmSkyBlockle`, world 
 
 ## PENDING_RESEARCH (implement as config/data with these provisional values; do not hard-code; list them in the README)
 - `start-inventory` (provisional: empty) and `start-island` contents (provisional: 1 oak tree, 1 chest, dirt).
-- `loot-tables` by island type (`start`, `generator`, `mid`, `fort`, `brewing`, `enchanting`, `castle`) in `loot.yml`: provisional tiers — start: wooden tools, lava bucket, ice, food, saplings; mid: stone/iron tools, bow+arrows, blocks, food; fort: iron armour, shield, ender pearls; castle: diamond gear, golden apples, enchanted books. Loot placed in random slots unless research shows otherwise.
+- `loot-tables` by island type (`start`, `generator`, `generator_hidden`, `mid_pillar`, `mid_spike`, `mid_grass`, `mid_showpiece`, `fort`, `brewing`, `enchanting`, `castle`) in `loot.yml`: classic MCC 1-4 layouts where the video research has them (start, generator, hidden, pillar, spike, showpiece, enchanting), remix cores elsewhere (fort: stone swords, snowballs, chicken, cobblestone, water; brewing: arrows, Healing, cobwebs; grass: bow, arrows, splash Healing; castle: diamond boots, golden carrots, wind charge, one more diamond piece). No iron gear, crossbows, shields, scaffolding, tipped arrows or totems. About one chest per island, 4 in the castle.
 - `border` schedule: provisional — static until 6:00, shrinks linearly to the castle radius by 15:00, then to the arena floor by 18:00; damage outside rising from 1 to 4 per second. Config list of (time, radius) points.
 - `grace-seconds` (provisional 60, PvP off).
 - `timeout-tiebreak`: provisional — more players alive, then more kills.

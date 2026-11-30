@@ -126,10 +126,6 @@ public final class SkyMap {
 
         // castle (one piece, placed first) + its 4 towers
         Castle.build(m.blocks, s);
-        m.blocks.set(3, 1, 0, "chest[facing=west,type=single,waterlogged=false]");
-        m.chests.add(new MapModel.ChestSpot(3, 1, 0, MapModel.IslandType.CASTLE, -1, null));
-        m.blocks.set(-3, 1, 0, "chest[facing=east,type=single,waterlogged=false]");
-        m.chests.add(new MapModel.ChestSpot(-3, 1, 0, MapModel.IslandType.CASTLE, -1, null));
         Tpl tower = Castle.tower(s);
         for (int q = 0; q < 4; q++) {
             Inst t = new Inst("tower", tower, 0, 0, 0, q, -1, -1, false);

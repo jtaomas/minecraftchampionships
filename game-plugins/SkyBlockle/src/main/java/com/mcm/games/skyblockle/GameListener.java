@@ -109,14 +109,12 @@ final class GameListener implements Listener {
         }
     }
 
-    /** Lethal damage of any cause eliminates (one life). A held totem is left to vanilla. */
+    /** Lethal damage of any cause eliminates (one life). A held totem does NOT save the player (no totems in classic). */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onLethal(EntityDamageEvent e) {
         if (!(e.getEntity() instanceof Player v) || !active(v.getWorld())) return;
         if (!live() || !game.isAlive(v.getUniqueId())) return;
         if (e.getFinalDamage() < v.getHealth()) return;
-        if (v.getInventory().getItemInMainHand().getType() == Material.TOTEM_OF_UNDYING
-                || v.getInventory().getItemInOffHand().getType() == Material.TOTEM_OF_UNDYING) return;
         e.setCancelled(true);
         boolean isVoid = e.getCause() == EntityDamageEvent.DamageCause.VOID;
         game.eliminate(v.getUniqueId(), v, causeText(e.getCause()), isVoid);

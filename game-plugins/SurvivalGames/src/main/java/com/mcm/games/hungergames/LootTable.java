@@ -50,6 +50,11 @@ public final class LootTable {
     private static final int GOOD_MIN = 6, GOOD_MAX = 8;
     private static final int CENTRE_MIN = 7, CENTRE_MAX = 10;
     public static final double HEAVY_MACE_CHANCE = 0.06;
+    /** Each diamond piece (sword, helmet, chestplate, leggings, boots) has its own flat chance in every chest. */
+    public static final double DIAMOND_PIECE_CHANCE = 0.05;
+    public static final double STRING_CHANCE = 0.03;
+    private static final Material[] DIAMOND_PIECES = {Material.DIAMOND_SWORD, Material.DIAMOND_HELMET,
+            Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS};
 
     private static final List<Entry> ENTRIES = new ArrayList<>();
 
@@ -70,8 +75,7 @@ public final class LootTable {
         // ---- weapons & ranged (1.21 swords, axes, shields, bows, crossbows, tipped arrows, trident)
         add("stone_sword", 4, 2, 1, Material.STONE_SWORD);
         add("iron_sword", 1, 3, 4, Material.IRON_SWORD);
-        add("iron_sword_sharp", 0, 1, 2, r -> enchanted(Material.IRON_SWORD, Enchantment.SHARPNESS, 1));
-        add("diamond_sword", 0, 0, 1, Material.DIAMOND_SWORD);
+        add("iron_sword_sharp", 0, 1, 2, r -> enchanted(Material.IRON_SWORD, Enchantment.SHARPNESS, 1)); 
         add("stone_axe", 2, 1, 0, Material.STONE_AXE);
         add("iron_axe", 1, 2, 3, Material.IRON_AXE);
         add("shield", 1, 2, 2, Material.SHIELD);
@@ -81,9 +85,8 @@ public final class LootTable {
         add("crossbow_qc", 0, 1, 2, r -> enchanted(Material.CROSSBOW, Enchantment.QUICK_CHARGE, 1));
         add("arrows", 3, 3, 4, r -> new ItemStack(Material.ARROW, between(r, 8, 16)));
         add("spectral_arrows", 1, 2, 2, r -> new ItemStack(Material.SPECTRAL_ARROW, between(r, 4, 8)));
-        add("tipped_slowness", 0, 1, 2, r -> tippedArrow(PotionType.SLOWNESS, between(r, 4, 6)));
-        add("tipped_harming", 0, 1, 1, r -> tippedArrow(PotionType.HARMING, between(r, 3, 5)));
-        add("trident", 0, 1, 1, Material.TRIDENT);
+        add("tipped_slowness", 0, 1, 2, r -> tippedArrow(PotionType.SLOWNESS, between(r, 4, 6))); 
+        add("trident", 0, 1, 1, r -> enchanted(Material.TRIDENT, Enchantment.LOYALTY, 1));
         add("fishing_rod", 1, 1, 1, Material.FISHING_ROD);
 
         // ---- armour (distinct slot per chest; 1.21 tiers & enchantments)
@@ -100,11 +103,7 @@ public final class LootTable {
         add("iron_leggings", 1, 3, 3, Material.IRON_LEGGINGS);
         add("iron_boots", 1, 3, 3, r -> r.nextDouble() < 0.35
                 ? enchanted(Material.IRON_BOOTS, Enchantment.FEATHER_FALLING, 1)
-                : new ItemStack(Material.IRON_BOOTS));
-        add("diamond_helmet", 0, 0, 1, Material.DIAMOND_HELMET);
-        add("diamond_chestplate", 0, 0, 1, Material.DIAMOND_CHESTPLATE);
-        add("diamond_leggings", 0, 0, 1, Material.DIAMOND_LEGGINGS);
-        add("diamond_boots", 0, 0, 1, Material.DIAMOND_BOOTS);
+                : new ItemStack(Material.IRON_BOOTS));    
 
         // ---- food & healing consumables
         add("steak", 3, 3, 2, r -> new ItemStack(Material.COOKED_BEEF, between(r, 2, 5)));
@@ -112,8 +111,7 @@ public final class LootTable {
         add("bread", 2, 1, 1, r -> new ItemStack(Material.BREAD, between(r, 3, 5)));
         add("golden_carrot", 1, 3, 3, r -> new ItemStack(Material.GOLDEN_CARROT, between(r, 2, 4)));
         add("cake", 1, 1, 1, Material.CAKE);
-        add("golden_apple", 1, 2, 3, r -> new ItemStack(Material.GOLDEN_APPLE, between(r, 1, 2)));
-        add("chorus_fruit", 1, 2, 2, r -> new ItemStack(Material.CHORUS_FRUIT, between(r, 2, 4)));
+        add("golden_apple", 1, 2, 3, r -> new ItemStack(Material.GOLDEN_APPLE, between(r, 1, 2))); 
 
         // ---- potions (balanced 1.21 variety; no splash-harming flood)
         add("pot_healing", 1, 1, 1, r -> potion(Material.POTION, PotionType.HEALING));
@@ -131,15 +129,14 @@ public final class LootTable {
         add("book_prot", 0, 1, 2, r -> book(Enchantment.PROTECTION, 1));
         add("book_sharp", 0, 1, 2, r -> book(Enchantment.SHARPNESS, 1));
         add("book_power", 0, 1, 1, r -> book(Enchantment.POWER, 1));
-        add("book_qc", 0, 1, 1, r -> book(Enchantment.QUICK_CHARGE, 1));
-        add("cobweb", 1, 2, 2, r -> new ItemStack(Material.COBWEB, between(r, 2, 3)));
-        add("flint_and_steel", 1, 1, 1, Material.FLINT_AND_STEEL);
-        add("water_bucket", 1, 2, 2, Material.WATER_BUCKET);
-        add("oak_planks", 2, 2, 1, r -> new ItemStack(Material.OAK_PLANKS, between(r, 8, 14)));
-        add("cobblestone", 2, 2, 1, r -> new ItemStack(Material.COBBLESTONE, between(r, 8, 14)));
-        add("scaffolding", 1, 2, 2, r -> new ItemStack(Material.SCAFFOLDING, between(r, 8, 14)));
-        add("snowball", 2, 1, 1, r -> new ItemStack(Material.SNOWBALL, between(r, 4, 8)));
-        add("oak_boat", 1, 1, 0, Material.OAK_BOAT);
+        add("book_qc", 0, 1, 1, r -> book(Enchantment.QUICK_CHARGE, 1));  
+        add("oak_planks", 2, 2, 0, r -> new ItemStack(Material.OAK_PLANKS, between(r, 8, 14)));
+        add("cobblestone", 2, 2, 0, r -> new ItemStack(Material.COBBLESTONE, between(r, 8, 14))); 
+        add("snowball", 2, 1, 1, r -> new ItemStack(Material.SNOWBALL, between(r, 4, 8))); 
+        // crafting materials (owner 2026-11-30): players can craft their own gear and shields
+        add("iron_ingot", 1, 1, 1, r -> new ItemStack(Material.IRON_INGOT, between(r, 1, 3)));
+        add("leather", 1, 1, 0, r -> new ItemStack(Material.LEATHER, between(r, 2, 4)));
+        add("string", 0, 0, 0, Material.STRING); // very rare: rolled on its own, see STRING_CHANCE
         add("tactical_tnt", 0, 1, 2, r -> tacticalTnt(between(r, 1, 2)));
     }
 
@@ -189,6 +186,16 @@ public final class LootTable {
         }
         Set<String> usedIds = new HashSet<>();
         Set<String> usedArmour = new HashSet<>();
+        // flat extras on top of the normal roll (do not use up the chest's item count)
+        int extra = count;
+        for (Material d : DIAMOND_PIECES) {
+            if (rng.nextDouble() < DIAMOND_PIECE_CHANCE && extra < slots.size()) {
+                inv.setItem(slots.get(extra++), new ItemStack(d));
+                String arm = armourSlot(d.name().toLowerCase(java.util.Locale.ROOT));
+                if (arm != null) usedArmour.add(arm);
+            }
+        }
+        if (rng.nextDouble() < STRING_CHANCE && extra < slots.size()) inv.setItem(slots.get(extra++), new ItemStack(Material.STRING, between(rng, 1, 2)));
         for (; idx < count && idx < slots.size(); idx++) {
             Entry e = rollDistinct(rng, tier, usedIds, usedArmour);
             if (e == null) break;

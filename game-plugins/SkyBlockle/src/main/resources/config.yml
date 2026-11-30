@@ -117,7 +117,9 @@ map:
 # ---------------------------------------------------------------- loot
 loot:
   # Rolled chests (every table with "fixed"/"categories"): random empty slots (true) or the first empty slots
-  # (false). Fixed "slots" layouts (start, generator, hidden chest) always keep their slots.
+  # (false). Fixed "slots" layouts (start, generator, hidden chest, pillar, spike, showpiece) always keep their slots.
+  # The tables in loot.yml follow the classic MCC 1-4 chests (video research) with remix cores for fort, brewing,
+  # grass and castle; no modern extras (crossbows, shields, scaffolding, tipped arrows, totems).
   random-slots: true
   # Chest refills: seconds after GO at which every map chest gets a fresh roll in its empty slots.
   # Empty list = never (video research: no refill seen, L).

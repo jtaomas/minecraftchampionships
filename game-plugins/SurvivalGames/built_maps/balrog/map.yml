@@ -1,0 +1,225 @@
+schema: 2
+id: balrog
+name: "Balrog"
+credit: "Balrog by maxmar628 (adapted)"
+center: [-66, 8, -623]
+radius: 204
+boat: false
+min_y: 1
+max_y: 255
+build_pads: false
+pads:
+  - { slot: 0, center: [-49, 8, -623], half: 2, y: 8, yaw: 90.0 }
+  - { slot: 1, center: [-52, 8, -613], half: 2, y: 8, yaw: 125.5 }
+  - { slot: 2, center: [-61, 8, -607], half: 2, y: 8, yaw: 162.6 }
+  - { slot: 3, center: [-71, 8, -607], half: 2, y: 8, yaw: -162.6 }
+  - { slot: 4, center: [-80, 8, -613], half: 2, y: 8, yaw: -125.5 }
+  - { slot: 5, center: [-83, 8, -623], half: 2, y: 8, yaw: -90.0 }
+  - { slot: 6, center: [-80, 8, -633], half: 2, y: 8, yaw: -54.5 }
+  - { slot: 7, center: [-71, 8, -639], half: 2, y: 8, yaw: -17.4 }
+  - { slot: 8, center: [-61, 8, -639], half: 2, y: 8, yaw: 17.4 }
+  - { slot: 9, center: [-52, 8, -633], half: 2, y: 8, yaw: 54.5 }
+chests:
+  - { pos: [-66, 10, -625], tier: centre }
+  - { pos: [-67, 10, -624], tier: centre }
+  - { pos: [-66, 11, -624], tier: centre }
+  - { pos: [-65, 10, -624], tier: centre }
+  - { pos: [-68, 10, -623], tier: centre }
+  - { pos: [-67, 11, -623], tier: centre }
+  - { pos: [-65, 11, -623], tier: centre }
+  - { pos: [-64, 10, -623], tier: centre }
+  - { pos: [-67, 10, -622], tier: centre }
+  - { pos: [-66, 11, -622], tier: centre }
+  - { pos: [-65, 10, -622], tier: centre }
+  - { pos: [-66, 10, -621], tier: centre }
+  - { pos: [26, 48, -741], tier: good }
+  - { pos: [-110, 87, -730], tier: good }
+  - { pos: [-6, 39, -725], tier: good }
+  - { pos: [-161, 48, -708], tier: good }
+  - { pos: [-142, 51, -675], tier: good }
+  - { pos: [-150, 63, -615], tier: good }
+  - { pos: [5, 20, -604], tier: good }
+  - { pos: [-157, 63, -595], tier: good }
+  - { pos: [-163, 33, -590], tier: good }
+  - { pos: [-46, 49, -572], tier: good }
+  - { pos: [-164, 63, -570], tier: good }
+  - { pos: [25, 54, -567], tier: good }
+  - { pos: [-21, 44, -536], tier: good }
+  - { pos: [-142, 57, -533], tier: good }
+  - { pos: [17, 44, -529], tier: good }
+  - { pos: [-48, 44, -528], tier: good }
+  - { pos: [-66, 45, -521], tier: good }
+  - { pos: [-5, 45, -519], tier: good }
+  - { pos: [-53, 44, -503], tier: good }
+  - { pos: [-150, 50, -749], tier: normal }
+  - { pos: [11, 71, -749], tier: normal }
+  - { pos: [29, 58, -745], tier: normal }
+  - { pos: [9, 43, -738], tier: normal }
+  - { pos: [29, 84, -738], tier: normal }
+  - { pos: [-26, 11, -732], tier: normal }
+  - { pos: [-7, 21, -732], tier: normal }
+  - { pos: [-150, 50, -725], tier: normal }
+  - { pos: [-128, 64, -720], tier: normal }
+  - { pos: [-121, 75, -720], tier: normal }
+  - { pos: [-28, 37, -714], tier: normal }
+  - { pos: [-30, 19, -711], tier: normal }
+  - { pos: [-136, 47, -704], tier: normal }
+  - { pos: [-43, 7, -700], tier: normal }
+  - { pos: [-120, 46, -694], tier: normal }
+  - { pos: [-116, 13, -691], tier: normal }
+  - { pos: [-15, 19, -690], tier: normal }
+  - { pos: [-138, 46, -687], tier: normal }
+  - { pos: [-90, 17, -687], tier: normal }
+  - { pos: [-28, 11, -687], tier: normal }
+  - { pos: [-15, 31, -687], tier: normal }
+  - { pos: [-79, 13, -682], tier: normal }
+  - { pos: [-104, 17, -676], tier: normal }
+  - { pos: [-38, 4, -674], tier: normal }
+  - { pos: [-2, 19, -671], tier: normal }
+  - { pos: [-55, 14, -667], tier: normal }
+  - { pos: [-21, 24, -663], tier: normal }
+  - { pos: [-71, 13, -662], tier: normal }
+  - { pos: [-120, 32, -657], tier: normal }
+  - { pos: [-114, 11, -657], tier: normal }
+  - { pos: [-60, 28, -657], tier: normal }
+  - { pos: [-150, 32, -655], tier: normal }
+  - { pos: [-49, 15, -651], tier: normal }
+  - { pos: [-97, 28, -647], tier: normal }
+  - { pos: [-6, 21, -646], tier: normal }
+  - { pos: [-123, 17, -645], tier: normal }
+  - { pos: [-108, 33, -644], tier: normal }
+  - { pos: [-95, 32, -644], tier: normal }
+  - { pos: [-105, 17, -641], tier: normal }
+  - { pos: [-108, 32, -637], tier: normal }
+  - { pos: [-138, 33, -634], tier: normal }
+  - { pos: [23, 31, -634], tier: normal }
+  - { pos: [-108, 28, -633], tier: normal }
+  - { pos: [-98, 25, -633], tier: normal }
+  - { pos: [-95, 15, -628], tier: normal }
+  - { pos: [-38, 45, -626], tier: normal }
+  - { pos: [7, 15, -624], tier: normal }
+  - { pos: [-16, 43, -620], tier: normal }
+  - { pos: [6, 31, -620], tier: normal }
+  - { pos: [-100, 35, -618], tier: normal }
+  - { pos: [-124, 10, -615], tier: normal }
+  - { pos: [-32, 31, -615], tier: normal }
+  - { pos: [51, 38, -615], tier: normal }
+  - { pos: [-119, 28, -614], tier: normal }
+  - { pos: [36, 30, -612], tier: normal }
+  - { pos: [-150, 63, -608], tier: normal }
+  - { pos: [-150, 59, -608], tier: normal }
+  - { pos: [-145, 36, -607], tier: normal }
+  - { pos: [-112, 12, -605], tier: normal }
+  - { pos: [-96, 32, -605], tier: normal }
+  - { pos: [-9, 44, -604], tier: normal }
+  - { pos: [-126, 63, -601], tier: normal }
+  - { pos: [-137, 32, -600], tier: normal }
+  - { pos: [-95, 32, -599], tier: normal }
+  - { pos: [4, 28, -599], tier: normal }
+  - { pos: [-150, 46, -598], tier: normal }
+  - { pos: [-5, 26, -598], tier: normal }
+  - { pos: [9, 42, -597], tier: normal }
+  - { pos: [48, 33, -597], tier: normal }
+  - { pos: [-57, 8, -595], tier: normal }
+  - { pos: [-122, 32, -590], tier: normal }
+  - { pos: [-57, 9, -587], tier: normal }
+  - { pos: [-126, 15, -586], tier: normal }
+  - { pos: [41, 44, -586], tier: normal }
+  - { pos: [-7, 44, -585], tier: normal }
+  - { pos: [-84, 17, -584], tier: normal }
+  - { pos: [15, 28, -582], tier: normal }
+  - { pos: [-133, 58, -579], tier: normal }
+  - { pos: [-87, 32, -579], tier: normal }
+  - { pos: [-42, 61, -577], tier: normal }
+  - { pos: [-142, 32, -576], tier: normal }
+  - { pos: [-20, 61, -575], tier: normal }
+  - { pos: [-2, 61, -573], tier: normal }
+  - { pos: [-45, 23, -572], tier: normal }
+  - { pos: [46, 44, -571], tier: normal }
+  - { pos: [-66, 61, -570], tier: normal }
+  - { pos: [-112, 32, -567], tier: normal }
+  - { pos: [-48, 14, -567], tier: normal }
+  - { pos: [-137, 69, -566], tier: normal }
+  - { pos: [0, 44, -565], tier: normal }
+  - { pos: [-46, 44, -561], tier: normal }
+  - { pos: [23, 35, -561], tier: normal }
+  - { pos: [-130, 32, -560], tier: normal }
+  - { pos: [-90, 61, -557], tier: normal }
+  - { pos: [-85, 28, -557], tier: normal }
+  - { pos: [-164, 69, -552], tier: normal }
+  - { pos: [-120, 61, -552], tier: normal }
+  - { pos: [39, 44, -551], tier: normal }
+  - { pos: [-73, 25, -548], tier: normal }
+  - { pos: [5, 44, -548], tier: normal }
+  - { pos: [-148, 61, -547], tier: normal }
+  - { pos: [-64, 44, -545], tier: normal }
+  - { pos: [-123, 34, -542], tier: normal }
+  - { pos: [-95, 39, -539], tier: normal }
+  - { pos: [-13, 44, -534], tier: normal }
+  - { pos: [-76, 46, -532], tier: normal }
+  - { pos: [-19, 9, -521], tier: normal }
+  - { pos: [-45, 17, -517], tier: normal }
+  - { pos: [-21, 21, -513], tier: normal }
+  - { pos: [-10, 31, -513], tier: normal }
+  - { pos: [-47, 28, -507], tier: normal }
+  - { pos: [7, 44, -506], tier: normal }
+  - { pos: [-117, 58, -787], tier: normal }
+  - { pos: [-114, 42, -788], tier: normal }
+  - { pos: [-122, 29, -783], tier: normal }
+  - { pos: [37, 54, -780], tier: normal }
+  - { pos: [36, 54, -780], tier: normal }
+  - { pos: [67, 61, -611], tier: normal }
+  - { pos: [-37, 42, -798], tier: normal }
+  - { pos: [-87, 15, -799], tier: normal }
+  - { pos: [-33, 40, -757], tier: normal }
+  - { pos: [20, 58, -608], tier: normal }
+  - { pos: [-105, 5, -766], tier: normal }
+  - { pos: [57, 61, -548], tier: normal }
+  - { pos: [-12, 56, -766], tier: normal }
+  - { pos: [-11, 52, -651], tier: normal }
+  - { pos: [45, 61, -590], tier: normal }
+  - { pos: [17, 11, -750], tier: normal }
+  - { pos: [-120, 30, -698], tier: normal }
+  - { pos: [-16, 34, -779], tier: normal }
+  - { pos: [-53, 36, -776], tier: normal }
+  - { pos: [-140, 52, -775], tier: normal }
+  - { pos: [-128, 14, -777], tier: normal }
+  - { pos: [-3, 25, -565], tier: normal }
+  - { pos: [16, 53, -794], tier: normal }
+  - { pos: [-84, 5, -607], tier: normal }
+  - { pos: [19, 73, -564], tier: normal }
+  - { pos: [-42, 8, -629], tier: normal }
+  - { pos: [-12, 8, -591], tier: normal }
+  - { pos: [-79, 7, -643], tier: normal }
+  - { pos: [17, 53, -771], tier: normal }
+  - { pos: [-104, 14, -787], tier: normal }
+  - { pos: [-22, 26, -634], tier: normal }
+  - { pos: [-149, 49, -657], tier: normal }
+  - { pos: [-147, 63, -635], tier: normal }
+  - { pos: [54, 57, -573], tier: normal }
+  - { pos: [-48, 8, -611], tier: normal }
+  - { pos: [-24, 9, -651], tier: normal }
+  - { pos: [-17, 44, -554], tier: normal }
+  - { pos: [-35, 40, -779], tier: normal }
+  - { pos: [-105, 32, -586], tier: normal }
+  - { pos: [-58, 4, -710], tier: normal }
+crate_sites:
+  - [-145, 69, -566]
+  - [28, 58, -746]
+  - [23, 44, -554]
+  - [-112, 15, -649]
+  - [-118, 58, -780]
+  - [-56, 44, -507]
+  - [-10, 19, -676]
+  - [-140, 32, -645]
+  - [-109, 32, -580]
+  - [-95, 17, -688]
+  - [-6, 31, -630]
+  - [-126, 32, -614]
+  - [-47, 44, -538]
+  - [14, 44, -511]
+  - [-129, 57, -534]
+  - [26, 28, -629]
+# start border 408 across; 2:00 wait, 5:00 shrink to 256 across (done at 7:00), then the global schedule
+border_schedule:
+  - [120, 300, 256]

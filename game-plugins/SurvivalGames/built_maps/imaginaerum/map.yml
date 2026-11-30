@@ -1,0 +1,282 @@
+schema: 2
+id: imaginaerum
+name: "Imaginaerum"
+credit: "Imaginaerum by WHEREDRAG0NRULES (adapted)"
+center: [1076, 7, 515]
+radius: 156
+boat: false
+min_y: 1
+max_y: 255
+build_pads: false
+pads:
+  - { slot: 0, center: [1093, 7, 515], half: 2, y: 7, yaw: 90.0 }
+  - { slot: 1, center: [1090, 7, 525], half: 2, y: 7, yaw: 125.5 }
+  - { slot: 2, center: [1081, 7, 531], half: 2, y: 7, yaw: 162.6 }
+  - { slot: 3, center: [1071, 7, 531], half: 2, y: 7, yaw: -162.6 }
+  - { slot: 4, center: [1062, 7, 525], half: 2, y: 7, yaw: -125.5 }
+  - { slot: 5, center: [1059, 7, 515], half: 2, y: 7, yaw: -90.0 }
+  - { slot: 6, center: [1062, 7, 505], half: 2, y: 7, yaw: -54.5 }
+  - { slot: 7, center: [1071, 7, 499], half: 2, y: 7, yaw: -17.4 }
+  - { slot: 8, center: [1081, 7, 499], half: 2, y: 7, yaw: 17.4 }
+  - { slot: 9, center: [1090, 7, 505], half: 2, y: 7, yaw: 54.5 }
+chests:
+  - { pos: [1071, 8, 510], tier: centre }
+  - { pos: [1071, 8, 520], tier: centre }
+  - { pos: [1081, 8, 510], tier: centre }
+  - { pos: [1081, 8, 520], tier: centre }
+  - { pos: [1073, 10, 512], tier: centre }
+  - { pos: [1073, 10, 518], tier: centre }
+  - { pos: [1079, 10, 512], tier: centre }
+  - { pos: [1079, 10, 518], tier: centre }
+  - { pos: [1074, 12, 513], tier: centre }
+  - { pos: [1074, 12, 517], tier: centre }
+  - { pos: [1078, 12, 513], tier: centre }
+  - { pos: [1078, 12, 517], tier: centre }
+  - { pos: [980, 8, 387], tier: good }
+  - { pos: [1011, 8, 389], tier: good }
+  - { pos: [1158, 8, 389], tier: good }
+  - { pos: [952, 8, 396], tier: good }
+  - { pos: [1040, 8, 399], tier: good }
+  - { pos: [996, 5, 412], tier: good }
+  - { pos: [1093, 8, 413], tier: good }
+  - { pos: [1178, 7, 417], tier: good }
+  - { pos: [1196, 8, 436], tier: good }
+  - { pos: [948, 7, 453], tier: good }
+  - { pos: [1199, 7, 475], tier: good }
+  - { pos: [1176, 15, 488], tier: good }
+  - { pos: [957, 8, 515], tier: good }
+  - { pos: [1126, 21, 523], tier: good }
+  - { pos: [949, 6, 540], tier: good }
+  - { pos: [1127, 22, 555], tier: good }
+  - { pos: [948, 6, 579], tier: good }
+  - { pos: [1196, 8, 584], tier: good }
+  - { pos: [1178, 9, 612], tier: good }
+  - { pos: [1021, 9, 614], tier: good }
+  - { pos: [1001, 9, 632], tier: good }
+  - { pos: [962, 10, 634], tier: good }
+  - { pos: [1155, 18, 636], tier: good }
+  - { pos: [1034, 8, 389], tier: normal }
+  - { pos: [1056, 8, 389], tier: normal }
+  - { pos: [1087, 8, 389], tier: normal }
+  - { pos: [1130, 8, 389], tier: normal }
+  - { pos: [994, 8, 394], tier: normal }
+  - { pos: [1189, 8, 394], tier: normal }
+  - { pos: [1174, 9, 396], tier: normal }
+  - { pos: [1072, 8, 398], tier: normal }
+  - { pos: [1161, 8, 404], tier: normal }
+  - { pos: [1017, 8, 406], tier: normal }
+  - { pos: [1180, 7, 408], tier: normal }
+  - { pos: [1128, 8, 412], tier: normal }
+  - { pos: [1192, 8, 412], tier: normal }
+  - { pos: [952, 10, 413], tier: normal }
+  - { pos: [967, 10, 413], tier: normal }
+  - { pos: [987, 8, 419], tier: normal }
+  - { pos: [1030, 7, 419], tier: normal }
+  - { pos: [1053, 6, 420], tier: normal }
+  - { pos: [1073, 11, 422], tier: normal }
+  - { pos: [1019, 7, 424], tier: normal }
+  - { pos: [1086, 8, 424], tier: normal }
+  - { pos: [1111, 8, 424], tier: normal }
+  - { pos: [1038, 8, 425], tier: normal }
+  - { pos: [1145, 8, 426], tier: normal }
+  - { pos: [1061, 9, 427], tier: normal }
+  - { pos: [1171, 7, 427], tier: normal }
+  - { pos: [952, 8, 431], tier: normal }
+  - { pos: [1074, 8, 436], tier: normal }
+  - { pos: [996, 10, 438], tier: normal }
+  - { pos: [1176, 8, 439], tier: normal }
+  - { pos: [1032, 8, 440], tier: normal }
+  - { pos: [1052, 7, 442], tier: normal }
+  - { pos: [1110, 8, 442], tier: normal }
+  - { pos: [1152, 8, 442], tier: normal }
+  - { pos: [975, 8, 444], tier: normal }
+  - { pos: [1092, 8, 445], tier: normal }
+  - { pos: [1127, 7, 446], tier: normal }
+  - { pos: [1019, 8, 453], tier: normal }
+  - { pos: [1012, 8, 454], tier: normal }
+  - { pos: [1070, 8, 455], tier: normal }
+  - { pos: [1139, 7, 456], tier: normal }
+  - { pos: [1165, 6, 456], tier: normal }
+  - { pos: [1189, 10, 458], tier: normal }
+  - { pos: [970, 8, 461], tier: normal }
+  - { pos: [1043, 8, 461], tier: normal }
+  - { pos: [1086, 8, 461], tier: normal }
+  - { pos: [1070, 8, 470], tier: normal }
+  - { pos: [1122, 8, 470], tier: normal }
+  - { pos: [998, 7, 471], tier: normal }
+  - { pos: [980, 8, 472], tier: normal }
+  - { pos: [1161, 8, 473], tier: normal }
+  - { pos: [1027, 8, 475], tier: normal }
+  - { pos: [1141, 7, 477], tier: normal }
+  - { pos: [1041, 8, 478], tier: normal }
+  - { pos: [1084, 7, 478], tier: normal }
+  - { pos: [970, 8, 480], tier: normal }
+  - { pos: [1064, 7, 483], tier: normal }
+  - { pos: [1088, 7, 483], tier: normal }
+  - { pos: [954, 8, 485], tier: normal }
+  - { pos: [1134, 7, 489], tier: normal }
+  - { pos: [1196, 7, 489], tier: normal }
+  - { pos: [1011, 8, 490], tier: normal }
+  - { pos: [1127, 7, 491], tier: normal }
+  - { pos: [988, 7, 492], tier: normal }
+  - { pos: [1033, 7, 493], tier: normal }
+  - { pos: [1051, 8, 494], tier: normal }
+  - { pos: [1152, 5, 495], tier: normal }
+  - { pos: [973, 8, 498], tier: normal }
+  - { pos: [1170, 8, 498], tier: normal }
+  - { pos: [1107, 7, 501], tier: normal }
+  - { pos: [949, 8, 503], tier: normal }
+  - { pos: [1027, 7, 505], tier: normal }
+  - { pos: [1199, 8, 510], tier: normal }
+  - { pos: [1141, 8, 512], tier: normal }
+  - { pos: [1158, 6, 512], tier: normal }
+  - { pos: [997, 7, 514], tier: normal }
+  - { pos: [1174, 8, 517], tier: normal }
+  - { pos: [1028, 7, 520], tier: normal }
+  - { pos: [1131, 7, 520], tier: normal }
+  - { pos: [1019, 8, 521], tier: normal }
+  - { pos: [1109, 8, 524], tier: normal }
+  - { pos: [1144, 8, 524], tier: normal }
+  - { pos: [977, 8, 525], tier: normal }
+  - { pos: [1197, 6, 525], tier: normal }
+  - { pos: [1105, 7, 532], tier: normal }
+  - { pos: [1019, 7, 533], tier: normal }
+  - { pos: [1047, 6, 535], tier: normal }
+  - { pos: [1131, 8, 535], tier: normal }
+  - { pos: [997, 7, 539], tier: normal }
+  - { pos: [1166, 8, 540], tier: normal }
+  - { pos: [1100, 9, 542], tier: normal }
+  - { pos: [1128, 28, 543], tier: normal }
+  - { pos: [1181, 7, 546], tier: normal }
+  - { pos: [977, 8, 547], tier: normal }
+  - { pos: [1195, 14, 547], tier: normal }
+  - { pos: [1068, 7, 552], tier: normal }
+  - { pos: [1150, 7, 557], tier: normal }
+  - { pos: [961, 8, 558], tier: normal }
+  - { pos: [1006, 6, 559], tier: normal }
+  - { pos: [1020, 6, 561], tier: normal }
+  - { pos: [1034, 7, 561], tier: normal }
+  - { pos: [1110, 6, 561], tier: normal }
+  - { pos: [1196, 6, 561], tier: normal }
+  - { pos: [1052, 6, 562], tier: normal }
+  - { pos: [1184, 6, 566], tier: normal }
+  - { pos: [974, 8, 568], tier: normal }
+  - { pos: [1077, 7, 568], tier: normal }
+  - { pos: [1127, 7, 571], tier: normal }
+  - { pos: [1051, 7, 573], tier: normal }
+  - { pos: [1166, 8, 574], tier: normal }
+  - { pos: [1146, 8, 575], tier: normal }
+  - { pos: [1021, 8, 578], tier: normal }
+  - { pos: [1045, 8, 580], tier: normal }
+  - { pos: [985, 7, 581], tier: normal }
+  - { pos: [1098, 9, 581], tier: normal }
+  - { pos: [960, 7, 582], tier: normal }
+  - { pos: [1135, 8, 585], tier: normal }
+  - { pos: [1006, 9, 588], tier: normal }
+  - { pos: [1117, 9, 590], tier: normal }
+  - { pos: [1058, 10, 593], tier: normal }
+  - { pos: [1027, 9, 594], tier: normal }
+  - { pos: [1076, 8, 595], tier: normal }
+  - { pos: [976, 9, 600], tier: normal }
+  - { pos: [1155, 9, 600], tier: normal }
+  - { pos: [1196, 10, 604], tier: normal }
+  - { pos: [1103, 9, 605], tier: normal }
+  - { pos: [996, 9, 610], tier: normal }
+  - { pos: [953, 9, 611], tier: normal }
+  - { pos: [1051, 11, 611], tier: normal }
+  - { pos: [1070, 10, 614], tier: normal }
+  - { pos: [1132, 9, 615], tier: normal }
+  - { pos: [1160, 9, 617], tier: normal }
+  - { pos: [974, 9, 619], tier: normal }
+  - { pos: [1021, 9, 620], tier: normal }
+  - { pos: [1116, 9, 620], tier: normal }
+  - { pos: [1087, 10, 623], tier: normal }
+  - { pos: [988, 9, 632], tier: normal }
+  - { pos: [1038, 11, 636], tier: normal }
+  - { pos: [1019, 10, 638], tier: normal }
+  - { pos: [1065, 10, 638], tier: normal }
+  - { pos: [1083, 10, 638], tier: normal }
+  - { pos: [1105, 10, 638], tier: normal }
+  - { pos: [1208, 35, 664], tier: normal }
+  - { pos: [925, 45, 645], tier: normal }
+  - { pos: [1226, 23, 404], tier: normal }
+  - { pos: [1137, 33, 665], tier: normal }
+  - { pos: [983, 42, 665], tier: normal }
+  - { pos: [1226, 29, 540], tier: normal }
+  - { pos: [1050, 41, 665], tier: normal }
+  - { pos: [1226, 32, 611], tier: normal }
+  - { pos: [925, 24, 560], tier: normal }
+  - { pos: [1226, 23, 462], tier: normal }
+  - { pos: [925, 25, 614], tier: normal }
+  - { pos: [1005, 26, 653], tier: normal }
+  - { pos: [1090, 23, 656], tier: normal }
+  - { pos: [1188, 8, 665], tier: normal }
+  - { pos: [1122, 25, 373], tier: normal }
+  - { pos: [955, 29, 649], tier: normal }
+  - { pos: [1226, 26, 501], tier: normal }
+  - { pos: [1100, 37, 665], tier: normal }
+  - { pos: [1054, 24, 654], tier: normal }
+  - { pos: [1125, 8, 665], tier: normal }
+  - { pos: [1173, 35, 665], tier: normal }
+  - { pos: [957, 16, 364], tier: normal }
+  - { pos: [1179, 12, 364], tier: normal }
+  - { pos: [1019, 41, 665], tier: normal }
+  - { pos: [949, 30, 597], tier: normal }
+  - { pos: [1213, 12, 375], tier: normal }
+  - { pos: [1157, 8, 665], tier: normal }
+  - { pos: [1094, 8, 665], tier: normal }
+  - { pos: [1071, 13, 364], tier: normal }
+  - { pos: [1225, 25, 581], tier: normal }
+  - { pos: [1208, 22, 632], tier: normal }
+  - { pos: [994, 17, 364], tier: normal }
+  - { pos: [1025, 15, 364], tier: normal }
+  - { pos: [1226, 22, 432], tier: normal }
+  - { pos: [925, 18, 524], tier: normal }
+  - { pos: [1200, 32, 497], tier: normal }
+  - { pos: [1147, 12, 364], tier: normal }
+  - { pos: [1108, 9, 371], tier: normal }
+  - { pos: [926, 18, 484], tier: normal }
+  - { pos: [927, 22, 385], tier: normal }
+  - { pos: [925, 27, 587], tier: normal }
+  - { pos: [1181, 22, 639], tier: normal }
+  - { pos: [927, 20, 423], tier: normal }
+  - { pos: [1119, 26, 646], tier: normal }
+  - { pos: [1220, 14, 552], tier: normal }
+  - { pos: [1078, 43, 665], tier: normal }
+  - { pos: [982, 24, 648], tier: normal }
+  - { pos: [1070, 8, 662], tier: normal }
+  - { pos: [1029, 26, 654], tier: normal }
+  - { pos: [943, 25, 629], tier: normal }
+  - { pos: [1048, 17, 366], tier: normal }
+  - { pos: [1226, 31, 638], tier: normal }
+  - { pos: [1109, 8, 397], tier: normal }
+  - { pos: [1218, 17, 607], tier: normal }
+  - { pos: [1209, 8, 658], tier: normal }
+crate_sites:
+  - [1177, 24, 653]
+  - [1150, 8, 529]
+  - [1202, 8, 374]
+  - [1072, 8, 434]
+  - [1010, 8, 450]
+  - [1063, 8, 404]
+  - [984, 8, 462]
+  - [1114, 8, 550]
+  - [1171, 8, 554]
+  - [962, 9, 608]
+  - [950, 8, 531]
+  - [1132, 8, 502]
+  - [995, 8, 520]
+  - [1041, 8, 525]
+  - [1206, 8, 442]
+  - [1173, 8, 461]
+carts:
+  - { pos: [947, 9, 455], push: [0, -1] }
+  - { pos: [949, 9, 455], push: [0, -1] }
+  - { pos: [1201, 32, 500], push: [0, 1] }
+  - { pos: [1199, 32, 500], push: [0, 1] }
+  - { pos: [1170, 32, 660], push: [-1, 0] }
+  - { pos: [1170, 32, 658], push: [-1, 0] }
+  - { pos: [948, 30, 600], push: [0, -1] }
+  - { pos: [950, 30, 600], push: [0, -1] }
+  - { pos: [1125, 25, 376], push: [1, 0] }
+  - { pos: [1125, 25, 378], push: [1, 0] }
