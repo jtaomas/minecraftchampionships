@@ -102,7 +102,7 @@ import java.util.stream.Stream;
  * Modern 1.21.1 MCC-faithful Survival Games / Hunger Games (id: hungergames).
  */
 public final class SurvivalGamesGame implements McmGame, Listener {
-    private enum Phase { IDLE, BUILDING, COUNTDOWN, GRACE, ACTIVE, LAST_STAND }
+    private enum Phase { IDLE, BUILDING, COUNTDOWN, GRACE, ACTIVE, LAST_STAND, BETWEEN_ROUNDS }
 
     private enum CrateState { INCOMING, LANDED, BREAKING }
 
@@ -175,9 +175,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private World world;
     private World importedRuntimeWorld;
     private int importedRuntimeGen;
+    private World previousRuntimeToUnload;
+    private int previousRuntimeGen;
     private SgMap activeMap;
     private ImportedSgWorld activeImported;
     private String forcedMap;
+    private final List<String> roundMaps = new ArrayList<>();
+    private int roundIndex;
     private BukkitTask mainTask;
     private BukkitTask importedScanTask;
     private BukkitTask crateVisualTask;
@@ -301,6 +305,11 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     @Override
     public boolean skipWait() {
         if (!running) return false;
+        if (phase == Phase.BETWEEN_ROUNDS) {
+            phaseSecondsLeft = 0;
+            advanceToNextRound();
+            return true;
+        }
         if (phase == Phase.COUNTDOWN) {
             phaseSecondsLeft = 0;
             startGraceOrActive();
@@ -316,7 +325,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     @Override
     public boolean skipRound() {
-        return false;
+        if (!running || finished.get()) return false;
+        if (roundIndex + 1 >= roundMaps.size()) return false;
+        endRound("Round " + (roundIndex + 1) + " skipped!", false, true);
+        return true;
     }
 
     @Override
@@ -326,6 +338,81 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         this.ctx = ctx;
         this.running = true;
         this.finished.set(false);
+        this.roundMaps.clear();
+        this.roundMaps.addAll(selectRoundMaps());
+        this.roundIndex = 0;
+        if (roundMaps.isEmpty()) {
+            plugin.getLogger().severe("No Survival Games map is installed (plugins/McmSurvivalGames/worlds/<id>/map.yml).");
+            endGame("No Survival Games map is installed.");
+            return;
+        }
+        if (roundMaps.size() > 1) {
+            ctx.broadcast(ChatColor.GOLD + "Survival Games will play " + ChatColor.YELLOW + roundMaps.size()
+                    + " rounds: " + ChatColor.WHITE + String.join(ChatColor.GRAY + " -> " + ChatColor.WHITE,
+                    roundMaps.stream().map(this::displayNameForId).toList()));
+        }
+        startRound(gen);
+    }
+
+    private List<String> selectRoundMaps() {
+        int rounds = Math.max(1, plugin.getConfig().getInt("rounds", 2));
+        Map<String, ImportedSgWorld> imported = plugin.getImportedWorlds();
+        List<String> available = maps();
+        List<String> chosen = new ArrayList<>();
+
+        if (forcedMap != null) {
+            if (available.contains(forcedMap)) chosen.add(forcedMap);
+            this.forcedMap = null;
+        } else {
+            String configuredDefault = plugin.getConfig().getString("default-map", "").trim().toLowerCase(Locale.ROOT);
+            if (!configuredDefault.isEmpty()) {
+                if (available.contains(configuredDefault)) chosen.add(configuredDefault);
+                else {
+                    plugin.getLogger().warning("config default-map '" + configuredDefault + "' is not a known map (available: "
+                            + String.join(", ", available) + "); ignoring default-map.");
+                }
+            }
+        }
+
+        for (String s : plugin.getConfig().getStringList("round-maps")) {
+            if (chosen.size() >= rounds) break;
+            if (s == null) continue;
+            String id = s.trim().toLowerCase(Locale.ROOT);
+            if (!id.isEmpty() && available.contains(id) && !chosen.contains(id)) {
+                chosen.add(id);
+            } else if (!id.isEmpty() && !available.contains(id)) {
+                plugin.getLogger().warning("config round-maps entry '" + id + "' is not installed; skipping.");
+            }
+        }
+
+        if (chosen.size() < rounds) {
+            List<String> pool = new ArrayList<>();
+            if (plugin.getConfig().getBoolean("prefer-imported-maps", true) && !imported.isEmpty()) {
+                pool.addAll(imported.keySet());
+            }
+            for (String id : SgMapRegistry.ids()) if (!pool.contains(id)) pool.add(id);
+            for (String id : available) if (!pool.contains(id)) pool.add(id);
+            java.util.Collections.shuffle(pool, ThreadLocalRandom.current());
+            for (String id : pool) {
+                if (chosen.size() >= rounds) break;
+                if (!chosen.contains(id)) chosen.add(id);
+            }
+            while (chosen.size() < rounds && !available.isEmpty()) {
+                chosen.add(available.get(chosen.size() % available.size()));
+            }
+        }
+        return chosen;
+    }
+
+    private String displayNameForId(String id) {
+        ImportedSgWorld imp = plugin.getImportedWorlds().get(id);
+        if (imp != null) return imp.displayName();
+        SgMap m = SgMapRegistry.byId(id);
+        return m != null ? m.displayName() : id;
+    }
+
+    private void startRound(int gen) {
+        if (!running || finished.get() || roundIndex >= roundMaps.size()) return;
         this.phase = Phase.BUILDING;
         this.alive.clear();
         this.sideOfPlayer.clear();
@@ -350,49 +437,33 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         this.activeImported = null;
         this.activeMap = null;
 
+        if (importedRuntimeWorld != null) {
+            previousRuntimeToUnload = importedRuntimeWorld;
+            previousRuntimeGen = importedRuntimeGen;
+            importedRuntimeWorld = null;
+        }
+
+        String mapId = roundMaps.get(roundIndex);
         Map<String, ImportedSgWorld> imported = plugin.getImportedWorlds();
-        if (forcedMap != null) {
-            if (imported.containsKey(forcedMap)) {
-                this.activeImported = imported.get(forcedMap);
-            } else {
-                this.activeMap = SgMapRegistry.byId(forcedMap);
-            }
-            this.forcedMap = null;
+        if (imported.containsKey(mapId)) {
+            this.activeImported = imported.get(mapId);
         } else {
-            String configuredDefault = plugin.getConfig().getString("default-map", "").trim().toLowerCase(Locale.ROOT);
-            if (!configuredDefault.isEmpty()) {
-                if (imported.containsKey(configuredDefault)) {
-                    this.activeImported = imported.get(configuredDefault);
-                } else if (SgMapRegistry.ids().contains(configuredDefault)) {
-                    this.activeMap = SgMapRegistry.byId(configuredDefault);
-                } else {
-                    plugin.getLogger().warning("config default-map '" + configuredDefault + "' is not a known map (available: "
-                            + String.join(", ", maps()) + "); picking a random map instead. Leave default-map empty for random.");
-                }
-            }
-            if (this.activeImported == null && this.activeMap == null) {
-                if (plugin.getConfig().getBoolean("prefer-imported-maps", true) && !imported.isEmpty()) {
-                    List<ImportedSgWorld> list = new ArrayList<>(imported.values());
-                    this.activeImported = list.get(ThreadLocalRandom.current().nextInt(list.size()));
-                } else if (!SgMapRegistry.all().isEmpty()) {
-                    List<SgMap> allMaps = SgMapRegistry.all();
-                    this.activeMap = allMaps.get(ThreadLocalRandom.current().nextInt(allMaps.size()));
-                }
-            }
+            this.activeMap = SgMapRegistry.byId(mapId);
         }
 
         // alive / sideOfPlayer are snapshotted in onArenaBuilt, at the moment players are teleported, so nobody who
         // joins while the arena builds is left outside the game state.
+        String roundTag = roundMaps.size() > 1 ? "Round " + (roundIndex + 1) + "/" + roundMaps.size() + " — " : "";
 
         if (activeImported != null) {
-            ctx.broadcast(ChatColor.GOLD + "Loading imported map " + ChatColor.YELLOW + activeImported.displayName()
+            ctx.broadcast(ChatColor.GOLD + roundTag + "Loading " + ChatColor.YELLOW + activeImported.displayName()
                     + ChatColor.GOLD + " (" + activeImported.id() + ")...");
             prepareAndLoadImportedWorld(activeImported, gen);
             return;
         }
 
         if (activeMap == null) {
-            plugin.getLogger().severe("No Survival Games map is installed (plugins/McmSurvivalGames/worlds/<id>/map.yml).");
+            plugin.getLogger().severe("No Survival Games map found for '" + mapId + "'.");
             endGame("No Survival Games map is installed.");
             return;
         }
@@ -409,7 +480,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         border.setWarningDistance(8);
         border.setWarningTime(5);
 
-        ctx.broadcast(ChatColor.GOLD + "Generating " + ChatColor.YELLOW + activeMap.displayName()
+        ctx.broadcast(ChatColor.GOLD + roundTag + "Generating " + ChatColor.YELLOW + activeMap.displayName()
                 + ChatColor.GOLD + " (" + activeMap.id() + ")...");
         arenaBuilder.buildAsync(plugin, world, activeMap.id(), this::onArenaBuilt);
     }
@@ -693,12 +764,17 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             List<Player> grp = groups.get(g);
             for (int j = 0; j < grp.size(); j++) {
                 Player p = grp.get(j);
+                if (p.isDead()) p.spigot().respawn();
                 Location spawn = pad.slots().get(j % pad.slots().size()).clone();
                 p.leaveVehicle();
                 p.teleport(spawn);
                 p.setGameMode(GameMode.SURVIVAL);
                 resetMaxHealth(p);
                 p.setHealth(DEFAULT_MAX_HEALTH);
+                p.setAbsorptionAmount(0.0);
+                p.setFireTicks(0);
+                p.setFallDistance(0f);
+                for (PotionEffect eff : p.getActivePotionEffects()) p.removePotionEffect(eff.getType());
                 p.setFoodLevel(20);
                 p.setSaturation(20.0f); // MCC 8+: full saturation at start
                 p.setLevel(INFINITE_XP_LEVEL);
@@ -707,8 +783,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 giveStarterKit(p);
             }
         }
+        unloadPreviousRuntimeWorld();
 
-        gameTotalSeconds = Math.max(30, plugin.getConfig().getInt("timings.game-seconds", 660));
+        gameTotalSeconds = Math.max(30, plugin.getConfig().getInt("timings.game-seconds", 448));
         gameSecondsLeft = gameTotalSeconds;
         activeElapsed = 0;
         overtime = false;
@@ -748,9 +825,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             parsed.add(new int[]{Math.max(1, wait), Math.max(1, shrink), pct});
         }
         if (parsed.isEmpty()) {
-            parsed.add(new int[]{300, 45, 60});
-            parsed.add(new int[]{90, 40, 35});
-            parsed.add(new int[]{60, 30, 0});
+            parsed.add(new int[]{165, 45, 58});
+            parsed.add(new int[]{60, 40, 30});
+            parsed.add(new int[]{40, 35, 0});
         }
         double prev = start;
         int elapsed = 0;
@@ -970,6 +1047,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         switch (phase) {
             case COUNTDOWN -> { label = McmGameContext.GAME_STARTING_IN; secs = phaseSecondsLeft; total = Math.max(1, phaseTotalSeconds); }
             case GRACE -> { label = "GRACE PERIOD"; secs = phaseSecondsLeft; total = Math.max(1, phaseTotalSeconds); }
+            case BETWEEN_ROUNDS -> { label = "NEXT ROUND"; secs = phaseSecondsLeft; total = Math.max(1, phaseTotalSeconds); }
             case ACTIVE, LAST_STAND -> {
                 if (overtime) {
                     label = "OVERTIME!"; secs = 1; total = 1; showTime = false;
@@ -995,6 +1073,16 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (!running || ctx == null) return;
         if (activeImported != null && !activeImported.carts().isEmpty() && phase != Phase.BUILDING) {
             ensureMapCarts();
+        }
+
+        if (phase == Phase.BETWEEN_ROUNDS) {
+            if (--phaseSecondsLeft <= 0) {
+                advanceToNextRound();
+            } else {
+                updateHudTimer();
+                updateSidebar();
+            }
+            return;
         }
 
         if (phase == Phase.COUNTDOWN) {
@@ -1027,7 +1115,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             if (multiSide) {
                 startOvertime();
             } else {
-                endGame("Time's up!");
+                endRound("Time's up!", true, false);
                 return;
             }
         }
@@ -1185,7 +1273,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
         ctx.broadcast(ChatColor.GREEN + "★ COIN CRATE LANDED at "
                 + ChatColor.AQUA + crate.loc.getBlockX() + ", " + crate.loc.getBlockY() + ", " + crate.loc.getBlockZ()
-                + ChatColor.GRAY + " (green beam, break it to claim " + plugin.getConfig().getInt("coins.airdrop", 180) + " team coins!)");
+                + ChatColor.GRAY + " (green beam, break it to claim " + scaleCoins(plugin.getConfig().getInt("coins.airdrop", 180)) + " team coins!)");
     }
 
     private void tickCrates5Ticks() {
@@ -1258,7 +1346,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         world.spawnParticle(Particle.TOTEM_OF_UNDYING, crate.center(), 24, 0.4, 0.5, 0.4, 0.1);
 
         String side = sideOfPlayer.get(breaker.getUniqueId());
-        int pts = plugin.getConfig().getInt("coins.airdrop", 180);
+        int pts = scaleCoins(plugin.getConfig().getInt("coins.airdrop", 180));
         if (side != null) {
             if (pts > 0) ctx.addTeamCoins(side, pts, "Coin Crate");
             ctx.broadcast(ctx.sideLabel(side) + ChatColor.LIGHT_PURPLE + " broke open a Coin Crate! (+" + pts + " team coins)");
@@ -1418,6 +1506,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private String phaseLabel() {
         return switch (phase) {
             case IDLE, BUILDING -> "Loading";
+            case BETWEEN_ROUNDS -> "Next Round";
             case COUNTDOWN -> "Starting";
             case GRACE -> "Grace Period";
             case ACTIVE, LAST_STAND -> {
@@ -1432,9 +1521,20 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void updateSidebar() {
         if (ctx == null) return;
         List<String> lines = new ArrayList<>();
+        if (roundMaps.size() > 1) {
+            lines.add(ChatColor.YELLOW + "Round: " + ChatColor.WHITE + Math.min(roundIndex + 1, roundMaps.size()) + "/" + roundMaps.size());
+        }
         lines.add(ChatColor.YELLOW + "Map: " + ChatColor.WHITE + activeMapDisplayName());
         lines.add(ChatColor.YELLOW + "Players Remaining: " + ChatColor.GREEN + alive.size() + ChatColor.GRAY + "/" + startPlayers);
         ctx.setSidebarLines(lines);
+    }
+
+    private int scaleCoins(int raw) {
+        if (raw <= 0) return 0;
+        if (roundMaps.size() <= 1 || !plugin.getConfig().getBoolean("coins.scale-for-multi-round", true)) {
+            return raw;
+        }
+        return Math.max(1, (int) Math.round((double) raw / roundMaps.size()));
     }
 
     private int countStartSides() {
@@ -1449,8 +1549,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             resolvedKiller = resolveRecentAttacker(victimId);
         }
 
-        int killPts = plugin.getConfig().getInt("coins.kill", 65);
-        int survPts = plugin.getConfig().getInt("coins.outlive", 3);
+        int killPts = scaleCoins(plugin.getConfig().getInt("coins.kill", 65));
+        int survPts = scaleCoins(plugin.getConfig().getInt("coins.outlive", 3));
 
         Player victimPlayer = Bukkit.getPlayer(victimId);
         String victimName = victimPlayer != null ? victimPlayer.getName() : "a player";
@@ -1515,12 +1615,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
         if (livingSides.size() <= 1) {
             String winnerSide = livingSides.isEmpty() ? null : livingSides.iterator().next();
-            endGame(winnerSide != null ? ctx.sideLabel(winnerSide) + ChatColor.GOLD + " wins Survival Games!" : "All players eliminated!");
+            String msg = winnerSide != null ? ctx.sideLabel(winnerSide) + ChatColor.GOLD + " wins Survival Games!" : "All players eliminated!";
+            endRound(msg, true, false);
         }
     }
 
     private void awardTeamPlacements() {
-        if (!multiSide || phase == Phase.BUILDING || phase == Phase.COUNTDOWN || phase == Phase.GRACE) return;
+        if (!multiSide || phase == Phase.BUILDING || phase == Phase.COUNTDOWN || phase == Phase.GRACE || phase == Phase.BETWEEN_ROUNDS) return;
 
         List<String> living = new ArrayList<>();
         Set<String> livingSet = new LinkedHashSet<>();
@@ -1544,7 +1645,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         // If an admin stops the game with several teams alive they are all ranked equal by elimination order: the
         // survivors take the top places in the order of their side key. No averaging.
         for (int i = 0; i < living.size(); i++) {
-            int pool = McmCoins.placementOrLast(bonuses, i + 1);
+            int pool = scaleCoins(McmCoins.placementOrLast(bonuses, i + 1));
             if (pool > 0) {
                 ctx.addTeamCoins(living.get(i), pool, "Team Placement #" + (i + 1));
             }
@@ -1553,16 +1654,72 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         int rankOffset = living.size();
         for (int i = 0; i < eliminatedRanked.size(); i++) {
             int rank = rankOffset + i + 1;
-            int pool = McmCoins.placementOrLast(bonuses, rank);
+            int pool = scaleCoins(McmCoins.placementOrLast(bonuses, rank));
             if (pool > 0) {
                 ctx.addTeamCoins(eliminatedRanked.get(i), pool, "Team Placement #" + rank);
             }
         }
     }
 
+    private void endRound(String reason, boolean awardPlacement, boolean immediate) {
+        if (!running || finished.get()) return;
+        if (awardPlacement) {
+            awardTeamPlacements();
+        }
+        cleanupWorldState();
+        if (importedScanTask != null) {
+            importedScanTask.cancel();
+            importedScanTask = null;
+        }
+        if (crateVisualTask != null) {
+            crateVisualTask.cancel();
+            crateVisualTask = null;
+        }
+        arenaBuilder.cancel();
+
+        if (roundIndex + 1 < roundMaps.size()) {
+            ctx.broadcast(ChatColor.GOLD + "Round " + (roundIndex + 1) + "/" + roundMaps.size() + " ended: " + reason);
+            if (immediate) {
+                advanceToNextRound();
+                return;
+            }
+            int inter = Waits.seconds(plugin.getConfig().getInt("timings.round-intermission-seconds", 8));
+            if (inter <= 0) {
+                advanceToNextRound();
+                return;
+            }
+            phase = Phase.BETWEEN_ROUNDS;
+            phaseSecondsLeft = inter;
+            phaseTotalSeconds = inter;
+            String nextName = displayNameForId(roundMaps.get(roundIndex + 1));
+            ctx.broadcast(ChatColor.AQUA + "Next round (" + ChatColor.WHITE + nextName + ChatColor.AQUA
+                    + ") starting in " + inter + "s!");
+            if (mainTask == null) startTickLoop();
+            updateHudTimer();
+            updateSidebar();
+            return;
+        }
+
+        endGame(reason);
+    }
+
+    private void advanceToNextRound() {
+        if (!running || finished.get()) return;
+        if (roundIndex + 1 >= roundMaps.size()) {
+            endGame("All rounds complete!");
+            return;
+        }
+        if (mainTask != null) {
+            mainTask.cancel();
+            mainTask = null;
+        }
+        roundIndex++;
+        int gen = ++buildGeneration;
+        startRound(gen);
+    }
+
     private void endGame(String reason) {
         if (!finished.compareAndSet(false, true)) return;
-        awardTeamPlacements();
         cleanupWorldState();
         running = false;
         phase = Phase.IDLE;
@@ -1581,6 +1738,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         arenaBuilder.cancel();
         ctx.finish(reason);
         unloadImportedRuntimeWorld();
+        unloadPreviousRuntimeWorld();
     }
 
     private void cleanupWorldState() {
@@ -1621,12 +1779,25 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (activeImported == null) TeamPads.deleteJournal(padJournalFile());
     }
 
+    private void unloadPreviousRuntimeWorld() {
+        if (previousRuntimeToUnload == null) return;
+        World toUnload = previousRuntimeToUnload;
+        int myGen = previousRuntimeGen;
+        previousRuntimeToUnload = null;
+        unloadRuntimeWorld(toUnload, myGen);
+    }
+
     private void unloadImportedRuntimeWorld() {
         if (importedRuntimeWorld == null) return;
         World toUnload = importedRuntimeWorld;
-        String runtimeName = toUnload.getName();
         int myGen = importedRuntimeGen;
         importedRuntimeWorld = null;
+        unloadRuntimeWorld(toUnload, myGen);
+    }
+
+    private void unloadRuntimeWorld(World toUnload, int myGen) {
+        if (toUnload == null) return;
+        String runtimeName = toUnload.getName();
         if (world == toUnload) {
             world = null;
         }
@@ -1709,9 +1880,12 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
         activeCrates.clear();
         unloadImportedRuntimeWorld();
+        unloadPreviousRuntimeWorld();
         world = null;
         activeImported = null;
         activeMap = null;
+        roundMaps.clear();
+        roundIndex = 0;
     }
 
     // -------------------------------------------------------------------------
@@ -1749,7 +1923,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     @EventHandler
     public void onDamage(EntityDamageEvent e) {
         if (!isInGameWorld(e.getEntity())) return;
-        if (phase == Phase.BUILDING || phase == Phase.COUNTDOWN) {
+        if (phase == Phase.BUILDING || phase == Phase.COUNTDOWN || phase == Phase.BETWEEN_ROUNDS) {
             e.setCancelled(true);
         }
     }
@@ -1982,7 +2156,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         Player p = e.getPlayer();
 
         // Prevent boat placement during BUILDING / COUNTDOWN
-        if ((phase == Phase.BUILDING || phase == Phase.COUNTDOWN)
+        if ((phase == Phase.BUILDING || phase == Phase.COUNTDOWN || phase == Phase.BETWEEN_ROUNDS)
                 && (e.getAction() == Action.RIGHT_CLICK_BLOCK || e.getAction() == Action.RIGHT_CLICK_AIR)
                 && e.getItem() != null
                 && e.getItem().getType().name().endsWith("_BOAT")) {

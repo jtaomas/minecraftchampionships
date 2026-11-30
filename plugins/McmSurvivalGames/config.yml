@@ -2,29 +2,39 @@
 # Wiki-researched MCC rules vs configurable defaults are documented in README.md.
 
 prefer-imported-maps: true
-default-map: ""  # empty = random generated map (2026-11-29)
+default-map: ""
+
+rounds: 2
+round-maps:
+  - balrog
+  - winter_wonderland
 
 timings:
-  countdown-seconds: 15
-  grace-seconds: 25                    # MCC 16+: 25s grace period
-  game-seconds: 660                    # MCC 17+: 11 minutes
-  refill-at-elapsed-seconds: 0         # MCC has no refill (2026-11-29)
-  crate-count: 4                       # MCC 18+: 4 Coin Crates per game
-  crate-drop-seconds: 20               # Configurable drop countdown (MCC 19+: longer descent)
-  crate-break-seconds: 6               # Configurable fixed break duration (tools do not speed up)
-  last-stand-decay-interval-seconds: 3 # MCC 25+: -0.5 heart every 3s down to 1 heart
+  countdown-seconds: 12
+  grace-seconds: 20
+  game-seconds: 448
+  round-intermission-seconds: 8
+  refill-at-elapsed-seconds: 0
+  crate-count: 4
+  crate-drop-seconds: 16
+  crate-break-seconds: 6
+  last-stand-decay-interval-seconds: 3
 
 border:
   initial-radius: 124
-  last-stand-radius: 20                # MCC 25+: larger Last Stand arena (not 1 block)
+  last-stand-radius: 20
+  stages:
+    - { wait: 165, shrink: 45, radius-percent: 58 }
+    - { wait: 60, shrink: 40, radius-percent: 30 }
+    - { wait: 40, shrink: 35, radius-percent: 0 }
 
 combat:
-  mace-max-damage: 11.0                # Nerfed cap on 1.21 Mace raw hit damage (5.5 hearts pre-armor)
-  kill-assist-window-seconds: 10       # Attribute knockback/border/wind-charge deaths to last attacker
-  tnt-fuse-ticks: 45                   # Auto-igniting tactical TNT (player damage only, zero map grief)
+  mace-max-damage: 11.0
+  kill-assist-window-seconds: 10
+  tnt-fuse-ticks: 45
 
-# MCC coins (base x1.0; core applies event multiplier). Source: MCC Wiki Survival Games (MCC 19+).
 coins:
+  scale-for-multi-round: true
   kill: 65
   outlive: 3
   airdrop: 180
