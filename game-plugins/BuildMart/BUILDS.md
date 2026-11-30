@@ -251,7 +251,7 @@ pads will repeat builds more often than the others.
 | turtle_plush | Turtle Plush | MCC 14 | 2 | BSABM-Turtle_Plush.png | approximate |
 | wedding_day | Wedding Day | MCC 20 | 3 | BSABM-Wedding_Day.png | done |
 | whats_uphouse | What's Uphouse? | MCC AS | 4 | BSABM-What's_Uphouse.png | approximate GOLD |
-| wheres_the_build | Where's the Build? | MCC 17 | 1 | BSABM-Where's_The_Build.png | approximate |
+| wheres_the_build | Where's the Build? | MCC 17 | 1 | BSABM-Where's_The_Build.png | approximate | removed (floor-only, cannot be completed: players do not build floors; owner /pfb #55) |
 | wilson | Wilson | MCC 14 | 3 | BSABM-Wilson.png | approximate |
 | witch_camp | Witch Camp | MCC 11 | 3 | BSABM-Witch_Camp.png | approximate |
 
