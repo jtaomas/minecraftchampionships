@@ -36,12 +36,15 @@ final class Canonical {
         int b = s.indexOf('[');
         if (b < 0) return s;
         String id = s.substring(0, b);
+        // A closed trapdoor looks the same whichever way it faces (and the facing depends on what it was placed against),
+        // so only an open one needs its facing.
+        boolean closedTrap = data instanceof org.bukkit.block.data.type.TrapDoor td && !td.isOpen();
         TreeMap<String, String> keep = new TreeMap<>();
         for (String kv : s.substring(b + 1, s.length() - 1).split(",")) {
             int e = kv.indexOf('=');
             if (e < 0) continue;
             String k = kv.substring(0, e);
-            if (IGNORED.contains(k)) continue;
+            if (IGNORED.contains(k) || (closedTrap && k.equals("facing"))) continue;
             // A double slab is a full block: "double" is kept, top/bottom too.
             keep.put(k, kv.substring(e + 1));
         }

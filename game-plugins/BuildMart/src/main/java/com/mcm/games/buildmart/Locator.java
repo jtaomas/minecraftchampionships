@@ -51,6 +51,7 @@ import java.util.*;
 final class Locator implements Listener {
     static final int SLOT = 5;                  // hotbar slot 6 (0-3 tools, 4 Shopping Cart, 8 Shopping List)
     static final int SECONDS = 15;
+    private static final Color HILITE = Color.fromRGB(255, 235, 0);
     private static final String[] ARROWS = {"⬆", "⬈", "➡", "⬊", "⬇", "⬋", "⬅", "⬉"};
 
     private final JavaPlugin plugin;
@@ -275,11 +276,11 @@ final class Locator implements Listener {
             e.addScoreboardTag(BuildMartGame.ENT_TAG);
             e.setBlock(bd);
             e.setGlowing(true);
-            e.setGlowColorOverride(a.colour);
+            e.setGlowColorOverride(HILITE);
             e.setBrightness(new Display.Brightness(15, 15));
             e.setViewRange(2.5f);
-            e.setTransformation(new Transformation(new Vector3f(-0.04f, -0.04f, -0.04f), new Quaternionf(),
-                    new Vector3f(1.08f, 1.08f, 1.08f), new Quaternionf()));
+            e.setTransformation(new Transformation(new Vector3f(-0.07f, -0.07f, -0.07f), new Quaternionf(),
+                    new Vector3f(1.14f, 1.14f, 1.14f), new Quaternionf()));
         });
         p.showEntity(plugin, d);
         return d;
@@ -375,7 +376,44 @@ final class Locator implements Listener {
         Particle.DustOptions dust = new Particle.DustOptions(a.colour, 1.6f);
         if (inside || a.door == null) beam(p, a.target, dust);
         else beam(p, a.door, dust);
+        // bright pulsing outline around the exact block + a dotted trail from you to it
+        boolean pulse = (game.tickNow() / 5) % 2 == 0;
+        if (a.glow != null && a.glow.isValid()) a.glow.setGlowColorOverride(pulse ? HILITE : Color.WHITE);
+        if (a.counter == null && inside) outline(p, a.target, pulse ? HILITE : Color.WHITE);
+        trail(p, aim);
         if (a.glow != null && !a.glow.isValid()) a.glow = spawnGlow(p, a);
+        if (inside && a.counter == null && dist < 12) {
+            p.sendTitle("", "§e▼ §f§l" + a.name + " §e▼", 0, 8, 4);          // refreshed while close, so it is unmistakable
+        }
+    }
+
+    /** Edges of a cube around the target block (particles, this player only). */
+    private void outline(Player p, Location c, Color col) {
+        Particle.DustOptions d = new Particle.DustOptions(col, 1.1f);
+        double x0 = c.getX() - 0.56, y0 = c.getY() - 0.56, z0 = c.getZ() - 0.56, e = 1.12;
+        int n = 5;
+        for (int i = 0; i <= n; i++) {
+            double t = e * i / n;
+            for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) {
+                double u = a * e, v = b * e;
+                p.spawnParticle(Particle.DUST, x0 + t, y0 + u, z0 + v, 1, 0, 0, 0, 0, d);
+                p.spawnParticle(Particle.DUST, x0 + u, y0 + t, z0 + v, 1, 0, 0, 0, 0, d);
+                p.spawnParticle(Particle.DUST, x0 + u, y0 + v, z0 + t, 1, 0, 0, 0, 0, d);
+            }
+        }
+    }
+
+    /** Dotted line of sparks from just ahead of the player towards the target (up to 16 blocks). */
+    private void trail(Player p, Location to) {
+        Location eye = p.getLocation().add(0, 0.9, 0);
+        double dx = to.getX() - eye.getX(), dy = to.getY() - eye.getY(), dz = to.getZ() - eye.getZ();
+        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 3) return;
+        double ux = dx / len, uy = dy / len, uz = dz / len;
+        Particle.DustOptions d = new Particle.DustOptions(HILITE, 1.3f);
+        double max = Math.min(len - 0.5, 16);
+        for (double t = 2; t < max; t += 1.0)
+            p.spawnParticle(Particle.DUST, eye.getX() + ux * t, eye.getY() + uy * t, eye.getZ() + uz * t, 1, 0.02, 0.02, 0.02, 0, d);
     }
 
     private void beam(Player p, Location at, Particle.DustOptions dust) {

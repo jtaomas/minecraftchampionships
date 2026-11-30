@@ -682,13 +682,13 @@ final class RaceGame implements McmGame {
     }
 
     /**
-     * Where a boat may sit at {@code l}: the top of the highest solid block within 3 blocks below / 2 above (+ a hair), so a boat
+     * Where a boat may sit at {@code l}: the top of the highest solid block from 1 above to 6 below (+ a hair), so a boat
      * is never spawned inside or below the floor and never hovers. Same x / z / yaw.
      */
     private Location onSurface(Location l) {
         int bx = l.getBlockX(), bz = l.getBlockZ();
-        int top = (int) Math.floor(l.getY()) + 2;
-        for (int y = top; y >= top - 5; y--) {
+        int top = (int) Math.floor(l.getY()) + 1;     // NOT +2: under a bridge (Frozen Canal) the deck is 2 above the lane and a +2 scan seated the boat on top of it
+        for (int y = top; y >= top - 6; y--) {
             Block b = world.getBlockAt(bx, y, bz);
             if (b.isPassable() || b.isLiquid()) continue;
             double sy = b.getBoundingBox().getMaxY();
@@ -727,6 +727,7 @@ final class RaceGame implements McmGame {
         spawned.add(boat);
         r.boat = boat;
         boat.addPassenger(p);
+        if (s.hideRacers) hideRacersSync();
         r.immuneUntil = tick + IMMUNE_TICKS;
         r.offTicks = 0; r.noBoatTicks = 0;
         if (plugin.getConfig().getBoolean("debug-hits", false))
@@ -1579,6 +1580,7 @@ final class RaceGame implements McmGame {
         if (r != null) removeBoat(r);
         p.setGlowing(false);
         p.setCollidable(true);
+        for (Player o : Bukkit.getOnlinePlayers()) { if (o != p && !o.canSee(p)) o.showPlayer(plugin, p); if (o != p && !p.canSee(o)) p.showPlayer(plugin, o); }
         // participants() drops the player after this event; re-check next tick
         delay(2, () -> {
             if (phase == Phase.RUNNING) { checkTeamBonus(); checkRoundEnd(); }
@@ -1746,7 +1748,28 @@ final class RaceGame implements McmGame {
         placed.clear();
     }
 
+    /** Racers cannot see each other (player model, armour, elytra) nor other racers' boats: hidden entities are never sent, so nothing can be pushed client-side either. */
+    private void hideRacersSync() {
+        List<Player> on = participants();
+        for (Player v : on) {
+            for (Player o : on) {
+                if (o == v) continue;
+                if (v.canSee(o)) v.hidePlayer(plugin, o);
+                Racer ro = racers.get(o.getUniqueId());
+                if (ro != null && ro.boat != null && ro.boat.isValid() && v.canSee(ro.boat)) v.hideEntity(plugin, ro.boat);
+            }
+        }
+    }
+
+    /** Undo hideRacersSync for everyone online (round end, stop, quit). */
+    private void showRacers() {
+        for (Player v : Bukkit.getOnlinePlayers())
+            for (Player o : Bukkit.getOnlinePlayers())
+                if (o != v && !v.canSee(o)) v.showPlayer(plugin, o);
+    }
+
     private void resetPlayers() {
+        showRacers();
         if (ctx == null) return;
         List<Player> all = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers()) if (racers.containsKey(p.getUniqueId()) || (world != null && p.getWorld().equals(world))) all.add(p);
@@ -2057,6 +2080,7 @@ final class RaceGame implements McmGame {
             for (Player p : Bukkit.getOnlinePlayers()) if (p.getWorld().equals(world)) viewers.add(p);
             ScoreTeams.sync(viewers, names, red);
         }
+        if (s.hideRacers && tick % 5 == 0) hideRacersSync();
         if (phase != Phase.PRE && phase != Phase.RUNNING && phase != Phase.INTERMISSION) return;
         int lethalFall = cur.map.lethalFallHeight();
         if (phase == Phase.RUNNING) sweepSnowballs();

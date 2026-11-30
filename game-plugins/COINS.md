@@ -47,12 +47,13 @@ API (core 3.3 additions, all default methods so older games still load):
 
 ## Per game (base x1.0 coins)
 
-### Ace Race (`acerace`): current MCC scoring (since MCC 16)
+### Ace Race (`acerace`): rebalanced after MCC 1 (OURS; MCC's 400 + 300 stack let one finisher take the whole pool)
 | Action | Coins | Source |
 |---|---|---|
-| Finish all laps | 1st finisher 400, then 10 less for each later finisher (390, 380, ...) | W [Ace_Race](https://mcchampionship.fandom.com/wiki/Ace_Race); R |
-| Placement bonus | 1st 300, 2nd 240, 3rd 180, 4th-9th 120, 10th-14th 60, 15th-19th 15 | W; R |
-| Checkpoints, laps, not finishing | 0 | W |
+| Checkpoint crossed (every lap) | 20 (Clouds 2 has 2 per lap) | OURS |
+| Lap completed (not the last) | 40 | OURS |
+| Finish all laps (Clouds 2: 2 laps) | 1st finisher 150, then 4 less for each later finisher | OURS (MCC: 400, -10) |
+| Placement bonus | 1st 100, 2nd 80, 3rd 60, 4th-9th 40, 10th-14th 20, 15th-19th 10 | OURS (MCC: 300/240/180/120/60/15) |
 
 ### Battle Box (`battlebox`): current
 | Action | Coins | Source |

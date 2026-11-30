@@ -66,6 +66,8 @@ public final class ParkourTagGame implements McmGame, Listener {
     private static final int MIN_ROUNDS = 8;
     private static final int MAX_ROUNDS = 8;
     private static final int ROUND_SECONDS = 60;
+    /** Hunt length of the current map (per-map override via PtMap.roundSeconds(), else the default). */
+    private int roundSeconds() { return map != null && map.roundSeconds() > 0 ? map.roundSeconds() : ROUND_SECONDS; }
     private static final int PREP_SECONDS = 5;
     private static final int HUNTER_DELAY_SECONDS = 3;
     private static final int INTRO_SECONDS = 8;
@@ -775,10 +777,10 @@ public final class ParkourTagGame implements McmGame, Listener {
             }
             case LIVE -> {
                 liveElapsed++;
-                ctx.setTimer(Math.max(0, ROUND_SECONDS - liveElapsed), ROUND_SECONDS, McmGameContext.TIME_LEFT);
-                if (liveElapsed % 10 == 0 && liveElapsed < ROUND_SECONDS) awardSurvivalTick();
-                if (liveElapsed % 10 == 0 && liveElapsed < ROUND_SECONDS) announceSurvival();
-                if (liveElapsed >= ROUND_SECONDS) { endRound(true); return; }
+                ctx.setTimer(Math.max(0, roundSeconds() - liveElapsed), roundSeconds(), McmGameContext.TIME_LEFT);
+                if (liveElapsed % 10 == 0 && liveElapsed < roundSeconds()) awardSurvivalTick();
+                if (liveElapsed % 10 == 0 && liveElapsed < roundSeconds()) announceSurvival();
+                if (liveElapsed >= roundSeconds()) { endRound(true); return; }
                 if (allMatchesDone()) { endRound(false); return; }
             }
             case INTERMISSION -> {
@@ -1089,7 +1091,7 @@ public final class ParkourTagGame implements McmGame, Listener {
                 if (hp != null) title(hp, "§cGet ready...", "§7Released in " + HUNTER_DELAY_SECONDS + "s");
             }
         }
-        ctx.setTimer(ROUND_SECONDS, ROUND_SECONDS, McmGameContext.TIME_LEFT);
+        ctx.setTimer(roundSeconds(), roundSeconds(), McmGameContext.TIME_LEFT);
     }
 
     private void releaseHunters() {
@@ -1154,7 +1156,7 @@ public final class ParkourTagGame implements McmGame, Listener {
                 List<UUID> survivors = new ArrayList<>();
                 for (UUID u : m.alive.get(i)) if (Bukkit.getPlayer(u) != null) survivors.add(u);
                 for (UUID u : survivors) {
-                    if (timeout && PTS_SURVIVE_TICK > 0) ctx.addPoints(u, PTS_SURVIVE_TICK, "You successfully survived for " + ROUND_SECONDS + " seconds.");
+                    if (timeout && PTS_SURVIVE_TICK > 0) ctx.addPoints(u, PTS_SURVIVE_TICK, "You successfully survived for " + roundSeconds() + " seconds.");
                     if (PTS_SURVIVE_FULL > 0) ctx.addPoints(u, PTS_SURVIVE_FULL, "You survived the round");
                     survivals.merge(u, 1, Integer::sum);
                     Player p = Bukkit.getPlayer(u);

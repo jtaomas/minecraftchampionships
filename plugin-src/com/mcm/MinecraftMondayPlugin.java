@@ -2029,7 +2029,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         final int shownTeams = Math.min(placeKeys.size(), 3);
         final long revealTicks = shownTeams == 0 ? 0L : (shownTeams - 1) * 50L + 60L;
         final long holdTicks = (wasChampionship && !championshipOver && !McmApi.isFastTest()) ? Math.max(0L, 400L - revealTicks) : 0L;
-        final Runnable afterReveal = holdTicks <= 0 ? afterOnce : () -> {
+        final List<net.kyori.adventure.text.Component> topLines = wasChampionship ? topPlayersLines() : List.of();
+        final Runnable afterReveal = () -> {
+            try { for (net.kyori.adventure.text.Component c : topLines) Bukkit.broadcast(c); } catch (RuntimeException ex) { getLogger().warning("top players list: " + ex); }
+            if (holdTicks <= 0) { afterOnce.run(); return; }
             pendingTransitionTask = new BukkitRunnable() { @Override public void run() { afterOnce.run(); } }.runTaskLater(this, holdTicks);
         };
         pendingRevealAfter = afterOnce;
@@ -3942,7 +3945,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             hud.tab(p, state);
             if (tabNames) hud.tabName(p);
             if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f, null); continue; }
-            if (noBar) { hud.bossBar(p, false, "", 0, 0f, null); hud.sidebar(p, state); continue; }
+            if (noBar) { hud.bossBar(p, false, "", 0, 0f, null); hud.sidebar(p, state); if (tabNames) hud.nametags(p); continue; }
             boolean pack = McmFx.hasPack(p);
             if (bossBar != null) {
                 if (pack) bossBar.removePlayer(p);
@@ -3951,6 +3954,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             hud.bossBar(p, true, lobby ? state.event() : (timerLabel != null ? timerLabel : "TIME LEFT"),
                     lobby || (timerLabel != null && !timerShowTime) ? -1 : Math.max(0, timeLeft), lobby ? -1f : progress, barFill());
             hud.sidebar(p, state);
+            if (tabNames) hud.nametags(p);
         }
     }
 
@@ -4798,6 +4802,30 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     }
 
     /** Top 3 sides by points earned in the event that just ended; falls back to the top 3 overall. */
+    /** Top 10 players by coins earned in the game that just ended (chat lines, MCC style). */
+    private List<net.kyori.adventure.text.Component> topPlayersLines() {
+        List<net.kyori.adventure.text.Component> out = new ArrayList<>();
+        try {
+            List<Map.Entry<UUID, Integer>> rows = new ArrayList<>();
+            for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) {
+                int d = e.getValue() - gameStartPoints.getOrDefault(e.getKey(), 0);
+                if (d > 0) rows.add(Map.entry(e.getKey(), d));
+            }
+            rows.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+            if (rows.isEmpty()) return out;
+            out.add(net.kyori.adventure.text.Component.text("Top Players this game", net.kyori.adventure.text.format.NamedTextColor.YELLOW, net.kyori.adventure.text.format.TextDecoration.BOLD));
+            for (int i = 0; i < Math.min(10, rows.size()); i++) {
+                UUID id = rows.get(i).getKey();
+                String team = scoring.getTeam(id);
+                out.add(net.kyori.adventure.text.Component.text((i + 1) + ". ", net.kyori.adventure.text.format.NamedTextColor.GRAY)
+                        .append(hud.teamIcon(team, true)).append(net.kyori.adventure.text.Component.space())
+                        .append(net.kyori.adventure.text.Component.text(scoring.playerName(id), McmHud.color(scoring.teamColor(team))))
+                        .append(net.kyori.adventure.text.Component.text("  +" + rows.get(i).getValue() + " coins", net.kyori.adventure.text.format.NamedTextColor.GOLD)));
+            }
+        } catch (RuntimeException ex) { getLogger().warning("top players: " + ex); }
+        return out;
+    }
+
     private void computeGamePlacements(List<String> keys, List<String> details) {
         Map<String, Integer> delta = new HashMap<>();
         for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) {

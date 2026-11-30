@@ -7,17 +7,17 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * MCC Ace Race coins (base x1.0; the core applies the event multiplier). See game-plugins/COINS.md.
+ * Ace Race coins (rebalanced after MCC 1; MCC itself pays 400/700 and no checkpoints) (base x1.0; the core applies the event multiplier). See game-plugins/COINS.md.
  * Finishing pays {@code finish-first} to the 1st finisher and {@code finish-step} less to each later finisher;
- * on top, the final placement pays the {@code placement} bonus. No coins for checkpoints, laps or not finishing.
+ * on top, the final placement pays the {@code placement} bonus. Checkpoints and laps pay too; not finishing pays no finish/placement coins.
  */
 public final class RaceScoring {
-    int finishFirst = 400;
-    int finishStep = 10;
-    int checkpointCoins = 0;
-    int lapCoins = 0;
-    /** 1st 300, 2nd 240, 3rd 180, 4th-9th 120, 10th-14th 60, 15th-19th 15, then nothing. */
-    int[] placement = {300, 240, 180, 120, 120, 120, 120, 120, 120, 60, 60, 60, 60, 60, 15, 15, 15, 15, 15};
+    int finishFirst = 150;
+    int finishStep = 4;
+    int checkpointCoins = 20;
+    int lapCoins = 40;
+    /** 1st 100, 2nd 80, 3rd 60, 4th-9th 40, 10th-14th 20, 15th-19th 10, then nothing. */
+    int[] placement = {100, 80, 60, 40, 40, 40, 40, 40, 40, 20, 20, 20, 20, 20, 10, 10, 10, 10, 10};
 
     /** Reads the {@code coins:} section of config.yml (missing keys keep the MCC defaults). */
     public void load(ConfigurationSection c) {
@@ -35,13 +35,13 @@ public final class RaceScoring {
     }
 
     public void lap(McmGameContext ctx, UUID player, int lap, int laps) {
-        if (ctx != null && lap < laps) ctx.addObjectiveCoins(player, lapCoins, "LAP COMPLETED!", "Lap " + lap + "/" + laps + " completed");
+        if (ctx != null && lap < laps && lapCoins > 0) ctx.addObjectiveCoins(player, lapCoins, "LAP COMPLETED!", "Lap " + lap + "/" + laps + " completed");
     }
 
     /** Kept for callers; the finish coins depend on the place and are paid by {@link #place}. */
     public void finish(McmGameContext ctx, UUID player) { }
 
-    /** Finish coins for the {@code place}-th finisher (1-based): 400, 390, 380, ... never below 0. */
+    /** Finish coins for the {@code place}-th finisher (1-based): 150, 146, 142, ... never below 0. */
     public int finishCoins(int place) {
         return place < 1 ? 0 : Math.max(0, finishFirst - finishStep * (place - 1));
     }

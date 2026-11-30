@@ -151,15 +151,13 @@ final class McmHud {
             obj.numberFormat(NumberFormat.blank());
         }
         Component title = hud(s.event(), HEAD, pack);
-        if (s.game() != null) {
-            if (s.gameTotal() > 0) title = title.append(hud(" [" + s.gameNo() + "/" + s.gameTotal() + "]", NamedTextColor.GRAY, pack));
-            title = title.append(hud(": ", NamedTextColor.GRAY, pack)).append(hud(s.game(), VALUE, pack));
-        }
         obj.displayName(title);
 
         List<Component> left = new ArrayList<>();
         List<Component> right = new ArrayList<>();
         if (s.game() != null) {
+            Component gl = s.gameTotal() > 0 ? hud("[" + s.gameNo() + "/" + s.gameTotal() + "] ", NamedTextColor.GRAY, pack) : Component.empty();
+            add(left, right, gl.append(hud(s.game(), VALUE, pack)), null);
             if (s.map() != null && !s.map().isBlank()) add(left, right, labelled("Map", s.map(), LABEL, pack), null);
             if (s.rounds() > 1) add(left, right, rounds(s.round(), s.rounds(), pack), null);
             for (String line : s.gameLines()) {
@@ -202,18 +200,18 @@ final class McmHud {
         }
 
         // The sidebar is as wide as its widest line (name + ": " + score); dot leaders run each coin row out to it.
-        final int spacer = 6, minDots = 2 * 2;
+        final int spacer = 4, minDots = 2 * 2;
         int wide = measure(title);
         for (int i = 0; i < left.size(); i++) {
             boolean coin = i >= coinFrom && i < coinTo && right.get(i) != null;
             int w = measure(left.get(i)) + (coin ? minDots : 0) + (right.get(i) == null ? 0 : spacer + measure(right.get(i)));
             wide = Math.max(wide, w);
         }
-        wide = Math.max(wide, 118);
+        wide = Math.max(wide, 96);
         for (int i = coinFrom, k = 0; i < coinTo; i++) {
             if (right.get(i) == null) continue;
             int room = wide - spacer - measure(right.get(i)) - measure(left.get(i));
-            left.set(i, left.get(i).append(Component.text(".".repeat(Math.max(2, room / 2)), dotColor.get(k++))));
+            left.set(i, left.get(i).append(Component.text(".".repeat(Math.max(1, room / 2 - 3)), dotColor.get(k++))));
         }
 
         int n = Math.min(ENTRIES.length, left.size());
@@ -402,6 +400,33 @@ final class McmHud {
     void tabName(Player p) {
         String t = scoring.getTeam(p.getUniqueId());
         p.playerListName(teamIcon(t, true).append(Component.space()).append(Component.text(p.getName(), color(scoring.teamColor(t)))));
+    }
+
+    /** Name tags above heads: on this viewer's board, a scoreboard team per MCC team (colour + icon prefix). Never throws. */
+    void nametags(Player viewer) {
+        try {
+            Scoreboard sb = boards.get(viewer.getUniqueId());
+            if (sb == null) return;
+            for (Player o : Bukkit.getOnlinePlayers()) {
+                String t = scoring.getTeam(o.getUniqueId());
+                String tn = "mcmn_" + (teamIndex(t) < 0 ? "none" : String.valueOf(teamIndex(t)));
+                org.bukkit.scoreboard.Team team = sb.getTeam(tn);
+                if (team == null) {
+                    team = sb.registerNewTeam(tn);
+                    team.prefix(teamIcon(t, true).append(Component.space()));
+                    team.color(NamedTextColor.nearestTo(color(scoring.teamColor(t))));
+                    team.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+                }
+                // A game that put this player in its own team on this board (Race/TGTTOS no-collision, glow colours)
+                // owns them: an entry can only be in one team, so leave it alone until the game lets go.
+                org.bukkit.scoreboard.Team owner = sb.getEntryTeam(o.getName());
+                if (owner != null && !owner.getName().startsWith("mcmn_")) continue;
+                if (!team.hasEntry(o.getName())) {
+                    for (org.bukkit.scoreboard.Team other : sb.getTeams()) if (other != team && other.getName().startsWith("mcmn_")) other.removeEntry(o.getName());
+                    team.addEntry(o.getName());
+                }
+            }
+        } catch (RuntimeException ignored) { }
     }
 
     Component chat(Player source, Component message, boolean viewerPack) {

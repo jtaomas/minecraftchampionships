@@ -34,6 +34,7 @@ public final class FactoryMap implements PtMap {
 
     @Override public String id() { return "factory"; }
     @Override public String displayName() { return "Factory"; }
+    @Override public int roundSeconds() { return 40; } // feedback: 20 s shorter than the 60 s default
     @Override public boolean finished() { return true; }
     @Override public int sizeX() { return W + 2 * M; }
     @Override public int sizeY() { return Y0 + 22; }   // covers the pylon top (Y0 + 20) and the barrier roof

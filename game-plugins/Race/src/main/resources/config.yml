@@ -18,6 +18,7 @@ race:                        # Race rules - defaults, not researched
   finish: line               # line = crossing the map's finish line / gate volume finishes you; chickens = old TGTTOS goal
   snowballs: false           # true = racers also get kit.snowballs
   punching: false            # true = player punches knock back as in TGTTOS
+  hide-racers: true          # true = racers cannot see each other (player, armour, elytra, boat) and never collide; you still see your own boat
 round-seconds: 300
 pre-round-seconds: 15        # in the start strip with the kit in hand; the last 3 s are the 3-2-1 title
 intermission-seconds: 6      # round results before the next map
@@ -83,10 +84,10 @@ karma:                       # (default) thresholds; karma decays every second
 
 # OURS: Race (elytra and boat races) is not an MCC game. It uses the MCC TGTTOSAWAF coins, the closest MCC race.
 coins:
-  finish-first: 40           # MCC: the 1st player to finish (punch the chicken)
+  finish-first: 26           # MCC: the 1st player to finish (punch the chicken)
   finish-step: 1             # MCC: 1 less per lower placement (40, 39, 38, ...)
   finish-minimum: 0
-  top10-bonus: [80, 75, 70, 65, 60, 55, 50, 45, 40, 35]   # MCC: extra for the first ten finishers
+  top10-bonus: [52, 49, 46, 42, 39, 36, 33, 29, 26, 23]   # MCC: extra for the first ten finishers
   team-bonus: [100, 75, 50, 25]   # MCC: first four teams with every member finished; shared (MCC share = pool / 4 each)
   line-bonus-tier: [5, 15]   # OURS (owner feedback 3; MCC has no line bonus): per gate group the best tier flown pays once: medium (orange) 5, hard (red) 15
   line-bonus-cap: 75         # OURS: max per racer per round; paid only on finishing

@@ -13,7 +13,7 @@ final class Settings {
     int baseY, spacing;
     int concrete, snowballs, fireworks; Material pickaxe;
     /** Race rules (defaults, not researched): finish on a line / gate volume, no snowballs, no punching. */
-    boolean finishLine, raceSnowballs, punching;
+    boolean finishLine, raceSnowballs, punching, hideRacers;
     double kbPunchH, kbPunchV, kbSprint, kbSnowH, kbSnowV; int hitCooldownTicks;
     double kPerPunch, kSameBonus, kDecay, kMoreFrom, kPerKarma, kMaxMult, kGlowFrom, kLockFrom;
     int kSameSeconds, kLockSeconds; boolean kSlowness, kEnabled;
@@ -46,6 +46,7 @@ final class Settings {
         s.finishLine = !"chickens".equalsIgnoreCase(c.getString("race.finish", "line"));
         s.raceSnowballs = c.getBoolean("race.snowballs", false);
         s.punching = c.getBoolean("race.punching", false);
+        s.hideRacers = c.getBoolean("race.hide-racers", true);
         s.fireworks = c.getInt("kit.fireworks", 2);
         Material pk = Material.matchMaterial(c.getString("kit.pickaxe", "IRON_PICKAXE"));
         s.pickaxe = pk == null ? Material.IRON_PICKAXE : pk;

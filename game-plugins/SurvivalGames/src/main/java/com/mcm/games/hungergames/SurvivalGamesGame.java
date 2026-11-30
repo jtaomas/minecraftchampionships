@@ -224,6 +224,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     /** More than one side took part, so the game ends when one side is left (overtime) rather than on a timer. */
     private boolean multiSide;
     private int startPlayers;
+    /** End-of-round Glowing has been switched on for this round. */
+    private boolean glowingActive;
 
     public SurvivalGamesGame(SurvivalGamesPlugin plugin) {
         this.plugin = plugin;
@@ -414,6 +416,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void startRound(int gen) {
         if (!running || finished.get() || roundIndex >= roundMaps.size()) return;
         this.phase = Phase.BUILDING;
+        this.glowingActive = false;
         this.alive.clear();
         this.sideOfPlayer.clear();
         this.eliminationOrder.clear();
@@ -1022,6 +1025,46 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
     }
 
+    /** End-of-round Glowing: all living players glow so the last few can find each other. */
+    private void tickGlowing() {
+        if (!plugin.getConfig().getBoolean("glowing.enabled", true)) return;
+        if (phase != Phase.ACTIVE && phase != Phase.LAST_STAND) return;
+        if (!glowingActive) {
+            boolean trigger = false;
+            if (plugin.getConfig().getBoolean("glowing.at-last-stand", true) && phase == Phase.LAST_STAND) trigger = true;
+            int playersLeft = plugin.getConfig().getInt("glowing.when-players-left", 4);
+            if (multiSide && playersLeft > 0 && !alive.isEmpty() && alive.size() <= playersLeft) trigger = true;
+            int secsBefore = plugin.getConfig().getInt("glowing.seconds-before-end", 60);
+            if (secsBefore > 0 && gameSecondsLeft <= secsBefore) trigger = true;
+            if (!trigger) return;
+            glowingActive = true;
+            ctx.broadcast(ChatColor.YELLOW + "[!] " + ChatColor.GOLD + "Everyone is now glowing!");
+            for (Player p : ctx.participants()) {
+                McmFx.title(p, ChatColor.YELLOW + "" + ChatColor.BOLD + "GLOWING!", ChatColor.GOLD + "Everyone is now glowing", 0, 40, 10);
+                p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.8f, 1.2f);
+            }
+        }
+        // (Re-)apply to every living player; no-op while they still have plenty of duration left.
+        for (UUID uuid : alive) {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p == null || !p.isOnline() || p.getGameMode() == GameMode.SPECTATOR) continue;
+            PotionEffect cur = p.getPotionEffect(PotionEffectType.GLOWING);
+            if (cur == null || cur.getDuration() < 400) {
+                p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 1200, 0, false, false, false));
+            }
+        }
+    }
+
+    private void clearGlowing(Player p) {
+        if (p != null) p.removePotionEffect(PotionEffectType.GLOWING);
+    }
+
+    private void clearGlowingAll() {
+        glowingActive = false;
+        if (ctx == null) return;
+        for (Player p : ctx.participants()) clearGlowing(p);
+    }
+
     private void startOvertime() {
         overtime = true;
         ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "OVERTIME! " + ChatColor.RED + "The game goes on until one team is left!");
@@ -1140,6 +1183,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
         tickIncomingCrates();
         tickBorderStages();
+        tickGlowing();
         if (phase == Phase.LAST_STAND) {
             tickLastStandDecay();
         }
@@ -1546,6 +1590,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private void handleElimination(UUID victimId, Player killer) {
         if (!alive.remove(victimId)) return;
+        clearGlowing(Bukkit.getPlayer(victimId));
 
         Player resolvedKiller = killer;
         if (resolvedKiller == null || resolvedKiller.getUniqueId().equals(victimId)) {
@@ -1745,6 +1790,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     }
 
     private void cleanupWorldState() {
+        clearGlowingAll();
         if (ctx != null) {
             for (Player p : ctx.participants()) {
                 p.leaveVehicle();
@@ -1833,6 +1879,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     @Override
     public void stop() {
+        clearGlowingAll();
         buildGeneration++;
         running = false;
         phase = Phase.IDLE;
@@ -2113,6 +2160,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     public void onQuit(PlayerQuitEvent e) {
         Player quitter = e.getPlayer();
         resetMaxHealth(quitter);
+        clearGlowing(quitter);
         if (!running || ctx == null) return;
         UUID id = quitter.getUniqueId();
         if (!alive.contains(id)) return;

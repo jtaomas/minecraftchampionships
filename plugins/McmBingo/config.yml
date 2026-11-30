@@ -17,7 +17,7 @@ card:
 # Every value is a TEAM pool shared amongst the team: each member gets the MCC per-member share (pool / 4).
 coins:
   # Bingo: coins per square by tier [easy, medium, hard, very hard]. MCC pays the same for every square: 50.
-  bingo-tier: [40, 55, 70, 85]   # OURS (owner): harder squares pay more
+  bingo-tier: [55, 75, 100, 120]   # OURS (owner): harder squares pay more
   # % of that for the 1st team to get the square, 2nd, 3rd, ... (MCC 50 / 40 / 30 / 20 / 10, 6th-10th team 5)
   bingo-placement-percent: [100, 90, 80, 70, 60]   # OURS (owner): never below 60%
   bingo-line-first-4: 200    # MCC: each of a team's first four lines (rows, columns, diagonals)

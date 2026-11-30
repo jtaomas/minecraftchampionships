@@ -575,8 +575,12 @@ public final class HubStandings implements Listener {
             } else {
                 showText(ps.label, txt);
             }
-            if (ps.crown != null) ps.crown.place(new Location(world, p[0], p[1] + statueHeight() - (useNpc ? 0.15 : 0.12 * (statueScaled ? STATUE_SCALE : 1)), p[2], (float) p[3], 0f),   // turned like its statue (pfb #44)
-                    (float) (k == 0 ? 0.9 : 0.75) * (useNpc || statueScaled ? 1.2f : 1f), 0);
+            if (ps.crown != null) {
+                // sit ON the head: wider than the head (0.5 * statue scale) and base slightly above the head top, so the skin never hides it
+                double headScale = useNpc ? HubStatues.SCALE : (statueScaled ? STATUE_SCALE : 1.0);
+                float cs = (float) (0.62 * headScale / 0.9 * (k == 0 ? 1.15 : 1.0) + 0.1);
+                ps.crown.place(new Location(world, p[0], p[1] + statueHeight() + 0.08 * headScale, p[2], (float) p[3], 0f), cs, 0);
+            }
         }
     }
 

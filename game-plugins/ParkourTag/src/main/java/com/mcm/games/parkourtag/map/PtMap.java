@@ -13,6 +13,9 @@ public interface PtMap {
     /** Name shown on the sidebar and in chat, e.g. "The Dustbowl". */
     String displayName();
 
+    /** Hunt (round) length in seconds on this map; 0 = the game default (60). */
+    default int roundSeconds() { return 0; }
+
     /** Only finished maps are picked for a game. */
     boolean finished();
 

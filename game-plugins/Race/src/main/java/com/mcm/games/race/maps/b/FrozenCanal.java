@@ -736,7 +736,8 @@ public final class FrozenCanal implements TgMap {
         for (int i = 0; i < cs.length; i++) {
             double s = cs[i];
             MapFeatures.Gate gt = gateAt(m, s, m.halfWidth(s) + CanalCourse.WALL_W - 0.5);
-            List<Spawn> sp = List.of(boatAt(c, s + 4));
+            // 4 blocks on, but never under a footbridge (the Blue Mile checkpoint sits 3 before one): then 2 on
+            List<Spawn> sp = List.of(boatAt(c, i == 3 ? s + 2 : s + 4));
             f.checkpoints.add(new MapFeatures.Checkpoint(i + 1, names[i], gt.bounds(), sp, sp, gt));
         }
         // lap line across the grid straight (z 62): after the last checkpoint it counts a lap, after lap 2 it finishes; boats re-enter it from the Home Sweeper

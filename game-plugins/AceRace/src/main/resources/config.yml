@@ -9,9 +9,9 @@ debug: false
 # MCC coins (base x1.0 values; the core applies the event multiplier). Source: MCC wiki, Ace Race "Coin Rewards"
 # (https://mcchampionship.fandom.com/wiki/Ace_Race, current values since MCC 16). Full table: game-plugins/COINS.md.
 coins:
-  finish-first: 400        # MCC: the 1st player to finish all laps
-  finish-step: 10          # MCC: 10 less for every later finisher (390, 380, ...). No coins if you don't finish.
-  # MCC final placement bonus: 1st 300, 2nd 240, 3rd 180, 4th-9th 120, 10th-14th 60, 15th-19th 15
-  placement: [300, 240, 180, 120, 120, 120, 120, 120, 120, 60, 60, 60, 60, 60, 15, 15, 15, 15, 15]
-  checkpoint: 0            # MCC pays nothing for checkpoints
-  lap: 0                   # MCC pays nothing for laps
+  finish-first: 150        # OURS (rebalanced after MCC 1): 1st finisher; the MCC 400/700 stack let one finisher take the whole pool
+  finish-step: 4           # 4 less for every later finisher (146, 142, ...). No finish coins if you don't finish.
+  # Final placement bonus (smaller and flatter than MCC's 300/240/180): 1st 100, 2nd 80, 3rd 60, 4th-9th 40, 10th-14th 20, 15th-19th 10
+  placement: [100, 80, 60, 40, 40, 40, 40, 40, 40, 20, 20, 20, 20, 20, 10, 10, 10, 10, 10]
+  checkpoint: 20           # OURS: every checkpoint crossing pays, every lap (Clouds 2: 2 per lap)
+  lap: 40                  # OURS: completing a lap that is not the last (the last lap pays the finish)
