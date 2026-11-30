@@ -161,7 +161,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         goldEnabled = c.getBoolean("gold.enabled", true);
         goldFirstSeconds = Math.max(10, c.getInt("gold.first-at-seconds", 240));
         goldEverySeconds = Math.max(20, c.getInt("gold.every-seconds", 120));
-        goldWindowSeconds = Math.max(20, c.getInt("gold.window-seconds", 120));
+        goldWindowSeconds = Math.max(20, c.getInt("gold.window-seconds", 180));
         goldStars = Math.min(7, Math.max(1, c.getInt("gold.stars", 7)));
     }
 

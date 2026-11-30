@@ -219,6 +219,18 @@ public final class WorldRace implements McmGame {
                 }
             }
             if (map.hoop != null && r.prev != null && throughHoop(r.prev, loc)) setSlot(p, EquipmentSlot.CHEST, "elytra");
+            if (p.isGliding()) {
+                for (Box z : map.elytraNoFly) {
+                    if (z.contains(loc.getX(), loc.getY(), loc.getZ())) {
+                        p.setGliding(false);
+                        p.getInventory().setChestplate(null);
+                        r.glided = false;
+                        cue(p, r, "mcc.ar.elytra_remove");
+                        p.sendActionBar(net.kyori.adventure.text.Component.text("Too high! Fly through the rings.", net.kyori.adventure.text.format.NamedTextColor.RED));
+                        break;
+                    }
+                }
+            }
             if (map.elytraLandRemove) {
                 ItemStack chest = p.getInventory().getChestplate();
                 if (chest == null || chest.getType() != Material.ELYTRA) r.glided = false;

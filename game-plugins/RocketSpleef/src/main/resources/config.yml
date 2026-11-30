@@ -13,6 +13,17 @@ intermission-seconds: 10      # H  VOD: "Round Over!" then sidebar "Next Round: 
 map-anchor-y: 80              # world y of the lowest map block (void world mcc_rocketspleef)
 elimination-depth: 10         # L  eliminated this many blocks below the lowest map block
 
+border:                       # owner feedback: make the edge obvious. There is no real border; falling below the map kills.
+  enabled: true               # per-player vanilla world border around the map square (solid wall + red tint) + particles
+  margin: 6                   # blocks between the map's outermost block and the border wall
+  warning-distance: 8         # red screen tint when this close to the wall
+  particle-interval-ticks: 6  # redraw rate of the red particle curtain and kill floor
+  particle-spacing: 2.0       # blocks between curtain particles
+  curtain-height: 40          # curtain rises this high above the kill depth
+  view-distance: 40.0         # only draw particles within this many blocks of each player
+  max-particles-per-player: 300
+  action-bar-warning: true    # DANGER action bar below the map or at the edge
+
 launcher:                     # H  "rocket launchers (the shovel) with a clip size of 3" (MCC 13 tutorial text)
   clip: 3                     # H
   start-ammo: 0               # H  VOD: "Reloading (0/3)" right after the drop

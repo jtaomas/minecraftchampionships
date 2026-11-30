@@ -48,6 +48,8 @@ public final class WorldMap {
     public final double boostStrength;
     /** Boxes that put an elytra on whoever is inside (rings and launch columns), independent of the block underfoot. */
     public final List<Box> elytraZones = new ArrayList<>();
+    /** Boxes where gliding is not allowed: a gliding racer inside loses the elytra (stops flying over a section). */
+    public final List<Box> elytraNoFly = new ArrayList<>();
     /**
      * Arrow pads: every {@code arrowFrom} block in {@code arrowArea} is swapped for {@code arrowTo} (the pack draws it as
      * a green arrow) while a race runs, facing along {@link #route} ("route") or keeping its own facing ("keep").
@@ -101,6 +103,7 @@ public final class WorldMap {
         }
         this.boostStrength = c.getDouble("boost-strength", 2.0);
         for (Object o : c.getList("elytra-zones", List.of())) elytraZones.add(box(ints(o), "elytra-zone"));
+        for (Object o : c.getList("elytra-no-fly", List.of())) elytraNoFly.add(box(ints(o), "elytra-no-fly"));
         ConfigurationSection ap = c.getConfigurationSection("arrow-pads");
         if (ap != null) {
             this.arrowFrom = Material.matchMaterial(ap.getString("from", "yellow_glazed_terracotta"));

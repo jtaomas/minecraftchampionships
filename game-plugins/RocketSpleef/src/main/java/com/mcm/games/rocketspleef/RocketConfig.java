@@ -22,6 +22,10 @@ public final class RocketConfig {
     public final double tntPerSecond, tntBlastRadius, tntKnockbackRadius;
     public final int tntDropMin, tntDropMax, tntFuseTicks;
 
+    public final boolean borderEnabled, borderActionBar;
+    public final int borderMargin, borderWarningDistance, borderParticleInterval, borderCurtainHeight, borderMaxParticles;
+    public final double borderParticleSpacing, borderViewDistance;
+
     public final boolean punching;
     public final long killCreditMs;
 
@@ -69,6 +73,16 @@ public final class RocketConfig {
         tntFuseTicks = c.getInt("tnt.fuse-ticks", 80);
         tntBlastRadius = c.getDouble("tnt.blast-radius", 3.0);
         tntKnockbackRadius = c.getDouble("tnt.knockback-radius", 4.5);
+
+        borderEnabled = c.getBoolean("border.enabled", true);
+        borderMargin = c.getInt("border.margin", 6);
+        borderWarningDistance = c.getInt("border.warning-distance", 8);
+        borderParticleInterval = c.getInt("border.particle-interval-ticks", 6);
+        borderParticleSpacing = c.getDouble("border.particle-spacing", 2.0);
+        borderCurtainHeight = c.getInt("border.curtain-height", 40);
+        borderViewDistance = c.getDouble("border.view-distance", 40.0);
+        borderMaxParticles = c.getInt("border.max-particles-per-player", 300);
+        borderActionBar = c.getBoolean("border.action-bar-warning", true);
 
         punching = c.getBoolean("punching", true);
         killCreditMs = c.getLong("kill-credit-ms", 10000L);

@@ -40,11 +40,18 @@ import java.util.*;
 public final class HoleInTheWallGame implements McmGame, Listener {
     private enum State { IDLE, COUNTDOWN, PLAYING, ENDING }
 
-    private static final int MAIN_SECONDS = 300;      // normal round length
-    private static final int OVERDRIVE_SECONDS = 60;  // extremely fast walls, then hard end
-    private static final int SINGLE_WALL_SECONDS = 120; // owner: one wall at a time (no doubles, no sandwiches) until 2:00
+    // Round schedule: all of these are read from config.yml (see "schedule:") at the start of every game.
+    private int MAIN_SECONDS = 270;           // normal round length, then OVERDRIVE
+    private int OVERDRIVE_SECONDS = 60;       // extremely fast walls, then hard end
+    private int SINGLE_WALL_SECONDS = 100;    // one wall at a time (no doubles, no sandwiches) until this real second
+    private int LEVEL_SECONDS = 35;           // difficulty seconds per wall level
+    private int SHRINK_1_SECONDS = 125, SHRINK_2_SECONDS = 190; // platform ring shrinks (warning is 5 s before)
+    private int[] UNLOCK_SECONDS = {0, 45, 95, 150, 205, 255, 310}; // difficulty clock, one wall type each
+    private double[] DOUBLE_CHANCE = {0, 0, 0, 0, 0.20, 0.40, 0.60, 0.80, 1.0, 1.0};  // P(2+ walls in a wave), levels 1..10
+    private double[] TRIPLE_CHANCE = {0, 0, 0, 0, 0, 0, 0, 0.10, 0.25, 0.45};          // P(3 | 2+ walls)
+    private double SPACING_START = 0.55, SPACING_END = 0.20; // later walls of a wave trail the first by this fraction of travel time
     private static final int COUNTDOWN_SECONDS = 5;
-    private static final int[] INTERVAL_BY_LEVEL = {6, 5, 5, 4, 4, 3, 3, 3, 2, 2}; // ticks per cell, levels 1..10
+    private int[] INTERVAL_BY_LEVEL = {6, 6, 5, 5, 5, 4, 4, 3, 3, 2}; // ticks per cell, levels 1..10 (config)
     // MCC coins (base x1.0, config coins.*; the core applies the event multiplier). See game-plugins/COINS.md.
     private int[] PLACEMENT_BONUS = {100, 70, 30};   // MCC: top 3 (tied players split the sum of the tied places)
     private int wallCoins = 2;                       // MCC: per wall survived
@@ -85,13 +92,12 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private boolean overdrive;
     private boolean finished;
     /** Config {@code difficulty-head-start-seconds}: the wall ramp starts as if this much time had passed. */
-    private int headStartSec = 60;
+    private int headStartSec = 40;
     private SpectatorGuard guard;
     /**
      * MCC: Standard + Sike are always on and the other types join one at a time ("New Wall Type appearing").
      * This game's order, picked at start; type i joins at UNLOCK_SECONDS[i] on the difficulty clock.
      */
-    private static final int[] UNLOCK_SECONDS = {0, 30, 100, 140, 190, 240, 290};
     private final List<WallType> unlockOrder = new ArrayList<>();
     private int announcedUnlocks;
     private int lastLevel;
@@ -101,6 +107,50 @@ public final class HoleInTheWallGame implements McmGame, Listener {
 
     HoleInTheWallGame(HoleInTheWallPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    /** Read config {@code schedule.*}; every value is clamped, a missing/wrong-size list keeps the built-in default. */
+    private void loadSchedule() {
+        var c = plugin.getConfig();
+        MAIN_SECONDS = Math.max(60, Math.min(900, c.getInt("schedule.main-seconds", 270)));
+        OVERDRIVE_SECONDS = Math.max(10, Math.min(300, c.getInt("schedule.overdrive-seconds", 60)));
+        SINGLE_WALL_SECONDS = Math.max(0, Math.min(MAIN_SECONDS, c.getInt("schedule.single-wall-seconds", 100)));
+        LEVEL_SECONDS = Math.max(10, Math.min(120, c.getInt("schedule.level-seconds", 35)));
+        SHRINK_1_SECONDS = Math.max(10, c.getInt("schedule.shrink-seconds.first", 125));
+        SHRINK_2_SECONDS = Math.max(SHRINK_1_SECONDS + 10, c.getInt("schedule.shrink-seconds.second", 190));
+        headStartSec = Math.max(0, Math.min(MAIN_SECONDS, c.getInt("difficulty-head-start-seconds", 40)));
+        SPACING_START = Math.max(0.05, Math.min(1.5, c.getDouble("schedule.double-spacing.start", 0.55)));
+        SPACING_END = Math.max(0.05, Math.min(SPACING_START, c.getDouble("schedule.double-spacing.end", 0.20)));
+        int[] iv = intList("schedule.interval-by-level", 10, 1, 12);
+        if (iv != null) INTERVAL_BY_LEVEL = iv;
+        int[] un = intList("schedule.unlock-seconds", 7, 0, 3600);
+        if (un != null) UNLOCK_SECONDS = un;
+        double[] dc = doubleList("schedule.double-chance-by-level", 10);
+        if (dc != null) DOUBLE_CHANCE = dc;
+        double[] tc = doubleList("schedule.triple-chance-by-level", 10);
+        if (tc != null) TRIPLE_CHANCE = tc;
+    }
+
+    private int[] intList(String path, int size, int min, int max) {
+        List<Integer> l = plugin.getConfig().getIntegerList(path);
+        if (l.size() != size) {
+            if (!l.isEmpty()) plugin.getLogger().warning("config " + path + " needs exactly " + size + " entries - using the default");
+            return null;
+        }
+        int[] a = new int[size];
+        for (int i = 0; i < size; i++) a[i] = Math.max(min, Math.min(max, l.get(i)));
+        return a;
+    }
+
+    private double[] doubleList(String path, int size) {
+        List<Double> l = plugin.getConfig().getDoubleList(path);
+        if (l.size() != size) {
+            if (!l.isEmpty()) plugin.getLogger().warning("config " + path + " needs exactly " + size + " entries - using the default");
+            return null;
+        }
+        double[] a = new double[size];
+        for (int i = 0; i < size; i++) a[i] = Math.max(0, Math.min(1, l.get(i)));
+        return a;
     }
 
     // ------------------------------------------------------------------ McmGame
@@ -122,10 +172,11 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         resetFields();
         try {
             plugin.reloadConfig();
-            headStartSec = Math.max(0, Math.min(MAIN_SECONDS, plugin.getConfig().getInt("difficulty-head-start-seconds", 60)));
+            loadSchedule();
             debugWalls = plugin.getConfig().getBoolean("debug-walls", false);
         } catch (Throwable t) {
-            headStartSec = 60;
+            plugin.getLogger().warning("Hole in the Wall: bad schedule config, using defaults: " + t);
+            headStartSec = 40;
             debugWalls = false;
         }
         rounds = Math.max(1, Math.min(10, plugin.getConfig().getInt("rounds", 3)));
@@ -292,10 +343,10 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         int sec = elapsedTicks / 20;
         boolean onSecond = elapsedTicks % 20 == 0;
         if (onSecond) {
-            if (sec == 115) warnShrink(0);
-            else if (sec == 120) shrink(0);
-            else if (sec == 205) warnShrink(1);
-            else if (sec == 210) shrink(1);
+            if (sec == SHRINK_1_SECONDS - 5) warnShrink(0);
+            else if (sec == SHRINK_1_SECONDS) shrink(0);
+            else if (sec == SHRINK_2_SECONDS - 5) warnShrink(1);
+            else if (sec == SHRINK_2_SECONDS) shrink(1);
             else if (sec == MAIN_SECONDS) startOverdrive();
             if (sec == SINGLE_WALL_SECONDS - 30 || sec == SINGLE_WALL_SECONDS - 10) warnDoubleWalls(SINGLE_WALL_SECONDS - sec);
             else if (sec >= SINGLE_WALL_SECONDS - 5 && sec < SINGLE_WALL_SECONDS) warnDoubleWalls(SINGLE_WALL_SECONDS - sec);
@@ -350,7 +401,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     }
 
     private int level() {
-        return Math.min(INTERVAL_BY_LEVEL.length, 1 + difficultySec() / 30);
+        return Math.min(INTERVAL_BY_LEVEL.length, 1 + difficultySec() / LEVEL_SECONDS);
     }
 
     private int currentInterval() {
@@ -365,12 +416,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         int lvl = level();
         int count;
         if (overdrive) count = 3 + rnd.nextInt(2);
-        else if (lvl <= 2) count = 1;
-        else if (lvl == 3) count = rnd.nextDouble() < 0.3 ? 2 : 1;
-        else if (lvl <= 5) count = rnd.nextBoolean() ? 2 : 1;
-        else if (lvl <= 7) count = 2;
-        else if (lvl <= 9) count = rnd.nextDouble() < 0.35 ? 3 : 2;
-        else count = 3;
+        else if (rnd.nextDouble() >= DOUBLE_CHANCE[Math.max(1, Math.min(10, lvl)) - 1]) count = 1;
+        else count = rnd.nextDouble() < TRIPLE_CHANCE[Math.max(1, Math.min(10, lvl)) - 1] ? 3 : 2;
         boolean singleOnly = !overdrive && elapsedTicks / 20 < SINGLE_WALL_SECONDS;
         if (singleOnly) count = 1;
         count = Math.min(count, 6 - walls.size());
@@ -387,14 +434,20 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         for (int i = 0; i < count && !dirs.isEmpty(); i++) {
             int[] d = dirs.remove(0);
             EnumSet<WallType> types = overdrive ? EnumSet.of(WallType.STANDARD) : rollTypes();
-            int delay = made == 0 ? 0 : rnd.nextInt(Math.max(1, interval * 6)) + interval * 2;
+            // later walls of a wave trail the first by a fraction of the travel time: wide at first (the first
+            // doubles are really two separate single walls), tighter as the level rises
+            double lv = Math.max(0, Math.min(1, (lvl - 4) / 6.0));
+            double frac = SPACING_START + (SPACING_END - SPACING_START) * lv;
+            int delay = made == 0 ? 0
+                    : overdrive ? rnd.nextInt(Math.max(1, interval * 6)) + interval * 2
+                    : (int) (interval * Wall.TOTAL * frac * made * (0.85 + 0.3 * rnd.nextDouble()));
             int[] partner = null;
             if (types.contains(WallType.SANDWICH)) {
                 for (int[] o : dirs) if (o[0] == d[0] && o[1] == -d[1]) { partner = o; break; }
                 if (singleOnly || partner == null || walls.size() + made + 2 > 6) types = EnumSet.of(WallType.STANDARD);
                 else dirs.remove(partner);
             }
-            Wall wall = new Wall(d[0] == 1, d[1], types, interval, overdrive, rollTier(lvl), platformHalf, delay, wave, rnd);
+            Wall wall = new Wall(d[0] == 1, d[1], types, interval, overdrive, rollTier(made == 0 ? lvl : Math.max(1, lvl - 2)), platformHalf, delay, wave, rnd);
             walls.add(wall);
             wave.remaining++;
             made++;
@@ -415,8 +468,9 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         soundAll(Sound.BLOCK_PISTON_EXTEND, 0.8f, 0.7f);
 
         int travel = overdrive ? Wall.TOTAL / 2 : interval * Wall.TOTAL;
-        double factor = overdrive ? 0.6 : Math.max(0.45, 0.85 - 0.05 * (lvl - 1));
+        double factor = overdrive ? 0.6 : Math.max(0.5, 0.9 - 0.04 * (lvl - 1));
         waveCooldown = Math.max(overdrive ? 14 : 30, (int) (travel * factor));
+        if (!overdrive && made > 1) waveCooldown += (int) (travel * SPACING_END * 0.5 * (made - 1));
     }
 
     private EnumSet<WallType> rollTypes() {
@@ -464,8 +518,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
      * Weights per level 1..10 for {Easy, Medium, Difficult, Extreme}.
      */
     private static final int[][] TIER_WEIGHTS = {
-            {100, 0, 0, 0}, {100, 0, 0, 0}, {70, 30, 0, 0}, {40, 50, 10, 0}, {20, 50, 30, 0},
-            {0, 40, 50, 10}, {0, 25, 50, 25}, {0, 10, 50, 40}, {0, 0, 40, 60}, {0, 0, 40, 60}};
+            {100, 0, 0, 0}, {85, 15, 0, 0}, {65, 35, 0, 0}, {40, 50, 10, 0}, {25, 55, 20, 0},
+            {10, 50, 35, 5}, {0, 40, 45, 15}, {0, 25, 50, 25}, {0, 15, 50, 35}, {0, 5, 45, 50}};
 
     private int rollTier(int lvl) {
         int[] w = overdrive ? new int[]{0, 0, 30, 70} : TIER_WEIGHTS[Math.max(1, Math.min(10, lvl)) - 1];

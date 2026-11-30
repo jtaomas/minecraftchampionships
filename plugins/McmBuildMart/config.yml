@@ -32,5 +32,5 @@ gold:
   enabled: true
   first-at-seconds: 240      # MCC: the first Gold Build appears 4:00 into the game
   every-seconds: 120         # MCC: rotated every 2:00
-  window-seconds: 120        # MCC: available for 2:00, then the blocks on the gold plot are removed
+  window-seconds: 180        # Ours: 3:00 (MCC uses 2:00, too hard for us); then the blocks on the gold plot are removed
   stars: 7                   # MCC: a Gold Build is a 7-star build

@@ -109,6 +109,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
     private int startCount = 0;
     private boolean multiSide = false;
     private BukkitTask mainTask;
+    private final BorderFx borderFx = new BorderFx();
 
     /** Debug/test counters (read by /rs debug). */
     int tntSpawned = 0, rocketsFired = 0, blocksBlasted = 0;
@@ -176,6 +177,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
     @Override
     public void stop() {
         if (mainTask != null) { mainTask.cancel(); mainTask = null; }
+        borderFx.clear();
         clearRoundState();
         clearMap();
         if (world != null) world.setTime(6000L);
@@ -401,6 +403,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
         if (ctx == null || phase == Phase.IDLE || finished) return;
         tickCounter++;
         tickRockets();
+        if (phase != Phase.INTERMISSION) borderFx.tick(world, map, cfg, tickCounter); else borderFx.clear();
         if (phase == Phase.COUNTDOWN && phaseTicksLeft % 20 == 0) {
             int sec = phaseTicksLeft / 20;
             if (sec >= 1 && sec <= cfg.dropInTitleSeconds) {

@@ -1748,17 +1748,105 @@ final class RaceGame implements McmGame {
         placed.clear();
     }
 
-    /** Racers cannot see each other (player model, armour, elytra) nor other racers' boats: hidden entities are never sent, so nothing can be pushed client-side either. */
+    /**
+     * Racers cannot see each other's boats (hidden entities are never sent, so boats cannot bump client-side). In elytra
+     * races everyone else is a glowing outline (invisible + glowing, elytra hidden); in boat races racers are hidden and
+     * shown as glowing ghost markers (updateGhosts); in the other races racers are fully hidden. Player collisions are off through the tg_nc team either way.
+     */
     private void hideRacersSync() {
         List<Player> on = participants();
+        Kit kit = cur == null || cur.map == null ? null : cur.map.kit();
+        boolean ghost = kit == Kit.ELYTRA_FIREWORKS;   // boat races use updateGhosts (markers) instead
+        if (ghost) {
+            PotionEffect inv = new PotionEffect(PotionEffectType.INVISIBILITY, 200, 0, false, false, false);
+            for (Player o : on) {
+                PotionEffect have = o.getPotionEffect(PotionEffectType.INVISIBILITY);
+                if (have == null || have.getDuration() < 100) o.addPotionEffect(inv);
+                if (!o.isGlowing()) o.setGlowing(true);
+            }
+        }
         for (Player v : on) {
             for (Player o : on) {
                 if (o == v) continue;
-                if (v.canSee(o)) v.hidePlayer(plugin, o);
+                if (ghost) {
+                    if (!v.canSee(o)) v.showPlayer(plugin, o);
+                    // invisibility does not hide worn items: show the others with nothing on
+                    try {
+                        java.util.Map<org.bukkit.inventory.EquipmentSlot, ItemStack> none = new java.util.EnumMap<>(org.bukkit.inventory.EquipmentSlot.class);
+                        ItemStack air = new ItemStack(Material.AIR);
+                        for (org.bukkit.inventory.EquipmentSlot slot : new org.bukkit.inventory.EquipmentSlot[]{
+                                org.bukkit.inventory.EquipmentSlot.HEAD, org.bukkit.inventory.EquipmentSlot.CHEST,
+                                org.bukkit.inventory.EquipmentSlot.LEGS, org.bukkit.inventory.EquipmentSlot.FEET,
+                                org.bukkit.inventory.EquipmentSlot.HAND, org.bukkit.inventory.EquipmentSlot.OFF_HAND}) none.put(slot, air);
+                        v.sendEquipmentChange(o, none);
+                    } catch (RuntimeException ignored) { }
+                } else if (v.canSee(o)) v.hidePlayer(plugin, o);
                 Racer ro = racers.get(o.getUniqueId());
                 if (ro != null && ro.boat != null && ro.boat.isValid() && v.canSee(ro.boat)) v.hideEntity(plugin, ro.boat);
             }
         }
+    }
+
+    /** Boat races: racers and boats are hidden (a passenger only moves with its vehicle, so a hidden boat would freeze a
+     *  visible rider). Each racer gets a glowing ghost instead: their head plus name, following them, with no collision. */
+    private final Map<UUID, Display[]> ghosts = new HashMap<>();
+
+    private void updateGhosts(List<Player> on) {
+        Kit kit = cur == null || cur.map == null ? null : cur.map.kit();
+        if (kit != Kit.BOAT || world == null) { clearGhosts(); return; }
+        Set<UUID> keep = new HashSet<>();
+        for (Player o : on) {
+            if (!o.getWorld().equals(world) || o.getGameMode() == GameMode.SPECTATOR || !racers.containsKey(o.getUniqueId())) continue;
+            keep.add(o.getUniqueId());
+            try {
+                Location eye = o.getEyeLocation();
+                Location headAt = eye.clone();
+                headAt.setPitch(0f);
+                Location nameAt = eye.clone().add(0, 0.55, 0);
+                Display[] g = ghosts.get(o.getUniqueId());
+                if (g == null || !g[0].isValid() || !g[1].isValid()) {
+                    if (g != null) for (Display d : g) if (d != null && d.isValid()) d.remove();
+                    ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
+                    org.bukkit.inventory.meta.SkullMeta sm = (org.bukkit.inventory.meta.SkullMeta) skull.getItemMeta();
+                    sm.setOwningPlayer(o);
+                    skull.setItemMeta(sm);
+                    org.bukkit.entity.ItemDisplay head = world.spawn(headAt, org.bukkit.entity.ItemDisplay.class, d -> {
+                        d.setItemStack(skull);
+                        d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.HEAD);
+                        d.setGlowing(true);
+                        d.setTeleportDuration(2);
+                        d.setPersistent(false);
+                        d.addScoreboardTag("race_ghost");
+                    });
+                    TextDisplay name = world.spawn(nameAt, TextDisplay.class, d -> {
+                        d.setText(o.getName());
+                        d.setBillboard(Display.Billboard.CENTER);
+                        d.setSeeThrough(true);
+                        d.setTeleportDuration(2);
+                        d.setPersistent(false);
+                        d.addScoreboardTag("race_ghost");
+                    });
+                    o.hideEntity(plugin, head);
+                    o.hideEntity(plugin, name);
+                    g = new Display[]{head, name};
+                    ghosts.put(o.getUniqueId(), g);
+                } else {
+                    g[0].teleport(headAt);
+                    g[1].teleport(nameAt);
+                }
+            } catch (RuntimeException ignored) { }
+        }
+        ghosts.entrySet().removeIf(e -> {
+            if (keep.contains(e.getKey())) return false;
+            for (Display d : e.getValue()) if (d != null && d.isValid()) d.remove();
+            return true;
+        });
+    }
+
+    private void clearGhosts() {
+        if (ghosts.isEmpty()) return;
+        for (Display[] g : ghosts.values()) for (Display d : g) if (d != null && d.isValid()) d.remove();
+        ghosts.clear();
     }
 
     /** Undo hideRacersSync for everyone online (round end, stop, quit). */
@@ -1769,6 +1857,7 @@ final class RaceGame implements McmGame {
     }
 
     private void resetPlayers() {
+        clearGhosts();
         showRacers();
         if (ctx == null) return;
         List<Player> all = new ArrayList<>();
@@ -1777,6 +1866,7 @@ final class RaceGame implements McmGame {
             if (p.isInsideVehicle()) p.leaveVehicle();
             p.setGlowing(false);
             p.setCollidable(true);
+            p.removePotionEffect(PotionEffectType.INVISIBILITY);
             p.removePotionEffect(PotionEffectType.SLOWNESS);
             if (world != null && p.getWorld().equals(world)) {
                 p.getInventory().clear();
@@ -2081,6 +2171,7 @@ final class RaceGame implements McmGame {
             ScoreTeams.sync(viewers, names, red);
         }
         if (s.hideRacers && tick % 5 == 0) hideRacersSync();
+        if (s.hideRacers) updateGhosts(on);
         if (phase != Phase.PRE && phase != Phase.RUNNING && phase != Phase.INTERMISSION) return;
         int lethalFall = cur.map.lethalFallHeight();
         if (phase == Phase.RUNNING) sweepSnowballs();

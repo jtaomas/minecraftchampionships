@@ -5,11 +5,40 @@ rounds: 3
 
 # The wall difficulty ramp (wall level / speed, spacing between waves, hole count, wall-type unlocks)
 # starts as if this many seconds had already been played. 0 = the original ramp.
-# The game clock, platform shrinks, OVERDRIVE (at 5:00), game length, scoring and countdown use real time.
-difficulty-head-start-seconds: 60
+# The game clock, platform shrinks, OVERDRIVE, game length, scoring and countdown use real time.
+difficulty-head-start-seconds: 40
 
 # Log every wall's pattern and types to the console.
 debug-walls: false
+
+# Round schedule (re-read at the start of every game). Real seconds since the walls start unless noted.
+# MCC 1 feedback: everybody died within ~75 s of the first double walls. The old ramp stepped speed, wall count,
+# hole tier, wall types and a platform shrink all at 2:00. Now each step lands at a different time:
+#   difficulty level = 1 + (real seconds + head start) / level-seconds   (levels 1..10)
+#   real time of each level with head start 40 / level 35: L2 0:00, L3 0:30, L4 1:05, L5 1:40, L6 2:15,
+#   L7 2:50, L8 3:25, L9 4:00, L10 4:35 (after OVERDRIVE starts at 4:30). Speed steps at L3 / L6 / L8 / L10 only.
+schedule:
+  main-seconds: 270          # normal round length; then OVERDRIVE for overdrive-seconds, then the round ends
+  overdrive-seconds: 60
+  single-wall-seconds: 100   # strictly one wall at a time (no doubles, no Sandwich) before this second
+  level-seconds: 35          # difficulty seconds per wall level
+  shrink-seconds:            # platform ring shrinks (the warning comes 5 s earlier); kept away from the double-wall start
+    first: 125
+    second: 190
+  # ticks per cell for levels 1..10 (smaller = faster walls; 20 ticks = 1 s)
+  interval-by-level: [6, 6, 5, 5, 5, 4, 4, 3, 3, 2]
+  # chance per wave of 2+ walls, levels 1..10 (doubles only begin at level 5, after single-wall-seconds)
+  double-chance-by-level: [0, 0, 0, 0, 0.20, 0.40, 0.60, 0.80, 1.0, 1.0]
+  # chance that a multi-wall wave has 3 walls, levels 1..10
+  triple-chance-by-level: [0, 0, 0, 0, 0, 0, 0, 0.10, 0.25, 0.45]
+  # delay of the 2nd/3rd wall of a wave as a fraction of the wall's travel time: starts wide (the first doubles
+  # are two separate singles), tightens to "end" by level 10. The extra walls of a wave also use hole shapes
+  # two levels easier than the lead wall.
+  double-spacing:
+    start: 0.55
+    end: 0.20
+  # difficulty-clock second at which each of the 7 special wall types joins
+  unlock-seconds: [0, 45, 95, 150, 205, 255, 310]
 
 # MCC coins (base x1.0; the core applies the event multiplier). Source: MCC wiki, Hole in the Wall "Coin Rewards",
 # current scoring since MCC FS (https://mcchampionship.fandom.com/wiki/Hole_in_the_Wall). See game-plugins/COINS.md.

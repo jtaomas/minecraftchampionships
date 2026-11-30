@@ -50,6 +50,10 @@ boost-rings:
   - [-140.5, -31, -73.5, 7]
   - [-196, -45, -27, 7]
   - [-159, -50, 34, 7]
+# Blue boost-ring flight (rings at y -18..-50): its exit only strips the elytra low down, so flying high skipped
+# whole sections. Gliding anywhere above y 0 over this stretch takes the elytra away.
+elytra-no-fly:
+  - [-300, 0, -140, -60, 2000, 120]
 bank-range: 150
 banks:
   A: [-153, 186]
