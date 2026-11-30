@@ -48,3 +48,20 @@ Play with `/mcm play sandsoftime`. Requires MinecraftMondayCore 3.1.0, Paper 1.2
 - `/mcm skipwait` ends the start countdown (the hub barriers drop now) or the results wait.
 - `/mcm skip` does nothing: Sands of Time is a single round.
 - `/mcm fast on`: the start countdown and the results wait are at most 1 s. The hourglass grace and the game length are not shortened.
+
+# Sands of Time: Pyramid (`/mcm play sandsoftime15`)
+The MCC x Minecraft 15th Anniversary Party map, converted to Java. Same plugin, second game id; the generated-dungeon
+mode above is unchanged. Map by Noxcrew/Mojang (MCC x Minecraft); gameplay values follow the map's own entity data and
+the GPL-3.0 reconstruction Howie114514/MCCxMinecraftReborn (logic studied only, no code copied).
+
+- World folder `mcc15_sandsoftime/` must sit in the server root (loaded read-only at plugin enable, void generator,
+  autosave off). Not in git. Rebuild: `tools/pyramid/` (Chunker 1.21.0 -> `remap.py` -> Paper `--forceUpgrade`).
+- Everyone runs the same pyramid at once; every collectible is per player (hidden for you once taken).
+- Hourglass 2:00 each; Sand of Time +10 s. Coin stacks 5/20/30. Keys (iron/gold/diamond/netherite) open the matching
+  treasure chest (+50/100/200/400, key consumed). Armour podiums: iron chestplate/leggings/boots. Kill = +3 coins.
+- Walk back out through the purple portal behind the start (exit) to keep 100%. Dying (any cause) or running out of
+  time keeps 75% and you spectate. Hard cap 10 min (default, not researched). No PvP.
+- Mobs: a wave every 10 s at anchors where the original server's mobs stood (zombie/skeleton/spider/husk/pillager/
+  evoker; vexes blocked), 10-36 blocks from a player, cap min(48, 6 + 2 x players).
+- Config: `pyramid.*` in config.yml (R = researched, D = default).
+- Optional key icons: `resourcepack/staged/mcc15_sandsoftime` (trial_key custom_model_data 15001-15004).

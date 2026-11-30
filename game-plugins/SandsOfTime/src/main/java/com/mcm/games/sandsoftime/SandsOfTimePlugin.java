@@ -23,6 +23,7 @@ public final class SandsOfTimePlugin extends JavaPlugin {
     static final String WORLD_NAME = "mcc_sandsoftime";
 
     private SandsOfTimeGame game;
+    private PyramidGame pyramid;
     private World world;
     private final Deque<Runnable> queue = new ArrayDeque<>();
     private BukkitTask queueTask;
@@ -35,6 +36,11 @@ public final class SandsOfTimePlugin extends JavaPlugin {
         game = new SandsOfTimeGame(this);
         getServer().getPluginManager().registerEvents(game, this);
         McmApi.registerGame(this, game);
+        // Second mode: the converted MCC x Minecraft 15th Anniversary pyramid (world mcc15_sandsoftime, id sandsoftime15).
+        pyramid = new PyramidGame(this);
+        pyramid.loadWorld();
+        getServer().getPluginManager().registerEvents(pyramid, this);
+        McmApi.registerGame(this, pyramid);
     }
 
     @Override
@@ -44,6 +50,13 @@ public final class SandsOfTimePlugin extends JavaPlugin {
                 game.stop();
             } catch (Throwable t) {
                 getLogger().warning("Error while stopping Sands of Time: " + t);
+            }
+        }
+        if (pyramid != null) {
+            try {
+                pyramid.stop();
+            } catch (Throwable t) {
+                getLogger().warning("Error while stopping Sands of Time: Pyramid: " + t);
             }
         }
         if (queueTask != null) queueTask.cancel();
