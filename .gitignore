@@ -57,5 +57,6 @@ plugins/MinecraftMondayCore/results/*.tmp
 # private converted worlds (never commit)
 tsf_view/
 mcc15_*/
+!mcc15_acerace/
 mcc_pw28/
 resourcepack/staged/mcc15*/

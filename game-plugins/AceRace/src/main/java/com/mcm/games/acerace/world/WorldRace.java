@@ -190,19 +190,23 @@ public final class WorldRace implements McmGame {
             if (!world.equals(p.getWorld())) continue;
             Location loc = p.getLocation();
             if (loc.getY() < map.voidY) { respawn(p, r); continue; }
-            if (tick % 10 == 1 || r.banks == null) r.banks = banksNear(loc);
+            r.banks = banksNear(loc);   // every tick: a stale bank after a fast move could fire the wrong pad cluster's rule
             if (tick % 10 == 1) for (Action a : map.always) run(p, r, a);
 
             boolean killed = false;
-            for (Rule rule : map.rules) {
+            for (int ri = 0; ri < map.rules.size(); ri++) {
+                Rule rule = map.rules.get(ri);
                 if (rule.banks() != null && !intersects(rule.banks(), r.banks)) continue;
                 Block b = world.getBlockAt((int) Math.floor(loc.getX() + rule.dx()),
                         (int) Math.floor(loc.getY() + rule.dy()), (int) Math.floor(loc.getZ() + rule.dz()));
                 Material type = b.getType();
                 if (map.arrowTo != null && type == map.arrowTo) type = map.arrowFrom;
                 if (type != rule.block()) continue;
+                Integer lastHit = r.ruleHits.put(ri, tick);
+                boolean entered = lastHit == null || lastHit < tick - 1;
                 for (Action a : rule.actions()) {
                     if (a.kind().equals("kill")) { killed = true; break; }
+                    if (a.kind().equals("cue")) { if (entered) cueNow(p, a.arg()); continue; }
                     run(p, r, a);
                 }
                 if (killed) break;
@@ -215,6 +219,16 @@ public final class WorldRace implements McmGame {
                 }
             }
             if (map.hoop != null && r.prev != null && throughHoop(r.prev, loc)) setSlot(p, EquipmentSlot.CHEST, "elytra");
+            if (map.elytraLandRemove) {
+                ItemStack chest = p.getInventory().getChestplate();
+                if (chest == null || chest.getType() != Material.ELYTRA) r.glided = false;
+                else if (p.isGliding()) r.glided = true;
+                else if (r.glided && ((org.bukkit.entity.Entity) p).isOnGround()) {
+                    r.glided = false;
+                    p.getInventory().setChestplate(null);
+                    cue(p, r, "mcc.ar.elytra_remove");
+                }
+            }
             if (p.isGliding()) {
                 for (int i = 0; i < map.boostRings.size(); i++) {
                     double[] ring = map.boostRings.get(i);
@@ -241,7 +255,11 @@ public final class WorldRace implements McmGame {
                     continue;
                 }
                 if (map.waypoints.get(r.nextWp).contains(loc.getX(), loc.getY(), loc.getZ())) {
-                    if (((org.bukkit.entity.Entity) p).isOnGround()) setCheckpoint(p, r);
+                    if (!map.respawns.isEmpty()) {
+                        double[] sp = map.respawns.get(r.nextWp);
+                        r.checkpoint = new Location(world, sp[0], sp[1], sp[2], (float) sp[3], 0f);
+                        r.cpElytra = false;
+                    } else if (((org.bukkit.entity.Entity) p).isOnGround()) setCheckpoint(p, r);
                     r.nextWp++;
                     scoring.checkpoint(ctx, r.id, r.nextWp, map.waypoints.size());
                     hud.checkpoint(p, r.nextWp, map.waypoints.size(), (tick - r.splitTick) / 20.0, true);
@@ -253,6 +271,7 @@ public final class WorldRace implements McmGame {
                     scoring.lap(ctx, r.id, r.lap, map.laps);
                     r.lap++;
                     r.nextWp = 0;
+                    if (!map.respawns.isEmpty()) { r.checkpoint = startLoc(); r.cpElytra = false; }
                     r.splitTick = tick;
                     McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "LAP " + r.lap + "/" + map.laps,
                             ChatColor.GRAY + "Keep going", 3, 30, 5);
@@ -300,7 +319,7 @@ public final class WorldRace implements McmGame {
         switch (a.kind()) {
             case "effect" -> {
                 PotionEffectType t = Registry.EFFECT.get(NamespacedKey.minecraft(a.arg()));
-                if (t != null) p.addPotionEffect(new PotionEffect(t, a.n1() < 0 ? PotionEffect.INFINITE_DURATION : a.n1() * 20,
+                if (t != null) p.addPotionEffect(new PotionEffect(t, a.n1() < 0 ? PotionEffect.INFINITE_DURATION : a.n1(),
                         a.n2(), false, false, true));
                 if (a.arg().equals("jump_boost") && a.n2() >= 5) cue(p, r, a.n2() >= 10 ? "mcc.ar.launch1" : "mcc.ar.jump1");
                 else if (a.arg().equals("speed") && a.n2() >= 8) cue(p, r, "mcc.ar.speed1");
@@ -362,6 +381,12 @@ public final class WorldRace implements McmGame {
             }
             default -> { }
         }
+    }
+
+    /** "cue <pack key> [vanilla fallback key]": a pad's sound, once when the racer steps onto it. */
+    private void cueNow(Player p, String arg) {
+        String[] k = arg.trim().split("\s+");
+        if (!McmFx.packSound(p, k[0], 1f, 1f) && k.length > 1) p.playSound(p.getLocation(), k[1], SoundCategory.PLAYERS, 0.8f, 1f);
     }
 
     /** MCC Ace Race sound from the server pack, at most once a second per cue. */
@@ -770,11 +795,12 @@ public final class WorldRace implements McmGame {
     private static final class Racer {
         final UUID id;
         int lap = 1, nextWp, place, splitTick, launchReady;
-        boolean finished, dnf, cpElytra;
+        boolean finished, dnf, cpElytra, glided;
         Location checkpoint, prev;
         Set<String> banks;
         final Map<String, Integer> sounds = new HashMap<>();
         final Map<Integer, Integer> rings = new HashMap<>();
+        final Map<Integer, Integer> ruleHits = new HashMap<>();
 
         Racer(UUID id) { this.id = id; }
     }

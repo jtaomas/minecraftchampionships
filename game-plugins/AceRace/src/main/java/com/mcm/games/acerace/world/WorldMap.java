@@ -25,7 +25,7 @@ public final class WorldMap {
         }
     }
 
-    /** kind: effect | uneffect | item | clear | sound | checkpoint | kill. */
+    /** kind: effect | uneffect | item | clear | sound | cue | checkpoint | kill | launch. Effect n1 is in ticks (-1 = infinite). */
     public record Action(String kind, String arg, int n1, int n2) { }
 
     /** "If the block at the player's position plus this offset is {@code block}, run the actions on that player." */
@@ -58,6 +58,10 @@ public final class WorldMap {
     public final int[] arrowArea;
     /** The racing line as x, z points in order; arrow pads point along its nearest segment. */
     public final List<double[]> route = new ArrayList<>();
+    /** Optional fixed respawn point per waypoint (x, y, z, yaw); a racer who clears waypoint i respawns there. */
+    public final List<double[]> respawns = new ArrayList<>();
+    /** Take the elytra away once a racer who glided touches the ground again (MCC x Minecraft elytra gates). */
+    public final boolean elytraLandRemove;
     public final List<String> problems = new ArrayList<>();
 
     public WorldMap(String id, YamlConfiguration c) {
@@ -114,6 +118,15 @@ public final class WorldMap {
             else problems.add("route points need x, z");
         }
         if (arrowFrom != null && !arrowKeepFacing && route.size() < 2) problems.add("arrow-pads facing: route needs a route of two or more points");
+        for (Object o : c.getList("respawns", List.of())) {
+            if (o instanceof List<?> l && (l.size() == 3 || l.size() == 4)) {
+                double[] r = new double[4];
+                for (int i = 0; i < l.size(); i++) r[i] = ((Number) l.get(i)).doubleValue();
+                respawns.add(r);
+            } else problems.add("respawns entries need x, y, z[, yaw]");
+        }
+        if (!respawns.isEmpty() && respawns.size() != waypoints.size()) problems.add("respawns needs one entry per waypoint");
+        this.elytraLandRemove = c.getBoolean("elytra-land-remove", false);
         String h = c.getString("hoop", "");
         this.hoop = h.isBlank() ? null : Material.matchMaterial(h);
         for (String line : c.getStringList("always")) {
@@ -173,11 +186,13 @@ public final class WorldMap {
         if (p.length == 0 || p[0].isEmpty()) return null;
         try {
             switch (p[0]) {
-                case "effect": {
-                    int seconds = p[2].startsWith("inf") ? -1 : Integer.parseInt(p[2]);
-                    return new Action("effect", p[1], seconds, Integer.parseInt(p[3]));
+                case "effect": {   // effect <type> <seconds | Nt ticks | inf> <amplifier>
+                    int ticks = p[2].startsWith("inf") ? -1
+                            : p[2].endsWith("t") ? Integer.parseInt(p[2].substring(0, p[2].length() - 1)) : Integer.parseInt(p[2]) * 20;
+                    return new Action("effect", p[1], ticks, Integer.parseInt(p[3]));
                 }
                 case "uneffect": case "clear": case "sound": return new Action(p[0], p[1], 0, 0);
+                case "cue": return new Action("cue", String.join(" ", java.util.Arrays.copyOfRange(p, 1, p.length)), 0, 0);
                 case "item": return new Action("item", p[1] + " " + p[2], 0, 0);
                 case "checkpoint": case "kill": return new Action(p[0], "", 0, 0);
                 case "launch": {   // launch <up> <forward>: velocity, no jumping needed
