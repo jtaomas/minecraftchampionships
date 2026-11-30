@@ -26,14 +26,19 @@ https://jtaomas.github.io/minecraftchampionships/ updates.
 6. Java: the server needs Java 21. `start-mcm-server.bat` uses ..\java\bin\java.exe if it exists, otherwise `java`
    on PATH. Run `java -version`; if it is not 21, tell me to install Eclipse Temurin 21 (do not download it yourself
    without asking).
-7. Start the server with start-mcm-server.bat (in its own window) and watch logs/latest.log until it prints
+7. Ports on THIS PC (different from the main PC; GitHub's files use 25580 and 25581). After every pull, set:
+   - server.properties: server-port=25565
+   - plugins/MinecraftMondayCore/config.yml: resource-pack: port: 25582
+   Never commit these two changes. Port 25565 (game) and 25582 (resource pack) are the ones forwarded on my router.
+   Stop any other server on this PC (e.g. isolated-server) first so nothing else uses 25565 or 25582.
+8. Start the server with start-mcm-server.bat (in its own window) and watch logs/latest.log until it prints
    "Done (". Report any ERROR lines or plugins that failed to enable. Then tell me it is ready.
 
 Rules while the server is used on this PC:
 - Do NOT commit world/region files, logs or playerdata from this PC; the main PC owns those. Only commit what
   I ask for. Before any push: `git pull --rebase --autostash origin main`, then push. If the push is rejected,
   pull --rebase again and retry; never use --force.
-- If the main PC pushes again, stop the server first, then repeat steps 3-7.
+- If the main PC pushes again, stop the server first, then repeat steps 3-8.
 
 After a championship (results for the website):
 - The core writes the results itself after a real event (at least 24 players on teams) into
