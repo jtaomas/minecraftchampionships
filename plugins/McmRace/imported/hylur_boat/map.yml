@@ -8,7 +8,7 @@ source: "Hylur the fantasy forest (Tarmac.zip): the south loop of the long packe
 licence: "private use only (author: 'we allow people to use it in private, not in public')"
 blocks: blocks.mcmi.gz
 rotation: true
-laps: 2
+laps: 1
 boat-collision: false
 round-seconds: 240
 void-y: -30

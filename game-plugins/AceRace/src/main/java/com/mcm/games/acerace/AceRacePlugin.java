@@ -18,7 +18,7 @@ public final class AceRacePlugin extends JavaPlugin {
     // City Marathon removed (owner, 2026-11-25: "too rubbish"); Space Race and Yeti Set Go parked (owner, 2026-11-25:
     // "we'll just have Clouds 2 for now"). Their world files stay in resources/worlds/ for later.
     // mcc15: the MCC x Minecraft 15th Anniversary Party course (world folder mcc15_acerace, converted from Bedrock).
-    private static final String[] DEFAULT_WORLDS = {"clouds2", "mcc15"};
+    private static final String[] DEFAULT_WORLDS = {"clouds2"}; // owner 2026-11-30: Clouds 2 only
 
     private RaceRegistry registry;
     private RaceWorld world;

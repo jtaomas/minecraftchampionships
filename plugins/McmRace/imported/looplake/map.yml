@@ -7,7 +7,7 @@ source: "Loop Lake boat race (Minecraft 1.19.3 map), inner circuit, world x 230.
 licence: "no licence in the download; private use only"
 blocks: blocks.mcmi.gz
 rotation: true
-laps: 2
+laps: 1
 boat-collision: false          # false = boats pass through each other (scoreboard team, collision rule never); true = vanilla boat bumping
 round-seconds: 480
 void-y: -11

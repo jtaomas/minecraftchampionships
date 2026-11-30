@@ -1,0 +1,104 @@
+# MCC x Minecraft 15th Anniversary Party - Ace Race (converted from the Bedrock world "Ace runner MCC").
+# World folder: mcc15_acerace (Chunker Bedrock -> Java 1.21.1, then Paper --forceUpgrade). The Bedrock world had no command
+# blocks or functions: the game ran on the event server. Pads, checkpoints and elytra gates are re-implemented here.
+# Launch strengths per pad cluster come from the course geometry (apex = landing height + 2.5 blocks).
+name: "MCC x MC 15th"
+world: mcc15_acerace
+laps: 3
+time-limit: 540
+countdown: 10
+# Start pen between the two quartz gate posts, facing west; the finish is the east posts (x 4256-4257), crossed westwards.
+start: [4248.5, 60.0, 2119.5, 90.0]
+pen: [4242, 60, 2113, 4253, 60, 2126]
+gate: [4240, 60, 2113, 4240, 63, 2126]
+finish: [4255, 61, 2112, 4257, 72, 2127]
+# The seven course checkpoints (MCC x Minecraft order; boxes from the MCCxMinecraftReborn trigger volumes, GPL-3.0, data only).
+waypoints:
+  - [4188, 55, 2119, 4207, 70, 2142]
+  - [4147, 51, 2164, 4172, 79, 2174]
+  - [4147, 52, 2227, 4176, 76, 2235]
+  - [4209, 64, 2230, 4231, 83, 2240]
+  - [4235, 53, 2187, 4240, 67, 2208]
+  - [4313, 55, 2185, 4336, 84, 2195]
+  - [4309, 53, 2115, 4332, 74, 2124]
+respawns:
+  - [4198.8, 65.0, 2128.9, 46.5]
+  - [4158.8, 67.94, 2167.2, 0.0]
+  - [4161.8, 60.0, 2230.5, -90.0]
+  - [4222.8, 75.0, 2236.4, 180.0]
+  - [4241.2, 60.0, 2201.0, -90.0]
+  - [4323.5, 72.0, 2193.5, 180.0]
+  - [4320.7, 60.0, 2119.8, 90.0]
+void-y: 40
+trident: {give: false}
+# Elytra gates (the elytra icons): the elytra goes on in the gate and comes off when the racer lands after gliding.
+elytra-zones:
+  - [4153, 68, 2170, 4163, 71, 2171]
+  - [4218, 75, 2234, 4228, 78, 2235]
+  - [4319, 72, 2191, 4329, 75, 2192]
+elytra-land-remove: true
+# One bank per launch-pad cluster so each pad keeps its own strength (centre x, z; dy/dist of its landing in comments).
+bank-range: 3
+banks:
+  L01: [4154, 2155]   # landing +8 at 5 blocks
+  L02: [4163, 2152]   # landing +11 at 4 blocks
+  L03: [4167, 2195]   # landing +15 at 6 blocks
+  L04: [4177, 2256]   # landing +20 at 8 blocks
+  L05: [4178, 2117]   # landing +13 at 9 blocks
+  L06: [4185, 2097]   # landing +15 at 11 blocks
+  L07: [4185, 2262]   # landing +13 at 7 blocks
+  L08: [4191, 2119]   # landing +11 at 13 blocks
+  L09: [4191, 2248]   # landing +13 at 20 blocks
+  L10: [4206, 2243]   # landing +16 at 10 blocks
+  L11: [4208, 2198]   # landing +19 at 9 blocks
+  L12: [4218, 2221]   # landing +19 at 7 blocks
+  L13: [4232, 2158]   # landing +15 at 5 blocks
+  L14: [4232, 2212]   # landing +20 at 6 blocks
+  L15: [4238, 2242]   # landing +20 at 8 blocks
+  L16: [4247, 2232]   # landing +18 at 7 blocks
+  L17: [4259, 2204]   # landing +20 at 4 blocks
+  L18: [4270, 2254]   # landing +17 at 4 blocks
+  L19: [4294, 2158]   # landing +5 at 11 blocks
+  L20: [4302, 2229]   # landing +18 at 7 blocks
+  L21: [4304, 2256]   # landing +20 at 4 blocks
+  L22: [4312, 2176]   # landing +16 at 17 blocks
+  L23: [4312, 2220]   # landing +20 at 5 blocks
+  L24: [4313, 2106]   # landing +17 at 17 blocks
+  L25: [4314, 2141]   # landing +7 at 4 blocks
+  L26: [4314, 2092]   # landing +9 at 18 blocks
+  L27: [4322, 2227]   # landing +17 at 15 blocks
+  L28: [4324, 2208]   # landing +13 at 8 blocks
+rules:
+  # speed_pad -> orange glazed terracotta: Speed III while on it and for 5 s after (Noxcrew pad rules)
+  - "* | 0 -1 0 | orange_glazed_terracotta | effect speed 5 2 ; cue mcc.ar.speed1 block.note_block.chime"
+  # jump_pad -> lime glazed terracotta: Jump Boost VI only while standing on it
+  - "* | 0 -1 0 | lime_glazed_terracotta | effect jump_boost 3t 5 ; cue mcc.ar.jump1 entity.slime.jump"
+  # launch_pad -> red glazed terracotta: fling up (and a little along the look direction), strength per pad cluster
+  - "L01 | 0 -1 0 | red_glazed_terracotta | launch 1.40 0.35"
+  - "L02 | 0 -1 0 | red_glazed_terracotta | launch 1.60 0.35"
+  - "L03 | 0 -1 0 | red_glazed_terracotta | launch 1.86 0.35"
+  - "L04 | 0 -1 0 | red_glazed_terracotta | launch 2.16 0.35"
+  - "L05 | 0 -1 0 | red_glazed_terracotta | launch 1.74 0.35"
+  - "L06 | 0 -1 0 | red_glazed_terracotta | launch 1.86 0.60"
+  - "L07 | 0 -1 0 | red_glazed_terracotta | launch 1.74 0.35"
+  - "L08 | 0 -1 0 | red_glazed_terracotta | launch 1.60 0.60"
+  - "L09 | 0 -1 0 | red_glazed_terracotta | launch 1.74 0.60"
+  - "L10 | 0 -1 0 | red_glazed_terracotta | launch 1.92 0.60"
+  - "L11 | 0 -1 0 | red_glazed_terracotta | launch 2.10 0.35"
+  - "L12 | 0 -1 0 | red_glazed_terracotta | launch 2.10 0.35"
+  - "L13 | 0 -1 0 | red_glazed_terracotta | launch 1.86 0.35"
+  - "L14 | 0 -1 0 | red_glazed_terracotta | launch 2.16 0.35"
+  - "L15 | 0 -1 0 | red_glazed_terracotta | launch 2.16 0.35"
+  - "L16 | 0 -1 0 | red_glazed_terracotta | launch 2.04 0.35"
+  - "L17 | 0 -1 0 | red_glazed_terracotta | launch 2.16 0.35"
+  - "L18 | 0 -1 0 | red_glazed_terracotta | launch 1.98 0.35"
+  - "L19 | 0 -1 0 | red_glazed_terracotta | launch 1.16 0.60"
+  - "L20 | 0 -1 0 | red_glazed_terracotta | launch 2.04 0.35"
+  - "L21 | 0 -1 0 | red_glazed_terracotta | launch 2.16 0.35"
+  - "L22 | 0 -1 0 | red_glazed_terracotta | launch 1.92 0.60"
+  - "L23 | 0 -1 0 | red_glazed_terracotta | launch 2.16 0.35"
+  - "L24 | 0 -1 0 | red_glazed_terracotta | launch 1.98 0.60"
+  - "L25 | 0 -1 0 | red_glazed_terracotta | launch 1.32 0.35"
+  - "L26 | 0 -1 0 | red_glazed_terracotta | launch 1.46 0.60"
+  - "L27 | 0 -1 0 | red_glazed_terracotta | launch 1.98 0.60"
+  - "L28 | 0 -1 0 | red_glazed_terracotta | launch 1.74 0.35"

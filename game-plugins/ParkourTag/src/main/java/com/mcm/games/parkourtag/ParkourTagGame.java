@@ -63,8 +63,8 @@ public final class ParkourTagGame implements McmGame, Listener {
     static final int SPACING = 120;
     static final int WAIT_X = -80, WAIT_Y = 100, WAIT_Z = 20;
 
-    private static final int MIN_ROUNDS = 12;
-    private static final int MAX_ROUNDS = 12;
+    private static final int MIN_ROUNDS = 8;
+    private static final int MAX_ROUNDS = 8;
     private static final int ROUND_SECONDS = 60;
     private static final int PREP_SECONDS = 5;
     private static final int HUNTER_DELAY_SECONDS = 3;
@@ -183,7 +183,7 @@ public final class ParkourTagGame implements McmGame, Listener {
     private PtMap map;
     /** All four maps, one block of arenas each; 3 rounds per map per game. */
     private final java.util.List<PtMap> maps = new java.util.ArrayList<>();
-    private static final int ROUNDS_PER_MAP = 3;
+    private static final int ROUNDS_PER_MAP = 2;
     private int spacing = SPACING;
     private String forcedMap;
 

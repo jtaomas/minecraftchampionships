@@ -16,7 +16,7 @@ random-seeds: false
 
 debug-timing: true           # log ms per map-paste tick (chunks loaded async, <= 15 ms of block writes per tick)
 
-rounds: 7                    # five TGTTOS maps since the Race split (feedback 3)
+rounds: 9                    # owner 2026-11-30: Laundry Line, Dam Face, Bookshelf Run, Ticket Gates + Sky Race Red, TG Badlands, Industry, Pits, Skydive
 round-seconds: 300
 pre-round-seconds: 15        # in the start strip with the kit in hand; the last 3 s are the 3-2-1 title
 intermission-seconds: 6      # round results before the next map
