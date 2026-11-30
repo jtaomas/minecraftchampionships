@@ -184,9 +184,13 @@ final class HubPlaza {
                 for (int j = 0; j < k; j++) if (inSlot(RISER[j], r, a)) { taken = true; break; }
                 if (!taken) cells.add(new int[]{x, z});
             }
+            java.util.Set<Long> own = new java.util.HashSet<>();
+            for (int[] c : cells) own.add(((long) c[0] << 32) ^ (c[1] & 0xffffffffL));
             for (int[] c : cells) {
-                double r = Math.hypot(c[0] + 0.5 - cx, c[1] + 0.5 - cz);
-                boolean edge = r < ps.r0() + 1.0;
+                // gold trim around the WHOLE top edge (anemioa pfb #48; was the plaza-facing edge only)
+                boolean edge = false;
+                for (int[] dd : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+                    if (!own.contains(((long) (c[0] + dd[0]) << 32) ^ ((c[1] + dd[1]) & 0xffffffffL))) { edge = true; break; }
                 for (int y = Y + 1; y <= Y + ps.h(); y++) {
                     String b = y == Y + ps.h() ? (edge ? "gold_block" : "smooth_quartz") : "cut_sandstone";
                     s(c[0], y, c[1], b);
