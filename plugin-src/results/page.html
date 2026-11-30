@@ -148,6 +148,7 @@ function head(name,team,sz){
   var srcs=[];if(PHOTOS[name])srcs.push(PHOTOS[name]);
   srcs.push("photos/"+encodeURIComponent(name)+".png","https://mc-heads.net/avatar/"+encodeURIComponent(name)+"/32");
   var k=0;i.onerror=function(){k++;if(k<srcs.length)i.src=srcs[k];else{i.onerror=null;i.removeAttribute("src");i.style.background=tc(team)}};
+  i.onload=function(){i.style.imageRendering=/mc-heads\.net/.test(i.src)?"pixelated":"auto"};
   i.src=srcs[0];return i}
 function diff(host,n){var d=el("span","diff","+"+fmt(n));host.appendChild(d);setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},1700)}
 function model(d){
