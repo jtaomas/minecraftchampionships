@@ -11,7 +11,7 @@ coins:
   course-placement: [500, 400, 320, 255, 200, 155, 120, 95, 75, 55]
 
 # MCC x Minecraft 15th Anniversary Party course (game id gridrunners15, world folder mcc15_gridrunners).
-# Personal coins, paid when the game ends (base x1.0; scale multiplies them, the core applies the event multiplier).
+# Personal coins, paid the moment they are earned through the core (MCC chat line + coin sound); scale multiplies them, the core applies the event multiplier.
 mcc15:
   room-seconds: 60        # each of the 3 challenge rooms ("You have 1 minute in each room")
   sprint-seconds: 60      # time limit of the final sprint (not in the original; the game must end)

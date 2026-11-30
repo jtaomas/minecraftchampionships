@@ -40,3 +40,9 @@ Co-op room race for MinecraftMondayCore. Start it with `/mcm play gridrunners`.
 - `/mcm skipwait` ends the start countdown (the doors open now) or the results wait.
 - `/mcm skip`: Grid Runners is one round, so this skips every challenge room that is active right now, exactly like the 3-minute auto-skip (no points, doors open).
 - `/mcm fast on`: the start countdown and the results wait are at most 1 s. Game length, hint and auto-skip timers are not shortened.
+
+## MCC x Minecraft 15 version (`gridrunners15`, world `mcc15_gridrunners`)
+
+- **Teams and lanes:** one lane per team. Every tournament team (`TEAM:` side) gets its own copy of the course (lane k = lane 0 shifted +128*k on z) and all 4 teammates share it: they run the same rooms together and the room's team rewards (wave, painting, cake) go to every teammate. Solo players (no team) each get their own lane. At most 12 lanes are pre-built; extra sides are merged into the emptiest lane. All lanes run on one clock (same room timer); coins are personal, paid at once via the core (`addCoins` / `addKillCoins` / `addObjectiveCoins`), no custom coin HUD.
+- **Combat:** 1.8-style (no attack cooldown): the game sets `generic.attack_speed` to 40 on its players and restores 4.0 afterwards, independent of OldCombatMechanics' per-world modeset.
+- **Speed pads:** the magenta glazed terracotta blocks on both sides of every door (y 63; the Bedrock `noxcrew.ft:speed_pad`) launch you along the arrow (opposite of the block's `facing`) with a wind-burst sound, in every lane.
