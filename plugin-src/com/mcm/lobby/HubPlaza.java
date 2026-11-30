@@ -186,13 +186,15 @@ final class HubPlaza {
             }
             java.util.Set<Long> own = new java.util.HashSet<>();
             for (int[] c : cells) own.add(((long) c[0] << 32) ^ (c[1] & 0xffffffffL));
+            // trim metal by place (anemioa pfb #50): gold 1st, iron 2nd, copper 3rd; 4th+ plain quartz bricks
+            String trim = k < 3 ? metal[k] : "quartz_bricks";
             for (int[] c : cells) {
-                // gold trim around the WHOLE top edge (anemioa pfb #48; was the plaza-facing edge only)
+                // trim around the WHOLE top edge (anemioa pfb #48; was the plaza-facing edge only)
                 boolean edge = false;
                 for (int[] dd : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
                     if (!own.contains(((long) (c[0] + dd[0]) << 32) ^ ((c[1] + dd[1]) & 0xffffffffL))) { edge = true; break; }
                 for (int y = Y + 1; y <= Y + ps.h(); y++) {
-                    String b = y == Y + ps.h() ? (edge ? "gold_block" : "smooth_quartz") : "cut_sandstone";
+                    String b = y == Y + ps.h() ? (edge ? trim : "smooth_quartz") : "cut_sandstone";
                     s(c[0], y, c[1], b);
                 }
             }
