@@ -54,6 +54,8 @@ public final class SkyBlockleGame implements McmGame {
     Settings settings;
     LootTables loot;
     BorderSchedule border;
+    /** Time ran out with more than one side alive: the border closes to almost nothing until one side is left. */
+    private boolean suddenDeath;
     int elapsed;
     private boolean finished;
     private int token;
@@ -344,7 +346,7 @@ public final class SkyBlockleGame implements McmGame {
         lastDamager.clear(); lastDamageAt.clear(); refillsDone.clear(); diedToPlayer.clear();
         lastDeathRespawnable = false; lastDeathName = null;
         if (endHoldTask != null) { endHoldTask.cancel(); endHoldTask = null; }
-        totalSides = 0; elapsed = 0; lastSegment = Integer.MIN_VALUE;
+        totalSides = 0; elapsed = 0; lastSegment = Integer.MIN_VALUE; suddenDeath = false;
     }
 
     void resetBorder() {
@@ -381,6 +383,7 @@ public final class SkyBlockleGame implements McmGame {
         int left = Math.max(0, settings.gameSeconds - elapsed);
         if (settings.graceSeconds > 0 && elapsed < settings.graceSeconds)
             ctx.setTimer(settings.graceSeconds - elapsed, settings.graceSeconds, "PVP ENABLED IN");
+        else if (suddenDeath) ctx.setTimer(Math.max(0, settings.gameSeconds + settings.suddenDeathSeconds - elapsed), settings.suddenDeathSeconds, "SUDDEN DEATH");
         else ctx.setTimer(left, settings.gameSeconds, McmGameContext.TIME_LEFT);
 
         if (settings.graceSeconds > 0) {
@@ -403,7 +406,26 @@ public final class SkyBlockleGame implements McmGame {
         borderDamageAndHud();
         guardPlayers();
         updateSidebar();
-        if (elapsed >= settings.gameSeconds) endGame(true, "Time is up");
+        if (elapsed >= settings.gameSeconds) {
+            boolean overtime = settings.suddenDeathSeconds > 0 && settings.borderEnabled && aliveSides().size() > 1
+                    && elapsed < settings.gameSeconds + settings.suddenDeathSeconds;
+            if (overtime) { if (!suddenDeath) startSuddenDeath(); }
+            else endGame(true, suddenDeath ? "Sudden death is over" : "Time is up");
+        }
+    }
+
+    private void startSuddenDeath() {
+        suddenDeath = true;
+        World w = map.world();
+        if (w != null) {
+            WorldBorder wb = w.getWorldBorder();
+            wb.setSize(wb.getSize());
+            wb.setSize(2 * settings.suddenDeathRadius, settings.suddenDeathShrinkSeconds);
+        }
+        ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH! " + ChatColor.RED + "Time is up with "
+                + aliveSides().size() + " teams alive: the border closes to the centre over " + fmt(settings.suddenDeathShrinkSeconds) + ". Last team standing wins!");
+        McmFx.title(ctx.participants(), ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH", ChatColor.RED + "The border is closing in", 5, 50, 10);
+        McmFx.sound(ctx.participants(), Sound.ENTITY_WITHER_SPAWN, 0.7f, 1f);
     }
 
     private void updateBorder() {
@@ -411,6 +433,7 @@ public final class SkyBlockleGame implements McmGame {
         if (w == null || border == null) return;
         WorldBorder wb = w.getWorldBorder();
         if (!settings.borderEnabled) { wb.setSize(59_999_968); return; }
+        if (suddenDeath) return;   // startSuddenDeath owns the border now
         int seg = border.segmentAt(elapsed);
         if (seg == lastSegment) {
             // warn 30 s before a move
@@ -493,6 +516,7 @@ public final class SkyBlockleGame implements McmGame {
 
     private void borderDamageAndHud() {
         double dps = border == null ? 1 : border.damageAt(elapsed);
+        if (suddenDeath) dps = Math.max(dps, settings.suddenDeathDamage);
         for (UUID u : new ArrayList<>(alive)) {
             Player p = Bukkit.getPlayer(u);
             if (p == null || p.getWorld() != map.world()) continue;
@@ -548,7 +572,9 @@ public final class SkyBlockleGame implements McmGame {
         // layout per video research: Next Shrink / LAST STAND, blank, Players Alive, Teams Alive (+ border, kills)
         int t = state == State.LIVE || state == State.ENDING ? elapsed : 0;
         if (border != null && settings.borderEnabled) {
-            if (settings.lastStandSeconds > 0 && t >= settings.lastStandAt && t < settings.lastStandAt + settings.lastStandSeconds) {
+            if (suddenDeath) {
+                lines.add(ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH");
+            } else if (settings.lastStandSeconds > 0 && t >= settings.lastStandAt && t < settings.lastStandAt + settings.lastStandSeconds) {
                 lines.add(ChatColor.DARK_RED + "" + ChatColor.BOLD + "LAST STAND: " + ChatColor.RED + fmt(settings.lastStandAt + settings.lastStandSeconds - t));
             } else {
                 double next = border.nextMoveStart(t);

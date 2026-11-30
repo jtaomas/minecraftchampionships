@@ -8,6 +8,14 @@ game-seconds: 1080
 countdown-seconds: 10
 # grace-seconds: PvP off for this long after GO (0 = no grace). Video research: no grace announced or shown (M).
 grace-seconds: 0
+# Ours (MCC ends at 18:00 and ranks the survivors): if more than one team is alive when time runs out, SUDDEN DEATH -
+# the border closes to `radius` blocks from the centre over `shrink-seconds`, outside damage is at least `damage`/s,
+# and the game ends as soon as one team is left (or after `max-seconds` at the latest, then ranked). max-seconds 0 = off.
+sudden-death:
+  max-seconds: 180
+  shrink-seconds: 60
+  radius: 1.5
+  damage: 6.0
 # Victory pause before the core takes everyone back to the lobby.
 end-delay-seconds: 8
 
