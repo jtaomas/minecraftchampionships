@@ -33,7 +33,7 @@ import java.util.logging.Level;
  * failed lookup shows the default skin. Main thread only (the lookup callback hops back to it).
  */
 final class HubStatues {
-    static final double SCALE = 1.6;
+    static final double SCALE = 1.1;   // ~2 blocks tall (anemioa pfb #40, 2026-11-30; was 1.6)
     private static final double SHOW_RANGE = 48, HIDE_RANGE = 64;
     private static final int PROTO_1_19_3 = 761, PROTO_1_20_5 = 766;
 
