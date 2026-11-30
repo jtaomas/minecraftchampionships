@@ -15,6 +15,8 @@ hidden-games: # Installed games kept out of the menus, map picker and championsh
   - gridrunners
   - gridrunners15
   - dodgebolt
+  - mccskybattle # owner 2026-11-30: Sky Blockle (classic) is played instead of Sky Battle
+  - skybattle
 default-lobby: mcc # Where players spawn: mcc = the Block Showdown MCC hub (when built), mm = the Minecraft Monday lobby. The other one is reached from the compass.
 admin-tools-item: true # Give ops the Admin Tools feather (hotbar slot 9 + inventory slot 18) that opens /mcm tools.
 admin-tools-hidden-in-games: # Game ids during which the Admin Tools feather is removed (they scan inventories, e.g. Bingo counts feathers). Use /mcm tools then.
@@ -28,7 +30,6 @@ mcc-championship-playlist: # MCC game ids for /mcm start mcc. Empty = every inst
   - tgttos
   - race
   - hungergames
-  - mccskybattle
   - skyblockle
   - rocketspleef
   - parkourwarrior
@@ -53,7 +54,6 @@ championship-playlist: # Game ids in order. Empty = the 7 built-in events follow
   - tgttos
   - race
   - hungergames
-  - mccskybattle
   - skyblockle
   - rocketspleef
   - parkourwarrior
