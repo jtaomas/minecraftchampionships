@@ -575,7 +575,7 @@ public final class HubStandings implements Listener {
             } else {
                 showText(ps.label, txt);
             }
-            if (ps.crown != null) ps.crown.place(new Location(world, p[0], p[1] + statueHeight() - (useNpc ? 0.15 : 0.12 * (statueScaled ? STATUE_SCALE : 1)), p[2]),
+            if (ps.crown != null) ps.crown.place(new Location(world, p[0], p[1] + statueHeight() - (useNpc ? 0.15 : 0.12 * (statueScaled ? STATUE_SCALE : 1)), p[2], (float) p[3], 0f),   // turned like its statue (pfb #44)
                     (float) (k == 0 ? 0.9 : 0.75) * (useNpc || statueScaled ? 1.2f : 1f), 0);
         }
     }
