@@ -543,6 +543,28 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         }
         if (tick % 20 == 0) second();
         if (tick % 10 == 0 && galleryEnabled && playing) postHints();
+        if (tick % 10 == 0 && running) pondHop();
+    }
+
+    /**
+     * pfb #53: build ponds (Fancy Flamingos and the other water builds, on gallery pads and team plots) are one deep
+     * with a bank you can't climb. Anyone standing in shallow water gets hopped up and toward where they look, so
+     * walking at the bank gets you out.
+     */
+    private void pondHop() {
+        for (Player p : online()) {
+            if (p.getWorld() != world || p.getGameMode() == GameMode.SPECTATOR || p.isFlying()) continue;
+            Block feet = p.getLocation().getBlock();
+            if (feet.getType() != Material.WATER) continue;
+            if (feet.getRelative(0, -1, 0).getType() == Material.WATER) continue;   // deep water swims normally
+            org.bukkit.util.Vector dir = p.getLocation().getDirection().setY(0);
+            if (dir.lengthSquared() < 1e-4) continue;
+            dir.normalize();
+            Block ahead = p.getLocation().add(dir.clone().multiply(0.8)).getBlock();
+            if (!ahead.getRelative(0, 1, 0).getType().isSolid()) continue;           // only when facing a bank
+            if (ahead.getRelative(0, 2, 0).getType().isSolid()) continue;            // a wall, not a bank
+            p.setVelocity(dir.multiply(0.3).setY(0.8));   // bank top is 2 above the pond floor
+        }
     }
 
     /**
@@ -1131,6 +1153,15 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         }
         placeFloorAt(x0, MallMap.FY, z0, p.build);
         placeBuildAt(x0, MallMap.FY + 1, z0, p.build);
+        // Gallery display only: an invisible lid over open water/lava in the floor, so nobody falls into a pond
+        // they cannot climb out of (Fancy Flamingos: water 2 below the rim). The model itself is unchanged.
+        for (int z = 0; z < 7; z++)
+            for (int x = 0; x < 7; x++) {
+                Material fm = p.build.floor[z][x].getMaterial();
+                if (fm != Material.WATER && fm != Material.LAVA) continue;
+                if (world.getBlockAt(x0 + x, MallMap.FY + 1, z0 + z).getType().isAir())
+                    world.getBlockAt(x0 + x, MallMap.FY + 1, z0 + z).setType(Material.BARRIER, false);
+            }
     }
 
     private void galleryHolo(GalleryPad p) {
