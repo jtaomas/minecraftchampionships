@@ -1,8 +1,8 @@
 Race Kite Festival v3 - validation report (seed -2672200582948235544)
 === kite_festival ===
-  388723 blocks, 72 block types, generated in 507 ms, bounds x -234..234 y -47..180 z -243..242, scenery share 6%; paste >= 10 ticks at the BuildQueue cap of 40k blocks/tick (more if the 25 ms/tick budget binds)
+  388723 blocks, 72 block types, generated in 273 ms, bounds x -234..234 y -47..180 z -243..242, scenery share 6%; paste >= 10 ticks at the BuildQueue cap of 40k blocks/tick (more if the 25 ms/tick budget binds)
   ok    inside the contract box (x/z -250..250, y -60..180)
-  ok    generation under a second (507 ms)
+  ok    generation under a second (273 ms)
   ok    material richness: 72 block types (>= 25)
   ok    contract check (TgMapData.check): clean
   ok    no concrete of any colour in blocks or variants (0); reserved team colours: white,orange,magenta,light_blue,yellow,lime,pink,cyan,purple,blue,green,red
@@ -14,7 +14,7 @@ Race Kite Festival v3 - validation report (seed -2672200582948235544)
   ok    8 chicken spawns inside the pen 38 x 5
   ok    landmark visible from the start: 12 of 12 sampled spawn eyes see it (ray-cast)
         (offline ray only: the goal kite is ~330 blocks from the gantry, beyond a normal client view distance)
-  kit: elytra + kit.fireworks (2) + [minecraft:firework_rocket:4] from extraItems = 6 rockets up front; +2 per gold refill opening (11 openings)
+  kit: elytra + kit.fireworks (2) + [minecraft:firework_rocket:4] from extraItems = 6 rockets up front; +2 per gold refill opening (28 openings)
   course: centre line 1426 blocks (4 legs, 3 hairpin chambers r 55 / half width 26), 22 gates + 2 tubes, gantry floor y 173 -> landing meadow y -45, 661 hazard boxes outside the canyon
   ok    gantry floor (259 blocks) drops at GO (config elytra.floor-drop-delay-seconds 0) into the canyon: 259 removed, 0 blocks between it and the meadow 34 below
   ok    22 gates seal the canyon wall to wall, floor to crest, except their openings (no floor door any more):
@@ -39,7 +39,7 @@ Race Kite Festival v3 - validation report (seed -2672200582948235544)
   ok    SAFE' same line with the 10 boost rings + rescue rockets when slow and low (6 available): 1482 blocks flown, total 43.4 s (flight 42.9 s, avg 35 b/s), speed 19..45 b/s, 1 rockets, gates 27/27, 10 boosts, closest clearance 2.50, lowest 10.1 above the floor; rescue rocket at s=4
   ok    FAST  MEDIUM line: orange openings above the lime, insides of the hairpins, 7x7 tube, boost rings where it passes them; a rocket whenever slower than 28 b/s: 1339 blocks flown, total 42.6 s (flight 42.1 s, avg 32 b/s), speed 22..38 b/s, 6 rockets, gates 28/28, 2 boosts, closest clearance 0.13, lowest 17.9 above the floor
   info  FAST' same openings without rockets or boosts: 1335 blocks flown, total 68.3 s (flight 67.8 s, avg 20 b/s), speed 13..30 b/s, 0 rockets, gates 5/28, 0 boosts, closest clearance 0.00, lowest 15.5 above the floor; drop 3 MISSED at y 154.4 (window 163.1..171.4); slalom 1 MISSED at y 151.4 (window 158.1..166.4); slalom 2 MISSED at y 147.9 (window 153.1..161.4); tunnel mouth MISSED at y 108.5 (window 109.1..115.4); fast tube bend 1 MISSED at y 105.9 (window 108.1..114.4); fast tube bend 2 MISSED at y 103.6 (window 107.1..113.4); fast tube bend 3 MISSED at y 101.9 (window 106.1..112.4); fast tube bend 4 MISSED at y 100.4 (window 106.1..112.4); tunnel exit MISSED at y 98.8 (window 105.1..111.4); lift 1 MISSED at y 95.6 (window 107.1..115.4); lift 2 MISSED at y 92.7 (window 103.1..111.4); lift 3 MISSED at y 89.9 (window 100.1..108.4); ring stack MISSED at y 86.8 (window 96.1..104.4); low arch MISSED at y 34.9 (window 48.1..56.4); pull-up 1 MISSED at y 29.4 (window 45.1..53.4); pull-up 2 MISSED at y 26.1 (window 41.1..49.4); needle 1 MISSED at y 23.4 (window 38.1..46.4); needle 2 MISSED at y 20.4 (window 34.1..42.4); needle 3 MISSED at y 17.3 (window 31.1..39.4); swing 1 MISSED at y 14.5 (window 26.1..34.4); swing 2 MISSED at y 11.2 (window 22.1..30.4); swing 3 MISSED at y 7.9 (window 18.1..26.4); swing 4 MISSED at y 4.5 (window 15.1..23.4); first contact at (-161.5, 148.0, 138.4); 26 ticks inside blocks  (informational: the course is built to be flown with rockets)
-  info  HARD  HARD line: red 3x3 rings beside the lime (fire from the ring stack on), 1-wide mast slits; same rocket habit as FAST: 1529 blocks flown, total 59.4 s (flight 58.9 s, avg 26 b/s), speed 16..38 b/s, 9 rockets, gates 20/28, 8 boosts, closest clearance 0.00, lowest 15.7 above the floor; drop 3 MISSED at y 151.7 (window 149.1..151.4); lift 1 MISSED at y 95.4 (window 93.1..95.4); lift 3 MISSED at y 86.0 (window 86.1..88.4); low arch MISSED at y 36.8 (window 34.1..36.4); needle 2 MISSED at y 16.5 (window 19.1..21.4); swing 1 MISSED at y 9.5 (window 12.1..14.4); swing 2 MISSED at y 2.5 (window 8.1..10.4); swing 4 MISSED at y -1.9 (window 1.1..3.4); first contact at (-178.2, 151.7, 80.8); 12 ticks inside blocks  (informational: the course is built to be flown with rockets)
+  info  HARD  HARD line: red 3x3 rings beside the lime (fire from the ring stack on), 1-wide mast slits; same rocket habit as FAST: 1532 blocks flown, total 51.2 s (flight 50.7 s, avg 30 b/s), speed 20..38 b/s, 13 rockets, gates 24/28, 8 boosts, closest clearance 0.00, lowest 17.8 above the floor; drop 3 MISSED at y 151.7 (window 149.1..151.4); lift 1 MISSED at y 95.4 (window 93.1..95.4); lift 3 MISSED at y 86.0 (window 86.1..88.4); low arch MISSED at y 36.8 (window 34.1..36.4); first contact at (-178.2, 151.7, 80.8); 4 ticks inside blocks  (informational: the course is built to be flown with rockets)
         HARD line tightest clearance against the 0.6 gliding box: 0.00 flown (3x3: 1.2 per side; the 1-wide slits 0.20 sideways) (informational, see above)
   ok    crash kills: the easy (SAFE') and medium (FAST) lines never touch a block (closest 2.50 / 0.13); the hard line 0.00 (would crash - informational)
   ok    SAFE no-rocket line (N3): closest clearance 2.50 >= 2.0 (was 0.15) at (-164.5, 173.9, 7.7)
@@ -85,14 +85,14 @@ Race Kite Festival v3 - validation report (seed -2672200582948235544)
         medium portcullis (needle 2) (slider, period 4.9 s, reach 26.6, aimed at the medium line): easy open 100%; medium open 57%; hard open 100%; probe through its medium opening: open 57%; closes its line 43%
         medium pendulum (needle 3) (pendulum, period 5.7 s, reach 18.4, aimed at the medium line): easy never near; medium open 58%; hard never near; probe through its medium opening: open 61%; closes its line 42%
         hard portcullis (swing 1) (slider, period 4.2 s, reach 12.1, aimed at the hard line): easy never near; medium never near; hard open 100%; probe through its hard opening: open 60%; closes its line 40%
-        hard windmill (swing 2) (rotor, period 12.5 s, reach 15.1, aimed at the hard line): easy never near; medium open 78%; hard never near; probe through its hard opening: open 74%; closes its line 26%
+        hard windmill (swing 2) (rotor, period 12.5 s, reach 15.1, aimed at the hard line): easy never near; medium open 78%; hard open 72%; probe through its hard opening: open 74%; closes its line 28%
         easy portcullis (swing 3) (slider, period 6.2 s, reach 41.0, aimed at the easy line): easy open 100%; medium never near; hard open 100%; probe through its easy opening: open 64%; closes its line 36%
         medium pendulum (swing 4) (pendulum, period 5.7 s, reach 18.4, aimed at the medium line): easy never near; medium open 59%; hard never near; probe through its medium opening: open 61%; closes its line 41%
         turn 1 wrecking ball (pendulum, period 6.5 s, reach 18.9, aimed at the every line): easy never near; medium open 66%; hard open 67%; closes its line 34%
         turn 2 wrecking ball (pendulum, period 6.5 s, reach 18.9, aimed at the every line): easy never near; medium open 70%; hard open 70%; closes its line 30%
-        turn 3 wrecking ball (pendulum, period 6.5 s, reach 18.9, aimed at the every line): easy never near; medium open 68%; hard never near; closes its line 32%
+        turn 3 wrecking ball (pendulum, period 6.5 s, reach 18.9, aimed at the every line): easy never near; medium open 68%; hard open 69%; closes its line 32%
   ok    42 bonus openings in 5 sections (best tier per section pays once, only on finishing; config default medium 1 / hard 3, cap 15): opening: 3 medium, 3 hard; tunnel & lift: 5 medium, 3 hard; stack & masts: 4 medium, 4 hard; dive & needle: 6 medium, 6 hard; S-canyon: 4 medium, 4 hard; medium line earns 5, hard line 15
-  ok    11 gold refill openings (+2 rockets each, once per opening per attempt): [tunnel exit, ring stack, low arch, swing 2]; SAFE' refilled 8, FAST 8 on the way (6 up front)
+  ok    28 gold refill openings (+2 rockets each, once per opening per attempt): [tunnel exit, ring stack, low arch, swing 2]; SAFE' refilled 8, FAST 8 on the way (6 up front)
   ok    11 air checkpoints (50 trigger boxes), every respawn in an empty cell: void / hazard / mover / crash respawns go there with a fresh kit
   ok    10 boost rings (7 lime openings + 3 freestanding hairpin-exit frames), zones in features: 10; minRockets 2, floorKills true
   ok    engine wiring: 10 AIR_BOOST zones (speed 2.0, cooldown 40), every checkpoint airSpeed 1.2, minRockets 2, floorKills true

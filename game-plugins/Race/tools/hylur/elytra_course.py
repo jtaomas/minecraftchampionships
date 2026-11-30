@@ -30,6 +30,7 @@ RET_SPACING = 64.0
 # return-leg ring moves (world x, z of the planned ring -> shift): the leg 56 -> 57 of the return clipped the NW corner of the
 # blue-terracotta / obsidian crystal tower at world x 1160..1207 z 1078..1125 (top y ~171); ring moved 30 west, clear of it
 NUDGE = {(1179.0, 1143.0): (-30.0, 0.0)}
+TARGET_RINGS = 100                                         # total rings incl. the finish ring (was 70)
 MAX_LEG = 86.0                                             # longest non-dive leg before an extra ring is added
 LOOK = 0.8                                                 # boost look weight (Clouds 2 = 1.0: you go where you look; E1 default 0.5)
 
@@ -79,6 +80,27 @@ def build_course(return_leg):
             q = 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3)
             out.append({"orig": None, "c": q, "n0": None, "r": 6.2, "new": True, "inserted": True})
     course = out
+    # owner playtest 2026-11-30: slow / boring on climbs -> ~100 rings, the extra ones on climbing and long legs (a ring every
+    # ~45 blocks on a climb keeps the glider at 2.0 b/t instead of bleeding speed). Midpoint on the Catmull-Rom curve.
+    N0 = len(course)
+    def leg(i):
+        a, b = course[i]["c"], course[(i + 1) % N0]["c"]
+        return float(np.hypot(*(b - a)[[0, 2]])), float(b[1] - a[1])
+    cand = []
+    for i in range(1, N0):
+        hd, dy = leg(i)
+        if hd < 58 or dy < -0.3 * hd or dy < -14: continue
+        cand.append((0 if dy >= 4 else 1, -hd, i))       # climbs first, then the longest legs
+    cand.sort()
+    pick = {i for _, _, i in cand[:max(0, TARGET_RINGS - N0)]}
+    out = []
+    for i in range(N0):
+        out.append(course[i])
+        if i in pick:
+            p0, p1, p2, p3 = (course[(i + k) % N0]["c"] for k in (-1, 0, 1, 2)); t = 0.5
+            q = 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3)
+            out.append({"orig": None, "c": q, "n0": None, "r": 6.2, "new": True, "inserted": True, "dense": True})
+    course = out
     N = len(course)
     for i, rg in enumerate(course):                        # travel direction at each ring = central difference of the line
         d = course[(i + 1) % N]["c"] - course[(i - 1) % N]["c"]; d /= np.linalg.norm(d)
@@ -99,7 +121,7 @@ def kinds(course):
         dy = nx[1] - c[1]; hd = float(np.hypot(*(nx - c)[[0, 2]]))
         rg["leg"] = hd; rg["dy"] = dy
         if rg.get("finish"): rg["kind"] = "finish"; rg["push"] = 2.0; rg["lift"] = 0.0
-        elif dy > 5: rg["kind"] = "lift"; rg["push"] = 2.0; rg["lift"] = round(max(0.15, min(1.3, dy / max(20.0, hd) * 1.6)), 2)
+        elif dy > 2.5: rg["kind"] = "lift"; rg["push"] = 2.0; rg["lift"] = round(max(0.15, min(1.3, dy / max(20.0, hd) * 1.6)), 2)
         elif dy < -10 and hd > 70: rg["kind"] = "surge"; rg["push"] = 2.6; rg["lift"] = 0.0
         else: rg["kind"] = "boost"; rg["push"] = 2.0; rg["lift"] = 0.0
         rg["look"] = 1.0 if dy < -0.3 * hd else LOOK         # into a steep dive: pure look direction (Clouds 2), the pilot points down the line

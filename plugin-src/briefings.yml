@@ -77,9 +77,10 @@ parkourwarrior:
   - "In the last 30 s of overtime, a fall ends your run."
 
 race:
-  - "No snowballs and no punching here. It is a pure race."
-  - "Pass the rings or checkpoints in order or you get sent back."
-  - "Crashing into a wall or a hard landing sends you to a checkpoint."
+  - "Pass rings in order. Crashes send you back to a checkpoint."
+  - "On elytra maps, flying through a ring boosts you."
+  - "Kite Festival: red (hard) openings give extra rockets."
+  - "Easy, medium and hard openings differ between maps."
 
 railroadrush:
   - "Build rails from the start rail. Your planks crumble after 8 s."

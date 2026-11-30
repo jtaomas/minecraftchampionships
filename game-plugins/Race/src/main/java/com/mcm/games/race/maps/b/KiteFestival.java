@@ -269,7 +269,7 @@ public final class KiteFestival implements TgMap {
             boolean glow = h.k() == K.FINISH || h.w() <= 3 || ((x + y) & 1) == 0;
             return glow ? col[1] : col[0];
         }
-        if (m == 2) return refillHole(sc, h) ? (((x + y) & 1) == 0 ? "gold_block" : "glowstone") : lime ? "lime_terracotta" : col[0];
+        if (m == 2) return goldFrame(sc, h) ? (((x + y) & 1) == 0 ? "gold_block" : "glowstone") : lime ? "lime_terracotta" : col[0];
         return lime ? strata(piece, s, y, seed) : h.k() == K.FINISH ? col[1] : "black_wool";
     }
 
@@ -706,7 +706,7 @@ public final class KiteFestival implements TgMap {
         for (Screen sc : KiteCourse.SCREENS)
             for (Hole h : sc.holes()) {
                 if (h.k().tier > 0) f.gates.add(new MapFeatures.BonusGate(group(sc.seg()), sc.name() + " " + h.k().label().toLowerCase(), h.k().tier, holeBox(sc, h)));
-                if (refillHole(sc, h)) f.refills.add(new MapFeatures.Refill(sc.name() + " ring", holeBox(sc, h), REFILL));
+                if (refillHole(sc, h)) f.refills.add(new MapFeatures.Refill(sc.name() + (h.k().tier >= 2 ? " hard ring" : " ring"), holeBox(sc, h), REFILL));
             }
         // 11 air checkpoints (audit N7): a plane across the canyon at each, the respawn is 6 blocks past it on the safe line, in the air
         int order = 0;
@@ -747,8 +747,14 @@ public final class KiteFestival implements TgMap {
     }
 
     public static boolean refillHole(Screen sc, Hole h) {
-        if (!REFILL_SCREENS.contains(sc.name())) return false;
-        return h.k() != K.FINISH;   // every line refills there (the hard line too: it burns the most rockets)
+        if (h.k() == K.FINISH) return false;
+        if (h.k().tier >= 2) return true;   // owner playtest 2026-11-30: every HARD (red 3x3 / slit) opening on the map gives +REFILL rockets
+        return REFILL_SCREENS.contains(sc.name());   // easy / medium lines of the gold screens refill too
+    }
+
+    /** Gold frame only for the non-hard refill openings: red stays red everywhere (colour language), its reward is in the HUD line. */
+    public static boolean goldFrame(Screen sc, Hole h) {
+        return refillHole(sc, h) && h.k().tier < 2;
     }
 
     /** Opening cells as a region at the screen plane (slots: floor + 1 .. crest - 1). */
