@@ -143,17 +143,17 @@ var NS="http://www.w3.org/2000/svg";
 function coin(){var s=document.createElementNS(NS,"svg");s.setAttribute("viewBox","0 0 16 16");s.setAttribute("class","coin");
   s.innerHTML='<circle cx="8" cy="8" r="7.5" fill="#ffdb29"/><circle cx="8" cy="8" r="7.5" fill="none" stroke="#c99a00" stroke-width="1"/><circle cx="8" cy="8" r="5" fill="none" stroke="#c99a00" stroke-width="1.2"/><path d="M8 4.6v6.8M6.2 6.4h3.1a1 1 0 010 2H6.9a1 1 0 000 2h3" fill="none" stroke="#c99a00" stroke-width="1.1" stroke-linecap="round"/>';return s}
 function crown(){var s=document.createElementNS(NS,"svg");s.setAttribute("viewBox","0 0 18 12");s.setAttribute("class","crown");s.innerHTML='<path d="M1 11L0 2l4.5 4L9 0l4.5 6L18 2l-1 9z"/>';return s}
-function head(name,team,sz){
+function head(name,team,sz,skin){
   var i=el("img");i.alt="";i.loading="lazy";i.width=i.height=sz||32;
-  var srcs=[];if(PHOTOS[name])srcs.push(PHOTOS[name]);
-  srcs.push("photos/"+encodeURIComponent(name)+".png","https://mc-heads.net/avatar/"+encodeURIComponent(name)+"/32");
+  var srcs=[];if(!skin&&PHOTOS[name])srcs.push(PHOTOS[name]);
+  if(!skin)srcs.push("photos/"+encodeURIComponent(name)+".png");srcs.push("https://mc-heads.net/avatar/"+encodeURIComponent(name)+"/32");
   var k=0;i.onerror=function(){k++;if(k<srcs.length)i.src=srcs[k];else{i.onerror=null;i.removeAttribute("src");i.style.background=tc(team)}};
   i.onload=function(){i.style.imageRendering=/mc-heads\.net/.test(i.src)?"pixelated":"auto"};
   i.src=srcs[0];return i}
 function diff(host,n){var d=el("span","diff","+"+fmt(n));host.appendChild(d);setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},1700)}
 function model(d){
   var G=game!=null?d.games[game]:null;
-  var pl=d.players.map(function(p){return {uuid:p.uuid,name:p.name,team:p.team,v:G?((G.playerCoins&&G.playerCoins[p.uuid])||0):p.total}});
+  var pl=d.players.map(function(p){return {uuid:p.uuid,name:p.name,team:(G&&G.playerTeams&&G.playerTeams[p.uuid])||p.team,v:G?((G.playerCoins&&G.playerCoins[p.uuid])||0):p.total}});
   var tm=d.teams.map(function(t){return {name:t.name,v:G?((G.teamCoins&&G.teamCoins[t.name])||0):t.total,
     mem:pl.filter(function(p){return p.team===t.name}).sort(function(a,b){return b.v-a.v||a.name.localeCompare(b.name)}).slice(0,4)}});
   pl.sort(function(a,b){return b.v-a.v||a.name.localeCompare(b.name)});
@@ -277,7 +277,7 @@ function render(){
   var sb=el("div","statsBox");sb.appendChild(el("h3","","Individual coin count"));
   md.pl.forEach(function(p,i){
     var r=el("div","prow");r.style.setProperty("--tc",tc(p.team));
-    r.appendChild(el("div","rk",i+1));var av=head(p.name,p.team,24);av.className="av";r.appendChild(av);
+    r.appendChild(el("div","rk",i+1));var av=head(p.name,p.team,24,true);av.className="av";r.appendChild(av);
     r.appendChild(el("div","pn",p.name));
     var v=el("div","pv");v.appendChild(el("span","",fmt(p.v)));v.appendChild(coin());
     var o=pv["p:"+p.uuid];if(o!=null&&p.v>o)diff(v,p.v-o);np["p:"+p.uuid]=p.v;

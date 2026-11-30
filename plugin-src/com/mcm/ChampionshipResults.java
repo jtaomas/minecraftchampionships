@@ -49,8 +49,10 @@ final class ChampionshipResults {
         long startMs, endMs; boolean ended;
         Object detail;                    // optional game-supplied data (McmApi.putResultDetail), e.g. the Dodgebolt match
         final Map<UUID, Integer> players = new LinkedHashMap<>();
+        /** The team each player was on when they earned coins in this game (players can switch teams mid-event). */
+        final Map<UUID, String> teamOf = new LinkedHashMap<>();
     }
-    private record Pay(long ms, UUID id, int game, int round, int coins, String reason) { }
+    private record Pay(long ms, UUID id, int game, int round, int coins, String reason, String team) { }
 
     private final MinecraftMondayPlugin plugin;
     private final TeamScoring scoring;
@@ -136,7 +138,8 @@ final class ChampionshipResults {
             String gid = plugin.feedbackGameId();
             if (g.id.isEmpty() && realId(gid)) fillGame(g);
             g.players.merge(id, coins, Integer::sum);
-            payments.add(new Pay(System.currentTimeMillis(), id, cur, plugin.feedbackRound(), coins, reason == null ? "" : reason));
+            g.teamOf.put(id, team);
+            payments.add(new Pay(System.currentTimeMillis(), id, cur, plugin.feedbackRound(), coins, reason == null ? "" : reason, team));
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "Championship results: could not record a coin payment", t);
         }
@@ -250,6 +253,14 @@ final class ChampionshipResults {
     }
 
     /** Takes the running game's identity (only while it is really identifiable; a game that already ended reports "external"). */
+    /** The team a player earned under in a game (falls back to their current team for old progress files). */
+    private String teamIn(Game g, UUID u) {
+        String t = g.teamOf.get(u);
+        if (t != null) return t;
+        Pl pl = roster.get(u);
+        return pl == null ? null : pl.team;
+    }
+
     private void fillGame(Game g) {
         if (!realId(plugin.feedbackGameId())) return;
         g.id = plugin.feedbackGameId();
@@ -367,8 +378,7 @@ final class ChampionshipResults {
         for (UUID u : roster.keySet()) playerSum.put(u, 0);
         for (Pay p : payments) {
             playerSum.merge(p.id(), p.coins(), Integer::sum);
-            Pl pl = roster.get(p.id());
-            if (pl != null) teamSum.merge(pl.team, p.coins(), Integer::sum);
+            if (p.team() != null) teamSum.merge(p.team(), p.coins(), Integer::sum);   // the team at the time of the payment
         }
         // the core's own totals are authoritative
         Map<String, Integer> core = new LinkedHashMap<>();
@@ -426,7 +436,7 @@ final class ChampionshipResults {
             List<Object> per = new ArrayList<>();
             for (Game g : gl) {
                 int s = 0;
-                for (Map.Entry<UUID, Integer> e : g.players.entrySet()) { Pl pl = roster.get(e.getKey()); if (pl != null && t.equals(pl.team)) s += e.getValue(); }
+                for (Map.Entry<UUID, Integer> e : g.players.entrySet()) { String gt = teamIn(g, e.getKey()); if (t.equals(gt)) s += e.getValue(); }
                 per.add(s);
             }
             m.put("perGame", per);
@@ -467,14 +477,17 @@ final class ChampionshipResults {
             Map<String, Object> tc = new LinkedHashMap<>();
             for (String t : teamOrder) tc.put(t, 0);
             Map<String, Object> pc = new TreeMap<>();
+            Map<String, Object> pt = new TreeMap<>();
             for (Map.Entry<UUID, Integer> e : g.players.entrySet()) {
-                Pl pl = roster.get(e.getKey());
-                if (pl == null) continue;
-                tc.merge(pl.team, e.getValue(), (a, b) -> (Integer) a + (Integer) b);
+                String gt = teamIn(g, e.getKey());
+                if (gt == null) continue;
+                tc.merge(gt, e.getValue(), (a, b) -> (Integer) a + (Integer) b);
                 pc.put(e.getKey().toString(), e.getValue());
+                pt.put(e.getKey().toString(), gt);
             }
             m.put("teamCoins", tc);
             m.put("playerCoins", pc);
+            m.put("playerTeams", pt);
             Object det = g.detail;
             if (det == null && !g.ended && !g.id.isEmpty()) {
                 // the finale may still be running when the champion is announced: take what it reported so far
@@ -497,6 +510,7 @@ final class ChampionshipResults {
             m.put("round", p.round());
             m.put("coins", p.coins());
             m.put("reason", p.reason());
+            m.put("team", p.team());
             pays.add(m);
         }
         root.put("payments", pays);

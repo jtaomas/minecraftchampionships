@@ -33,6 +33,9 @@ public class TeamScoring {
     /** Registered team members (online or offline) by player; persisted to teams.yml. */
     private final Map<UUID, String> playerTeams = new HashMap<>();
     private final Map<UUID, Integer> playerPoints = new HashMap<>();
+    /** Coins each team earned, credited to the team the player was on WHEN they earned them (a player who switches
+     *  teams mid-event leaves their earlier coins with the old team). */
+    private final Map<String, Integer> teamBank = new HashMap<>();
     /** Fraction of a coin owed to each player (multiplied awards such as 3 x 1.5 = 4.5). */
     private final Map<UUID, Double> coinCarry = new HashMap<>();
     /** Last known names of registered players, so offline members can be listed. */
@@ -376,13 +379,13 @@ public class TeamScoring {
     }
 
     public int getTeamPoints(String team) {
-        int sum = 0;
-        for (Map.Entry<UUID, String> e : playerTeams.entrySet()) {
-            if (team.equals(e.getValue())) {
-                sum += playerPoints.getOrDefault(e.getKey(), 0);
-            }
-        }
-        return sum;
+        return team == null ? 0 : teamBank.getOrDefault(team, 0);
+    }
+
+    private void bank(UUID id, int delta) {
+        if (delta == 0) return;
+        String t = playerTeams.get(id);
+        if (t != null) teamBank.merge(t, delta, Integer::sum);
     }
 
     public void ensurePlayer(UUID id) {
@@ -391,6 +394,7 @@ public class TeamScoring {
 
     public void resetScores() {
         playerPoints.clear();
+        teamBank.clear();
         coinCarry.clear();
     }
 
@@ -421,6 +425,7 @@ public class TeamScoring {
         int before = playerPoints.getOrDefault(id, 0);
         int after = Math.max(0, before + whole);
         playerPoints.put(id, after);
+        bank(id, after - before);
         Player p = Bukkit.getServer() == null ? null : Bukkit.getPlayer(id);
         if (p != null) CoinFeedback.award(p, coins, reason);
         CoinListener cl = coinListener;
@@ -437,6 +442,7 @@ public class TeamScoring {
         if (pts <= 0) return;
         if (teamBonus && teamCoinFactor(id) != 1.0) { addCoins(id, pts, reason, true); return; }
         playerPoints.merge(id, pts, Integer::sum);
+        bank(id, pts);
         Player p = Bukkit.getServer() == null ? null : Bukkit.getPlayer(id);
         if (p != null) CoinFeedback.award(p, pts, reason);
         CoinListener cl = coinListener;
@@ -472,12 +478,13 @@ public class TeamScoring {
         allIds.removeIf(excluded);
 
         if (hasActiveTeams()) {
+            Set<String> teams = new HashSet<>(teamBank.keySet());
             for (UUID id : allIds) {
-                int pts = playerPoints.getOrDefault(id, 0);
                 String t = playerTeams.get(id);
-                String label = (t != null) ? (teamColor(t) + t + " Team") : (ChatColor.WHITE + playerName(id));
-                map.merge(label, pts, Integer::sum);
+                if (t != null) teams.add(t);
+                else map.merge(ChatColor.WHITE + playerName(id), playerPoints.getOrDefault(id, 0), Integer::sum);
             }
+            for (String t : teams) map.put(teamColor(t) + t + " Team", teamBank.getOrDefault(t, 0));
         } else {
             for (UUID id : allIds) {
                 map.put(ChatColor.WHITE + playerName(id), playerPoints.getOrDefault(id, 0));
