@@ -36,7 +36,7 @@ import java.util.logging.Level;
 import java.util.stream.Stream;
 
 /**
- * Owns the Sky Battle world: picks the generator, places a {@link MapModel}, fills chests, and wipes every chunk
+ * Owns the Wizard Battle world: picks the generator, places a {@link MapModel}, fills chests, and wipes every chunk
  * the map or the players touched so each game starts from a fresh map.
  */
 final class MapWorld {
@@ -77,13 +77,13 @@ final class MapWorld {
         if (w != null) {
             org.bukkit.generator.ChunkGenerator gen = w.getGenerator();
             if (gen == null || !gen.getClass().getSimpleName().contains("Void")) {
-                plugin.getLogger().warning("Sky Battle: world " + WORLD_NAME + " was loaded with generator "
+                plugin.getLogger().warning("Wizard Battle: world " + WORLD_NAME + " was loaded with generator "
                         + (gen == null ? "vanilla" : gen.getClass().getName()) + "; unloading it to re-create it as a void world.");
                 for (org.bukkit.entity.Player p : new java.util.ArrayList<>(w.getPlayers())) {
                     p.teleport(Bukkit.getWorlds().get(0).getSpawnLocation());
                 }
                 if (!Bukkit.unloadWorld(w, false)) {
-                    plugin.getLogger().severe("Sky Battle: could not unload " + WORLD_NAME + "; terrain may show around the map.");
+                    plugin.getLogger().severe("Wizard Battle: could not unload " + WORLD_NAME + "; terrain may show around the map.");
                 }
                 w = null;
             }
@@ -112,7 +112,7 @@ final class MapWorld {
         try (Stream<Path> s = Files.walk(root)) {
             s.sorted(Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch (IOException ignored) {} });
         } catch (IOException e) {
-            plugin.getLogger().warning("Sky Battle: could not delete old world folder: " + e);
+            plugin.getLogger().warning("Wizard Battle: could not delete old world folder: " + e);
         }
     }
 
@@ -138,14 +138,14 @@ final class MapWorld {
             double d = dx * dx + dz * dz;
             if (d > r[0]) r[0] = d;
         });
-        if (b[0] == Integer.MAX_VALUE) { log.warning("Sky Battle: generated map has no blocks"); return; }
+        if (b[0] == Integer.MAX_VALUE) { log.warning("Wizard Battle: generated map has no blocks"); return; }
         if (b[0] != m.minY || b[1] != m.maxY) { m.minY = b[0]; m.maxY = b[1]; }
         int rad = (int) Math.ceil(Math.sqrt(r[0]));
         if (rad > m.mapRadius) {
-            log.info("Sky Battle: map blocks reach radius " + rad + " (model said " + m.mapRadius + "); using " + rad);
+            log.info("Wizard Battle: map blocks reach radius " + rad + " (model said " + m.mapRadius + "); using " + rad);
             m.mapRadius = rad;
         }
-        if (m.spawns.isEmpty()) log.warning("Sky Battle: generated map has no spawns");
+        if (m.spawns.isEmpty()) log.warning("Wizard Battle: generated map has no spawns");
     }
 
     // ------------------------------------------------------------------ coordinates
@@ -183,14 +183,14 @@ final class MapWorld {
                DoubleConsumer progress, Runnable done) {
         cancel();
         if (world == null) ensureWorld();
-        if (world == null) { plugin.getLogger().severe("Sky Battle: world missing, cannot build"); return; }
+        if (world == null) { plugin.getLogger().severe("Wizard Battle: world missing, cannot build"); return; }
         this.model = m;
         this.baseY = s.baseY;
         final int gen = ++generation;
         final long tBuild = System.nanoTime();
         clear(progress == null ? null : p -> progress.accept(p * 0.4), () -> {
             if (gen != generation) return;
-            plugin.getLogger().info("Sky Battle: old map wiped in " + (System.nanoTime() - tBuild) / 1_000_000L + " ms");
+            plugin.getLogger().info("Wizard Battle: old map wiped in " + (System.nanoTime() - tBuild) / 1_000_000L + " ms");
             place(m, s, rnd, wedgeColours, progress, done, gen);
         });
     }
@@ -219,13 +219,13 @@ final class MapWorld {
             long t0 = System.nanoTime();
             sbLoot.fill(w, by, m, rnd, s.randomSlots);
             if (features != null) features.onBuilt(m, w, by, rnd);
-            plugin.getLogger().info("Sky Battle: chests + island extras in " + (System.nanoTime() - t0) / 1_000_000L + " ms ("
+            plugin.getLogger().info("Wizard Battle: chests + island extras in " + (System.nanoTime() - t0) / 1_000_000L + " ms ("
                     + sbLoot.counts().values().stream().mapToInt(Integer::intValue).sum() + " chests; " + featureSummary() + ")");
         });
         if (s.fluidPhysics && !fluids.isEmpty()) q.run(() -> kickFluids(fluids));
         q.then(() -> {
             if (gen != generation) return;
-            plugin.getLogger().info("Sky Battle: map placed " + m.blocks.size() + " blocks in " + (System.nanoTime() - tPlace) / 1_000_000L + " ms");
+            plugin.getLogger().info("Wizard Battle: map placed " + m.blocks.size() + " blocks in " + (System.nanoTime() - tPlace) / 1_000_000L + " ms");
             if (progress != null) progress.accept(1.0);
             if (done != null) done.run();
         });
@@ -248,7 +248,7 @@ final class MapWorld {
             int i = s.indexOf('[');
             try { d = Bukkit.createBlockData(i > 0 ? s.substring(0, i) : s); }
             catch (IllegalArgumentException e2) { d = Material.STONE.createBlockData(); }
-            plugin.getLogger().warning("Sky Battle: bad block state '" + s + "', using " + d.getAsString());
+            plugin.getLogger().warning("Wizard Battle: bad block state '" + s + "', using " + d.getAsString());
         }
         dataCache.put(s, d);
         return d;
@@ -290,7 +290,7 @@ final class MapWorld {
                     clearChunk(w, cx, cz, minH, maxH);
                     dirty.remove(k);
                 } catch (Throwable t) {
-                    plugin.getLogger().warning("Sky Battle: failed to clear chunk " + cx + "," + cz + ": " + t);
+                    plugin.getLogger().warning("Wizard Battle: failed to clear chunk " + cx + "," + cz + ": " + t);
                 }
                 doneCount[0]++;
             }
@@ -299,7 +299,7 @@ final class MapWorld {
                 if (clearTask != null) { clearTask.cancel(); clearTask = null; }
                 for (Entity e : new ArrayList<>(w.getEntities())) if (!(e instanceof Player)) e.remove();
                 if (done != null) {
-                    try { done.run(); } catch (Throwable t) { plugin.getLogger().log(Level.SEVERE, "Sky Battle: after-clear step failed", t); }
+                    try { done.run(); } catch (Throwable t) { plugin.getLogger().log(Level.SEVERE, "Wizard Battle: after-clear step failed", t); }
                 }
             }
         }, 1L, 1L);
@@ -331,7 +331,7 @@ final class MapWorld {
         cancel();
         final long t0 = System.nanoTime();
         clear(null, () -> {
-            plugin.getLogger().info("Sky Battle: map wiped in " + (System.nanoTime() - t0) / 1_000_000L + " ms");
+            plugin.getLogger().info("Wizard Battle: map wiped in " + (System.nanoTime() - t0) / 1_000_000L + " ms");
             if (done != null) done.run();
         });
     }

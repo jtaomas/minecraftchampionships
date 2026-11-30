@@ -1,0 +1,62 @@
+# Sky Battle (MCC 1:1, internal game id mccskybattle) - McmSkyBattleMcc on the islands map from McmSkyBattle.
+# Spec: game-plugins/SkyBattle/SPEC_1to1.md. "/sbm reload" applies from the next game.
+
+rounds: 3
+round-seconds: 240            # 4:00 per round, then overtime if 2+ teams are alive
+countdown-seconds: 10         # frozen "ROUND STARTS IN" countdown on the spawn islands
+round-end-seconds: 7          # pause after a round before the map is rebuilt
+end-delay-seconds: 8          # pause after the last round before the core returns everyone to the hub
+overtime-cap-seconds: 180     # SAFETY ONLY (MCC has no known limit): after this the best team (alive, kills) wins the round
+
+kill-credit-seconds: 10
+announce-remaining: [10, 5, 3, 2]
+
+# MCC 30 coins (base x1.0, the core applies the event multiplier). Per round.
+coins:
+  kill: 40
+  survive-death: 2            # every other player who dies while you are alive
+  alive-at-end: 50            # round pot, split among the surviving members of the winning team
+  team-bonus: [65, 55, 46, 37, 29, 22, 16, 12, 8, 5]   # by order the team was knocked out (1st = last standing); pool, core divides by 4 per member
+
+death:
+  void-depth: 12
+
+# Border (GUESS timetable from the spec: radii, speed and damage are not public). Seconds are after GO.
+border:
+  enabled: true
+  start-margin: 8             # walls start at map radius + this
+  walls-start: 30             # 3:30 left: "BORDER SHRINKING!", walls close to walls-fraction-1 of the start radius
+  walls-hold-from: 150        # walls have reached walls-fraction-1 (1:30 left)
+  walls-fraction-1: 0.45
+  vertical-start: 150         # 1:30 left: ceiling lowers and floor raises
+  vertical-end: 210
+  ceiling-end-above-centre: 22  # blocks above the mid island top
+  floor-end-below-centre: 14    # blocks below the mid island top
+  walls-final-start: 210      # 0:30 left: walls close to walls-fraction-2
+  walls-fraction-2: 0.15
+  damage-hp: 2.0              # hp per damage tick while outside (2 hp = 1 heart)
+  damage-interval-ticks: 10
+  warn-distance: 10
+  particles-distance: 24
+
+skymart:
+  enabled: true
+  diamonds-per-kill: 1
+
+map:
+  seed: 0                     # 0 = new random seed every game (same map for all 3 rounds)
+  base-y: 100
+  min-wedges: 2
+  max-wedges: 12
+  build-height-above-map: 24
+  spectator-margin: 24
+  fluid-physics: true
+  clear-ms-per-tick: 20
+  blocks-per-tick: 40000
+
+world:
+  difficulty: normal
+  natural-regeneration: true
+  fall-damage: true
+  block-portals: true
+  block-ender-chests: true

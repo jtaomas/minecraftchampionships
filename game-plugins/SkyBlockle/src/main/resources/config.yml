@@ -1,4 +1,4 @@
-# Sky Battle (18 minutes, internal game id skyblockle) - McmSkyBlockle on the Sky Battle map (McmSkyBattle)
+# Wizard Battle (18 minutes, internal game id skyblockle) - McmSkyBlockle on the Sky Battle map (McmSkyBattle)
 # Values marked PENDING_RESEARCH are provisional (see SPEC.md / README.md). The owner decides; change them here,
 # then /sbl reload (takes effect next game).
 
@@ -62,7 +62,7 @@ start-xp-levels: 0
 #   (optionally +N / -N)
 # The border moves linearly between consecutive points; a move starting at time T is a "shrink" at T.
 # Pace follows the MCC Skyblockle timing (first shrink at 7:00, then about every 2 minutes, last regular shrink at
-# 1:30 left, then a 30 s "LAST STAND"), retuned to the Sky Battle size (spawn ring 220, outer edge 272):
+# 1:30 left, then a 30 s "LAST STAND"), retuned to the Wizard Battle size (spawn ring 220, outer edge 272):
 # 7:00 spawn ring edge, 10:00 to 175, 13:00 to 120, 15:30 to 75, 16:30 final ring around the mid keep.
 # PENDING_RESEARCH / tuning: the radius of each step and the damage.
 border:
@@ -97,7 +97,7 @@ map:
   seed: 0
   # world y of the map's local y = 0
   base-y: 100
-  # one spawn island per side (Sky Battle teams = sides), clamped to this range; a 1-side test game gets 2 islands
+  # one spawn island per side (Wizard Battle teams = sides), clamped to this range; a 1-side test game gets 2 islands
   min-wedges: 2
   max-wedges: 12
   # blocks players may build above the highest map block

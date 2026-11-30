@@ -29,14 +29,14 @@ public final class SkyBlocklePlugin extends JavaPlugin {
         if (cmd != null) { cmd.setExecutor(this); cmd.setTabCompleter(this); }
         McmApi.registerGame(this, game);
         // create the world at enable (LESSONS: per-world combat settings key off the world existing at startup)
-        try { game.map.ensureWorld(); } catch (Throwable t) { getLogger().warning("Sky Battle: could not create world: " + t); }
-        getLogger().info("Sky Battle ready (Sky Battle map generator from McmSkyBattle, " + com.mcm.games.skybattle.loot.Loot.TABLES.size() + " loot tables)");
+        try { game.map.ensureWorld(); } catch (Throwable t) { getLogger().warning("Wizard Battle: could not create world: " + t); }
+        getLogger().info("Wizard Battle ready (Sky Battle map generator from McmSkyBattle, " + com.mcm.games.skybattle.loot.Loot.TABLES.size() + " loot tables)");
     }
 
     @Override
     public void onDisable() {
         if (game != null) {
-            try { game.stop(); } catch (Throwable t) { getLogger().warning("Error stopping Sky Battle: " + t); }
+            try { game.stop(); } catch (Throwable t) { getLogger().warning("Error stopping Wizard Battle: " + t); }
         }
         McmApi.unregisterAll(this);
     }
@@ -44,7 +44,7 @@ public final class SkyBlocklePlugin extends JavaPlugin {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            sender.sendMessage(ChatColor.GOLD + "Sky Battle admin: " + ChatColor.YELLOW + "/sbl build [teams] [seed]" + ChatColor.GRAY + " preview map, "
+            sender.sendMessage(ChatColor.GOLD + "Wizard Battle admin: " + ChatColor.YELLOW + "/sbl build [teams] [seed]" + ChatColor.GRAY + " preview map, "
                     + ChatColor.YELLOW + "/sbl tp" + ChatColor.GRAY + " go to the mid island, "
                     + ChatColor.YELLOW + "/sbl info" + ChatColor.GRAY + " map + border info, "
                     + ChatColor.YELLOW + "/sbl loot <table>" + ChatColor.GRAY + " roll a chest, "
@@ -97,7 +97,7 @@ public final class SkyBlocklePlugin extends JavaPlugin {
             }
             case "clear" -> {
                 if (game.active()) { sender.sendMessage(ChatColor.RED + "A game is running."); return true; }
-                game.map.wipe(() -> sender.sendMessage(ChatColor.GREEN + "Sky Battle map wiped."));
+                game.map.wipe(() -> sender.sendMessage(ChatColor.GREEN + "Wizard Battle map wiped."));
             }
             case "respawn", "revive" -> {
                 if (args.length < 2) { sender.sendMessage(ChatColor.RED + "Usage: /sbl respawn <player> [force]"); return true; }

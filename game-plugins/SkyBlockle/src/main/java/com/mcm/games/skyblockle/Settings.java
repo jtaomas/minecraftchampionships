@@ -58,15 +58,15 @@ final class Settings {
         if (pts != null) for (Object o : pts) {
             if (o instanceof List<?> l && l.size() >= 2) {
                 try { s.borderPoints.add(new Object[]{Double.parseDouble(String.valueOf(l.get(0))), l.get(1)}); }
-                catch (NumberFormatException e) { log.warning("Sky Battle: bad border point " + o); }
-            } else log.warning("Sky Battle: bad border point " + o + " (expected [seconds, radius])");
+                catch (NumberFormatException e) { log.warning("Wizard Battle: bad border point " + o); }
+            } else log.warning("Wizard Battle: bad border point " + o + " (expected [seconds, radius])");
         }
         if (s.borderPoints.isEmpty()) s.borderPoints.add(new Object[]{0.0, "map"});
         List<?> dmg = c.getList("border.damage");
         if (dmg != null) for (Object o : dmg) {
             if (o instanceof List<?> l && l.size() >= 2) {
                 try { s.borderDamage.add(new double[]{Double.parseDouble(String.valueOf(l.get(0))), Double.parseDouble(String.valueOf(l.get(1)))}); }
-                catch (NumberFormatException e) { log.warning("Sky Battle: bad border damage point " + o); }
+                catch (NumberFormatException e) { log.warning("Wizard Battle: bad border damage point " + o); }
             }
         }
         if (s.borderDamage.isEmpty()) s.borderDamage.add(new double[]{0, 1});
@@ -105,7 +105,7 @@ final class Settings {
         List<double[]> r = new ArrayList<>();
         for (Object[] p : borderPoints) {
             try { r.add(new double[]{(Double) p[0], BorderSchedule.resolve(p[1], m)}); }
-            catch (RuntimeException e) { log.warning("Sky Battle: unknown border radius '" + p[1] + "'"); }
+            catch (RuntimeException e) { log.warning("Wizard Battle: unknown border radius '" + p[1] + "'"); }
         }
         return new BorderSchedule(r, borderDamage);
     }

@@ -1,0 +1,1003 @@
+package com.mcm.games.skybattlemcc;
+
+import com.mcm.api.McmFx;
+import com.mcm.api.McmGame;
+import com.mcm.api.McmGameContext;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
+import org.bukkit.GameRule;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.WorldBorder;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.Block;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.logging.Level;
+
+/**
+ * Sky Battle, 1:1 MCC gameplay (spec game-plugins/SkyBattle/SPEC_1to1.md): 3 rounds x 4:00 of last team standing on the
+ * friend's islands map, infinite team blocks, team barrels, closing border (walls + ceiling/floor), overtime without border.
+ */
+public final class MccSkyBattleGame implements McmGame {
+    enum State { IDLE, PREPARING, COUNTDOWN, LIVE, ROUND_END, ENDING }
+
+    private static final ChatColor[] SOLO_COLOURS = {
+            ChatColor.RED, ChatColor.GOLD, ChatColor.YELLOW, ChatColor.GREEN, ChatColor.DARK_GREEN, ChatColor.DARK_AQUA,
+            ChatColor.AQUA, ChatColor.BLUE, ChatColor.DARK_PURPLE, ChatColor.LIGHT_PURPLE, ChatColor.WHITE, ChatColor.GRAY};
+
+    final JavaPlugin plugin;
+    final MapWorld map;
+    final MccLoot loot;
+    final Skymart skymart;
+    private final Random random = new Random();
+
+    McmGameContext ctx;
+    State state = State.IDLE;
+    Settings settings;
+    BorderSchedule border;
+    int round;            // 1-based, 0 before the first round
+    int elapsed;          // seconds since GO of this round
+    boolean overtime;
+    int overtimeElapsed;
+    private boolean finished;
+    private boolean roundScored;
+    private int token;
+    private BukkitTask tickTask, finishTask, countdownTask, introTask, particleTask, damageTask, roundEndTask;
+    private int lastSegment = Integer.MIN_VALUE;
+    private int countdownLeft;
+    private Map<Integer, ChatColor> wedgeColours = new HashMap<>();
+    private boolean mapBuilt;
+
+    // identity of the sides (whole game)
+    final Map<UUID, String> sideOf = new HashMap<>();
+    final Map<String, List<UUID>> sideMembers = new LinkedHashMap<>();
+    final Map<String, Integer> sideWedge = new HashMap<>();
+    final Map<String, ChatColor> sideColour = new HashMap<>();
+    final Map<UUID, String> names = new HashMap<>();
+    int totalSides, totalPlayers;
+    final Map<UUID, Double> earned = new HashMap<>();
+    final Map<UUID, Integer> totalKills = new HashMap<>();
+
+    // state of the current round
+    final Set<UUID> alive = new LinkedHashSet<>();
+    final Set<String> eliminatedSides = new LinkedHashSet<>();
+    final Map<String, Integer> sidePlace = new HashMap<>();
+    final Map<UUID, Integer> kills = new HashMap<>();
+    final Map<UUID, UUID> lastDamager = new HashMap<>();
+    final Map<UUID, Long> lastDamageAt = new HashMap<>();
+
+    void award(UUID u, double coins, String reason) {
+        if (coins == 0 || ctx == null) return;
+        ctx.addCoins(u, coins, reason);
+        earned.merge(u, coins, Double::sum);
+    }
+
+    void awardKill(UUID killer, double coins, UUID victim, String victimName, String reason) {
+        if (coins == 0 || ctx == null) return;
+        ctx.addKillCoins(killer, coins, victim, victimName, reason);
+        earned.merge(killer, coins, Double::sum);
+    }
+
+    public MccSkyBattleGame(JavaPlugin plugin) {
+        this.plugin = plugin;
+        this.map = new MapWorld(plugin);
+        this.loot = new MccLoot();
+        this.map.bind(loot);
+        this.skymart = new Skymart(this);
+    }
+
+    @Override public String id() { return "mccskybattle"; }
+    @Override public String displayName() { return "Sky Battle"; }
+    @Override public String currentMapTitle() { return "Sky Islands"; }
+    @Override public Material icon() { return Material.FEATHER; }
+    @Override public String description() { return "MCC Sky Battle: 3 rounds of last team standing on sky islands. Infinite blocks, team barrels, closing border."; }
+    @Override public boolean useCoreScoreboard() { return true; }
+
+    boolean active() { return state != State.IDLE && ctx != null; }
+    boolean isAlive(UUID u) { return alive.contains(u); }
+    boolean pvpOn() { return state == State.LIVE; }
+    boolean sameSide(UUID a, UUID b) {
+        String sa = sideOf.get(a), sb = sideOf.get(b);
+        return sa != null && sa.equals(sb);
+    }
+    /** Highest block players may place: the (lowering) ceiling of the border. */
+    int buildCapY() {
+        if (settings == null || map.model() == null) return 320;
+        return (int) Math.floor(ceilingY());
+    }
+    int voidY() { return map.minWorldY() - (settings == null ? 12 : settings.voidDepth); }
+
+    Settings loadSettings() {
+        plugin.reloadConfig();
+        return Settings.load(plugin.getConfig(), plugin.getLogger());
+    }
+
+    // ================================================================ lifecycle
+
+    @Override
+    public void start(McmGameContext context) {
+        if (state != State.IDLE) stop();
+        this.ctx = context;
+        this.finished = false;
+        resetAll();
+        settings = loadSettings();
+        final int myToken = ++token;
+
+        World w = map.ensureWorld();
+        if (w == null) {
+            context.broadcast(ChatColor.RED + "Sky Battle: could not create the world.");
+            finishOnce("World could not be created");
+            return;
+        }
+        applyWorldRules(w);
+
+        Map<String, List<Player>> sides = context.sides();
+        List<String> keys = new ArrayList<>(sides.keySet());
+        int wedges = Math.max(settings.minWedges, Math.min(settings.maxWedges, Math.max(1, keys.size())));
+        wedgeColours = new HashMap<>();
+        int solo = 0;
+        for (int i = 0; i < keys.size(); i++) {
+            String k = keys.get(i);
+            List<UUID> members = new ArrayList<>();
+            for (Player p : sides.get(k)) {
+                members.add(p.getUniqueId());
+                sideOf.put(p.getUniqueId(), k);
+                names.put(p.getUniqueId(), p.getName());
+            }
+            sideMembers.put(k, members);
+            int wedge = i % wedges;
+            sideWedge.put(k, wedge);
+            ChatColor c = k.startsWith("TEAM:") ? context.teamColor(k.substring(5)) : SOLO_COLOURS[solo++ % SOLO_COLOURS.length];
+            sideColour.put(k, c);
+            wedgeColours.putIfAbsent(wedge, c);
+        }
+        totalSides = keys.size();
+        totalPlayers = sideOf.size();
+        if (keys.size() > wedges) {
+            plugin.getLogger().warning("Sky Battle: " + keys.size() + " sides but only " + wedges + " islands; some sides share a spawn island");
+        }
+        if (sideOf.isEmpty()) {
+            context.broadcast(ChatColor.RED + "Sky Battle: nobody to play.");
+            finishOnce("No players");
+            return;
+        }
+        state = State.PREPARING;
+        context.setTimer(1, 1, McmGameContext.GAME_STARTING_IN);
+        updateSidebar();
+        context.broadcast(ChatColor.AQUA + "Sky Battle: generating the map...");
+
+        final long seed = settings.seed != 0 ? settings.seed : random.nextLong();
+        final int fw = wedges;
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            MapModel m;
+            try {
+                m = map.generate(fw, seed, plugin.getLogger());
+            } catch (Throwable t) {
+                plugin.getLogger().log(Level.SEVERE, "Sky Battle: map generation failed", t);
+                m = null;
+            }
+            final MapModel model = m;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (myToken != token || state != State.PREPARING) return;
+                if (model == null) {
+                    ctx.broadcast(ChatColor.RED + "Sky Battle: map generation failed.");
+                    finishOnce("Map generation failed");
+                    return;
+                }
+                generated = model;
+                plugin.getLogger().info("Sky Battle: map generated in " + map.generateMs() + " ms (islands " + fw + ", seed " + seed + ", "
+                        + model.blocks.size() + " blocks, " + model.chests.size() + " barrels, " + model.spawns.size() + " spawns)");
+                buildMap(myToken, true);
+            });
+        });
+    }
+
+    /** (Re)build the map from the model, then start the next round. */
+    private void buildMap(int myToken, boolean first) {
+        state = State.PREPARING;
+        MapModel model = map.model() != null && !first ? map.model() : pendingModel();
+        map.build(model, settings, random, wedgeColours,
+                p -> { if (myToken == token && ctx != null) McmFx.actionBar(ctx.participants(), ChatColor.AQUA + "Building the sky... " + ChatColor.WHITE + (int) Math.round(p * 100) + "%"); },
+                () -> { if (myToken == token && state == State.PREPARING) beginRound(); });
+    }
+
+    private MapModel generated;
+    private MapModel pendingModel() { return generated; }
+
+    private void applyWorldRules(World w) {
+        w.setDifficulty(settings.difficulty);
+        w.setGameRule(GameRule.NATURAL_REGENERATION, settings.naturalRegen);
+        w.setGameRule(GameRule.FALL_DAMAGE, settings.fallDamage);
+        w.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
+        w.setGameRule(GameRule.KEEP_INVENTORY, false);
+        w.setPVP(true);
+        resetBorder();
+    }
+
+    /** Teleport everybody to their island, give the kit, run the frozen countdown. */
+    private void beginRound() {
+        round++;
+        state = State.COUNTDOWN;
+        elapsed = 0;
+        overtime = false;
+        overtimeElapsed = 0;
+        roundScored = true;
+        lastSegment = Integer.MIN_VALUE;
+        alive.clear(); eliminatedSides.clear(); sidePlace.clear(); kills.clear(); lastDamager.clear(); lastDamageAt.clear();
+        skymart.resetRound();
+        MapModel m = map.model();
+        border = settings.border(map.mapRadius());
+
+        Map<Integer, Integer> nextSpawn = new HashMap<>();
+        for (Map.Entry<String, List<UUID>> e : sideMembers.entrySet()) {
+            int wedge = sideWedge.getOrDefault(e.getKey(), 0);
+            List<MapModel.Spawn> spawns = m.spawnsFor(wedge);
+            for (UUID u : e.getValue()) {
+                Player p = Bukkit.getPlayer(u);
+                if (p == null || !p.isOnline()) continue;
+                alive.add(u);
+                Location to;
+                if (spawns.isEmpty()) {
+                    plugin.getLogger().warning("Sky Battle: island " + wedge + " has no spawns; using the centre");
+                    to = map.castleCentre();
+                } else {
+                    int i = nextSpawn.merge(wedge, 1, Integer::sum) - 1;
+                    MapModel.Spawn s = spawns.get(i % spawns.size());
+                    to = map.toWorld(s.x(), s.y(), s.z());
+                    to.setYaw(s.yaw());
+                }
+                preparePlayer(p);
+                p.teleport(to);
+                giveKit(p);
+            }
+        }
+        for (Player p : ctx.participants()) {
+            if (!alive.contains(p.getUniqueId())) makeSpectator(p, map.overview());
+        }
+        World w = map.world();
+        WorldBorder wb = w.getWorldBorder();
+        Location c = map.castleCentre();
+        wb.setCenter(c.getX(), c.getZ());
+        wb.setSize(2 * border.initialRadius());
+        wb.setDamageAmount(0);
+        wb.setDamageBuffer(0);
+        wb.setWarningDistance((int) Math.max(1, settings.warnDistance));
+        wb.setWarningTime(15);
+
+        List<Player> players = new ArrayList<>(ctx.participants());
+        McmFx.titleCard(players, ChatColor.GOLD + "" + ChatColor.BOLD + "Round " + round,
+                ChatColor.GRAY + "Last team standing wins");
+        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Sky Battle - Round " + round + "/" + settings.rounds + ChatColor.GRAY
+                + " - last team standing. Open barrels for team loot; mine gold and diamonds for the Skymart.");
+        updateSidebar();
+        final int myToken = token;
+        final int cd = Math.max(1, FastTest.secs(settings.countdownSeconds));
+        countdownLeft = cd;
+        ctx.setTimer(cd, cd, McmGameContext.ROUND_STARTS_IN);
+        introTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            introTask = null;
+            if (myToken != token || state != State.COUNTDOWN) return;
+            countdownTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+                if (myToken != token || state != State.COUNTDOWN) { cancelCountdown(); return; }
+                if (countdownLeft <= 0) { cancelCountdown(); go(); return; }
+                ctx.setTimer(countdownLeft, cd, McmGameContext.ROUND_STARTS_IN);
+                if (countdownLeft <= 5) {
+                    McmFx.countdownTitle(ctx.participants(), "Starting in", countdownLeft);
+                    McmFx.sound(ctx.participants(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f + (5 - countdownLeft) * 0.1f);
+                }
+                countdownLeft--;
+            }, 0L, 20L);
+        }, FastTest.ticks(60L));
+    }
+
+    private void cancelCountdown() {
+        if (countdownTask != null) { countdownTask.cancel(); countdownTask = null; }
+    }
+
+    void go() {
+        if (state != State.COUNTDOWN) return;
+        cancelCountdown();
+        if (introTask != null) { introTask.cancel(); introTask = null; }
+        state = State.LIVE;
+        elapsed = 0;
+        plugin.getLogger().info("[SBM] round " + round + "/" + settings.rounds + " GO, " + alive.size() + " players, " + aliveSides().size() + " teams");
+        McmFx.title(ctx.participants(), "", "", 0, 5, 5);
+        if (!McmFx.packSound(ctx.participants(), "mcc.go", 1f, 1f).isEmpty())
+            McmFx.sound(ctx.participants(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f, 1.4f);
+        lastSegment = Integer.MIN_VALUE;
+        updateBorder();
+        tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+        damageTask = Bukkit.getScheduler().runTaskTimer(plugin, this::borderDamage, settings.borderDamageTicks, settings.borderDamageTicks);
+        if (settings.borderEnabled && settings.particlesDistance > 0) {
+            particleTask = Bukkit.getScheduler().runTaskTimer(plugin, this::borderParticles, 10L, 10L);
+        }
+        ctx.setTimer(settings.roundSeconds, settings.roundSeconds, McmGameContext.TIME_LEFT);
+        updateSidebar();
+    }
+
+    @Override
+    public void stop() {
+        token++;
+        cancelTasks();
+        boolean wasActive = state != State.IDLE;
+        state = State.IDLE;
+        try { resetPlayersInWorld(); } catch (Throwable t) { plugin.getLogger().warning("Sky Battle: reset players failed: " + t); }
+        resetBorder();
+        map.cancel();
+        if (wasActive && plugin.isEnabled()) {
+            try { map.wipe(null); } catch (Throwable t) { plugin.getLogger().warning("Sky Battle: wipe failed: " + t); }
+        }
+        ctx = null;
+        resetAll();
+    }
+
+    private void cancelTasks() {
+        for (BukkitTask t : new BukkitTask[]{tickTask, finishTask, countdownTask, introTask, particleTask, damageTask, roundEndTask}) {
+            if (t != null) try { t.cancel(); } catch (Throwable ignored) {}
+        }
+        tickTask = finishTask = countdownTask = introTask = particleTask = damageTask = roundEndTask = null;
+    }
+
+    private void resetAll() {
+        sideOf.clear(); sideMembers.clear(); sideWedge.clear(); sideColour.clear(); names.clear();
+        alive.clear(); eliminatedSides.clear(); sidePlace.clear(); kills.clear(); totalKills.clear(); earned.clear();
+        lastDamager.clear(); lastDamageAt.clear();
+        totalSides = 0; totalPlayers = 0; round = 0; elapsed = 0; overtime = false; overtimeElapsed = 0;
+        lastSegment = Integer.MIN_VALUE;
+        skymart.resetAll();
+    }
+
+    void resetBorder() {
+        World w = map.world();
+        if (w == null) return;
+        WorldBorder wb = w.getWorldBorder();
+        wb.setCenter(0, 0);
+        wb.setSize(59_999_968);
+        wb.setDamageAmount(0);
+    }
+
+    private void finishOnce(String reason) {
+        if (finished || ctx == null) return;
+        finished = true;
+        McmGameContext c = ctx;
+        token++;
+        cancelTasks();
+        state = State.IDLE;
+        try { resetPlayersInWorld(); } catch (Throwable t) { plugin.getLogger().warning("Sky Battle: reset players failed: " + t); }
+        try { c.finish(reason); }
+        finally {
+            resetBorder();
+            if (plugin.isEnabled()) map.wipe(null);
+            ctx = null;
+            resetAll();
+        }
+    }
+
+    // ================================================================ tick
+
+    private void tick() {
+        if (state != State.LIVE || ctx == null) return;
+        if (overtime) {
+            overtimeElapsed++;
+            skymart.tick();
+            guardPlayers();
+            updateSidebar();
+            if (overtimeElapsed >= settings.overtimeCapSeconds) endRound("Overtime limit reached", true);
+            return;
+        }
+        elapsed++;
+        int left = Math.max(0, settings.roundSeconds - elapsed);
+        ctx.setTimer(left, settings.roundSeconds, McmGameContext.TIME_LEFT);
+        skymart.tick();
+        updateBorder();
+        guardPlayers();
+        updateSidebar();
+        if (elapsed >= settings.roundSeconds) {
+            if (aliveSides().size() >= 2) startOvertime();
+            else endRound("Time is up", true);
+        }
+    }
+
+    private void startOvertime() {
+        plugin.getLogger().info("[SBM] round " + round + " OVERTIME starts");
+        overtime = true;
+        overtimeElapsed = 0;
+        World w = map.world();
+        if (w != null) { WorldBorder wb = w.getWorldBorder(); wb.setSize(59_999_968); }
+        ctx.setTimerLabel("OVERTIME!", false);
+        List<Player> all = new ArrayList<>(ctx.participants());
+        McmFx.title(all, ChatColor.RED + "" + ChatColor.BOLD + "OVERTIME!", ChatColor.GRAY + "No border - last team standing wins", 5, 50, 10);
+        ctx.broadcast(ChatColor.RED + "" + ChatColor.BOLD + "OVERTIME! " + ChatColor.GRAY + "The border is gone. Last team standing wins the round.");
+        McmFx.sound(all, Sound.ENTITY_ENDER_DRAGON_GROWL, 0.7f, 1.0f);
+        lastSegment = Integer.MIN_VALUE;
+    }
+
+    // ---------------------------------------------------------------- border
+
+    /** Ceiling y (world) right now: lowers from the build cap to the mid island top + offset. */
+    double ceilingY() {
+        double start = map.maxWorldY() + settings.buildAbove;
+        if (!settings.borderEnabled || overtime || state != State.LIVE) return start;
+        double end = map.baseY() + map.model().castleY + settings.ceilingEndAbove;
+        return lerp(start, Math.min(start, end), vFrac());
+    }
+
+    /** Floor y (world): rises from "no floor" to the mid island top - offset. */
+    double floorY() {
+        double start = map.minWorldY() - settings.voidDepth - 1000;
+        if (!settings.borderEnabled || overtime || state != State.LIVE) return start;
+        double end = map.baseY() + map.model().castleY - settings.floorEndBelow;
+        if (vFrac() <= 0) return start;
+        double bottom = map.minWorldY() - settings.voidDepth;
+        return lerp(bottom, end, vFrac());
+    }
+
+    private double vFrac() {
+        if (elapsed <= settings.verticalStart) return 0;
+        if (elapsed >= settings.verticalEnd) return 1;
+        return (elapsed - settings.verticalStart) / (double) Math.max(1, settings.verticalEnd - settings.verticalStart);
+    }
+
+    private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
+
+    private void banner(String chat, String title) {
+        plugin.getLogger().info("[SBM] banner at " + elapsed + "s: " + title);
+        List<Player> all = new ArrayList<>(ctx.participants());
+        ctx.broadcast(ChatColor.RED + "" + ChatColor.BOLD + chat);
+        McmFx.title(all, "", ChatColor.RED + "" + ChatColor.BOLD + title, 5, 45, 10);
+        McmFx.sound(all, Sound.BLOCK_BEACON_DEACTIVATE, 0.8f, 0.7f);
+    }
+
+    private void updateBorder() {
+        World w = map.world();
+        if (w == null || border == null) return;
+        WorldBorder wb = w.getWorldBorder();
+        if (!settings.borderEnabled) { wb.setSize(59_999_968); return; }
+        if (elapsed == settings.wallStart || elapsed == settings.wallFinalStart) banner("BORDER SHRINKING!", "BORDER SHRINKING!");
+        if (elapsed == settings.verticalStart) banner("BORDER SHRINKING!", "BORDER LOWERING & RAISING");
+        int seg = border.segmentAt(elapsed);
+        if (seg == lastSegment) return;
+        lastSegment = seg;
+        if (seg >= 0 && border.movingAt(elapsed)) {
+            long secs = Math.max(1, Math.round(border.segmentEndTime(seg) - elapsed));
+            wb.setSize(2 * border.radiusAt(elapsed));
+            wb.setSize(2 * border.segmentEndRadius(seg), secs);
+        } else {
+            wb.setSize(2 * border.radiusAt(elapsed));
+        }
+    }
+
+    /** Blocks outside the walls (> 0 = outside), Chebyshev distance because the vanilla border is square. */
+    double outsideBy(Location l) {
+        World w = map.world();
+        if (w == null) return -1;
+        WorldBorder wb = w.getWorldBorder();
+        Location c = wb.getCenter();
+        double r = wb.getSize() / 2.0;
+        return Math.max(Math.abs(l.getX() - c.getX()), Math.abs(l.getZ() - c.getZ())) - r;
+    }
+
+    private static final org.bukkit.Particle.DustOptions WALL_DUST =
+            new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(0x40E0E8), 2.0f);
+
+    /** Cyan particle wall on the border edges near each player in the world (only that player sees it). */
+    private void borderParticles() {
+        World w = map.world();
+        if (w == null || state != State.LIVE || settings == null || overtime) return;
+        WorldBorder wb = w.getWorldBorder();
+        double cx = wb.getCenter().getX(), cz = wb.getCenter().getZ(), r = wb.getSize() / 2.0;
+        int near = settings.particlesDistance;
+        for (Player p : w.getPlayers()) {
+            Location l = p.getLocation();
+            double px = l.getX(), py = l.getY(), pz = l.getZ();
+            double[][] edges = {{cx + r, 0}, {cx - r, 0}, {cz + r, 1}, {cz - r, 1}};
+            for (double[] e : edges) {
+                boolean alongZ = e[1] == 0;
+                double d = Math.abs((alongZ ? px : pz) - e[0]);
+                if (d > near) continue;
+                double centre = alongZ ? pz : px;
+                for (int t = -14; t <= 14; t += 2) {
+                    double a = Math.floor(centre) + t;
+                    if (Math.abs(a - (alongZ ? cz : cx)) > r) continue;
+                    for (int dy = -3; dy <= 5; dy += 2) {
+                        double x = alongZ ? e[0] : a, z = alongZ ? a : e[0];
+                        p.spawnParticle(org.bukkit.Particle.DUST, x, py + dy, z, 1, 0.3, 0.3, 0.3, 0, WALL_DUST);
+                    }
+                }
+            }
+            // ceiling / floor planes once they have started to move
+            if (vFrac() > 0) {
+                double[] planes = {ceilingY(), floorY()};
+                for (double py2 : planes) {
+                    if (Math.abs(py2 - py) > 6) continue;
+                    for (int dx = -8; dx <= 8; dx += 4) for (int dz = -8; dz <= 8; dz += 4)
+                        p.spawnParticle(org.bukkit.Particle.DUST, Math.floor(px) + dx, py2, Math.floor(pz) + dz, 1, 0.3, 0, 0.3, 0, WALL_DUST);
+                }
+            }
+        }
+    }
+
+    /** Border damage (spec: fast and consistent) every few ticks, plus the action-bar warnings. */
+    private void borderDamage() {
+        if (state != State.LIVE || settings == null) return;
+        boolean moving = border != null && border.movingAt(elapsed);
+        for (UUID u : new ArrayList<>(alive)) {
+            Player p = Bukkit.getPlayer(u);
+            if (p == null || p.getWorld() != map.world()) continue;
+            if (overtime || !settings.borderEnabled) continue;
+            Location l = p.getLocation();
+            double out = outsideBy(l);
+            boolean above = l.getY() > ceilingY() + 0.5, below = vFrac() > 0 && l.getY() < floorY();
+            if (out > 0 || above || below) {
+                String what = out > 0 ? "OUTSIDE THE BORDER" : above ? "ABOVE THE CEILING" : "BELOW THE FLOOR";
+                McmFx.actionBar(p, ChatColor.RED + "" + ChatColor.BOLD + "⚠ " + what + ChatColor.RESET + ChatColor.RED + " - get back in!");
+                try {
+                    p.damage(settings.borderDamageHp, DamageSource.builder(DamageType.OUTSIDE_BORDER).build());
+                } catch (Throwable t) {
+                    p.damage(settings.borderDamageHp);
+                }
+            } else if (out > -settings.warnDistance) {
+                McmFx.actionBar(p, ChatColor.GOLD + "⚠ Border " + (int) Math.ceil(-out) + " blocks away");
+            }
+        }
+        if (moving && elapsed % 4 == 0) { /* status text is on the banner; nothing more per tick */ }
+    }
+
+    /** Void check (backup for the move listener) and spectator confinement. */
+    private void guardPlayers() {
+        World w = map.world();
+        if (w == null) return;
+        for (Player p : new ArrayList<>(w.getPlayers())) {
+            UUID u = p.getUniqueId();
+            if (alive.contains(u)) {
+                map.markDirtyBlock(p.getLocation().getBlockX(), p.getLocation().getBlockZ());
+                if (p.getLocation().getY() < voidY()) eliminate(u, p, "fell out of the world", true);
+            } else if (p.getGameMode() == GameMode.SPECTATOR) {
+                confineSpectator(p);
+            }
+        }
+    }
+
+    void confineSpectator(Player p) {
+        Location l = p.getLocation();
+        Location c = map.castleCentre();
+        double max = map.mapRadius() + settings.spectatorMargin;
+        double dx = l.getX() - c.getX(), dz = l.getZ() - c.getZ();
+        double d = Math.sqrt(dx * dx + dz * dz);
+        double minY = map.minWorldY() - settings.spectatorMargin, maxY = map.maxWorldY() + settings.spectatorMargin * 2;
+        if (d <= max && l.getY() >= minY && l.getY() <= maxY) return;
+        Location to = l.clone();
+        if (d > max) { to.setX(c.getX() + dx / d * (max - 2)); to.setZ(c.getZ() + dz / d * (max - 2)); }
+        to.setY(Math.max(minY + 2, Math.min(maxY - 2, l.getY())));
+        p.teleport(to);
+    }
+
+    void updateSidebar() {
+        if (ctx == null || settings == null) return;
+        List<String> lines = new ArrayList<>();
+        lines.add(ChatColor.WHITE + "Rounds: " + ChatColor.YELLOW + Math.max(1, round) + ChatColor.GRAY + "/" + settings.rounds);
+        lines.add(ChatColor.WHITE + "Players Remaining: " + ChatColor.YELLOW + alive.size() + ChatColor.GRAY + "/" + totalPlayers);
+        lines.add(ChatColor.WHITE + "Teams Alive: " + ChatColor.YELLOW + aliveSides().size() + ChatColor.GRAY + "/" + totalSides);
+        UUID top = null;
+        int best = 0;
+        for (Map.Entry<UUID, Integer> e : totalKills.entrySet()) if (e.getValue() > best) { best = e.getValue(); top = e.getKey(); }
+        lines.add(ChatColor.WHITE + "Top kills: " + (top == null ? ChatColor.DARK_GRAY + "-" : coloured(top) + ChatColor.GRAY + " (" + best + ")"));
+        ctx.setSidebarLines(lines);
+    }
+
+    // ================================================================ deaths & scoring
+
+    UUID creditFor(UUID victim) {
+        UUID k = lastDamager.get(victim);
+        Long at = lastDamageAt.get(victim);
+        if (k == null || at == null) return null;
+        if (System.currentTimeMillis() - at > settings.killCreditSeconds * 1000L) return null;
+        if (k.equals(victim)) return null;
+        return k;
+    }
+
+    void recordHit(UUID victim, UUID attacker) {
+        lastDamager.put(victim, attacker);
+        lastDamageAt.put(victim, System.currentTimeMillis());
+    }
+
+    void eliminate(UUID victim, Player p, String cause, boolean voidDeath) { eliminate(victim, p, cause, voidDeath, true); }
+
+    void eliminate(UUID victim, Player p, String cause, boolean voidDeath, boolean spectate) {
+        if (ctx == null || !alive.remove(victim)) return;
+        String side = sideOf.get(victim);
+        UUID killer = creditFor(victim);
+        boolean scoring = state == State.LIVE && roundScored;
+        boolean enemyKill = killer != null && !sameSide(killer, victim);
+        if (enemyKill) {
+            kills.merge(killer, 1, Integer::sum);
+            totalKills.merge(killer, 1, Integer::sum);
+            if (scoring) {
+                awardKill(killer, settings.killCoins, victim, names.getOrDefault(victim, "a player"), "You eliminated " + names.getOrDefault(victim, "a player"));
+                skymart.onKill(killer);
+            }
+        }
+        Player kp = killer == null ? null : Bukkit.getPlayer(killer);
+        if (kp != null && enemyKill && !McmFx.packSound(kp, "mcc.kill", 1f, 1f))
+            kp.playSound(kp.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1f);
+
+        String death = coloured(victim) + ChatColor.GRAY + " " + cause
+                + (killer != null && enemyKill ? (cause.startsWith("was ") ? " by " : " whilst fighting ") + coloured(killer) : "");
+        boolean survivePays = scoring && settings.surviveDeathCoins != 0;
+        List<UUID> survivors = new ArrayList<>(alive);
+        if (scoring) for (UUID u : survivors) award(u, settings.surviveDeathCoins, ChatColor.stripColor(death));
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            if (survivePays && survivors.contains(o.getUniqueId())) continue;
+            o.sendMessage(ChatColor.RED + "☠ " + death);
+        }
+        if (p != null && p.isOnline()) {
+            McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + "ELIMINATED", kp != null && enemyKill ? ChatColor.GRAY + "by " + coloured(killer) : "", 0, 40, 15);
+            McmFx.sound(p, Sound.ENTITY_ITEM_BREAK, 1f, 0.6f);
+            McmFx.burst(p.getLocation().add(0, 1, 0), McmFx.colorOf(side == null ? ChatColor.WHITE : sideColour.getOrDefault(side, ChatColor.WHITE)), 40);
+        }
+        if (settings.announceRemaining.contains(alive.size()) && alive.size() > 0 && aliveSides().size() > 1) {
+            ctx.broadcast(ChatColor.YELLOW + "[▶] " + alive.size() + " PLAYERS REMAIN!");
+        }
+
+        if (p != null && p.isOnline()) {
+            World w = map.world();
+            boolean inWorld = w != null && p.getWorld() == w;
+            Location deathAt = p.getLocation();
+            // no graves, no drops (spec: GUESS items vanish)
+            p.getInventory().clear();
+            p.setLevel(0);
+            p.setExp(0);
+            for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
+            p.setFireTicks(0);
+            p.setFallDistance(0);
+            skymart.onDeath(p);
+            if (!p.isDead()) heal(p);
+            if (spectate && inWorld) {
+                Location to = voidDeath || deathAt.getY() < map.minWorldY() ? map.overview() : deathAt.clone().add(0, 2, 0);
+                makeSpectator(p, to);
+                p.sendMessage(ChatColor.GRAY + "You are now spectating. " + (settings.skymart ? "Use /skymart to shop for your team." : ""));
+            }
+        }
+
+        if (side != null && !eliminatedSides.contains(side)) {
+            boolean any = false;
+            for (UUID u : sideMembers.getOrDefault(side, List.of())) if (alive.contains(u)) { any = true; break; }
+            if (!any) {
+                eliminatedSides.add(side);
+                sidePlace.put(side, aliveSides().size() + 1);
+                McmFx.teamEliminated(side, ctx);
+            }
+        }
+        updateSidebar();
+        checkEnd();
+    }
+
+    List<String> aliveSides() {
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, List<UUID>> e : sideMembers.entrySet()) {
+            for (UUID u : e.getValue()) if (alive.contains(u)) { out.add(e.getKey()); break; }
+        }
+        return out;
+    }
+
+    private void checkEnd() {
+        if (state == State.COUNTDOWN || state == State.PREPARING) {
+            if (aliveSides().size() < 2 && totalSides >= 2 && state == State.COUNTDOWN) { finishOnce("Not enough teams"); }
+            return;
+        }
+        if (state != State.LIVE) return;
+        int n = aliveSides().size();
+        if (n == 0) endRound("Everyone was eliminated", false);
+        else if (totalSides >= 2 && n == 1) endRound("Last team standing", false);
+    }
+
+    /** End of a round: pay survival + team placement, then either rebuild for the next round or finish the game. */
+    private void endRound(String reason, boolean capOrTimeout) {
+        if (ctx == null || state != State.LIVE) return;
+        state = State.ROUND_END;
+        if (tickTask != null) { tickTask.cancel(); tickTask = null; }
+        if (damageTask != null) { damageTask.cancel(); damageTask = null; }
+        if (particleTask != null) { particleTask.cancel(); particleTask = null; }
+        World w = map.world();
+        if (w != null) w.getWorldBorder().setSize(w.getWorldBorder().getSize());
+
+        List<String> remaining = rankSides(aliveSides());
+        for (int i = 0; i < remaining.size(); i++) {
+            int place = i + 1;
+            if (i > 0 && compareSides(remaining.get(i - 1), remaining.get(i)) == 0) place = sidePlace.getOrDefault(remaining.get(i - 1), place);
+            sidePlace.put(remaining.get(i), place);
+        }
+        String winner = remaining.isEmpty() ? null : remaining.get(0);
+        List<UUID> survivors = new ArrayList<>();
+        if (winner != null) for (UUID u : sideMembers.get(winner)) if (alive.contains(u)) survivors.add(u);
+
+        if (roundScored) {
+            if (!survivors.isEmpty() && settings.aliveAtEndCoins != 0) {
+                double each = settings.aliveAtEndCoins / survivors.size();
+                for (UUID u : survivors) award(u, each, "Sky Battle round survived");
+            }
+            for (String side : sideMembers.keySet()) {
+                Integer place = sidePlace.get(side);
+                if (place == null || settings.teamBonus.isEmpty()) continue;
+                double pool = settings.teamBonus.get(Math.min(place, settings.teamBonus.size()) - 1);
+                ctx.addTeamCoins(side, pool, "Sky Battle team placement (" + ordinal(place) + ")");
+            }
+        }
+
+        plugin.getLogger().info("[SBM] round " + round + " END (" + reason + ") winner=" + winner + " places=" + sidePlace + " scored=" + roundScored);
+        String head = winner == null ? ChatColor.GRAY + "No winner" : ctx.sideLabel(winner) + ChatColor.GOLD + " wins the round!";
+        boolean last = round >= settings.rounds;
+        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Round " + round + " over! " + ChatColor.RESET + head + ChatColor.GRAY + " (" + reason + ")");
+        List<Player> everyone = new ArrayList<>(ctx.participants());
+        McmFx.title(everyone, ChatColor.GOLD + "" + ChatColor.BOLD + (last ? "Game Over!" : "Round Over!"), head, 5, 60, 15);
+        McmFx.sound(everyone, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+        for (Player p : onlineOf(alive)) p.setInvulnerable(true);
+        List<Player> winnerPlayers = new ArrayList<>();
+        if (winner != null) for (UUID u : sideMembers.get(winner)) { Player p = Bukkit.getPlayer(u); if (p != null && alive.contains(u)) winnerPlayers.add(p); }
+        if (!winnerPlayers.isEmpty()) {
+            McmFx.celebrate(plugin, winnerPlayers, McmFx.colorOf(sideColour.getOrDefault(winner, ChatColor.GOLD)));
+        }
+        for (Map.Entry<UUID, String> e : sideOf.entrySet()) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (p == null) continue;
+            Integer place = sidePlace.get(e.getValue());
+            if (place != null) p.sendMessage(ChatColor.YELLOW + "Your team finished " + ordinal(place) + " in round " + round + ".");
+            if (last) p.sendMessage(ChatColor.YELLOW + "You eliminated " + totalKills.getOrDefault(e.getKey(), 0) + " opponents in total.");
+        }
+        updateSidebar();
+        final int myToken = token;
+        final int pause = last ? settings.endDelaySeconds : settings.roundEndSeconds;
+        final int wait = Math.max(1, FastTest.secs(pause));
+        ctx.setTimer(wait, wait, last ? McmGameContext.BACK_TO_HUB_IN : McmGameContext.NEXT_ROUND_IN);
+        final int[] left = {wait};
+        roundEndTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (myToken != token || ctx == null) { if (roundEndTask != null) roundEndTask.cancel(); return; }
+            left[0]--;
+            if (left[0] > 0) { ctx.setTimer(left[0], wait, last ? McmGameContext.BACK_TO_HUB_IN : McmGameContext.NEXT_ROUND_IN); return; }
+            roundEndTask.cancel();
+            roundEndTask = null;
+            if (last) { state = State.ENDING; finishOnce("Sky Battle over"); }
+            else nextRound();
+        }, 20L, 20L);
+    }
+
+    private void nextRound() {
+        plugin.getLogger().info("[SBM] rebuilding map for round " + (round + 1));
+        // everyone spectates above the map while it is rebuilt
+        Location ov = map.overview();
+        for (Player p : ctx.participants()) { p.setInvulnerable(false); makeSpectator(p, ov); }
+        alive.clear();
+        resetBorder();
+        ctx.setTimer(1, 1, McmGameContext.NEXT_ROUND_IN);
+        ctx.broadcast(ChatColor.AQUA + "Rebuilding the map for round " + (round + 1) + "...");
+        buildMap(token, false);
+    }
+
+    // ================================================================ admin testing hooks
+
+    /** Ends the pre-round countdown or the pause between rounds. */
+    public boolean skipWait() {
+        if (ctx == null) return false;
+        if (state == State.COUNTDOWN) { go(); return true; }
+        if (state == State.ROUND_END && roundEndTask != null) {
+            // collapse the pause: next tick of the timer fires immediately
+            roundEndTask.cancel();
+            roundEndTask = null;
+            if (round >= settings.rounds) { state = State.ENDING; finishOnce("Sky Battle over"); } else nextRound();
+            return true;
+        }
+        return false;
+    }
+
+    /** Ends the running round with no coins and moves on. */
+    public boolean skipRound() {
+        if (ctx == null || state != State.LIVE) return false;
+        roundScored = false;
+        endRound("Skipped by an admin", false);
+        return true;
+    }
+
+    private int aliveCount(String side) {
+        int n = 0;
+        for (UUID u : sideMembers.getOrDefault(side, List.of())) if (alive.contains(u)) n++;
+        return n;
+    }
+
+    private int sideKills(String side) {
+        int n = 0;
+        for (UUID u : sideMembers.getOrDefault(side, List.of())) n += kills.getOrDefault(u, 0);
+        return n;
+    }
+
+    private int compareSides(String a, String b) {
+        int r = Integer.compare(aliveCount(b), aliveCount(a));
+        if (r != 0) return r;
+        return Integer.compare(sideKills(b), sideKills(a));
+    }
+
+    private List<String> rankSides(List<String> sides) {
+        List<String> out = new ArrayList<>(sides);
+        out.sort(this::compareSides);
+        return out;
+    }
+
+    // ================================================================ players, kit, barrels
+
+    void preparePlayer(Player p) {
+        p.setGameMode(GameMode.SURVIVAL);
+        p.setInvulnerable(false);
+        p.getInventory().clear();
+        for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
+        heal(p);
+        p.setFoodLevel(20);
+        p.setSaturation(5);
+        p.setExhaustion(0);
+        p.setFireTicks(0);
+        p.setFallDistance(0);
+        p.setLevel(0);
+        p.setExp(0);
+        p.setAllowFlight(false);
+        p.setFlying(false);
+    }
+
+    ChatColor colourOfPlayer(UUID u) {
+        String side = sideOf.get(u);
+        return side == null ? ChatColor.WHITE : sideColour.getOrDefault(side, ChatColor.WHITE);
+    }
+
+    Material blockMaterial(UUID u) { return McmFx.concreteOf(colourOfPlayer(u)); }
+
+    /** Start kit (spec section 2): wooden sword, leather leggings + boots, iron pickaxe Efficiency III, team concrete. */
+    void giveKit(Player p) {
+        skymart.applyKit(p);
+    }
+
+    /** Infinite blocks: put the team block stack back to 64 in that slot (next tick). */
+    void refillBlocks(Player p, org.bukkit.inventory.EquipmentSlot hand) {
+        Material mat = blockMaterial(p.getUniqueId());
+        final int slot = hand == org.bukkit.inventory.EquipmentSlot.OFF_HAND ? 40 : p.getInventory().getHeldItemSlot();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline() || !alive.contains(p.getUniqueId())) return;
+            ItemStack cur = p.getInventory().getItem(slot);
+            if (cur == null || cur.getType().isAir() || cur.getType() == mat) p.getInventory().setItem(slot, new ItemStack(mat, 64));
+        });
+    }
+
+    /** A player opened a loot barrel: every living teammate receives the loot. */
+    void openBarrel(Player opener, Block barrel) {
+        if (state != State.LIVE || !alive.contains(opener.getUniqueId())) return;
+        String tier = loot.tierOf(barrel);
+        if (tier == null) return;
+        loot.remove(barrel);
+        List<ItemStack> items = loot.roll(tier, random);
+        String side = sideOf.get(opener.getUniqueId());
+        List<Player> team = new ArrayList<>();
+        if (side != null) for (UUID u : sideMembers.getOrDefault(side, List.of())) {
+            Player t = Bukkit.getPlayer(u);
+            if (t != null && alive.contains(u)) team.add(t);
+        }
+        if (team.isEmpty()) team.add(opener);
+        for (Player t : team) {
+            for (ItemStack it : items) {
+                Map<Integer, ItemStack> left = t.getInventory().addItem(it.clone());
+                for (ItemStack rest : left.values()) t.getWorld().dropItemNaturally(t.getLocation(), rest);
+            }
+            t.sendMessage(ChatColor.GOLD + "You received loot from a Team Barrel opened by " + ChatColor.WHITE + opener.getName() + ChatColor.GOLD + "!");
+            McmFx.sound(t, Sound.ENTITY_ITEM_PICKUP, 1f, 1.2f);
+        }
+        Location at = barrel.getLocation().add(0.5, 0.5, 0.5);
+        barrel.setType(Material.AIR, false);
+        barrel.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at, 12, 0.3, 0.3, 0.3, 0.02);
+        McmFx.soundAt(at, Sound.BLOCK_BARREL_OPEN, 1f, 1f);
+        map.markDirty(barrel);
+    }
+
+    private static void heal(Player p) {
+        AttributeInstance max = p.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+        p.setHealth(max == null ? 20 : max.getValue());
+    }
+
+    void makeSpectator(Player p, Location to) {
+        p.getInventory().clear();
+        p.setGameMode(GameMode.SPECTATOR);
+        if (to != null && to.getWorld() != null) p.teleport(to);
+    }
+
+    private void resetPlayersInWorld() {
+        World w = map.world();
+        if (w == null) return;
+        for (Player p : new ArrayList<>(w.getPlayers())) {
+            p.getInventory().clear();
+            for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
+            p.setInvulnerable(false);
+            p.setFireTicks(0);
+            p.setFallDistance(0);
+            skymart.onDeath(p);
+            heal(p);
+            p.setFoodLevel(20);
+            p.setLevel(0);
+            p.setExp(0);
+            p.setGameMode(GameMode.SURVIVAL);
+        }
+    }
+
+    @Override
+    public boolean onLateJoin(Player player, McmGameContext context) {
+        if (state == State.IDLE || state == State.PREPARING || map.world() == null || map.model() == null) return false;
+        player.getInventory().clear();
+        makeSpectator(player, map.overview());
+        player.sendMessage(ChatColor.GRAY + "Sky Battle is running - you are spectating.");
+        return true;
+    }
+
+    // ================================================================ helpers
+
+    String coloured(UUID u) {
+        return colourOfPlayer(u) + names.getOrDefault(u, "?");
+    }
+
+    static List<Player> onlineOf(Collection<UUID> ids) {
+        List<Player> out = new ArrayList<>();
+        for (UUID u : ids) { Player p = Bukkit.getPlayer(u); if (p != null) out.add(p); }
+        return out;
+    }
+
+    static String ordinal(int n) {
+        int m = n % 100;
+        String suf = (m >= 11 && m <= 13) ? "th" : switch (n % 10) { case 1 -> "st"; case 2 -> "nd"; case 3 -> "rd"; default -> "th"; };
+        return n + suf;
+    }
+
+    static String fmt(int secs) {
+        secs = Math.max(0, secs);
+        return (secs / 60) + ":" + String.format(Locale.ROOT, "%02d", secs % 60);
+    }
+
+    // ---------------------------------------------------------------- admin helpers
+
+    /** /sbm build: generate + place a map outside a game for inspection. */
+    void adminBuild(Player admin, int wedges, long seed) {
+        if (state != State.IDLE) { admin.sendMessage(ChatColor.RED + "A game is running."); return; }
+        Settings s = loadSettings();
+        World w = map.ensureWorld();
+        if (w == null) { admin.sendMessage(ChatColor.RED + "World missing."); return; }
+        long sd = seed != 0 ? seed : random.nextLong();
+        admin.sendMessage(ChatColor.GRAY + "Generating " + wedges + " teams, seed " + sd + "...");
+        MapModel m = map.generate(wedges, sd, plugin.getLogger());
+        Map<Integer, ChatColor> cols = new HashMap<>();
+        for (int i = 0; i < wedges; i++) cols.put(i, SOLO_COLOURS[i % SOLO_COLOURS.length]);
+        UUID id = admin.getUniqueId();
+        map.build(m, s, random, cols, p -> {
+            Player a = Bukkit.getPlayer(id);
+            if (a != null) McmFx.actionBar(a, ChatColor.AQUA + "Building... " + (int) Math.round(p * 100) + "%");
+        }, () -> {
+            Player a = Bukkit.getPlayer(id);
+            if (a == null) return;
+            a.sendMessage(ChatColor.GREEN + "Built map in " + map.generateMs() + " ms: " + m.blocks.size() + " blocks, barrels " + map.chestCounts()
+                    + ", spawns " + m.spawns.size() + ", y " + m.minY + ".." + m.maxY + ", radius " + m.mapRadius + ". /sbm tp to visit, /sbm clear to wipe.");
+        });
+    }
+}

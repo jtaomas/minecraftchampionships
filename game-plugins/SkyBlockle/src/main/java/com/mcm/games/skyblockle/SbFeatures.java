@@ -45,7 +45,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Sky Battle island extras at runtime: log traders on the spawn islands, mooshrooms on Mycel Knoll, dungeon guardians
+ * Wizard Battle island extras at runtime: log traders on the spawn islands, mooshrooms on Mycel Knoll, dungeon guardians
  * (spawn when a player comes close, reward chest locked until they are dead), the Soul Altar sacrifice and the spell
  * items (charges and bursts). Everything is driven by what the generator marks in {@link SkyModel}.
  */

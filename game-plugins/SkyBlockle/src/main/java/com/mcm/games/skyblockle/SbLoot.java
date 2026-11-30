@@ -61,7 +61,7 @@ final class SbLoot {
                 rolled = spawnRoll;
             } else {
                 Loot.Table t = Loot.TABLES.get(table);
-                if (t == null) { plugin.getLogger().warning("Sky Battle: no loot table '" + table + "'"); continue; }
+                if (t == null) { plugin.getLogger().warning("Wizard Battle: no loot table '" + table + "'"); continue; }
                 rolled = Loot.roll(t, rnd);
             }
             if (!put(w, c.x(), baseY + c.y(), c.z(), rolled, rnd, randomSlots)) missing++;
@@ -69,11 +69,11 @@ final class SbLoot {
         }
         for (SkyModel.Dungeon d : sm.dungeons) {
             Loot.Table t = Loot.TABLES.get(d.rewardTable());
-            if (t == null) { plugin.getLogger().warning("Sky Battle: no loot table '" + d.rewardTable() + "'"); continue; }
+            if (t == null) { plugin.getLogger().warning("Wizard Battle: no loot table '" + d.rewardTable() + "'"); continue; }
             if (!put(w, d.chestX(), baseY + d.chestY(), d.chestZ(), Loot.roll(t, rnd), rnd, randomSlots)) missing++;
             else counts.merge(d.rewardTable(), 1, Integer::sum);
         }
-        if (missing > 0) plugin.getLogger().warning("Sky Battle: " + missing + " registered chest(s) had no chest block");
+        if (missing > 0) plugin.getLogger().warning("Wizard Battle: " + missing + " registered chest(s) had no chest block");
     }
 
     private boolean put(World w, int x, int y, int z, List<Loot.Stack> stacks, Random rnd, boolean randomSlots) {
@@ -105,7 +105,7 @@ final class SbLoot {
         String[] spell = Loot.SPELLS.get(st.id());
         Material mat = Material.matchMaterial(spell != null ? spell[0] : st.id());
         if (mat == null) {
-            plugin.getLogger().warning("Sky Battle: unknown loot item '" + st.id() + "'");
+            plugin.getLogger().warning("Wizard Battle: unknown loot item '" + st.id() + "'");
             mat = Material.PAPER;
         }
         ItemStack it = new ItemStack(mat, Math.max(1, st.amount()));

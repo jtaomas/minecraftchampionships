@@ -36,7 +36,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 
-/** Sky Battle: one 18-minute round, one life, last side standing. State machine + scoring + HUD. */
+/** Wizard Battle: one 18-minute round, one life, last side standing. State machine + scoring + HUD. */
 public final class SkyBlockleGame implements McmGame {
     enum State { IDLE, PREPARING, COUNTDOWN, LIVE, ENDING }
 
@@ -108,8 +108,8 @@ public final class SkyBlockleGame implements McmGame {
     }
 
     @Override public String id() { return "skyblockle"; }
-    @Override public String displayName() { return "Sky Battle"; }
-    @Override public String currentMapTitle() { return "Sky Battle"; }
+    @Override public String displayName() { return "Wizard Battle"; }
+    @Override public String currentMapTitle() { return "Wizard Battle"; }
     @Override public Material icon() { return Material.GRASS_BLOCK; }
     @Override public String description() { return "Sky islands battle royale: loot, mine, craft and bridge to the centre. One life."; }
     @Override public boolean useCoreScoreboard() { return true; }
@@ -142,7 +142,7 @@ public final class SkyBlockleGame implements McmGame {
 
         World w = map.ensureWorld();
         if (w == null) {
-            context.broadcast(ChatColor.RED + "Sky Battle: could not create the world.");
+            context.broadcast(ChatColor.RED + "Wizard Battle: could not create the world.");
             finishOnce("World could not be created");
             return;
         }
@@ -172,18 +172,18 @@ public final class SkyBlockleGame implements McmGame {
         }
         totalSides = keys.size();
         if (keys.size() > wedges) {
-            plugin.getLogger().warning("Sky Battle: " + keys.size() + " sides but only " + wedges + " wedges; some sides share a start island");
+            plugin.getLogger().warning("Wizard Battle: " + keys.size() + " sides but only " + wedges + " wedges; some sides share a start island");
         }
 
         if (alive.isEmpty()) {
-            context.broadcast(ChatColor.RED + "Sky Battle: nobody to play.");
+            context.broadcast(ChatColor.RED + "Wizard Battle: nobody to play.");
             finishOnce("No players");
             return;
         }
         state = State.PREPARING;
         context.setTimer(settings.gameSeconds, settings.gameSeconds, McmGameContext.GAME_STARTING_IN);
         context.setSidebarLines(List.of(ChatColor.GRAY + "Generating the sky...", ChatColor.GRAY + "Sides: " + ChatColor.WHITE + totalSides));
-        context.broadcast(ChatColor.AQUA + "Sky Battle: generating the map...");
+        context.broadcast(ChatColor.AQUA + "Wizard Battle: generating the map...");
 
         final long seed = settings.seed != 0 ? settings.seed : random.nextLong();
         final int fw = wedges;
@@ -192,18 +192,18 @@ public final class SkyBlockleGame implements McmGame {
             try {
                 m = map.generate(fw, seed, plugin.getLogger());
             } catch (Throwable t) {
-                plugin.getLogger().log(Level.SEVERE, "Sky Battle: map generation failed", t);
+                plugin.getLogger().log(Level.SEVERE, "Wizard Battle: map generation failed", t);
                 m = null;
             }
             final MapModel model = m;
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (myToken != token || state != State.PREPARING) return;
                 if (model == null) {
-                    ctx.broadcast(ChatColor.RED + "Sky Battle: map generation failed.");
+                    ctx.broadcast(ChatColor.RED + "Wizard Battle: map generation failed.");
                     finishOnce("Map generation failed");
                     return;
                 }
-                plugin.getLogger().info("Sky Battle: map generated in " + map.generateMs() + " ms (wedges " + fw + ", seed " + seed + ", "
+                plugin.getLogger().info("Wizard Battle: map generated in " + map.generateMs() + " ms (wedges " + fw + ", seed " + seed + ", "
                         + model.blocks.size() + " blocks, " + model.chests.size() + " chests, " + model.spawns.size() + " spawns)");
                 border = settings.border(model, plugin.getLogger());
                 map.build(model, settings, random, wedgeColours,
@@ -237,7 +237,7 @@ public final class SkyBlockleGame implements McmGame {
                 if (p == null || !alive.contains(u)) continue;
                 Location to;
                 if (spawns.isEmpty()) {
-                    plugin.getLogger().warning("Sky Battle: wedge " + wedge + " has no spawns; using the centre");
+                    plugin.getLogger().warning("Wizard Battle: wedge " + wedge + " has no spawns; using the centre");
                     to = map.castleCentre();
                 } else {
                     int i = nextSpawn.merge(wedge, 1, Integer::sum) - 1;
@@ -263,9 +263,9 @@ public final class SkyBlockleGame implements McmGame {
         wb.setWarningTime(15);
 
         List<Player> players = new ArrayList<>(ctx.participants());
-        McmFx.titleCard(players, ChatColor.GREEN + "" + ChatColor.BOLD + "Sky Battle",
+        McmFx.titleCard(players, ChatColor.GREEN + "" + ChatColor.BOLD + "Wizard Battle",
                 ChatColor.GRAY + "Loot, mine, craft - last side standing wins");
-        ctx.broadcast(ChatColor.GREEN + "" + ChatColor.BOLD + "Sky Battle " + ChatColor.GRAY + "- one life. Loot, mine, craft and bridge between the islands. "
+        ctx.broadcast(ChatColor.GREEN + "" + ChatColor.BOLD + "Wizard Battle " + ChatColor.GRAY + "- one life. Loot, mine, craft and bridge between the islands. "
                 + (settings.graceSeconds > 0 ? "PvP turns on after " + fmt(settings.graceSeconds) + ". " : "")
                 + "The border closes in on the centre island.");
         updateSidebar();
@@ -311,11 +311,11 @@ public final class SkyBlockleGame implements McmGame {
         cancelTasks();
         boolean wasActive = state != State.IDLE;
         state = State.IDLE;
-        try { resetPlayersInWorld(); } catch (Throwable t) { plugin.getLogger().warning("Sky Battle: reset players failed: " + t); }
+        try { resetPlayersInWorld(); } catch (Throwable t) { plugin.getLogger().warning("Wizard Battle: reset players failed: " + t); }
         resetBorder();
         map.cancel();
         if (wasActive && plugin.isEnabled()) {
-            try { map.wipe(null); } catch (Throwable t) { plugin.getLogger().warning("Sky Battle: wipe failed: " + t); }
+            try { map.wipe(null); } catch (Throwable t) { plugin.getLogger().warning("Wizard Battle: wipe failed: " + t); }
         }
         ctx = null;
         resetData();
@@ -355,7 +355,7 @@ public final class SkyBlockleGame implements McmGame {
         token++;
         cancelTasks();
         state = State.IDLE;
-        try { resetPlayersInWorld(); } catch (Throwable t) { plugin.getLogger().warning("Sky Battle: reset players failed: " + t); }
+        try { resetPlayersInWorld(); } catch (Throwable t) { plugin.getLogger().warning("Wizard Battle: reset players failed: " + t); }
         try { c.finish(reason); }
         finally {
             resetBorder();
@@ -590,7 +590,7 @@ public final class SkyBlockleGame implements McmGame {
                 if (scoring) awardKill(killer, settings.killPoints, victim, names.getOrDefault(victim, "a player"),
                         "You eliminated " + names.getOrDefault(victim, "a player"));
             } else if (scoring) {
-                award(killer, settings.teamKillPoints, "Sky Battle team kill");
+                award(killer, settings.teamKillPoints, "Wizard Battle team kill");
             }
         }
         Player kp = killer == null ? null : Bukkit.getPlayer(killer);
@@ -678,7 +678,7 @@ public final class SkyBlockleGame implements McmGame {
 
     /** Bring an eliminated player back on their side's start island (admin command and the Soul Altar). Null on success. */
     String respawn(Player p, boolean force, String broadcast) {
-        if (ctx == null || state != State.LIVE) return "No Sky Battle game is live (a game that has already ended cannot be re-opened).";
+        if (ctx == null || state != State.LIVE) return "No Wizard Battle game is live (a game that has already ended cannot be re-opened).";
         UUID u = p.getUniqueId();
         String side = sideOf.get(u);
         if (side == null) return p.getName() + " is not a participant of this game.";
@@ -760,7 +760,7 @@ public final class SkyBlockleGame implements McmGame {
 
         List<Player> survivors = onlineOf(alive);
         if (wasLive && settings.aliveAtEndPoints != 0) {
-            for (UUID u : new ArrayList<>(alive)) award(u, settings.aliveAtEndPoints, "Sky Battle survived");
+            for (UUID u : new ArrayList<>(alive)) award(u, settings.aliveAtEndPoints, "Wizard Battle survived");
             String msg = timeout ? "You survived until the end!" : "You and your teammates were the last players standing!";
             for (Player p : survivors) p.sendMessage(ChatColor.GREEN + "[+" + settings.aliveAtEndPoints + "] " + msg);
         }
@@ -784,7 +784,7 @@ public final class SkyBlockleGame implements McmGame {
             for (int i = 0; i < winners.size(); i++) sb.append(i > 0 ? ChatColor.GRAY + ", " : "").append(ctx.sideLabel(winners.get(i)));
             head = sb.toString();
         }
-        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Sky Battle over! " + ChatColor.RESET + head + ChatColor.GRAY + " (" + reason + ")");
+        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Wizard Battle over! " + ChatColor.RESET + head + ChatColor.GRAY + " (" + reason + ")");
         if (timeout && remaining.size() > 1) {
             StringBuilder sb = new StringBuilder(ChatColor.GRAY + "Time-out ranking (" + String.join(", ", settings.tiebreak) + "): ");
             for (int i = 0; i < remaining.size(); i++) {
@@ -829,7 +829,7 @@ public final class SkyBlockleGame implements McmGame {
     // ================================================================ admin testing hooks
     // (/mcm skipwait | skip; no @Override so the jar still loads on an older core)
 
-    private String endReason = "Sky Battle over";
+    private String endReason = "Wizard Battle over";
 
     /** Ends the pre-game freeze/countdown, the PvP grace period, or the end celebration. */
     public boolean skipWait() {
@@ -954,7 +954,7 @@ public final class SkyBlockleGame implements McmGame {
         if (state == State.IDLE || state == State.PREPARING || map.world() == null || map.model() == null) return false;
         player.getInventory().clear();
         makeSpectator(player, map.overview());
-        player.sendMessage(ChatColor.GRAY + "Sky Battle is running - you are spectating.");
+        player.sendMessage(ChatColor.GRAY + "Wizard Battle is running - you are spectating.");
         return true;
     }
 
