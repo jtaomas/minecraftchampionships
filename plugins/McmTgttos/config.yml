@@ -86,10 +86,10 @@ karma:                       # (default) thresholds; karma decays every second
 # MCC coins, TGTTOSAWAF (base x1.0; the core applies the event multiplier). Source: MCC wiki, TGTTOSAWAF "Coin Rewards"
 # (https://mcchampionship.fandom.com/wiki/TGTTOSAWAF; research/mcc_archive/tgttos). See game-plugins/COINS.md.
 coins:
-  finish-first: 26           # MCC: the 1st player to finish (punch the chicken)
+  finish-first: 29           # MCC: the 1st player to finish (punch the chicken)
   finish-step: 1             # MCC: 1 less per lower placement (40, 39, 38, ...)
   finish-minimum: 0
-  top10-bonus: [52, 49, 46, 42, 39, 36, 33, 29, 26, 23]   # MCC: extra for the first ten finishers
+  top10-bonus: [57, 54, 51, 46, 43, 40, 36, 32, 29, 25]   # MCC: extra for the first ten finishers
   team-bonus: [100, 75, 50, 25]   # MCC: first four teams with every member finished; shared (MCC share = pool / 4 each)
   line-bonus-tier: [5, 15]   # OURS (owner feedback 3; MCC has no line bonus): per gate group the best tier flown pays once: medium (orange) 5, hard (red) 15
   line-bonus-cap: 75         # OURS: max per racer per round; paid only on finishing

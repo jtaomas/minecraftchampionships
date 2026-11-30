@@ -23,11 +23,11 @@ end-delay-seconds: 8
 # Base x1.0 values; the core applies the event multiplier. Source: MCC wiki, Skyblockle "Coin Rewards"
 # (https://mcchampionship.fandom.com/wiki/Skyblockle; research/mcc_archive/skyblockle/skb-1). See game-plugins/COINS.md.
 coins:
-  kill: 110
+  kill: 220
   # to every OTHER living player each time a player dies
-  survive-death: 9
+  survive-death: 5
   # to every player still alive when the game ends (last side standing or time-out)
-  alive-at-end: 80
+  alive-at-end: 100
   # team kills give nothing (confirmed); friendly fire is off (confirmed)
   team-kill: 0
 

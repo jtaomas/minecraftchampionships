@@ -219,3 +219,24 @@ Each game reads its `coins:` section from `plugins/<Plugin>/config.yml` (Dodgebo
 `scoring:` and `scoring-placeholder:` keys are no longer read.
 So a server config that still has them falls back to the new defaults shipped in the jar. Delete the old keys
 to keep the files tidy.
+
+## Balance pass 2 (2026-12-01, from every MCC 1 coin payment)
+
+Target: every game pays about **250 base coins per player** (before the event multiplier), so the multiplier alone
+decides how much a game matters. Projected from MCC 1's payments with the current values:
+
+| Game | MCC 1 (base/player) | Projected | Changes |
+|---|---|---|---|
+| Hunger Games | 272 | 249 | kill 100->150, outlive 3->2, placement ~halved (250..130): kills now ~57% of the coins (PvP over waiting) |
+| Sky Blockle | 259 | ~225-260 | kill 110->220, survive-death 9->5, alive-at-end 80->100 (225 at MCC 1's 20 kills; ~260 at 26) |
+| Race | 388 (9 maps) | 249 (7 maps) | finish-first 26->32, top-10 bonus x1.21 |
+| TGTTOS | 391 (9 maps) | 249 (7 maps) | finish-first 26->29, top-10 bonus x1.1 |
+| Hole in the Wall | 216 | 261 | unchanged (wall 3 already) |
+| Rocket Spleef | 170 | 245 | unchanged (earlier pass) |
+| Bingo | 185 | 244 | item tiers 55/75/100/120 -> 65/85/115/140 |
+| Battle Box | 251 | 256 | round win 160->180, elimination 15->16, bye 80->90 |
+| Parkour Warrior | 80 | 241 | unchanged (checkpoints already tripled) |
+| Parkour Tag | 226 | 249 | tag 6->7, tag-all 42->46, team clear pool 120->132, runner pool 60->66 |
+| Build Mart | 136 | 228 + partial credit | unchanged (MCC 1 under-scored: players did not know the game; per-build 50 and partial credit already in) |
+
+Race and TGTTOS are balanced for **7 maps**; at 9 maps they pay ~29% more.

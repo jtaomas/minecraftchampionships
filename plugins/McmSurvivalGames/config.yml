@@ -36,10 +36,10 @@ combat:
 
 coins:
   scale-for-multi-round: true
-  kill: 100
-  outlive: 3
+  kill: 150
+  outlive: 2
   airdrop: 180
-  placement: [490, 450, 420, 390, 360, 340, 315, 295, 270, 250]
+  placement: [250, 230, 215, 200, 185, 175, 160, 150, 140, 130]
 
 # End-of-round Glowing: every living player glows once ANY condition below is met (re-applied each second, removed at round end).
 glowing:
