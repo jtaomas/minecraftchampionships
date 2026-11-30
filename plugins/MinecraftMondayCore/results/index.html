@@ -88,6 +88,19 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .box h3{margin:0;padding:22px 24px 14px;font:700 15px "Open Sans",sans-serif;color:var(--txt)}
 .box h3 small{color:var(--mut);font-weight:600;font-size:12px;margin-left:10px}
 .box .note{padding:0 24px 12px;color:var(--mut);font-size:13px}
+.rbar{display:flex;gap:6px;background:var(--box);border-radius:6px;padding:8px;overflow-x:auto;scrollbar-width:none}.rbar::-webkit-scrollbar{display:none}
+.rb{flex:1 0 auto;min-width:84px;padding:10px 14px;border-radius:6px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:background .2s;box-shadow:inset 0 0 0 0 var(--acc)}
+.rb:hover{background:rgb(50,51,57)}.rb.on{background:rgb(50,51,57);box-shadow:inset 0 0 0 2px var(--acc)}
+.rbn{font:700 13px "Open Sans",sans-serif;color:var(--txt);white-space:nowrap}.rbs{font:600 11px "Open Sans",sans-serif;color:var(--mut)}
+.seg{display:inline-flex;margin:0 14px 12px;background:var(--list);border-radius:6px;padding:3px}.seg button{padding:7px 14px;border-radius:5px;font:700 12px "Open Sans",sans-serif;color:var(--nm);transition:background .2s,color .2s}.seg button.on{background:rgb(50,51,57);color:var(--txt)}
+.tbar{margin:0 14px 14px;background:var(--list)}.tbar .rb{min-width:120px}
+.bboard{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:0 14px 14px}
+.bc{aspect-ratio:1.6;border-radius:6px;padding:8px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:4px;transition:transform .15s,background .2s;border:2px solid transparent}
+.bc:hover{transform:scale(1.03)}
+.bc.got{background:#1f6b35;border-color:#2fbf5a}.bc.miss{background:#6b1f24;border-color:#c23b44}.bc.unk{background:#ffffff08;border-color:#ffffff14}
+.bi{font:700 13px/1.2 "Open Sans",sans-serif;color:#fff}.bk{font:600 10.5px "Open Sans",sans-serif;color:#ffffffb0}
+.lab.pad{padding:0 14px}
+@media(max-width:860px){.bc{aspect-ratio:1;padding:4px}.bi{font-size:10px}.bk{display:none}}
 .rd2{margin:0 14px 10px;background:var(--list);border-radius:6px;padding:14px 16px}
 .rh2{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}
 .rh2 .rn,.rd2>.rn{font:800 15px var(--num);color:var(--txt)}
@@ -106,7 +119,21 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .bar .tchip{background:none;padding:0}
 .trk{height:8px;background:#ffffff0a;border-radius:4px;overflow:hidden}.fill{height:100%;background:var(--tc);border-radius:4px}
 .bv{display:flex;align-items:center;justify-content:flex-end;gap:5px;font:800 13px var(--num);font-variant-numeric:tabular-nums}
-.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.mgrid{display:flex;flex-direction:column;gap:10px}
+.mc2{background:#ffffff06;border-radius:6px;padding:18px 16px 12px}
+.mvs{display:grid;grid-template-columns:1fr 170px 1fr;align-items:center;gap:12px}
+.msd{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;min-width:0;transition:opacity .2s}
+.msd.lost{opacity:.6}.msd .ticon{width:48px;height:48px}.msd .crown{top:-17px;width:24px;height:24px}
+.mnm{font:800 16px var(--num);color:var(--txt)}
+.msd .mem{padding:0;gap:8px;flex-wrap:wrap;justify-content:center}.msd .hd{width:44px;height:44px}
+.hd.out img{filter:grayscale(1) brightness(.45)}
+.hd.hunter{box-shadow:0 0 0 3px var(--acc)}
+.bdv0{display:flex;flex-direction:column;gap:16px}
+.mst{color:var(--nm);font-size:12px}
+.mmid{text-align:center}.big2{font:800 30px/1 var(--num);color:var(--acc);letter-spacing:.04em}.sub2{color:var(--nm);font-size:12px;margin-top:6px}
+.ev2{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:3px 14px;margin-top:14px;padding-top:10px;border-top:1px solid #ffffff0a}
+@media(max-width:860px){.mvs{grid-template-columns:1fr}.big2{font-size:22px}}
+
 .mc{background:#ffffff06;border-radius:6px;padding:12px}
 .ms{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ms.lost{opacity:.55}.ms .mn{font:700 13px "Open Sans",sans-serif}
 .ms .ticon{position:relative}.surv{flex-basis:100%;padding-left:30px}
@@ -118,7 +145,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .bt th{text-align:right;color:var(--mut);font:700 11px "Open Sans",sans-serif;padding:6px 10px;text-transform:uppercase;letter-spacing:.04em}
 .bt td{text-align:right;padding:6px 10px;color:var(--txt);font-variant-numeric:tabular-nums;border-top:1px solid #ffffff0a}
 .bt th:first-child,.bt td:first-child,.bt th:nth-child(2),.bt td:nth-child(2){text-align:left}
-@media(max-width:860px){.bar{grid-template-columns:120px 1fr 70px}.bar .tchip span:last-child{overflow:hidden;text-overflow:ellipsis}.mgrid{grid-template-columns:1fr}.bt{font-size:12px}.bt th,.bt td{padding:5px 5px}.bdh .gh{flex-wrap:wrap}.bdh .back{margin-left:0}}
+@media(max-width:860px){.bar{grid-template-columns:120px 1fr 70px}.bar .tchip span:last-child{overflow:hidden;text-overflow:ellipsis}.bt{font-size:12px}.bt th,.bt td{padding:5px 5px}.bdh .gh{flex-wrap:wrap}.bdh .back{margin-left:0}}
 .statsBox{background:var(--box);border-radius:6px;padding-bottom:12px}
 .statsBox h3{margin:0;padding:24px 22px 24px 24px;font:700 13px "Open Sans",sans-serif;color:var(--txt)}
 .prow{height:44px;display:flex;align-items:center;padding:0 22px 0 24px;transition:background .2s}
@@ -94424,7 +94451,7 @@ function dodge(d,G){
   return box;
 }
 /* ===== Full breakdown: everything the saved coin log (and games[i].detail, when a game publishes it) can tell about one game ===== */
-var view=null;
+var view=null,rsel=0;
 function T(s){return s?new Date(s).getTime():0}
 function ord(n){var s=["th","st","nd","rd"],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])}
 function gpays(d,G){return (d.payments||[]).filter(function(p){return p.game===G.index}).sort(function(a,b){return T(a.t)-T(b.t)})}
@@ -94434,13 +94461,20 @@ function splitRounds(ps,G){
   var DR=G.detail&&G.detail.rounds;
   if(DR&&DR.length&&DR.every(function(r){return typeof r.start==="number"})){var X=DR.map(function(r){return {ps:[],start:r.start}});
     ps.forEach(function(p){var t=T(p.t),k=0;for(var j=0;j<X.length;j++)if(t>=X[j].start)k=j;X[k].ps.push(p)});return X}
+  if(G.id==="hitw"){/* a new round starts when someone already out this round gets outlived again: cut at the quiet gap before it */
+    var cuts=[0],seen={},st=0;ps.forEach(function(p,j){var m=p.reason.match(/^Outlived (\S+)$/);if(!m)return;var t=T(p.t);
+      if(seen[m[1]]!=null&&t-seen[m[1]]>5000){var best=st+1,bg=-1;for(var q=st+1;q<=j;q++){var g2=T(ps[q].t)-T(ps[q-1].t);if(g2>bg){bg=g2;best=q}}cuts.push(best);st=best;seen={};for(var q2=best;q2<=j;q2++){var m2=ps[q2].reason.match(/^Outlived (\S+)$/);if(m2&&seen[m2[1]]==null)seen[m2[1]]=T(ps[q2].t)}return}
+      if(seen[m[1]]==null)seen[m[1]]=t});
+    return cuts.map(function(c,k){var sl=ps.slice(c,k+1<cuts.length?cuts[k+1]:ps.length);return {ps:sl,start:T(sl[0].t)}}).filter(function(r){return r.ps.length})}
   var mk=null,gap=0;
   if(G.id==="race")mk=/Finished in 1st place/;else if(G.id==="tgttos")mk=/finishing in 1st place/;
   else if(G.id==="battlebox")mk=/Battle Box bye/;else if(G.id==="parkourtag")gap=24000;
+  var endMk=(G.id==="hungergames"||G.id==="sg"||G.id==="survivalgames")?/Team Placement/:(G.id==="rocketspleef"?/Survived the round/:null),ended=false;
   var R=[],cur=null,lastT=0,lastMk=-1e15;
   ps.forEach(function(p){var t=T(p.t),nw=false;
     if(mk&&mk.test(p.reason)&&t-lastMk>5000){nw=true;lastMk=t}
     if(gap&&cur&&t-lastT>=gap)nw=true;
+    if(endMk){if(endMk.test(p.reason))ended=true;else if(ended){nw=true;ended=false}}
     if(!cur||(nw&&cur.ps.length)){cur={ps:[],start:t};R.push(cur)}
     cur.ps.push(p);lastT=t});
   if(G.id==="battlebox"&&!ps.some(function(p){return /bye/.test(p.reason)})){/* no byes: fall back to quiet gaps */
@@ -94468,7 +94502,7 @@ function teamBadges(d,G){var o={};if(!G)return o;
   if(G.id==="bingo"){var it={};gpays(d,G).forEach(function(p){var m=p.reason.match(/^Bingo: (.+)$/);if(m&&p.team){(it[p.team]=it[p.team]||{})[m[1]]=1}});Object.keys(it).forEach(function(t){o[t]=Object.keys(it[t]).length+" items"})}
   return o}
 function breakdown(d,G){
-  var M=pmaps(d,G),ps=gpays(d,G),box=el("div","bdv"),D=G.detail||{};
+  var M=pmaps(d,G),ps=gpays(d,G),box=el("div","bdv"),D=G.detail||{},gid0=G.id;
   var gl=d.games.filter(function(g){return g.id!=="lobby"}),gn=gl.indexOf(G)+1;
   /* header */
   var hd=el("div","gcard bdh"),gh=el("div","gh");gh.appendChild(icon(G));var gt=el("div");gt.appendChild(el("div","gn",G.name+" · full breakdown"));
@@ -94477,31 +94511,42 @@ function breakdown(d,G){
   gh.appendChild(gt);var back=el("button","back","← Back to leaderboard");back.onclick=function(){view=null;render()};gh.appendChild(back);hd.appendChild(gh);box.appendChild(hd);
   if(!ps.length&&!D.sections){var e=sec("Nothing recorded");e.appendChild(el("div","note","No coins were paid in this game, so there is nothing to break down."));box.appendChild(e);return box}
   /* sections a game plugin published itself come first */
-  (D.sections||[]).forEach(function(s){var b=sec(s.title||"",s.sub);if(s.cols&&s.rows)table(b,s.cols,s.rows);if(s.text)s.text.forEach(function(t){b.appendChild(el("div","note",t))});box.appendChild(b)});
+  (gid0==="bingo"?[]:(D.sections||[])).forEach(function(s){var b=sec(s.title||"",s.sub);if(s.cols&&s.rows)table(b,s.cols,s.rows);if(s.text)s.text.forEach(function(t){b.appendChild(el("div","note",t))});box.appendChild(b)});
   M.act={};ps.forEach(function(p){M.act[M.nm[p.uuid]]=1;var v=victim(p.reason);if(v)M.act[v]=1});var R=splitRounds(ps,G),gid=G.id;R.t0=T(G.start)||(R[0]&&R[0].start);
   /* ---- per game ---- */
   if(gid==="battlebox")box.appendChild(bbRounds(R,M,D));
   else if(gid==="race"||gid==="tgttos")box.appendChild(raceRounds(R,M,D,gid));
   else if(gid==="parkourtag")box.appendChild(ptRounds(R,M,D));
-  else if(R.length>1||(D.rounds&&D.rounds.length))box.appendChild(genRounds(R,M,D));
+  else if(!/^(hungergames|sg|survivalgames|skyblockle|rocketspleef|hitw|skybattle)$/.test(gid)&&(R.length>1||(D.rounds&&D.rounds.length)))box.appendChild(genRounds(R,M,D));
   if(gid==="parkourwarrior")box.appendChild(pkwStages(ps,M));
-  if(gid==="bingo")box.appendChild(bingoItems(ps,M));
-  if(gid==="buildmart")box.appendChild(bmBuilds(ps,M));
-  if(gid==="hungergames"||gid==="sg"||gid==="survivalgames"||gid==="skyblockle"||gid==="rocketspleef"||gid==="hitw"||gid==="skybattle")box.appendChild(survival(ps,M,gid));
-  box.appendChild(sources(ps,M));
+  if(gid==="bingo")box.appendChild(bingoItems(ps,M,D));
+  if(gid==="buildmart")box.appendChild(bmBuilds(ps,M,G));
+  if(gid==="hungergames"||gid==="sg"||gid==="survivalgames"||gid==="skyblockle"||gid==="rocketspleef"||gid==="hitw"||gid==="skybattle")box.appendChild(survival(R,M,D,gid));
+  /* round picker: a second bar like the game bar; shows one round at a time */
+  var cards=box.querySelectorAll(".rd2[data-round]");
+  if(R.length>1&&cards.length){var bar=el("div","rbar"),btns=[];if(rsel==null||rsel>=R.length)rsel=0;
+    function pick(k){rsel=k;btns.forEach(function(b,j){b.classList.toggle("on",j===k)});cards.forEach(function(c){c.style.display=(+c.getAttribute("data-round")===k)?"":"none"})}
+    R.forEach(function(r,i){var b=el("button","rb");var m=D.rounds&&D.rounds[i]&&D.rounds[i].map;b.appendChild(el("span","rbn",m?m:"Round "+(i+1)));if(m)b.appendChild(el("span","rbs","Round "+(i+1)));b.onclick=function(){pick(i)};btns.push(b);bar.appendChild(b)});
+    hd.parentNode.insertBefore(bar,hd.nextSibling);pick(rsel)}
   return box}
-function roundHead(b,i,R,D,extra){var r=R[i],t0=R.t0||R[0].start;var mp=D.rounds&&D.rounds[i]&&D.rounds[i].map;
+function rname(D,i){var m=D.rounds&&D.rounds[i]&&D.rounds[i].map;return m||("Round "+(i+1))}
+function roundHead(b,i,R,D,extra){b.setAttribute("data-round",i);var r=R[i],t0=R.t0||R[0].start;var mp=D.rounds&&D.rounds[i]&&D.rounds[i].map;
   var h=el("div","rh2");h.appendChild(el("span","rn","Round "+(i+1)));if(mp)h.appendChild(el("span","rmap",mp));
   h.appendChild(el("span","rt","starts "+mmss((r.start-t0)/1000)+(extra?" · "+extra:"")));b.appendChild(h)}
 function genRounds(R,M,D){var b=sec("Round by round",R.length+(R.length===1?" round":" rounds"));
   R.forEach(function(r,i){var c=el("div","rd2");roundHead(c,i,R,D);teamBars(c,sumBy(r.ps,function(p){return p.team}));var x=D.rounds&&D.rounds[i];if(x&&x.text)x.text.forEach(function(t){c.appendChild(el("div","lab2",t))});b.appendChild(c)});return b}
+var fsort="place";
 function raceRounds(R,M,D,gid){
   var b=sec("Round by round",R.length+" rounds"+(D.rounds?"":" · rebuilt from the coin log"));
+  var tg=el("div","seg");[["place","Finish order"],["coins","Coins"]].forEach(function(o){var x=el("button",fsort===o[0]?"on":"",o[1]);x.onclick=function(){fsort=o[0];render()};tg.appendChild(x)});b.appendChild(tg);
   R.forEach(function(r,i){var c=el("div","rd2");roundHead(c,i,R,D);
     var fin=r.ps.filter(function(p){return /(\d+)(st|nd|rd|th) place/.test(p.reason)}).map(function(p){return {p:p,n:+p.reason.match(/(\d+)(st|nd|rd|th) place/)[1]}}).sort(function(a,b){return a.n-b.n});
     var tcn=sumBy(r.ps,function(p){return p.team});teamBars(c,tcn);
     var whole=[];r.ps.forEach(function(p){if(/whole team/.test(p.reason)&&p.team&&whole.indexOf(p.team)<0)whole.push(p.team)});
-    if(fin.length){c.appendChild(el("div","lab","Finish order ("+fin.length+" finished)"));var ol=el("div","chips");fin.forEach(function(f){ol.appendChild(pchip(M.nm[f.p.uuid],f.p.team,ord(f.n)))});c.appendChild(ol)}
+    if(fin.length){c.appendChild(el("div","lab",fin.length+" finished"));var pc={};r.ps.forEach(function(p){pc[p.uuid]=(pc[p.uuid]||0)+p.coins});
+      var rows=fin.slice();if(fsort==="coins")rows.sort(function(x,y){return (pc[y.p.uuid]||0)-(pc[x.p.uuid]||0)||x.n-y.n});
+      var w0=T(fin[0].p.t);table(c,["Place","Player","Behind 1st","Coins this round"],rows.map(function(f){return [ord(f.n),pchip(M.nm[f.p.uuid],f.p.team),f.n===1?"–":"+"+mmss((T(f.p.t)-w0)/1000),fmt(pc[f.p.uuid]||0)]}));
+      var dnf=Object.keys(M.act).filter(function(n){return M.by[n]&&!fin.some(function(f){return M.nm[f.p.uuid]===n})});if(dnf.length&&fin.length>3){c.appendChild(el("div","lab","Did not finish"));var dl=el("div","chips");dnf.forEach(function(n){dl.appendChild(pchip(n,M.tm[M.by[n]]))});c.appendChild(dl)}}
     if(whole.length){c.appendChild(el("div","lab","Whole team finished"));var wl=el("div","chips");whole.forEach(function(t){wl.appendChild(tchip(t))});c.appendChild(wl)}
     b.appendChild(c)});return b}
 function bbRounds(R,M,D){
@@ -94518,16 +94563,18 @@ function bbRounds(R,M,D){
     roundHead(c,i,R,D,matches.length+" matches");
     var grid=el("div","mgrid");
     matches.forEach(function(m){var a=m[0],bb=m[1],w=win.indexOf(a)>=0?a:(bb&&win.indexOf(bb)>=0?bb:null);
-      var card=el("div","mc");
-      [a,bb].forEach(function(t,j){var s=el("div","ms"+(w&&w!==t?" lost":""));if(!t){s.appendChild(el("span","note","opponent unknown"));card.appendChild(s);return}
-        var ic=ticon(t);ic.className="ticon sm";if(w===t)ic.appendChild(crown());s.appendChild(ic);s.appendChild(el("span","mn",tname(t)));
+      var card=el("div","mc2"),vs=el("div","mvs");
+      function side(t){var sd=el("div","msd"+(w&&w!==t?" lost":""));if(!t){sd.appendChild(el("div","note","opponent unknown"));return sd}
+        var ic=ticon(t);if(w===t)ic.appendChild(crown());sd.appendChild(ic);sd.appendChild(el("div","mnm",tname(t)));
         var dead=kills.filter(function(k){return k.vt===t}).map(function(k){return k.v});
         var mem=Object.keys(M.tm).filter(function(u){return M.tm[u]===t}).map(function(u){return M.nm[u]}).filter(function(n){return M.act[n]});
         var alive=(m[2]&&m[2].alive&&m[2].alive[t])||mem.filter(function(n){return dead.indexOf(n)<0});
-        var st=el("div","surv");if(w===t)st.appendChild(el("span","lab2","Left standing: "+(alive.length?alive.join(", "):"–")));else st.appendChild(el("span","lab2",dead.length+" eliminated"));s.appendChild(st);
-        card.appendChild(s);if(j===0)card.appendChild(el("div","vsx",w?"":"draw / timed out"))});
+        var me=el("div","mem");mem.forEach(function(n){var h=el("div","hd"+(alive.indexOf(n)<0?" out":""));h.appendChild(head(n,t,44));h.appendChild(el("span","tt",n+(alive.indexOf(n)<0?" (eliminated)":" (alive)")));me.appendChild(h)});sd.appendChild(me);
+        var kk=kills.filter(function(k){return k.kt===t}).length;
+        sd.appendChild(el("div","mst",alive.length+" alive · "+kk+(kk===1?" elimination":" eliminations")));return sd}
+      vs.appendChild(side(a));var mid=el("div","mmid");mid.appendChild(el("div","big2","VS"));mid.appendChild(el("div","sub2",w?tname(w)+" win":"Draw · timed out"));vs.appendChild(mid);vs.appendChild(side(bb));card.appendChild(vs);
       var kl=kills.filter(function(k){return k.kt===a||k.kt===bb});
-      if(kl.length){var ul=el("ul","ev");kl.forEach(function(k){var li=el("li"),x=el("b","",k.k);x.style.color=tc(k.kt);li.appendChild(x);li.appendChild(document.createTextNode(" eliminated "));var y=el("b","",k.v);y.style.color=tc(k.vt);li.appendChild(y);ul.appendChild(li)});card.appendChild(ul)}
+      if(kl.length){var ul=el("ul","ev ev2");kl.forEach(function(k){var li=el("li"),x=el("b","",k.k);x.style.color=tc(k.kt);li.appendChild(x);li.appendChild(document.createTextNode(" eliminated "));var y=el("b","",k.v);y.style.color=tc(k.vt);li.appendChild(y);ul.appendChild(li)});card.appendChild(ul)}
       grid.appendChild(card);
       [a,bb].forEach(function(t){if(!t)return;var o=rec[t]=rec[t]||{w:0,l:0,d:0,bye:0,k:0};if(!w)o.d++;else if(w===t)o.w++;else o.l++});
     });
@@ -94541,18 +94588,36 @@ function bbRounds(R,M,D){
   var pb=sec("Player stats");table(pb,["Player","Eliminations","Times eliminated"],Object.keys(M.nm).filter(function(u){return kc[u]||deaths[M.nm[u]]}).sort(function(a,bb){return (kc[bb]||0)-(kc[a]||0)||(deaths[M.nm[a]]||0)-(deaths[M.nm[bb]]||0)}).map(function(u){return [pchip(M.nm[u],M.tm[u]),kc[u]||0,deaths[M.nm[u]]||0]}));
   w.appendChild(pb);return w}
 function ptRounds(R,M,D){
-  var b=sec("Round by round",R.length+" rounds · rebuilt from tags");
-  R.forEach(function(r,i){var c=el("div","rd2");roundHead(c,i,R,D);teamBars(c,sumBy(r.ps,function(p){return p.team}));
-    var tags=r.ps.filter(function(p){return /^You tagged/.test(p.reason)}),out=[],all=[];
-    r.ps.forEach(function(p){if(/outlasted the hunter/.test(p.reason)&&out.indexOf(p.team)<0)out.push(p.team);if(/tagged all enemies first/.test(p.reason)&&all.indexOf(p.team)<0)all.push(p.team)});
-    var PM=D.rounds&&D.rounds[i]&&D.rounds[i].matches;if(PM&&PM.length){c.appendChild(el("div","lab","Matchups (hunters vs runners)"));PM.forEach(function(m){var ln=el("div","chips");ln.appendChild(tchip(m.teams[0],tname(m.teams[0])+(m.roles?" · "+(m.roles[m.teams[0]]||""):"")));ln.appendChild(el("span","lab2","vs"));if(m.teams[1])ln.appendChild(tchip(m.teams[1],tname(m.teams[1])+(m.roles?" · "+(m.roles[m.teams[1]]||""):"")));if(m.winner)ln.appendChild(el("span","lab2","→ "+tname(m.winner)+" win"));c.appendChild(ln)})}
-    if(all.length){c.appendChild(el("div","lab","Hunters who tagged everyone first"));var x=el("div","chips");all.forEach(function(t){x.appendChild(tchip(t))});c.appendChild(x)}
-    if(out.length){c.appendChild(el("div","lab","Runners who outlasted the hunter"));var y=el("div","chips");out.forEach(function(t){y.appendChild(tchip(t))});c.appendChild(y)}
-    if(tags.length){c.appendChild(el("div","lab","Tags"));var ul=el("ul","ev");tags.forEach(function(p){var v=victim(p.reason),li=el("li"),a=el("b","",M.nm[p.uuid]);a.style.color=tc(p.team);li.appendChild(a);li.appendChild(document.createTextNode(" tagged "));var bb=el("b","",v);bb.style.color=tc(M.tm[M.by[v]]);li.appendChild(bb);ul.appendChild(li)});c.appendChild(ul)}
-    b.appendChild(c)});
-  var tg={},tgd={},sv={};R.forEach(function(r){r.ps.forEach(function(p){var v=victim(p.reason);if(v){tg[p.uuid]=(tg[p.uuid]||0)+1;tgd[v]=(tgd[v]||0)+1}var m=p.reason.match(/survived for (\d+) seconds/);if(m)sv[p.uuid]=(sv[p.uuid]||0)+(+m[1])})});
-  var pb=sec("Player stats");table(pb,["Player","Tags","Times tagged","Seconds survived"],Object.keys(M.nm).filter(function(u){return tg[u]||tgd[M.nm[u]]||sv[u]}).sort(function(a,bb){return (tg[bb]||0)-(tg[a]||0)||(sv[bb]||0)-(sv[a]||0)}).map(function(u){return [pchip(M.nm[u],M.tm[u]),tg[u]||0,tgd[M.nm[u]]||0,sv[u]||0]}));
-  var w=el("div");w.appendChild(b);w.appendChild(pb);return w}
+  var b=sec("Round by round",R.length+" rounds · "+(D.rounds?"":"rebuilt from tags"));
+  R.forEach(function(r,i){var c=el("div","rd2"),tags=[],all={},out={},sv={},pair={};
+    r.ps.forEach(function(p){var v=victim(p.reason);if(v&&/^You tagged/.test(p.reason)){var vt=M.tm[M.by[v]];tags.push({k:M.nm[p.uuid],kt:p.team,v:v,vt:vt,t:T(p.t)});if(p.team&&vt&&p.team!==vt){pair[p.team]=pair[p.team]||vt;pair[vt]=pair[vt]||p.team}}
+      if(/tagged all enemies first/.test(p.reason))all[p.team]=1;if(/outlasted the hunter/.test(p.reason))out[p.team]=1;
+      var m=p.reason.match(/survived for (\d+) seconds/);if(m)sv[M.nm[p.uuid]]=Math.max(sv[M.nm[p.uuid]]||0,+m[1])});
+    var PM=D.rounds&&D.rounds[i]&&D.rounds[i].matches,seen={},matches=[];
+    if(PM)PM.forEach(function(m){var a=m.teams[0],x=m.teams[1]||null;if(seen[a]&&(!x||seen[x]))return;seen[a]=1;if(x)seen[x]=1;matches.push([a,x,m]);if(m.winner&&m.roles&&m.roles[m.winner]==="hunter")all[m.winner]=1;else if(m.winner&&x&&m.winner===x)out[x]=1});
+    Object.keys(pair).forEach(function(a){var x=pair[a];if(seen[a]||seen[x])return;seen[a]=seen[x]=1;matches.push([a,x,null])});
+    Object.keys(all).concat(Object.keys(out)).forEach(function(t){if(!seen[t]){seen[t]=1;matches.push([t,null,null])}});
+    roundHead(c,i,R,D,matches.length+" matchups");
+    var grid=el("div","mgrid");
+    matches.forEach(function(m){var a=m[0],bb=m[1],card=el("div","mc2"),vs=el("div","mvs");
+      function side(t,o){var sd=el("div","msd");if(!t){sd.appendChild(el("div","note","opponent unknown"));return sd}
+        var ic=ticon(t);if(all[t])ic.appendChild(crown());sd.appendChild(ic);sd.appendChild(el("div","mnm",tname(t)));
+        var hunters=[];tags.forEach(function(k){if(k.kt===t&&hunters.indexOf(k.k)<0)hunters.push(k.k)});
+        var tagged=tags.filter(function(k){return k.vt===t}).map(function(k){return k.v});
+        var mem=Object.keys(M.tm).filter(function(u){return M.tm[u]===t}).map(function(u){return M.nm[u]}).filter(function(n){return M.act[n]});
+        var me=el("div","mem");mem.forEach(function(n){var hu=hunters.indexOf(n)>=0,tg=tagged.indexOf(n)>=0;var h=el("div","hd"+(tg?" out":"")+(hu?" hunter":""));h.appendChild(head(n,t,44));h.appendChild(el("span","tt",n+(hu?" (hunter)":tg?" (tagged)":sv[n]?" (survived "+sv[n]+"s)":"")));me.appendChild(h)});sd.appendChild(me);
+        var res=all[t]?"Hunter tagged everyone":out[t]?"Runners outlasted the hunter":"";
+        sd.appendChild(el("div","mst",(hunters.length?"Hunter: "+hunters.join(", ")+" · ":"")+tagged.length+" of their runners tagged"+(res?" · "+res:"")));return sd}
+      vs.appendChild(side(a));var mid=el("div","mmid");mid.appendChild(el("div","big2","VS"));
+      var ka=tags.filter(function(k){return k.kt===a}).length,kb=bb?tags.filter(function(k){return k.kt===bb}).length:0;
+      mid.appendChild(el("div","sub2",ka+" – "+kb+" tags"));vs.appendChild(mid);vs.appendChild(side(bb));card.appendChild(vs);
+      var kl=tags.filter(function(k){return k.kt===a||k.kt===bb});
+      if(kl.length){var ul=el("ul","ev ev2");kl.forEach(function(k){var li=el("li");li.appendChild(el("span","t",mmss((k.t-r.start)/1000)));var x=el("b","",k.k);x.style.color=tc(k.kt);li.appendChild(x);li.appendChild(document.createTextNode(" tagged "));var y=el("b","",k.v);y.style.color=tc(k.vt);li.appendChild(y);ul.appendChild(li)});card.appendChild(ul)}
+      grid.appendChild(card)});
+    c.appendChild(grid);b.appendChild(c)});
+  var tg={},tgd={},sv2={};R.forEach(function(r){r.ps.forEach(function(p){var v=victim(p.reason);if(v){tg[p.uuid]=(tg[p.uuid]||0)+1;tgd[v]=(tgd[v]||0)+1}var m=p.reason.match(/survived for (\d+) seconds/);if(m)sv2[p.uuid]=(sv2[p.uuid]||0)+(+m[1])})});
+  var pb=sec("Player stats");table(pb,["Player","Tags","Times tagged","Seconds survived"],Object.keys(M.nm).filter(function(u){return tg[u]||tgd[M.nm[u]]||sv2[u]}).sort(function(a,bb){return (tg[bb]||0)-(tg[a]||0)||(sv2[bb]||0)-(sv2[a]||0)}).map(function(u){return [pchip(M.nm[u],M.tm[u]),tg[u]||0,tgd[M.nm[u]]||0,sv2[u]||0]}));
+  var w=el("div","bdv0");w.appendChild(b);w.appendChild(pb);return w}
 function pkwStages(ps,M){var st={},tm={};ps.forEach(function(p){var m=p.reason.match(/Checkpoint (\d+) completed/);if(m){var n=+m[1];if(!st[p.uuid]||n>st[p.uuid]){st[p.uuid]=n;tm[p.uuid]=T(p.t)}}});
   var t0=Math.min.apply(null,ps.map(function(p){return T(p.t)}));
   var b=sec("Furthest stage","highest checkpoint each player completed");
@@ -94560,20 +94625,39 @@ function pkwStages(ps,M){var st={},tm={};ps.forEach(function(p){var m=p.reason.m
   var tsum={};Object.keys(st).forEach(function(u){var t=M.tm[u];(tsum[t]=tsum[t]||[]).push(st[u])});
   table(b,["Team","Total stages","Best"],Object.keys(tsum).sort(function(a,bb){return tsum[bb].reduce(function(x,y){return x+y},0)-tsum[a].reduce(function(x,y){return x+y},0)}).map(function(t){return [tchip(t),tsum[t].reduce(function(x,y){return x+y},0),Math.max.apply(null,tsum[t])]}));
   return b}
-function bingoItems(ps,M){var it={},ln={},who={};ps.forEach(function(p){var m=p.reason.match(/^Bingo: (.+)$/),l=p.reason.match(/^Bingo line: (.+)$/);if(!p.team)return;
+var bteam=null;
+function bingoItems(ps,M,D){var it={},ln={};ps.forEach(function(p){var m=p.reason.match(/^Bingo: (.+)$/),l=p.reason.match(/^Bingo line: (.+)$/);if(!p.team)return;
     if(m){(it[p.team]=it[p.team]||{});if(!it[p.team][m[1]])it[p.team][m[1]]=T(p.t)}if(l){(ln[p.team]=ln[p.team]||{})[l[1]]=1}});
-  var b=sec("Items collected","per team");var teams=Object.keys(it).sort(function(a,bb){return Object.keys(it[bb]).length-Object.keys(it[a]).length});
+  if(D.got)Object.keys(D.got).forEach(function(t){it[t]=it[t]||{};D.got[t].forEach(function(x){if(!it[t][x])it[t][x]=1})});
+  if(D.lines)Object.keys(D.lines).forEach(function(t){ln[t]=ln[t]||{};D.lines[t].forEach(function(x){ln[t][x]=1})});
+  var cnt={};Object.keys(it).forEach(function(t){Object.keys(it[t]).forEach(function(x){cnt[x]=(cnt[x]||0)+1})});
+  var board=D.board&&D.board.length===25?D.board.slice():null,exact=!!board;
+  if(!board){board=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]||a.localeCompare(b)});while(board.length<25)board.push(null)}
+  var teams=Object.keys(it).sort(function(a,b){return Object.keys(it[b]).length-Object.keys(it[a]).length});
+  if(!bteam||teams.indexOf(bteam)<0)bteam=teams[0];
+  var b=sec("Bingo board",exact?"pick a team: green = collected, red = missed":"pick a team: green = collected, red = missed · MCC 1 did not save where each item sat, so items are ordered by how many teams found them");
+  var bar=el("div","rbar tbar");teams.forEach(function(t){var x=el("button","rb"+(t===bteam?" on":""));x.style.setProperty("--tc",tc(t));var ic=ticon(t);ic.className="ticon sm";x.appendChild(ic);x.appendChild(el("span","rbn",tname(t)));x.appendChild(el("span","rbs",Object.keys(it[t]).length+" items"+(ln[t]?" · "+Object.keys(ln[t]).length+" lines":"")));x.onclick=function(){bteam=t;render()};bar.appendChild(x)});b.appendChild(bar);
+  var mine=it[bteam]||{},g=el("div","bboard");
+  board.forEach(function(x,k){var c=el("div","bc "+(x==null?"unk":(mine[x]?"got":"miss")));c.appendChild(el("span","bi",x==null?"?":x));
+    if(x!=null)c.appendChild(el("span","bk",mine[x]?"✓ collected":(cnt[x]?cnt[x]+(cnt[x]===1?" team":" teams")+" got it":"nobody got it")));c.title=x||"not collected by anyone; name not saved";g.appendChild(c)});
+  b.appendChild(g);
+  if(ln[bteam]){b.appendChild(el("div","lab pad","Lines completed: "+Object.keys(ln[bteam]).join(", ")))}
   table(b,["Team","Items","Lines"],teams.map(function(t){return [tchip(t),Object.keys(it[t]).length,ln[t]?Object.keys(ln[t]).length:0]}));
-  teams.forEach(function(t){var c=el("div","rd2");c.style.setProperty("--tc",tc(t));c.appendChild(tchip(t,tname(t)+" · "+Object.keys(it[t]).length+" items"));
-    var ch=el("div","chips");Object.keys(it[t]).sort(function(a,bb){return it[t][a]-it[t][bb]}).forEach(function(x){ch.appendChild(el("span","item",x))});c.appendChild(ch);
-    if(ln[t]){c.appendChild(el("div","lab","Lines: "+Object.keys(ln[t]).join(", ")))}b.appendChild(c)});
   return b}
-function bmBuilds(ps,M){var bl={};ps.forEach(function(p){var m=p.reason.match(/Your team was (\d+)\w\w to complete (.+)$/);if(m&&p.team){(bl[m[2]]=bl[m[2]]||{})[p.team]=+m[1]}});
-  var b=sec("Builds completed","place each team finished each build");
-  Object.keys(bl).forEach(function(k){var c=el("div","rd2");c.appendChild(el("div","rn",k));var ch=el("div","chips");Object.keys(bl[k]).sort(function(a,bb){return bl[k][a]-bl[k][bb]}).forEach(function(t){ch.appendChild(tchip(t,tname(t)+" · "+ord(bl[k][t])))});c.appendChild(ch);b.appendChild(c)});
-  var fill=ps.filter(function(p){return /filled in/.test(p.reason)});if(fill.length){var t={};fill.forEach(function(p){t[p.team]=1});b.appendChild(el("div","note","Unfinished builds filled in at the end for: "+Object.keys(t).map(tname).join(", ")))}
+function bmBuilds(ps,M,G){var ev={},fill={},fillT={};
+  ps.forEach(function(p){var m=p.reason.match(/Your team was (\d+)\w\w to complete (.+)$/);if(m&&p.team){var e=ev[p.team]=ev[p.team]||{};if(!e[m[2]])e[m[2]]={n:+m[1],t:T(p.t)}}if(/filled in/.test(p.reason)&&p.team){fill[p.team]=1;fillT[p.team]=T(p.t)}});
+  var g0=T(G.start),b=sec("Builds by team","each team's builds in the order they finished them · teams can work on several builds at once, so the gap is not the build time");
+  var teams=Object.keys(ev).sort(function(a,c){return Object.keys(ev[c]).length-Object.keys(ev[a]).length||Math.max.apply(null,Object.keys(ev[a]).map(function(k){return ev[a][k].t}))-Math.max.apply(null,Object.keys(ev[c]).map(function(k){return ev[c][k].t}))});
+  teams.forEach(function(t){var c=el("div","rd2"),list=Object.keys(ev[t]).map(function(k){return {k:k,n:ev[t][k].n,t:ev[t][k].t}}).sort(function(x,y){return x.t-y.t});
+    var h=el("div","rh2");h.appendChild(tchip(t));h.appendChild(el("span","rt",list.length+(list.length===1?" build":" builds")+" completed"+(fill[t]?" · unfinished builds filled in at the end":"")));c.appendChild(h);
+    var prev=g0;table(c,["#","Build","Finished at","Since their previous build","Place"],list.map(function(x,i){var d=x.t-prev;prev=x.t;var fl=fill[t]&&Math.abs(x.t-fillT[t])<3000;return [i+1,x.k,mmss((x.t-g0)/1000),fl?"filled in at the end":(i?"+":"")+mmss(d/1000),ord(x.n)]}));
+    b.appendChild(c)});
   return b}
-function survival(ps,M,gid){
+var hsort="time";
+function survival(R,M,D,gid){
+  var w=el("div","box bd"),h=el("h3","","Placements");h.appendChild(el("small","",R.length>1?R.length+" rounds":(gid==="hitw"?"rebuilt from walls survived":"rebuilt from eliminations")));w.appendChild(h);
+  var tg=el("div","seg");[["time","Time eliminated"],["kills",gid==="hitw"?"Walls survived":"Kills"]].forEach(function(o){var b=el("button",hsort===o[0]?"on":"",o[1]);b.onclick=function(){hsort=o[0];render()};tg.appendChild(b)});w.appendChild(tg);
+  R.forEach(function(r,ri){var ps=r.ps,c=el("div","rd2");roundHead(c,ri,R,D);
   var kills={},elim=[],seenV={},walls={},deaths=[],dseen={};
   ps.forEach(function(p){var v=victim(p.reason);if(v)kills[p.uuid]=(kills[p.uuid]||0)+1;
     var m=p.reason.match(/^(\S+) was eliminated$/)||p.reason.match(/^Outlived (\S+)$/);if(m&&!seenV[m[1]]&&M.by[m[1]]){seenV[m[1]]=T(p.t);elim.push(m[1])}
@@ -94581,17 +94665,24 @@ function survival(ps,M,gid){
     if(gid==="skyblockle"||gid==="skybattle"){var d=p.reason.match(/^(\S+) (fell|burned|was|drowned|died|hit|blew|went|tried|walked|suffocated|froze|starved|experienced).*$/);
       if(d&&M.by[d[1]]){var key=p.reason+"@"+Math.round(T(p.t)/2000);if(!dseen[key]){dseen[key]=1;deaths.push({v:d[1],r:p.reason,t:T(p.t)});var k=p.reason.match(/by (\S+?)(?: using .*)?$/);if(k&&M.by[k[1]]){var ku=M.by[k[1]];kills[ku]=(kills[ku]||0)+1}
         if(!seenV[d[1]]){seenV[d[1]]=T(p.t);elim.push(d[1])}}}}});
-  var t0=Math.min.apply(null,ps.map(function(p){return T(p.t)}));
-  var all=Object.keys(M.nm).filter(function(u){return ps.some(function(p){return p.uuid===u})||seenV[M.nm[u]]});
+  if(gid==="rocketspleef"){var bursts=[],lastO={},surv={};ps.forEach(function(p){var t=T(p.t);if(p.reason==="Outlived a player"){var s2=Math.round(t/1000);if(bursts.indexOf(s2)<0)bursts.push(s2);lastO[p.uuid]=Math.max(lastO[p.uuid]||0,s2)}if(/Survived the round/.test(p.reason))surv[M.nm[p.uuid]]=1});
+    ps.forEach(function(p){var v=victim(p.reason);if(v&&!seenV[v]){seenV[v]=T(p.t)}});
+    Object.keys(M.act).forEach(function(n){var u=M.by[n];if(!u||surv[n]||seenV[n])return;var lo=lastO[u]||0,nx=bursts.filter(function(b){return b>lo}).sort(function(a,b){return a-b})[0];if(nx)seenV[n]=nx*1000;else if(lo)seenV[n]=lo*1000+500});
+    elim=Object.keys(seenV).filter(function(n){return M.by[n]}).sort(function(a,b){return seenV[a]-seenV[b]})}
+  var t0=R.t0||r.start;
+  var all=Object.keys(M.nm).filter(function(u){return ps.some(function(p){return p.uuid===u})||seenV[M.nm[u]]||(gid==="rocketspleef"&&M.act[M.nm[u]])});
   var alive=all.filter(function(u){return !seenV[M.nm[u]]});
   var order=alive.map(function(u){return M.nm[u]}).concat(elim.slice().reverse());
-  var b=sec("Placements","last standing first · "+(gid==="hitw"?"rebuilt from walls survived":"rebuilt from eliminations"));
-  var cols=["#","Player","Out at"];if(gid!=="hitw")cols.push("Kills");if(gid==="hitw")cols.push("Walls survived");
-  table(b,cols,order.map(function(n,i){var u=M.by[n],row=[i+1,pchip(n,M.tm[u]),seenV[n]?mmss((seenV[n]-t0)/1000):"survived"];if(gid!=="hitw")row.push(kills[u]||0);else row.push(walls[u]||0);return row}));
+  var place={};order.forEach(function(n,i){place[n]=i+1});
+  var stat=function(n){var u=M.by[n];return gid==="hitw"?(walls[u]||0):(kills[u]||0)};
+  var rows=order.slice();if(hsort==="kills")rows.sort(function(a,b){return stat(b)-stat(a)||place[a]-place[b]});
+  var cols=["Place","Player","Out at",gid==="hitw"?"Walls survived":"Kills"];
+  table(c,cols,rows.map(function(n){var u=M.by[n];return [ord(place[n]),pchip(n,M.tm[u]),seenV[n]?mmss((seenV[n]-t0)/1000):"survived",stat(n)]}));
   var tp={};ps.forEach(function(p){var m=p.reason.match(/Team Placement #(\d+)/);if(m&&p.team)tp[p.team]=+m[1]});
-  if(Object.keys(tp).length){table(b,["Team","Placement"],Object.keys(tp).sort(function(a,bb){return tp[a]-tp[bb]}).map(function(t){return [tchip(t),ord(tp[t])]}))}
-  if(deaths.length){b.appendChild(el("div","lab","Deaths in order"));var ul=el("ul","ev");deaths.forEach(function(x){var li=el("li");li.appendChild(el("span","t",mmss((x.t-t0)/1000)));li.appendChild(el("span","",x.r));ul.appendChild(li)});b.appendChild(ul)}
-  return b}
+  if(Object.keys(tp).length){c.appendChild(el("div","lab","Team placements"));var ch=el("div","chips");Object.keys(tp).sort(function(a,b){return tp[a]-tp[b]}).forEach(function(t){ch.appendChild(tchip(t,ord(tp[t])+" · "+tname(t)))});c.appendChild(ch)}
+  if(deaths.length){c.appendChild(el("div","lab","Deaths in order"));var ul=el("ul","ev");deaths.forEach(function(x){var li=el("li");li.appendChild(el("span","t",mmss((x.t-t0)/1000)));li.appendChild(el("span","",x.r));ul.appendChild(li)});c.appendChild(ul)}
+  w.appendChild(c)});
+  return w}
 function sources(ps,M){var o={};ps.forEach(function(p){var k=p.reason.replace(/\d+(st|nd|rd|th)/g,"#").replace(/\d+/g,"#").replace(/(eliminated|tagged|Outlived|by) \S+/g,"$1 …");
     if(/^\S+ (was eliminated|fell|burned|was|drowned|died)/.test(p.reason)&&M.by[p.reason.split(" ")[0]])k="… "+k.split(" ").slice(1).join(" ");
     var x=o[k]=o[k]||{c:0,n:0};x.c+=p.coins;x.n++});
@@ -94621,14 +94712,14 @@ function render(){
     tt.style.display="none";
     b.onmouseenter=function(){tt.style.display="block";requestAnimationFrame(function(){tt.style.opacity=1})};
     b.onmouseleave=function(){tt.style.opacity=0;setTimeout(function(){tt.style.display="none"},300)};
-    b.onclick=function(){game=(game===i)?null:i;if(game==null||d.games[i].id==="dodgebolt")view=null;render()};gs.appendChild(b)});
+    b.onclick=function(){rsel=0;game=(game===i)?null:i;if(game==null||d.games[i].id==="dodgebolt")view=null;render()};gs.appendChild(b)});
   r1.appendChild(gs);app.appendChild(r1);
-  if(G&&view==="bd"){app.appendChild(breakdown(d,G));prev={};prevKey=null;window.scrollTo(0,0);return}
+  if(G&&view==="bd"){app.appendChild(breakdown(d,G));prev={};prevKey=null;return}
   if(G&&G.id==="dodgebolt"){app.appendChild(dodge(d,G));prev={};prevKey=key;return}
   /* columns */
   var cols=el("div","cols"),lb=el("div","lb"),hdr=el("div","lbh");
   hdr.appendChild(el("span","",G?G.name:"Event Leaderboard"));
-  if(G){var bb=el("button","bdbtn","Full breakdown ›");bb.onclick=function(){view="bd";render()};hdr.appendChild(bb)}
+  if(G){var bb=el("button","bdbtn","Full breakdown ›");bb.onclick=function(){view="bd";rsel=0;render();window.scrollTo(0,0)};hdr.appendChild(bb)}
   var BG=badges(d,G),TB=teamBadges(d,G);
   lb.appendChild(hdr);
   var lst=el("div","lbl"),pv=same?prev:{};var np={};
