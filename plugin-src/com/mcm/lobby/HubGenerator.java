@@ -24,7 +24,7 @@ public final class HubGenerator {
      *     joined by a paved ring with two low tiers; the red-carpet corridor runs from the tunnel onto its terrace.
      * v7: Minecraft Championships branding across plaza, 10 framed team booths, flush guide runners, wayfinding signs.
      */
-    public static final int VERSION = 12;   // v12: plaza leaf hedge ring removed (#56); v11: no bushes in the plaza planters (#56); v10: podium trim (#48, #50)
+    public static final int VERSION = 13;   // v13: plaza planters/flowers removed and their spots cleared (#56); v12: plaza leaf hedge ring removed (#56); v11: no bushes in the plaza planters (#56); v10: podium trim (#48, #50)
     static final int SEA = HubLayout.SEA;
     static final int OCEAN = 330;      // ocean half-extent
     static final int ISLAND_R = 172;   // nominal coast radius
@@ -539,7 +539,7 @@ public final class HubGenerator {
                 String[] fl = {"poppy", "dandelion", "cornflower", "oxeye_daisy", "azure_bluet", "allium", "lily_of_the_valley", "red_tulip", "orange_tulip", "pink_tulip"};
                 double fz = 0.5 + 0.5 * n3.noise2(x * 0.03, z * 0.03);
                 d.set(x, y + 1, z, fl[Math.min(fl.length - 1, (int) (fz * fl.length))]);
-            } else if (rr < 0.272) Trees.bush(d, x, y + 1, z, 0.2, x * 7 + z);
+            } else if (rr < 0.272 && dc > 90) Trees.bush(d, x, y + 1, z, 0.2, x * 7 + z);   // no bushes near the plaza (#56)
             else if (rr < 0.276 && y > 85) d.set(x, y + 1, z, "fern");
         }
     }

@@ -62,6 +62,7 @@ final class HubPlaza {
                 d.set(x, Y, z, "stone_bricks");
                 if (curb) { d.set(x, Y + 1, z, "stone_brick_slab[type=bottom]"); continue; }
                 // pfb #56 follow-up: no leaf hedge around the plaza circle (owner: just remove the leaves)
+                for (int y = Y + 1; y <= Y + 3; y++) d.set(x, y, z, "air");
             }
         }
         // lamp posts
@@ -77,22 +78,13 @@ final class HubPlaza {
             d.set(x, Y + 4, z, "gold_block");
             d.set(x, Y + 5, z, "lantern[hanging=false]");
         }
-        // planters with flowers at r=22 between spokes
+        // pfb #56 (owner, asked 4 times): NO planters, flowers or bushes in the plaza circle. Clear the old planter spots
+        // (and anything left above them) so a rebuild removes what earlier versions placed.
         for (int k = 0; k < 8; k++) {
             double a = Math.toRadians(k * 45 + 22.5);
             int cx = (int) Math.floor(PX + 0.5 + Math.cos(a) * 25.5), cz = (int) Math.floor(PZ + 0.5 + Math.sin(a) * 25.5);
-            if (k == 5 || k == 6) continue; // keep the north side open toward the gate
-            for (int x = cx - 1; x <= cx + 1; x++) for (int z = cz - 1; z <= cz + 1; z++) {
-                boolean rim = x != cx || z != cz;
-                d.set(x, Y + 1, z, rim ? "stone_brick_wall" : "moss_block");
-                if (!rim) {   // no bush in the planters (pfb #56: bushes ruined the plaza circle)
-                    d.set(x, Y + 1, z, "moss_block");
-                    d.set(x, Y + 2, z, "pink_tulip");
-                }
-            }
-            String[] fl = {"red_tulip", "orange_tulip", "allium", "cornflower"};
-            for (int x = cx - 1; x <= cx + 1; x++) for (int z = cz - 1; z <= cz + 1; z++)
-                if ((x != cx || z != cz) && (x + z) % 2 == 0) { d.set(x, Y + 1, z, "moss_block"); d.set(x, Y + 2, z, fl[(k + x) & 3]); }
+            for (int x = cx - 2; x <= cx + 2; x++) for (int z = cz - 2; z <= cz + 2; z++)
+                for (int y = Y + 1; y <= Y + 4; y++) d.set(x, y, z, "air");
         }
     }
 
@@ -383,8 +375,7 @@ final class HubPlaza {
         // hedge planters between flags
         for (int z = zA + 2; z <= GATE_Z - 2; z++) for (int x : new int[]{-21, -20, 20, 21}) {
             if (Math.floorMod(z - zA, 7) == 4) continue;
-            d.set(x, AY + 1, z, Draw.leaves(d.rnd(x, 0, z, 72) < 0.2 ? "flowering_azalea" : "oak"));
-            if (Math.abs(x) == 20) d.set(x, AY, z, "moss_block");
+            d.set(x, AY + 1, z, "air");   // pfb #56: no hedge bushes along the approach either
         }
         // retaining walls with hedges on top (terraces at y 77 behind)
         for (int s : new int[]{-1, 1}) {

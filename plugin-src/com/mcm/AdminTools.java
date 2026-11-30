@@ -215,7 +215,7 @@ final class AdminTools implements Listener {
 
     // ------------------------------------------------------------------ menus
 
-    private enum Kind { MAIN, START_PICK, MAP_GAME_PICK, MAPS }
+    private enum Kind { MAIN, START_PICK, MAP_GAME_PICK, MAPS, MOVE_PLAYER, MOVE_TEAM }
 
     private static final class Menu implements InventoryHolder {
         final Kind kind;
@@ -311,6 +311,10 @@ final class AdminTools implements Listener {
         inv.setItem(31, button(Material.REPEATER, ChatColor.AQUA + "" + ChatColor.BOLD + "Team size: " + ChatColor.YELLOW + plugin.adminTeamSizeLabel(),
                 ChatColor.GRAY + "Players per full team (1-5).",
                 ChatColor.YELLOW + "Left-click: +1   Right-click: -1" + ChatColor.DARK_GRAY + "  (/mcm teamsize)", lock));
+        inv.setItem(35, button(Material.LEAD, ChatColor.GOLD + "" + ChatColor.BOLD + "Move player",
+                ChatColor.GRAY + "Put an online player on any team (or none).",
+                ChatColor.GRAY + "Works while the championship runs; ignores", ChatColor.GRAY + "the team size. Players cannot switch themselves.",
+                ChatColor.DARK_GRAY + "/mcm team set <player> <team|none> force"));
         inv.setItem(33, button(Material.RED_WOOL, ChatColor.GREEN + "" + ChatColor.BOLD + "Auto-balance teams",
                 ChatColor.GRAY + "Spread every online non-staff player across the",
                 ChatColor.GRAY + "" + count + " teams in use, up to " + size + " each.",
@@ -334,6 +338,43 @@ final class AdminTools implements Listener {
             inv.setItem(i++, button(plugin.gameIcon(id), ChatColor.AQUA + "" + ChatColor.BOLD + McmApi.displayName(id),
                     ChatColor.DARK_GRAY + "id: " + id, extra));
         }
+        inv.setItem(BACK_SLOT, button(Material.OAK_DOOR, ChatColor.WHITE + "Back"));
+        p.openInventory(inv);
+    }
+
+    private void openMovePlayer(Player p) {
+        Menu m = new Menu(Kind.MOVE_PLAYER, null);
+        Inventory inv = Bukkit.createInventory(m, 54, ChatColor.DARK_RED + "Admin Tools " + ChatColor.DARK_GRAY + "- Move player");
+        m.inv = inv;
+        int i = 0;
+        for (Player t : Bukkit.getOnlinePlayers()) {
+            if (i >= 45) break;
+            m.ids.add(t.getName());
+            String team = plugin.adminTeamOf(t.getUniqueId());
+            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+            if (head.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta sm) {
+                sm.setOwningPlayer(t);
+                sm.setDisplayName(ChatColor.YELLOW + "" + ChatColor.BOLD + t.getName());
+                sm.setLore(List.of(ChatColor.GRAY + "Team: " + ChatColor.WHITE + (team == null ? "none" : team), ChatColor.YELLOW + "Click to choose a team"));
+                head.setItemMeta(sm);
+            }
+            inv.setItem(i++, head);
+        }
+        inv.setItem(BACK_SLOT, button(Material.OAK_DOOR, ChatColor.WHITE + "Back"));
+        p.openInventory(inv);
+    }
+
+    private void openMoveTeam(Player p, String playerName) {
+        Menu m = new Menu(Kind.MOVE_TEAM, playerName);
+        Inventory inv = Bukkit.createInventory(m, 54, ChatColor.DARK_RED + "Move " + ChatColor.DARK_GRAY + playerName + " to...");
+        m.inv = inv;
+        int i = 0;
+        for (String t : plugin.adminTeamOptions()) {
+            m.ids.add(t);
+            inv.setItem(i++, button(plugin.adminTeamWool(t), ChatColor.BOLD + t + " Team", ChatColor.YELLOW + "Click to move " + playerName + " here"));
+        }
+        m.ids.add("none");
+        inv.setItem(i, button(Material.BARRIER, ChatColor.RED + "" + ChatColor.BOLD + "No team", ChatColor.GRAY + "Remove " + playerName + " from their team"));
         inv.setItem(BACK_SLOT, button(Material.OAK_DOOR, ChatColor.WHITE + "Back"));
         p.openInventory(inv);
     }
@@ -387,6 +428,7 @@ final class AdminTools implements Listener {
                     case 29 -> { plugin.adminSetTeamCount(plugin.adminTeamCount() + (right ? -1 : 1)); openMain(p); }
                     case 31 -> { plugin.adminSetTeamSize(plugin.adminTeamSize() + (right ? -1 : 1)); openMain(p); }
                     case 33 -> { p.closeInventory(); plugin.adminAutoBalance(); }
+                    case 35 -> openMovePlayer(p);
                     default -> { return; }
                 }
                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
@@ -397,6 +439,18 @@ final class AdminTools implements Listener {
                 String id = m.ids.get(slot);
                 if (m.kind == Kind.START_PICK) { p.closeInventory(); plugin.adminStart(p, id); }
                 else openMaps(p, id);
+            }
+            case MOVE_PLAYER -> {
+                if (slot == BACK_SLOT) { openMain(p); return; }
+                if (slot < 0 || slot >= m.ids.size()) return;
+                openMoveTeam(p, m.ids.get(slot));
+            }
+            case MOVE_TEAM -> {
+                if (slot == BACK_SLOT) { openMovePlayer(p); return; }
+                if (slot < 0 || slot >= m.ids.size()) return;
+                String t = m.ids.get(slot);
+                p.closeInventory();
+                plugin.adminMoveTeam(p, m.gameId, t.equals("none") ? null : t);
             }
             case MAPS -> {
                 if (slot == BACK_SLOT) {

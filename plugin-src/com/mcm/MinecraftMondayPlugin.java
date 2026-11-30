@@ -794,13 +794,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     /** Teams cannot change while a championship runs; ops use /mcm team set. */
     private boolean teamsLocked() { return championshipMode; }
 
-    /** During a championship the wool/team picker stays open for players who have not played yet: no team, or no
-     *  coins this event and the lobby is up (e.g. a late joiner the core auto-placed). Nobody can leave a team. */
+    /** During a championship the wool/team picker only works for players without a team (late joiners). */
     private boolean canPickTeamNow(Player p) {
         if (!championshipMode) return true;
         if (isStaff(p)) return false;
-        if (scoring.getTeam(p.getUniqueId()) == null) return true;
-        return scoring.getPlayerPoints(p.getUniqueId()) == 0 && currentGame == GameType.LOBBY;
+        // owner 2026-11-30: once the tournament has started nobody switches teams themselves (admins move players
+        // in Admin Tools -> Move player); only a player without a team (late joiner) may pick one with a free slot.
+        return scoring.getTeam(p.getUniqueId()) == null;
     }
 
     private void tellTeamsLocked(CommandSender s) {
@@ -1587,6 +1587,23 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     void adminStartChampionship(Player p) { startChampionship(false); }
 
     /** Admin Tools: print the team list (registered members, online or not) to the op. */
+    /** Admin Tools "Move player": puts a player on a team (or none), ignoring the championship lock and team size. */
+    void adminMoveTeam(Player admin, String playerName, String team) {
+        teamAdminCommand(admin, new String[]{"team", "set", playerName, team == null ? "none" : team, "force"});
+        UUID id = scoring.findByName(playerName);
+        Player target = id == null ? null : Bukkit.getPlayer(id);
+        if (target != null && team != null && championshipMode && currentGame == GameType.EXTERNAL
+                && target.getGameMode() == GameMode.SPECTATOR && !externalParticipants.contains(target.getUniqueId())) {
+            coreSpectators.remove(target.getUniqueId());
+            if (enterRunningGame(target, team)) target.sendMessage(ChatColor.GREEN + "You join the game in progress.");
+        }
+        refreshTeamViews();
+    }
+
+    List<String> adminTeamOptions() { return Arrays.asList(Arrays.copyOf(TeamScoring.TEAM_NAMES, scoring.getActiveTeams())); }
+    org.bukkit.Material adminTeamWool(String team) { return scoring.teamWool(team); }
+    String adminTeamOf(UUID id) { return scoring.getTeam(id); }
+
     void adminTeamList(Player p) {
         p.sendMessage(ChatColor.GOLD + "Teams: " + ChatColor.YELLOW + scoring.getActiveTeams() + " x " + scoring.getMaxTeamSize());
         for (int i = 0; i < scoring.getActiveTeams(); i++) {
