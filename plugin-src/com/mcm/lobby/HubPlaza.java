@@ -61,9 +61,7 @@ final class HubPlaza {
                 boolean curb = rr <= PR - 1.9;
                 d.set(x, Y, z, "stone_bricks");
                 if (curb) { d.set(x, Y + 1, z, "stone_brick_slab[type=bottom]"); continue; }
-                d.set(x, Y + 1, z, Draw.leaves(d.rnd(x, 1, z, 61) < 0.3 ? "azalea" : "oak"));
-                d.set(x, Y + 2, z, Draw.leaves(d.rnd(x, 2, z, 62) < 0.2 ? "flowering_azalea" : d.rnd(x, 2, z, 63) < 0.3 ? "azalea" : "oak"));
-                if (d.rnd(x, 3, z, 64) < 0.35) d.set(x, Y + 3, z, Draw.leaves("flowering_azalea"));
+                // pfb #56 follow-up: no leaf hedge around the plaza circle (owner: just remove the leaves)
             }
         }
         // lamp posts
