@@ -1,7 +1,7 @@
 results:
   enabled: true
   min-players: 24
-  first-number: 2
+  first-number: 1
   include-minecraft-monday: false
 staff: # Player names that are staff/spectators: never put on a team or into a game as a solo side. Same as /mcm spectate on, or the permission mcm.staff.
   []
@@ -15,7 +15,7 @@ hidden-games: # Installed games kept out of the menus, map picker and championsh
   - gridrunners
   - gridrunners15
   - dodgebolt
-  - mccskybattle # owner 2026-11-30: Sky Blockle (classic) is played instead of Sky Battle
+  - mccskybattle
   - skybattle
 default-lobby: mcc # Where players spawn: mcc = the Block Showdown MCC hub (when built), mm = the Minecraft Monday lobby. The other one is reached from the compass.
 admin-tools-item: true # Give ops the Admin Tools feather (hotbar slot 9 + inventory slot 18) that opens /mcm tools.
