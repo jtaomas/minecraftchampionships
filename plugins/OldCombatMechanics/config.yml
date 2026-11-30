@@ -103,6 +103,7 @@ worlds:
   mcc_sandsoftime: [ "vanilla" ]
   mcc_skybattle: [ "vanilla" ]
   mcc_skyblockle: [ "vanilla" ]
+  mcc_wizardbattle: [ "vanilla" ]
   mcc_tgttos: [ "vanilla" ]
   mcc_dodgebolt: [ "vanilla" ]
   mcc_rocketspleef: [ "vanilla" ]

@@ -34,14 +34,6 @@
             <version>3.2.0</version>
             <scope>provided</scope>
         </dependency>
-        <!-- Sky Battle map generator + loot (pure Java). Build ../SkyBattle first; at runtime the McmSkyBattle plugin supplies the classes. -->
-        <dependency>
-            <groupId>com.mcm.games</groupId>
-            <artifactId>McmSkyBattle</artifactId>
-            <version>1.0.0</version>
-            <scope>system</scope>
-            <systemPath>${project.basedir}/../SkyBattle/target/McmSkyBattle.jar</systemPath>
-        </dependency>
     </dependencies>
 
     <build>

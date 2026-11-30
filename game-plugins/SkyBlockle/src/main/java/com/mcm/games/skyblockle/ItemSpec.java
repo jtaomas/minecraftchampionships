@@ -43,13 +43,13 @@ final class ItemSpec {
     static ItemSpec parse(Object raw, Logger log, String where) {
         if (!(raw instanceof Map<?, ?> m)) {
             if (raw instanceof String s) return parse(Map.of("item", s), log, where);
-            log.warning("Wizard Battle: " + where + ": item entry is not a map: " + raw);
+            log.warning("Sky Blockle: " + where + ": item entry is not a map: " + raw);
             return null;
         }
         Object itemName = m.get("item");
         Material mat = itemName == null ? null : Material.matchMaterial(String.valueOf(itemName));
         if (mat == null || !mat.isItem() || mat.isAir()) {
-            log.warning("Wizard Battle: " + where + ": unknown item '" + itemName + "'");
+            log.warning("Sky Blockle: " + where + ": unknown item '" + itemName + "'");
             return null;
         }
         int[] amt = range(m.get("amount"), 1);
@@ -66,7 +66,7 @@ final class ItemSpec {
                 String key = String.valueOf(e.getKey()).toLowerCase(Locale.ROOT);
                 NamespacedKey nk = key.contains(":") ? NamespacedKey.fromString(key) : NamespacedKey.minecraft(key);
                 Enchantment en = nk == null ? null : Registry.ENCHANTMENT.get(nk);
-                if (en == null) { log.warning("Wizard Battle: " + where + ": unknown enchantment '" + key + "'"); continue; }
+                if (en == null) { log.warning("Sky Blockle: " + where + ": unknown enchantment '" + key + "'"); continue; }
                 int lvl = 1;
                 if (e.getValue() instanceof Number n) lvl = n.intValue();
                 else try { lvl = Integer.parseInt(String.valueOf(e.getValue()).trim()); } catch (NumberFormatException ignored) {}
@@ -77,7 +77,7 @@ final class ItemSpec {
         Object p = m.get("potion");
         if (p != null) {
             try { pt = PotionType.valueOf(String.valueOf(p).trim().toUpperCase(Locale.ROOT)); }
-            catch (IllegalArgumentException ex) { log.warning("Wizard Battle: " + where + ": unknown potion '" + p + "'"); }
+            catch (IllegalArgumentException ex) { log.warning("Sky Blockle: " + where + ": unknown potion '" + p + "'"); }
         }
         Object nm = m.get("name");
         return new ItemSpec(mat, min, max, weight, ench, pt, nm == null ? null : String.valueOf(nm));

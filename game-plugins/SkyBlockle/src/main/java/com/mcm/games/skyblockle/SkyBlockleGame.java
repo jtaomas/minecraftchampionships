@@ -24,6 +24,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -36,7 +37,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 
-/** Wizard Battle: one 18-minute round, one life, last side standing. State machine + scoring + HUD. */
+/** Sky Blockle: one 18-minute round, one life, last side standing. State machine + scoring + HUD. */
 public final class SkyBlockleGame implements McmGame {
     enum State { IDLE, PREPARING, COUNTDOWN, LIVE, ENDING }
 
@@ -51,14 +52,14 @@ public final class SkyBlockleGame implements McmGame {
     McmGameContext ctx;
     State state = State.IDLE;
     Settings settings;
-    final SbLoot loot;
-    final SbFeatures features;
+    LootTables loot;
     BorderSchedule border;
     int elapsed;
     private boolean finished;
     private int token;
     private BukkitTask tickTask, finishTask, countdownTask, introTask, celebrateTask;
     private int lastSegment = Integer.MIN_VALUE;
+    private final Set<Integer> refillsDone = new LinkedHashSet<>();
 
     final Map<UUID, String> sideOf = new HashMap<>();
     final Map<String, List<UUID>> sideMembers = new LinkedHashMap<>();
@@ -101,17 +102,14 @@ public final class SkyBlockleGame implements McmGame {
     public SkyBlockleGame(JavaPlugin plugin) {
         this.plugin = plugin;
         this.map = new MapWorld(plugin);
-        this.loot = new SbLoot(plugin);
-        this.features = new SbFeatures(this, loot);
-        this.map.bind(loot, features);
         this.graves = new Graves(map);
     }
 
     @Override public String id() { return "skyblockle"; }
-    @Override public String displayName() { return "Wizard Battle"; }
-    @Override public String currentMapTitle() { return "Wizard Battle"; }
+    @Override public String displayName() { return "Sky Blockle"; }
+    @Override public String currentMapTitle() { return "Sky Blockle"; }
     @Override public Material icon() { return Material.GRASS_BLOCK; }
-    @Override public String description() { return "Sky islands battle royale: loot, mine, craft and bridge to the centre. One life."; }
+    @Override public String description() { return "Skyblock battle royale: mine, craft, loot, bridge to the castle. One life."; }
     @Override public boolean useCoreScoreboard() { return true; }
 
     boolean active() { return state != State.IDLE && ctx != null; }
@@ -129,6 +127,12 @@ public final class SkyBlockleGame implements McmGame {
         return Settings.load(plugin.getConfig(), plugin.getLogger());
     }
 
+    LootTables loadLoot() {
+        File f = new File(plugin.getDataFolder(), "loot.yml");
+        if (!f.exists()) plugin.saveResource("loot.yml", false);
+        return LootTables.load(f, plugin.getLogger());
+    }
+
     // ================================================================ lifecycle
 
     @Override
@@ -138,11 +142,12 @@ public final class SkyBlockleGame implements McmGame {
         this.finished = false;
         resetData();
         settings = loadSettings();
+        loot = loadLoot();
         final int myToken = ++token;
 
         World w = map.ensureWorld();
         if (w == null) {
-            context.broadcast(ChatColor.RED + "Wizard Battle: could not create the world.");
+            context.broadcast(ChatColor.RED + "Sky Blockle: could not create the world.");
             finishOnce("World could not be created");
             return;
         }
@@ -172,41 +177,44 @@ public final class SkyBlockleGame implements McmGame {
         }
         totalSides = keys.size();
         if (keys.size() > wedges) {
-            plugin.getLogger().warning("Wizard Battle: " + keys.size() + " sides but only " + wedges + " wedges; some sides share a start island");
+            plugin.getLogger().warning("Sky Blockle: " + keys.size() + " sides but only " + wedges + " wedges; some sides share a start island");
         }
 
         if (alive.isEmpty()) {
-            context.broadcast(ChatColor.RED + "Wizard Battle: nobody to play.");
+            context.broadcast(ChatColor.RED + "Sky Blockle: nobody to play.");
             finishOnce("No players");
             return;
         }
         state = State.PREPARING;
         context.setTimer(settings.gameSeconds, settings.gameSeconds, McmGameContext.GAME_STARTING_IN);
         context.setSidebarLines(List.of(ChatColor.GRAY + "Generating the sky...", ChatColor.GRAY + "Sides: " + ChatColor.WHITE + totalSides));
-        context.broadcast(ChatColor.AQUA + "Wizard Battle: generating the map...");
+        context.broadcast(ChatColor.AQUA + "Sky Blockle: generating the map...");
 
         final long seed = settings.seed != 0 ? settings.seed : random.nextLong();
+        final String mode = settings.generator;
         final int fw = wedges;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            String[] used = new String[1];
             MapModel m;
             try {
-                m = map.generate(fw, seed, plugin.getLogger());
+                m = MapWorld.generate(mode, fw, seed, plugin.getLogger(), used);
             } catch (Throwable t) {
-                plugin.getLogger().log(Level.SEVERE, "Wizard Battle: map generation failed", t);
+                plugin.getLogger().log(Level.SEVERE, "Sky Blockle: map generation failed", t);
                 m = null;
             }
             final MapModel model = m;
+            final String gen = used[0];
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (myToken != token || state != State.PREPARING) return;
                 if (model == null) {
-                    ctx.broadcast(ChatColor.RED + "Wizard Battle: map generation failed.");
+                    ctx.broadcast(ChatColor.RED + "Sky Blockle: map generation failed.");
                     finishOnce("Map generation failed");
                     return;
                 }
-                plugin.getLogger().info("Wizard Battle: map generated in " + map.generateMs() + " ms (wedges " + fw + ", seed " + seed + ", "
+                plugin.getLogger().info("Sky Blockle: map from " + gen + " (wedges " + fw + ", seed " + seed + ", "
                         + model.blocks.size() + " blocks, " + model.chests.size() + " chests, " + model.spawns.size() + " spawns)");
                 border = settings.border(model, plugin.getLogger());
-                map.build(model, settings, random, wedgeColours,
+                map.build(model, settings, loot, random, wedgeColours,
                         p -> { if (myToken == token && ctx != null) McmFx.actionBar(ctx.participants(), ChatColor.AQUA + "Building the sky... " + ChatColor.WHITE + (int) Math.round(p * 100) + "%"); },
                         () -> { if (myToken == token && state == State.PREPARING) beginCountdown(); });
             });
@@ -237,7 +245,7 @@ public final class SkyBlockleGame implements McmGame {
                 if (p == null || !alive.contains(u)) continue;
                 Location to;
                 if (spawns.isEmpty()) {
-                    plugin.getLogger().warning("Wizard Battle: wedge " + wedge + " has no spawns; using the centre");
+                    plugin.getLogger().warning("Sky Blockle: wedge " + wedge + " has no spawns; using the castle");
                     to = map.castleCentre();
                 } else {
                     int i = nextSpawn.merge(wedge, 1, Integer::sum) - 1;
@@ -263,11 +271,11 @@ public final class SkyBlockleGame implements McmGame {
         wb.setWarningTime(15);
 
         List<Player> players = new ArrayList<>(ctx.participants());
-        McmFx.titleCard(players, ChatColor.GREEN + "" + ChatColor.BOLD + "Wizard Battle",
-                ChatColor.GRAY + "Loot, mine, craft - last side standing wins");
-        ctx.broadcast(ChatColor.GREEN + "" + ChatColor.BOLD + "Wizard Battle " + ChatColor.GRAY + "- one life. Loot, mine, craft and bridge between the islands. "
+        McmFx.titleCard(players, ChatColor.GREEN + "" + ChatColor.BOLD + "Sky Blockle",
+                ChatColor.GRAY + "Mine, craft, loot - last side standing wins");
+        ctx.broadcast(ChatColor.GREEN + "" + ChatColor.BOLD + "Sky Blockle " + ChatColor.GRAY + "- one life. Gather, craft and bridge to the centre castle. "
                 + (settings.graceSeconds > 0 ? "PvP turns on after " + fmt(settings.graceSeconds) + ". " : "")
-                + "The border closes in on the centre island.");
+                + "The border closes in on the castle.");
         updateSidebar();
         final int myToken = token;
         introTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -311,11 +319,11 @@ public final class SkyBlockleGame implements McmGame {
         cancelTasks();
         boolean wasActive = state != State.IDLE;
         state = State.IDLE;
-        try { resetPlayersInWorld(); } catch (Throwable t) { plugin.getLogger().warning("Wizard Battle: reset players failed: " + t); }
+        try { resetPlayersInWorld(); } catch (Throwable t) { plugin.getLogger().warning("Sky Blockle: reset players failed: " + t); }
         resetBorder();
         map.cancel();
         if (wasActive && plugin.isEnabled()) {
-            try { map.wipe(null); } catch (Throwable t) { plugin.getLogger().warning("Wizard Battle: wipe failed: " + t); }
+            try { map.wipe(null); } catch (Throwable t) { plugin.getLogger().warning("Sky Blockle: wipe failed: " + t); }
         }
         ctx = null;
         resetData();
@@ -333,7 +341,7 @@ public final class SkyBlockleGame implements McmGame {
         sidePlace.clear(); earned.clear();
         sideOf.clear(); sideMembers.clear(); sideWedge.clear(); sideColour.clear();
         alive.clear(); eliminatedSides.clear(); kills.clear(); names.clear();
-        lastDamager.clear(); lastDamageAt.clear(); diedToPlayer.clear();
+        lastDamager.clear(); lastDamageAt.clear(); refillsDone.clear(); diedToPlayer.clear();
         lastDeathRespawnable = false; lastDeathName = null;
         if (endHoldTask != null) { endHoldTask.cancel(); endHoldTask = null; }
         totalSides = 0; elapsed = 0; lastSegment = Integer.MIN_VALUE;
@@ -355,7 +363,7 @@ public final class SkyBlockleGame implements McmGame {
         token++;
         cancelTasks();
         state = State.IDLE;
-        try { resetPlayersInWorld(); } catch (Throwable t) { plugin.getLogger().warning("Wizard Battle: reset players failed: " + t); }
+        try { resetPlayersInWorld(); } catch (Throwable t) { plugin.getLogger().warning("Sky Blockle: reset players failed: " + t); }
         try { c.finish(reason); }
         finally {
             resetBorder();
@@ -372,7 +380,7 @@ public final class SkyBlockleGame implements McmGame {
         elapsed++;
         int left = Math.max(0, settings.gameSeconds - elapsed);
         if (settings.graceSeconds > 0 && elapsed < settings.graceSeconds)
-            ctx.setTimer(settings.graceSeconds - elapsed, settings.graceSeconds, "PVP ENABLED IN");   // was on the action bar
+            ctx.setTimer(settings.graceSeconds - elapsed, settings.graceSeconds, "PVP ENABLED IN");
         else ctx.setTimer(left, settings.gameSeconds, McmGameContext.TIME_LEFT);
 
         if (settings.graceSeconds > 0) {
@@ -384,7 +392,13 @@ public final class SkyBlockleGame implements McmGame {
                 ctx.broadcast(ChatColor.YELLOW + "PvP turns on in 10 seconds.");
             }
         }
-        features.tick();
+        for (int t : settings.refillAt) {
+            if (t == elapsed && refillsDone.add(t)) {
+                map.refill(settings, loot, random);
+                ctx.broadcast(ChatColor.GOLD + "Chests have been refilled!");
+                McmFx.sound(ctx.participants(), Sound.BLOCK_CHEST_OPEN, 0.8f, 1f);
+            }
+        }
         updateBorder();
         borderDamageAndHud();
         guardPlayers();
@@ -590,7 +604,7 @@ public final class SkyBlockleGame implements McmGame {
                 if (scoring) awardKill(killer, settings.killPoints, victim, names.getOrDefault(victim, "a player"),
                         "You eliminated " + names.getOrDefault(victim, "a player"));
             } else if (scoring) {
-                award(killer, settings.teamKillPoints, "Wizard Battle team kill");
+                award(killer, settings.teamKillPoints, "Sky Blockle team kill");
             }
         }
         Player kp = killer == null ? null : Bukkit.getPlayer(killer);
@@ -673,12 +687,7 @@ public final class SkyBlockleGame implements McmGame {
      * {@code force} allows any. Returns null on success or the reason it was refused.
      */
     String adminRespawn(Player p, boolean force) {
-        return respawn(p, force, ChatColor.AQUA + "[▶] " + coloured(p.getUniqueId()) + ChatColor.AQUA + " was respawned by an admin.");
-    }
-
-    /** Bring an eliminated player back on their side's start island (admin command and the Soul Altar). Null on success. */
-    String respawn(Player p, boolean force, String broadcast) {
-        if (ctx == null || state != State.LIVE) return "No Wizard Battle game is live (a game that has already ended cannot be re-opened).";
+        if (ctx == null || state != State.LIVE) return "No Sky Blockle game is live (a game that has already ended cannot be re-opened).";
         UUID u = p.getUniqueId();
         String side = sideOf.get(u);
         if (side == null) return p.getName() + " is not a participant of this game.";
@@ -710,7 +719,7 @@ public final class SkyBlockleGame implements McmGame {
             for (ItemStack it : left.values()) p.getWorld().dropItem(p.getLocation(), it);
         }
         if (endHoldTask != null) { endHoldTask.cancel(); endHoldTask = null; }
-        ctx.broadcast(broadcast);
+        ctx.broadcast(ChatColor.AQUA + "[▶] " + coloured(u) + ChatColor.AQUA + " was respawned by an admin.");
         McmFx.title(p, ChatColor.AQUA + "" + ChatColor.BOLD + "RESPAWNED", ChatColor.GRAY + "back on your island", 0, 40, 15);
         updateSidebar();
         return null;
@@ -760,7 +769,7 @@ public final class SkyBlockleGame implements McmGame {
 
         List<Player> survivors = onlineOf(alive);
         if (wasLive && settings.aliveAtEndPoints != 0) {
-            for (UUID u : new ArrayList<>(alive)) award(u, settings.aliveAtEndPoints, "Wizard Battle survived");
+            for (UUID u : new ArrayList<>(alive)) award(u, settings.aliveAtEndPoints, "Sky Blockle survived");
             String msg = timeout ? "You survived until the end!" : "You and your teammates were the last players standing!";
             for (Player p : survivors) p.sendMessage(ChatColor.GREEN + "[+" + settings.aliveAtEndPoints + "] " + msg);
         }
@@ -784,7 +793,7 @@ public final class SkyBlockleGame implements McmGame {
             for (int i = 0; i < winners.size(); i++) sb.append(i > 0 ? ChatColor.GRAY + ", " : "").append(ctx.sideLabel(winners.get(i)));
             head = sb.toString();
         }
-        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Wizard Battle over! " + ChatColor.RESET + head + ChatColor.GRAY + " (" + reason + ")");
+        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Sky Blockle over! " + ChatColor.RESET + head + ChatColor.GRAY + " (" + reason + ")");
         if (timeout && remaining.size() > 1) {
             StringBuilder sb = new StringBuilder(ChatColor.GRAY + "Time-out ranking (" + String.join(", ", settings.tiebreak) + "): ");
             for (int i = 0; i < remaining.size(); i++) {
@@ -829,7 +838,7 @@ public final class SkyBlockleGame implements McmGame {
     // ================================================================ admin testing hooks
     // (/mcm skipwait | skip; no @Override so the jar still loads on an older core)
 
-    private String endReason = "Wizard Battle over";
+    private String endReason = "Sky Blockle over";
 
     /** Ends the pre-game freeze/countdown, the PvP grace period, or the end celebration. */
     public boolean skipWait() {
@@ -954,7 +963,7 @@ public final class SkyBlockleGame implements McmGame {
         if (state == State.IDLE || state == State.PREPARING || map.world() == null || map.model() == null) return false;
         player.getInventory().clear();
         makeSpectator(player, map.overview());
-        player.sendMessage(ChatColor.GRAY + "Wizard Battle is running - you are spectating.");
+        player.sendMessage(ChatColor.GRAY + "Sky Blockle is running - you are spectating.");
         return true;
     }
 
@@ -989,22 +998,24 @@ public final class SkyBlockleGame implements McmGame {
     void adminBuild(Player admin, int wedges, long seed) {
         if (state != State.IDLE) { admin.sendMessage(ChatColor.RED + "A game is running."); return; }
         Settings s = loadSettings();
+        LootTables lt = loadLoot();
         World w = map.ensureWorld();
         if (w == null) { admin.sendMessage(ChatColor.RED + "World missing."); return; }
         long sd = seed != 0 ? seed : random.nextLong();
-        admin.sendMessage(ChatColor.GRAY + "Generating " + wedges + " teams, seed " + sd + "...");
-        MapModel m = map.generate(wedges, sd, plugin.getLogger());
+        admin.sendMessage(ChatColor.GRAY + "Generating " + wedges + " wedges, seed " + sd + "...");
+        String[] used = new String[1];
+        MapModel m = MapWorld.generate(s.generator, wedges, sd, plugin.getLogger(), used);
         Map<Integer, ChatColor> cols = new HashMap<>();
         for (int i = 0; i < wedges; i++) cols.put(i, SOLO_COLOURS[i % SOLO_COLOURS.length]);
         UUID id = admin.getUniqueId();
-        map.build(m, s, random, cols, p -> {
+        map.build(m, s, lt, random, cols, p -> {
             Player a = Bukkit.getPlayer(id);
             if (a != null) McmFx.actionBar(a, ChatColor.AQUA + "Building... " + (int) Math.round(p * 100) + "%");
         }, () -> {
             Player a = Bukkit.getPlayer(id);
             if (a == null) return;
-            a.sendMessage(ChatColor.GREEN + "Built map in " + map.generateMs() + " ms: " + m.blocks.size() + " blocks, chests " + map.chestCounts()
-                    + ", " + map.featureSummary() + ", spawns " + m.spawns.size() + ". /sbl tp to visit, /sbl clear to wipe.");
+            a.sendMessage(ChatColor.GREEN + "Built map from " + used[0] + ": " + m.blocks.size() + " blocks, chests " + map.chestCounts()
+                    + ", brewing stands " + map.brewingStands() + ", spawns " + m.spawns.size() + ". /sbl tp to visit, /sbl clear to wipe.");
         });
     }
 }

@@ -8,7 +8,7 @@ staff: # Player names that are staff/spectators: never put on a team or into a g
 finale-game: dodgebolt # Played last, between the top two teams, and never a Decision Dome vote option (MCC: Dodgebolt). Empty = none.
 hidden-games: # Installed games kept out of the menus, map picker and championship playlists (still startable with /mcm play <id>).
   - sandsoftime15
-  - skyblockle
+  - wizardbattle
   - footrace
   - decisiondome
   - sandsoftime
@@ -19,6 +19,7 @@ admin-tools-item: true # Give ops the Admin Tools feather (hotbar slot 9 + inven
 admin-tools-hidden-in-games: # Game ids during which the Admin Tools feather is removed (they scan inventories, e.g. Bingo counts feathers). Use /mcm tools then.
   - bingo
   - skyblockle
+  - wizardbattle
 minecraft-monday-external-games: # Ids of installed external games that belong to Minecraft Monday (with the 7 built-ins, MM lobby, /mcm start),
                                  # not MCC (excluded from the MCC hub list, /mcm start mcc and the Decision Dome vote).
   - findthebutton
@@ -27,6 +28,7 @@ mcc-championship-playlist: # MCC game ids for /mcm start mcc. Empty = every inst
   - race
   - hungergames
   - mccskybattle
+  - skyblockle
   - rocketspleef
   - parkourwarrior
   - parkourtag
@@ -51,6 +53,7 @@ championship-playlist: # Game ids in order. Empty = the 7 built-in events follow
   - race
   - hungergames
   - mccskybattle
+  - skyblockle
   - rocketspleef
   - parkourwarrior
   - parkourtag

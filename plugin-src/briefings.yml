@@ -107,6 +107,12 @@ sandsoftime15:
   - "Mobs keep spawning. Each kill gives 3 coins."
 
 skyblockle:
+  - "Empty start inventory: loot your start chest, tree, and cobble generator."
+  - "Coal, iron, and redstone ore are buried inside your generator island."
+  - "One life only: non-void deaths drop a lootable grave with your items."
+  - "Bridge inward toward the centre castle as the border shrinks."
+
+wizardbattle:
   - "Trade 10 logs with a Log Trader for lava, ice or a sapling."
   - "Step in a Soul Altar's fire to revive a teammate (costs health)."
   - "Right-click spell items for speed, healing, invisibility and more."

@@ -1,4 +1,4 @@
-package com.mcm.games.skyblockle;
+package com.mcm.games.wizardbattle;
 
 import com.mcm.games.skybattle.SkyModel;
 import com.mcm.games.skybattle.loot.Loot;
@@ -57,14 +57,14 @@ final class SbFeatures implements Listener {
         DState(SkyModel.Dungeon d) { this.d = d; }
     }
 
-    private final SkyBlockleGame game;
+    private final WizardBattleGame game;
     private final SbLoot loot;
     private final List<DState> dungeons = new ArrayList<>();
     private final Map<Long, DState> chestLock = new HashMap<>();
     private final Map<Long, int[]> shrines = new HashMap<>();   // packed block -> {x, y, z, used}
     private int villagers, mooshrooms;
 
-    SbFeatures(SkyBlockleGame game, SbLoot loot) {
+    SbFeatures(WizardBattleGame game, SbLoot loot) {
         this.game = game;
         this.loot = loot;
     }
@@ -267,7 +267,7 @@ final class SbFeatures implements Listener {
         if (to.getBlockX() == from.getBlockX() && to.getBlockY() == from.getBlockY() && to.getBlockZ() == from.getBlockZ()) return;
         int[] s = shrines.get(key(to.getBlockX(), to.getBlockY(), to.getBlockZ()));
         if (s == null || s[3] != 0) return;
-        if (game.state != SkyBlockleGame.State.LIVE || !game.isAlive(p.getUniqueId())) return;
+        if (game.state != WizardBattleGame.State.LIVE || !game.isAlive(p.getUniqueId())) return;
         s[3] = 1;
         Block fire = to.getWorld().getBlockAt(s[0], s[1], s[2]);
         if (fire.getBlockData() instanceof Lightable l) { l.setLit(false); fire.setBlockData(l, false); }
@@ -313,7 +313,7 @@ final class SbFeatures implements Listener {
         if (id == null) return;
         e.setCancelled(true);
         Player p = e.getPlayer();
-        if (game.state != SkyBlockleGame.State.LIVE || !game.isAlive(p.getUniqueId())) return;
+        if (game.state != WizardBattleGame.State.LIVE || !game.isAlive(p.getUniqueId())) return;
         boolean burst = id.equals("spell_bloom") || id.equals("spell_lift") || id.equals("spell_flare") || id.equals("spell_smoke");
         if (burst) {
             Snowball sb = p.launchProjectile(Snowball.class, p.getEyeLocation().getDirection().multiply(1.2));

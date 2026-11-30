@@ -1,0 +1,127 @@
+# Wizard Battle (18 minutes, game id wizardbattle) - McmWizardBattle on the Sky Battle map (McmSkyBattle)
+# Values marked PENDING_RESEARCH are provisional (see SPEC.md / README.md). The owner decides; change them here,
+# then /wzb reload (takes effect next game).
+
+# ---------------------------------------------------------------- timing (confirmed: 1 round, 18 minutes)
+game-seconds: 1080
+# Frozen countdown on the start islands before the game clock starts.
+countdown-seconds: 10
+# grace-seconds: PvP off for this long after GO (0 = no grace). Video research: no grace announced or shown (M).
+grace-seconds: 0
+# Victory pause before the core takes everyone back to the lobby.
+end-delay-seconds: 8
+
+# ---------------------------------------------------------------- MCC coins (confirmed 70/10/150)
+# Base x1.0 values; the core applies the event multiplier. Source: MCC wiki, Skyblockle "Coin Rewards"
+# (https://mcchampionship.fandom.com/wiki/Skyblockle; research/mcc_archive/skyblockle/skb-1). See game-plugins/COINS.md.
+coins:
+  kill: 70
+  # to every OTHER living player each time a player dies
+  survive-death: 10
+  # to every player still alive when the game ends (last side standing or time-out)
+  alive-at-end: 150
+  # team kills give nothing (confirmed); friendly fire is off (confirmed)
+  team-kill: 0
+
+# The last enemy attacker within this many seconds gets the kill for ANY death (void, fall, border, lava...).
+kill-credit-seconds: 10
+
+# PENDING_RESEARCH timeout-tiebreak: ranking of sides still alive at 18:00. Criteria in order, any of:
+# players-alive, kills, health. Sides equal on every criterion share the result (draw).
+timeout-tiebreak: [players-alive, kills]
+
+# Chat "Only N players remain!" when the living player count drops to one of these (video: "Only 3 players
+# remain!" seen; the exact thresholds are not known).
+announce-remaining: [10, 5, 3, 2]
+
+# ---------------------------------------------------------------- deaths
+death:
+  # Video research (H): a dead player's whole inventory goes into a lootable "<name>'s Grave" (5-row container)
+  # at the death spot. Void deaths: nothing. PENDING_RESEARCH: whether graves time out / despawn (here: never).
+  grave: true
+  # only used when grave is false: drop the inventory at the death point (non-void deaths)
+  drop-items: true
+  # void deaths drop nothing (items would fall into the void anyway)
+  void-drop-items: false
+  # drop vanilla experience orbs on death
+  drop-xp: true
+  # Falling this far below the lowest map block = void death (instant).
+  void-depth: 12
+
+# ---------------------------------------------------------------- start
+# Items each player gets at GO. Item format: e.g.  - {item: cooked_beef, amount: 4}
+# Video research (H): inventory is empty at spawn; everything comes from the start chest, the tree and mining.
+start-inventory: []
+start-xp-levels: 0
+
+# ---------------------------------------------------------------- border
+# Vanilla world border (square, visible, enforcing) centred on the mid island, plus our own damage outside it and a
+# cyan particle wall drawn near players.
+# points: [seconds after GO, half-size in blocks]. Radius may be a number or a map token:
+#   map (outermost block), spawn (spawn ring, 220), mid (mid island radius, ~26), outer, arena (= mid)
+#   (optionally +N / -N)
+# The border moves linearly between consecutive points; a move starting at time T is a "shrink" at T.
+# Pace follows the MCC Skyblockle timing (first shrink at 7:00, then about every 2 minutes, last regular shrink at
+# 1:30 left, then a 30 s "LAST STAND"), retuned to the Wizard Battle size (spawn ring 220, outer edge 272):
+# 7:00 spawn ring edge, 10:00 to 175, 13:00 to 120, 15:30 to 75, 16:30 final ring around the mid keep.
+# PENDING_RESEARCH / tuning: the radius of each step and the damage.
+border:
+  enabled: true
+  points:
+    - [0, map+8]
+    - [360, map+8]
+    - [420, spawn+16]
+    - [540, spawn+16]
+    - [600, 175]
+    - [720, 175]
+    - [780, 120]
+    - [870, 120]
+    - [930, 75]
+    - [990, 75]
+    - [1020, mid+10]
+  # damage per second outside the border: [seconds after GO, damage], linear in between
+  damage:
+    - [0, 1.0]
+    - [1080, 4.0]
+  # "LAST STAND" phase shown in the sidebar from this time (seconds after GO) for last-stand-seconds.
+  last-stand-at: 990
+  last-stand-seconds: 30
+  # cyan particle wall at the border, drawn within this distance of each player (0 = off)
+  particles-distance: 24
+  # action-bar warning when this close to the border
+  warn-distance: 10
+
+# ---------------------------------------------------------------- map
+map:
+  # 0 = new random seed every game
+  seed: 0
+  # world y of the map's local y = 0
+  base-y: 100
+  # one spawn island per side (Wizard Battle teams = sides), clamped to this range; a 1-side test game gets 2 islands
+  min-wedges: 2
+  max-wedges: 12
+  # blocks players may build above the highest map block
+  build-height-above-map: 24
+  # spectators are kept within map radius + this, and within the map's height range +/- this
+  spectator-margin: 24
+  # re-apply fluids with physics after placing (water/lava placed by the map)
+  fluid-physics: true
+  # ms per tick spent clearing the old map
+  clear-ms-per-tick: 20
+  blocks-per-tick: 40000
+
+# ---------------------------------------------------------------- loot
+# Chests are filled from the Sky Battle loot tables (McmSkyBattle, Loot.java): not configurable here.
+loot:
+  # random slots (true) or the first empty slots (false)
+  random-slots: true
+
+# ---------------------------------------------------------------- world rules
+world:
+  difficulty: normal
+  # vanilla natural regeneration
+  natural-regeneration: true
+  fall-damage: true
+  # block nether portal creation and ender chests (they are shared with other worlds)
+  block-portals: true
+  block-ender-chests: true

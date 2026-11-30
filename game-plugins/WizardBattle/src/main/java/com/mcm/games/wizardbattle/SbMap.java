@@ -1,4 +1,4 @@
-package com.mcm.games.skyblockle;
+package com.mcm.games.wizardbattle;
 
 import com.mcm.games.skybattle.SkyModel;
 import com.mcm.games.skybattle.map.SkyBattleMap;
