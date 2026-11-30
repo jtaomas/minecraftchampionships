@@ -4209,7 +4209,79 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         return currentGame == GameType.EXTERNAL ? coinMultiplier : 1.0;
     }
 
+    /** Running pre-game briefing (house rules), and the game it is for; null when none is running. */
+    private org.bukkit.scheduler.BukkitTask briefingTask;
+    private McmGame briefingGame;
+
+    private void cancelBriefing() {
+        if (briefingTask != null) { briefingTask.cancel(); briefingTask = null; }
+        briefingGame = null;
+    }
+
+    /**
+     * Tips for a game's briefing: plugin-src/briefings.yml in the jar, overridden per game by
+     * plugins/MinecraftMondayCore/briefings.yml. Empty when the game has none.
+     */
+    private List<String> briefingTips(String id) {
+        String key = id == null ? "" : id.toLowerCase(Locale.ROOT);
+        java.io.File f = new java.io.File(getDataFolder(), "briefings.yml");
+        if (f.isFile()) {
+            org.bukkit.configuration.file.YamlConfiguration o = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
+            if (o.contains(key)) return o.getStringList(key);
+        }
+        try (java.io.InputStream in = getResource("briefings.yml")) {
+            if (in == null) return List.of();
+            org.bukkit.configuration.file.YamlConfiguration d = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                    new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+            return d.getStringList(key);
+        } catch (java.io.IOException e) {
+            return List.of();
+        }
+    }
+
+    /**
+     * Owner request: after a game is picked and before it starts, a short briefing (default 20 s) on the rules
+     * players wouldn't know from MCC (Build Mart's Block Finder compass, Bingo's /top and teleport book, ...).
+     * Each tip gets a subtitle in turn, and the whole list goes to chat. The top bar counts down "BRIEFING".
+     */
+    private void briefThenStart(McmGame g) {
+        List<String> tips = new ArrayList<>(briefingTips(g.id()));
+        tips.removeIf(t -> t == null || t.isBlank());
+        int secs = getConfig().getInt("briefing.seconds", 20);
+        if (!getConfig().getBoolean("briefing.enabled", true) || tips.isEmpty() || secs <= 0) { launchExternal(g); return; }
+        if (tips.size() > 4) tips = tips.subList(0, 4);
+        final List<String> list = tips;
+        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "HOW " + g.displayName().toUpperCase(Locale.ROOT) + " WORKS HERE:");
+        for (String t : list) broadcast(ChatColor.YELLOW + " • " + ChatColor.WHITE + t);
+        briefingGame = g;
+        timerLabel = "BRIEFING";
+        timerShowTime = true;
+        totalDuration = secs;
+        timeLeft = secs;
+        final int first = 3;                                          // the game's title card is up for ~3 s
+        final int per = Math.max(3, (secs - first) / list.size());
+        final int[] t = {0};
+        briefingTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (activeExternal != g || briefingGame != g) { cancelBriefing(); return; }
+            int sec = t[0]++;
+            timeLeft = Math.max(0, secs - sec);
+            int k = sec - first;
+            if (k >= 0 && k % per == 0 && k / per < list.size()) {
+                int i = k / per;
+                McmFx.titleCard(Bukkit.getOnlinePlayers(), ChatColor.GOLD + "" + ChatColor.BOLD + "TIP " + (i + 1) + "/" + list.size(),
+                        ChatColor.WHITE + list.get(i));
+                McmFx.sound(Bukkit.getOnlinePlayers(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.4f);
+            }
+            if (sec >= secs) {
+                cancelBriefing();
+                timerLabel = null;
+                launchExternal(g);
+            }
+        }, 0L, 20L);
+    }
+
     private void startExternal(McmGame g) {
+        cancelBriefing();
         if (mapEdit != null) mapEdit.evictAll("A game is starting.");
         if (!championshipMode) mccContext = !isMmExternal(g.id()); // MM-group externals use the MM lobby/venue
         stopExternalIfActive();
@@ -4264,6 +4336,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         coinMultiplier = computeCoinMultiplier(g.id());
         if (coinMultiplier != 1.0) broadcast(ChatColor.AQUA + "Game Coins: " + ChatColor.YELLOW + "(" + McmCoins.formatMultiplier(coinMultiplier) + ")"
                 + ChatColor.GRAY + " - every coin in this game is multiplied.");
+        briefThenStart(g);
+    }
+
+    /** Second half of {@link #startExternal}: hand the players to the game (after the briefing, if any). */
+    private void launchExternal(McmGame g) {
+        if (activeExternal != g) return;
+        timerLabel = null;
+        timerShowTime = true;
+        timeLeft = 0;
+        totalDuration = 1;
         ExternalContext ctx = new ExternalContext(g);
         activeCtx = ctx;
         StringBuilder sideLog = new StringBuilder();
@@ -4284,7 +4366,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     private void stopExternalIfActive() {
         if (activeExternal == null) return;
         McmGame g = activeExternal;
+        boolean briefing = briefingGame == g;
+        cancelBriefing();
         activeExternal = null;
+        if (briefing && activeCtx == null) { timerLabel = null; timerShowTime = true; return; }   // never started
         timerLabel = null;
         timerShowTime = true;
         if (activeCtx != null) activeCtx.done = true;

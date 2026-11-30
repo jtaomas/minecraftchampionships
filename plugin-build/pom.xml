@@ -6,7 +6,7 @@
   <dependencies><dependency><groupId>io.papermc.paper</groupId><artifactId>paper-api</artifactId><version>1.21.1-R0.1-SNAPSHOT</version><scope>provided</scope></dependency></dependencies>
   <build>
     <sourceDirectory>../plugin-src</sourceDirectory>
-    <resources><resource><directory>../plugin-src</directory><includes><include>plugin.yml</include><include>results/page.html</include></includes></resource></resources>
+    <resources><resource><directory>../plugin-src</directory><includes><include>plugin.yml</include><include>briefings.yml</include><include>results/page.html</include></includes></resource></resources>
     <finalName>MinecraftMondayCore</finalName>
   </build>
 </project>
