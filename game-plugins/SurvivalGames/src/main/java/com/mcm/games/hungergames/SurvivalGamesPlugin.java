@@ -26,6 +26,7 @@ public final class SurvivalGamesPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        TeamGlowPackets.init(this);
         saveDefaultConfig();
         this.importedWorlds = ImportedSgLoader.loadAll(
                 new File(getDataFolder(), "worlds"),

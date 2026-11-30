@@ -224,8 +224,6 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     /** More than one side took part, so the game ends when one side is left (overtime) rather than on a timer. */
     private boolean multiSide;
     private int startPlayers;
-    /** End-of-round Glowing has been switched on for this round. */
-    private boolean glowingActive;
 
     public SurvivalGamesGame(SurvivalGamesPlugin plugin) {
         this.plugin = plugin;
@@ -417,7 +415,6 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void startRound(int gen) {
         if (!running || finished.get() || roundIndex >= roundMaps.size()) return;
         this.phase = Phase.BUILDING;
-        this.glowingActive = false;
         this.alive.clear();
         this.sideOfPlayer.clear();
         this.eliminationOrder.clear();
@@ -1027,44 +1024,73 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
     }
 
-    /** End-of-round Glowing: all living players glow so the last few can find each other. */
-    private void tickGlowing() {
-        if (!plugin.getConfig().getBoolean("glowing.enabled", true)) return;
-        if (phase != Phase.ACTIVE && phase != Phase.LAST_STAND) return;
-        if (!glowingActive) {
-            boolean trigger = false;
-            if (plugin.getConfig().getBoolean("glowing.at-last-stand", true) && phase == Phase.LAST_STAND) trigger = true;
-            int playersLeft = plugin.getConfig().getInt("glowing.when-players-left", 4);
-            if (multiSide && playersLeft > 0 && !alive.isEmpty() && alive.size() <= playersLeft) trigger = true;
-            int secsBefore = plugin.getConfig().getInt("glowing.seconds-before-end", 60);
-            if (secsBefore > 0 && gameSecondsLeft <= secsBefore) trigger = true;
-            if (!trigger) return;
-            glowingActive = true;
-            ctx.broadcast(ChatColor.YELLOW + "[!] " + ChatColor.GOLD + "Everyone is now glowing!");
-            for (Player p : ctx.participants()) {
-                McmFx.title(p, ChatColor.YELLOW + "" + ChatColor.BOLD + "GLOWING!", ChatColor.GOLD + "Everyone is now glowing", 0, 40, 10);
-                p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.8f, 1.2f);
-            }
+    // ---- Team glow: teammates see each other glowing (per-viewer packets; enemies never see it) ----
+    private BukkitTask teamGlowTask;
+    private final Set<UUID> teamGlowSent = new HashSet<>();
+
+    private void startTeamGlowTask() {
+        if (teamGlowTask != null) return;
+        teamGlowTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickTeamGlow, 10L, 10L);
+    }
+
+    private void tickTeamGlow() {
+        if (mainTask == null || ctx == null || !running) {
+            clearTeamGlowAll();
+            if (teamGlowTask != null) { teamGlowTask.cancel(); teamGlowTask = null; }
+            return;
         }
-        // (Re-)apply to every living player; no-op while they still have plenty of duration left.
-        for (UUID uuid : alive) {
-            Player p = Bukkit.getPlayer(uuid);
-            if (p == null || !p.isOnline() || p.getGameMode() == GameMode.SPECTATOR) continue;
-            PotionEffect cur = p.getPotionEffect(PotionEffectType.GLOWING);
-            if (cur == null || cur.getDuration() < 400) {
-                p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 1200, 0, false, false, false));
-            }
+        if (!TeamGlowPackets.available()) return;
+        if (phase != Phase.GRACE && phase != Phase.ACTIVE && phase != Phase.LAST_STAND && phase != Phase.COUNTDOWN) {
+            clearTeamGlowAll();
+            return;
         }
+        Set<UUID> now = new HashSet<>();
+        for (UUID tid : alive) {
+            Player t = Bukkit.getPlayer(tid);
+            if (t == null || !t.isOnline() || t.getGameMode() == GameMode.SPECTATOR) continue;
+            String side = sideOfPlayer.get(tid);
+            if (side == null || side.startsWith("SOLO:")) continue;
+            boolean any = false;
+            for (Player v : ctx.participants()) {
+                if (v == null || !v.isOnline() || v.getUniqueId().equals(tid)) continue;
+                if (!side.equals(sideOfPlayer.get(v.getUniqueId()))) continue;
+                TeamGlowPackets.send(v, t, true);
+                any = true;
+            }
+            if (any) now.add(tid);
+        }
+        for (UUID old : new ArrayList<>(teamGlowSent)) {
+            if (!now.contains(old)) clearTeamGlow(old);
+        }
+        teamGlowSent.clear();
+        teamGlowSent.addAll(now);
+    }
+
+    /** Sends the real (non-fake) flags of {@code targetId} to the viewers who were shown it glowing. */
+    private void clearTeamGlow(UUID targetId) {
+        teamGlowSent.remove(targetId);
+        if (ctx == null || targetId == null) return;
+        Player t = Bukkit.getPlayer(targetId);
+        String side = sideOfPlayer.get(targetId);
+        if (t == null || !t.isOnline() || side == null) return;
+        for (Player v : ctx.participants()) {
+            if (v == null || !v.isOnline() || v.getUniqueId().equals(targetId)) continue;
+            if (side.equals(sideOfPlayer.get(v.getUniqueId()))) TeamGlowPackets.send(v, t, false);
+        }
+    }
+
+    private void clearTeamGlowAll() {
+        for (UUID id : new ArrayList<>(teamGlowSent)) clearTeamGlow(id);
+        teamGlowSent.clear();
     }
 
     private void clearGlowing(Player p) {
-        if (p != null) p.removePotionEffect(PotionEffectType.GLOWING);
+        if (p != null) clearTeamGlow(p.getUniqueId());
     }
 
     private void clearGlowingAll() {
-        glowingActive = false;
-        if (ctx == null) return;
-        for (Player p : ctx.participants()) clearGlowing(p);
+        clearTeamGlowAll();
+        if (teamGlowTask != null) { teamGlowTask.cancel(); teamGlowTask = null; }
     }
 
     private void startOvertime() {
@@ -1079,6 +1105,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void startTickLoop() {
         if (mainTask != null) mainTask.cancel();
         mainTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickSecond, 20L, 20L);
+        startTeamGlowTask();
     }
 
     private void startCrateVisualTask() {
@@ -1189,7 +1216,6 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
         tickIncomingCrates();
         tickBorderStages();
-        tickGlowing();
         if (phase == Phase.LAST_STAND) {
             tickLastStandDecay();
         }

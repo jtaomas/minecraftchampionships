@@ -245,6 +245,8 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             if (builds.size() < 4) throw new IllegalStateException("only " + builds.size() + " builds loaded");
             tick = 0;
             resultRounds.clear();
+            resultBuilds.clear();
+            openBuilds.clear();
             secondsLeft = fast ? Math.min(gameSeconds, 240) : gameSeconds;
             pregameLeft = fast ? 3 : pregameSeconds;
             for (long k : map.chunks(MallMap.ROOMS)) {
@@ -769,6 +771,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         clearVolume(px, MallMap.copyZ(), true);
         t.slot[s] = d;
         t.goldSlot[s] = d != null && gold;
+        recordSelected(t, s, d);
         if (d != null) {
             placeFloor(px, MallMap.copyZ(), d, true);
             if (!t.goldSlot[s]) {
@@ -845,6 +848,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         // MCC 14: a Golden build pays double a regular build, so it earns the build value plus coins.gold-bonus.
         int coins = coinValue(d) + (gold ? goldBonus : 0);
         completions.merge(d.id, 1, Integer::sum);
+        recordCompleted(t, s, completions.get(d.id));
         t.built++;
         t.coins += coins;
         List<Player> members = members(t);
@@ -885,6 +889,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                 if (t.goldSlot[s]) continue;         // MCC (since BG): gold builds are excluded from the end-of-game %
                 Progress pr = evaluate(t, s);
                 if (pr.total == 0) continue;
+                markFilled(t, s, pr.correct - pr.wrong > 0);
                 // Partial credit: the share of the build's value (coins.partial-share, below 1 so finishing is clearly better)
                 // times the fraction of its blocks that are right, minus wrong blocks (so spamming blocks is no free coins).
                 double frac = Math.max(0, pr.correct - pr.wrong) / (double) pr.total;
@@ -896,6 +901,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             }
             t.coins += coins;
         }
+        publishResultDetail();
         List<Team> order = new ArrayList<>(teams.values());
         order.sort((a, b) -> b.built != a.built ? b.built - a.built : b.coins - a.coins);
         c.broadcast("§6§lBuild Mart §7- builds completed:");
@@ -1907,11 +1913,50 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         return r;
     }
 
+    // Per-build timing for the results page: one entry per (team, build) pick.
+    private final java.util.List<java.util.Map<String, Object>> resultBuilds = new java.util.ArrayList<>();
+    private final java.util.Map<Long, java.util.Map<String, Object>> openBuilds = new java.util.HashMap<>();
+
+    private static String bareTeam(String side) {
+        return side != null && side.startsWith("TEAM:") ? side.substring(5) : String.valueOf(side);
+    }
+
+    /** A build was put on a team's plot (picked from the gallery, assigned, or dealt): its timer starts now. */
+    private void recordSelected(Team t, int s, BuildDef d) {
+        long key = (long) t.room * 3 + s;
+        openBuilds.remove(key);   // a replaced, unfinished build stays in the list with completed = null
+        if (d == null) return;
+        java.util.Map<String, Object> b = new java.util.LinkedHashMap<>();
+        b.put("team", bareTeam(t.side));
+        b.put("build", d.name);
+        b.put("selected", System.currentTimeMillis());
+        b.put("completed", null);
+        b.put("place", null);
+        b.put("filled", false);
+        resultBuilds.add(b);
+        openBuilds.put(key, b);
+        publishResultDetail();
+    }
+
+    private void recordCompleted(Team t, int s, int place) {
+        java.util.Map<String, Object> b = openBuilds.remove((long) t.room * 3 + s);
+        if (b == null) return;
+        b.put("completed", System.currentTimeMillis());
+        b.put("place", place);
+        publishResultDetail();
+    }
+
+    private void markFilled(Team t, int s, boolean filled) {
+        java.util.Map<String, Object> b = openBuilds.get((long) t.room * 3 + s);
+        if (b != null) b.put("filled", filled);
+    }
+
     private void publishResultDetail() {
         try {
             java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
             d.put("rounds", new java.util.ArrayList<>(resultRounds));
             if (resultBadge != null) d.put("badge", resultBadge);
+            d.put("builds", new java.util.ArrayList<>(resultBuilds));
             com.mcm.api.McmApi.putResultDetail("buildmart", d);
         } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
     }

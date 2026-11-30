@@ -43,9 +43,3 @@ coins:
   airdrop: 180
   placement: [490, 450, 420, 390, 360, 340, 315, 295, 270, 250]
 
-# End-of-round Glowing: every living player glows once ANY condition below is met (re-applied each second, removed at round end).
-glowing:
-  enabled: true
-  at-last-stand: true                  # when the Last Stand phase begins (border at final size)
-  when-players-left: 4                 # when this many or fewer players remain (0 = off; needs 2+ teams)
-  seconds-before-end: 60               # when this many seconds of round time remain (0 = off)
