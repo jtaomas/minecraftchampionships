@@ -18,9 +18,9 @@ card:
 # Every value is a TEAM pool shared amongst the team: each member gets the MCC per-member share (pool / 4).
 coins:
   # Bingo: coins per square by tier [easy, medium, hard, very hard]. MCC pays the same for every square: 50.
-  bingo-tier: [50, 50, 50, 50]
+  bingo-tier: [40, 55, 70, 85]   # OURS (owner): harder squares pay more
   # % of that for the 1st team to get the square, 2nd, 3rd, ... (MCC 50 / 40 / 30 / 20 / 10, 6th-10th team 5)
-  bingo-placement-percent: [100, 80, 60, 40, 20, 10]
+  bingo-placement-percent: [100, 90, 80, 70, 60]   # OURS (owner): never below 60%
   bingo-line-first-4: 200    # MCC: each of a team's first four lines (rows, columns, diagonals)
   bingo-line-later: 100      # MCC: each of the remaining eight lines
   bingo-full-card: 0         # OURS: MCC has no full-card bonus (0 = off)
@@ -60,7 +60,7 @@ world:
   # Chance per chunk that a system starts there (0.06 = one per 17 chunks), average surface entrances per system
   # (each ramp ends in the system's big cavern), and a multiplier on the ore veins on the cave walls (1 = about
   # 1.5-2x vanilla exposed ore, 0 = none). Applied at the next server start.
-  cave-systems-per-chunk: 0.06
+  cave-systems-per-chunk: 0   # 0 = vanilla caves (owner)
   cave-entrances-per-system: 1.4
   cave-ore-scale: 1.0
 

@@ -10,8 +10,8 @@ final class Settings {
     int[] lockoutMix = {0, 6, 10, 6, 3};
     int woodCap = 2;
     // MCC coins (base x1.0, team pools shared amongst the team). See game-plugins/COINS.md.
-    int[] bingoTierPoints = {0, 50, 50, 50, 50};          // MCC: an item is worth 50 to the 1st team, whatever its difficulty
-    int[] placementPercent = {100, 80, 60, 40, 20, 10};   // MCC: 50 / 40 / 30 / 20 / 10 / 5 (6th-10th team)
+    int[] bingoTierPoints = {0, 40, 55, 70, 85};          // OURS (owner): harder squares pay more; MCC pays 50 for any square
+    int[] placementPercent = {100, 90, 80, 70, 60};       // OURS (owner): never below 60%; MCC goes down to 10%
     int[] lockoutTierPoints = {0, 100, 100, 100, 100};    // OURS (lockout is not in current MCC)
     int bingoLineFirst4 = 200, bingoLineLater = 100, bingoFullCard = 0;   // MCC lines; full card is ours (0 = off)
     int lockoutLine = 200;                                 // OURS
@@ -31,7 +31,7 @@ final class Settings {
     long startTime = 0;
 
     boolean placeStructures = true;
-    double caveSystems = 0.06;
+    double caveSystems = 0;       // owner: vanilla caves (the extra-cave populator left floating ores)
     double caveEntrances = 1.4;
     double caveOre = 1.0;
 
