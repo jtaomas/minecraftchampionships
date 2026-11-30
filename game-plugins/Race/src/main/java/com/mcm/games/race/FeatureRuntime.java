@@ -65,10 +65,21 @@ final class FeatureRuntime {
         Vis(Display d, Box box, Part part) { this.d = d; this.box = box; this.part = part; }
     }
 
-    /** Poses equal to within 1e-5 (float noise must not restart the client's interpolation of a held object). */
+    /**
+     * Poses equal to within float noise (a held object must NOT be re-sent: Paper forces the interpolation-delay data item
+     * dirty on every setInterpolationDelay, and a delay-only packet makes the client restart its LAST interpolation, i.e.
+     * the display snaps back to the previous pose and slides in again every update). Compared component-wise: the old
+     * quaternion test {@code |dot| > 1f - 1e-9f} was always {@code > 1.0f} in float arithmetic (1f - 1e-9f == 1f), so it was
+     * false for every identical pair (identity: dot == 1.0) and nothing was ever treated as held.
+     */
     private static boolean sameXf(Transformation a, Transformation b) {
-        return a.getTranslation().distanceSquared(b.getTranslation()) < 1e-10f && a.getScale().distanceSquared(b.getScale()) < 1e-10f
-                && Math.abs(a.getLeftRotation().dot(b.getLeftRotation())) > 1f - 1e-9f && Math.abs(a.getRightRotation().dot(b.getRightRotation())) > 1f - 1e-9f;
+        return a.getTranslation().equals(b.getTranslation(), 1e-4f) && a.getScale().equals(b.getScale(), 1e-4f)
+                && sameRot(a.getLeftRotation(), b.getLeftRotation()) && sameRot(a.getRightRotation(), b.getRightRotation());
+    }
+
+    /** q and -q are the same rotation. */
+    private static boolean sameRot(Quaternionf a, Quaternionf b) {
+        return a.equals(b, 1e-5f) || a.equals(new Quaternionf(-b.x, -b.y, -b.z, -b.w), 1e-5f);
     }
 
     /** Result of a mover hit test: the mover and the nearest hazard point (map-local), if known. */
@@ -82,6 +93,7 @@ final class FeatureRuntime {
     private final TgMapData data;
     private final List<List<Vis>> displays = new ArrayList<>();
     private final List<List<Display>> zoneDisplays = new ArrayList<>();
+    private final boolean[] zoneOn;                 // zone visuals as last sent (they spawn at full size = on)
     private final List<Set<Long>> barrier = new ArrayList<>();
     private final int[] frame;
     private final boolean[] warned;
@@ -121,6 +133,8 @@ final class FeatureRuntime {
         trapDropped = new long[f.traps.size()];
         java.util.Arrays.fill(trapArmed, -1);
         java.util.Arrays.fill(trapDropped, -1);
+        zoneOn = new boolean[f.zones.size()];
+        java.util.Arrays.fill(zoneOn, true);
         lampShown = new int[f.lamps.size()];
         java.util.Arrays.fill(lampShown, -1);
         sortedCp.addAll(f.checkpoints);
@@ -236,7 +250,9 @@ final class FeatureRuntime {
             for (int i = 0; i < f.zones.size(); i++) {
                 Zone z = f.zones.get(i);
                 boolean on = z.on(t + EVERY);
-                for (int k = 0; k < z.parts().size(); k++) {
+                boolean was = zoneOn[i];
+                zoneOn[i] = on;
+                for (int k = 0; k < z.parts().size() && on != was; k++) {      // only on a change: a delay-only packet replays the last step
                     Display d = zoneDisplays.get(i).get(k);
                     if (!d.isValid()) continue;
                     Part p = z.parts().get(k);
