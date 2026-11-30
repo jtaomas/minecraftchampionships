@@ -52,6 +52,7 @@ public final class CourseMap {
      */
     public static CourseModel generate(long seed, java.io.File importDir) {
         if (FullCourse.isLinear(importDir)) return FullCourse.load(seed, importDir);   // a replica imported 1:1 (format linear)
+        if (HubCourse.isHub(importDir)) return HubCourse.load(seed, importDir);        // a hub/bonus/endings map imported 1:1 (format hub)
         return build(seed, ImportedCourse.load(importDir)).model;
     }
 

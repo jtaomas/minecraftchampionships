@@ -232,7 +232,7 @@ public final class ParkourWarriorGame implements McmGame {
                 ChatColor.YELLOW + (m.linear != null ? "Coins for every checkpoint" : "Coins for every challenge, bonus paths, three endings"));
         sendRules(all);
         if (m.credit != null && !m.credit.isEmpty())
-            for (Player p : all) p.sendMessage(ChatColor.GRAY + "Map: " + ChatColor.WHITE + mapTitle(m.mapId) + ChatColor.GRAY + (m.linear != null ? " - " : " - course sections built by ") + ChatColor.WHITE + m.credit);
+            for (Player p : all) p.sendMessage(ChatColor.GRAY + "Map: " + ChatColor.WHITE + mapTitle(m.mapId) + ChatColor.GRAY + (m.linear != null || m.notes.getOrDefault("format", "").startsWith("hub") ? " - " : " - course sections built by ") + ChatColor.WHITE + m.credit);
         int cd = fastTest() ? 1 : s.countdown;
         countdownEndTick = tick + cd * 20L;
         countdownTotal = cd;

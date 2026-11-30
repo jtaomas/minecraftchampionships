@@ -188,6 +188,33 @@ public final class CourseModel {
     /** Non-null for a linear (replica) course. */
     public Linear linear;
 
+    /** Sign texts of an imported map that is not linear (applied after the blocks are placed, like {@link Linear#signs}). */
+    public final List<SignText> signs = new ArrayList<>();
+
+    /**
+     * Block animation of an imported map (the datapack/command-block animations of the source, replayed by the plugin):
+     * {@code frames[f][k]} = palette index of cell k in frame f. Frame {@code f} is shown during game ticks
+     * {@code [f * stepTicks, (f + 1) * stepTicks)} of each period ({@code stepTicks * frames.length}, shifted by
+     * {@code phaseTicks}); the game clock is the one of {@link Timed}. {@code destroy}: cells turning to air show break
+     * particles + sound (the source's {@code fill .. air destroy}). {@code sound} (a sound key, may be empty) plays at every
+     * {@code sounds} position on each frame change. The cells must be air in {@link #blocks} (the runtime places them).
+     */
+    public record Cycle(String obstacleId, String name, List<BlockPos> cells, List<String> palette, int[][] frames, int stepTicks,
+                        int phaseTicks, boolean destroy, List<BlockPos> sounds, String sound) {
+        public Cycle {
+            cells = List.copyOf(cells);
+            palette = List.copyOf(palette);
+            sounds = List.copyOf(sounds);
+            if (stepTicks <= 0) stepTicks = 20;
+        }
+        public int frameAt(long tick) {
+            long period = (long) stepTicks * frames.length;
+            return (int) (Math.floorMod(tick + phaseTicks, period) / stepTicks);
+        }
+    }
+
+    public final List<Cycle> cycles = new ArrayList<>();
+
     /** Sparse block store; also the sink the generator writes into. */
     public interface Blocks {
         void set(int x, int y, int z, String blockData);
@@ -427,7 +454,10 @@ public final class CourseModel {
             if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (z < b[2]) b[2] = z;
             if (x > b[3]) b[3] = x; if (y > b[4]) b[4] = y; if (z > b[5]) b[5] = z;
         });
-        for (Timed t : timed) for (BlockPos p : t.positions()) {
+        List<BlockPos> extra = new ArrayList<>();
+        for (Timed t : timed) extra.addAll(t.positions());
+        for (Cycle c : cycles) extra.addAll(c.cells());
+        for (BlockPos p : extra) {
             if (p.x() < b[0]) b[0] = p.x(); if (p.y() < b[1]) b[1] = p.y(); if (p.z() < b[2]) b[2] = p.z();
             if (p.x() > b[3]) b[3] = p.x(); if (p.y() > b[4]) b[4] = p.y(); if (p.z() > b[5]) b[5] = p.z();
         }

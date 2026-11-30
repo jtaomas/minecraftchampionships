@@ -56,6 +56,19 @@ final class GameListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent e) { if (inWorld(e.getBlock().getWorld()) && !editor(e.getPlayer())) e.setCancelled(true); }
 
+    /** Imported maps keep their nether-portal finish gates as blocks: entering one never changes the world. */
+    @EventHandler(ignoreCancelled = true)
+    public void onPortal(org.bukkit.event.player.PlayerPortalEvent e) { if (inWorld(e.getFrom().getWorld())) e.setCancelled(true); }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onEntityPortal(org.bukkit.event.entity.EntityPortalEvent e) { if (inWorld(e.getFrom().getWorld())) e.setCancelled(true); }
+
+    /** Portal blocks without a frame would pop on a block update; the course is static. */
+    @EventHandler(ignoreCancelled = true)
+    public void onPhysics(org.bukkit.event.block.BlockPhysicsEvent e) {
+        if (inWorld(e.getBlock().getWorld()) && e.getBlock().getType() == org.bukkit.Material.NETHER_PORTAL) e.setCancelled(true);
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onHanging(HangingBreakEvent e) { if (inWorld(e.getEntity())) e.setCancelled(true); }
 

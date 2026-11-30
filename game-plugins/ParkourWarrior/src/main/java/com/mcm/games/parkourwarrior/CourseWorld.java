@@ -59,6 +59,9 @@ final class CourseWorld {
     private int generation;
     private final Map<String, BlockData> cache = new HashMap<>();
     private int[] timedState = new int[0];
+    /** Shown frame per cycle (-1 = unknown) and the block data of each cycle's palette. */
+    private int[] cycleState = new int[0];
+    private BlockData[][] cycleData = new BlockData[0][];
     private final Set<Long> tickets = new HashSet<>();
 
     CourseWorld(JavaPlugin plugin) { this.plugin = plugin; }
@@ -182,7 +185,7 @@ final class CourseWorld {
             if (m.hub(s) == null) missing.add("hub " + s);
         }
         for (CourseModel.Difficulty d : CourseModel.Difficulty.values()) {
-            for (int i = 1; i <= 2; i++) if (m.obstacle(CourseModel.endingId(d, i)) == null) missing.add(CourseModel.endingId(d, i));
+            if (m.obstacle(CourseModel.endingId(d, 1)) == null) missing.add(CourseModel.endingId(d, 1));   // endings may have 1..n parts
             if (!m.finishes.containsKey(d)) missing.add("finish " + d);
         }
         if (m.fork == null) missing.add("fork");
@@ -190,7 +193,7 @@ final class CourseWorld {
         if (m.spawns.isEmpty()) missing.add("spawns");
         for (Obstacle o : m.obstacles) if (o.entry() == null || o.pad() == null) missing.add(o.id() + " entry/pad");
         if (!missing.isEmpty()) log.warning("Parkour Warrior: course is missing " + missing);
-        if (m.timed.size() < 3) log.warning("Parkour Warrior: course has only " + m.timed.size() + " timed block groups (spec wants >= 3 timed obstacles)");
+        if (m.timed.size() + m.cycles.size() < 3) log.warning("Parkour Warrior: course has only " + m.timed.size() + " timed block groups (spec wants >= 3 timed obstacles)");
     }
 
     // ------------------------------------------------------------------ prepare / build
@@ -288,6 +291,7 @@ final class CourseWorld {
             BlockData air = Material.AIR.createBlockData();
             old.blocks.forEach((x, y, z, b) -> q.set(w, x + ox, y + oy, z + oz, air));
             for (CourseModel.Timed t : old.timed) for (CourseModel.BlockPos p : t.positions()) q.set(w, p.x() + ox, p.y() + oy, p.z() + oz, air);
+            for (CourseModel.Cycle c : old.cycles) for (CourseModel.BlockPos p : c.cells()) q.set(w, p.x() + ox, p.y() + oy, p.z() + oz, air);
             PwOverlays.wipe(q, w, placedOverlay, ox, oy, oz);   // blocks the previous course had added with a Map Edit overlay
         }
         model = m;
@@ -298,6 +302,18 @@ final class CourseWorld {
             CourseModel.Timed t = m.timed.get(i);
             timedState[i] = -1;
             for (CourseModel.BlockPos p : t.positions()) q.set(w, p.x() + offX, p.y() + offY, p.z() + offZ, data(t.blockState()));
+        }
+        cycleState = new int[m.cycles.size()];
+        cycleData = new BlockData[m.cycles.size()][];
+        for (int i = 0; i < m.cycles.size(); i++) {
+            CourseModel.Cycle c = m.cycles.get(i);
+            cycleState[i] = -1;
+            cycleData[i] = new BlockData[c.palette().size()];
+            for (int k = 0; k < c.palette().size(); k++) cycleData[i][k] = data(c.palette().get(k));
+            for (int k = 0; k < c.cells().size(); k++) {
+                CourseModel.BlockPos p = c.cells().get(k);
+                q.set(w, p.x() + offX, p.y() + offY, p.z() + offZ, cycleData[i][c.frames()[0][k]]);
+            }
         }
         placedOverlay = PwOverlays.place(plugin, q, w, builtMap, offX, offY, offZ, this::data);   // Map Edit overlay (core /mcm mapedit) on top
         long total = q.total();
@@ -321,9 +337,11 @@ final class CourseWorld {
 
     /** Write the text of a linear course's signs (the block strings carry no text); front side, waxed. */
     void applySigns(CourseModel m, World w, int ox, int oy, int oz) {
-        if (m == null || m.linear == null || w == null) return;
+        if (m == null || w == null) return;
+        List<CourseModel.SignText> all = new ArrayList<>(m.signs);
+        if (m.linear != null) all.addAll(m.linear.signs);
         int n = 0;
-        for (CourseModel.SignText st : m.linear.signs) {
+        for (CourseModel.SignText st : all) {
             try {
                 org.bukkit.block.BlockState bs = w.getBlockAt(st.x() + ox, st.y() + oy, st.z() + oz).getState();
                 if (!(bs instanceof org.bukkit.block.Sign sign)) continue;
@@ -433,12 +451,18 @@ final class CourseWorld {
             String sub = switch (o.kind()) {
                 case MAIN -> "§6+" + Scoring.coins(lblSettings, o) + " coins";
                 case BONUS -> "§6+" + Scoring.coins(lblSettings, o) + " coins §8(bonus " + o.index() + "/3)";
-                case ENDING -> "§8" + cap(o.ending().name()) + " ending " + o.index() + "/2";
+                case ENDING -> "§8" + cap(o.ending().name()) + " ending " + o.index() + "/" + endingParts(o.ending());
             };
             String code = o.kind() == CourseModel.Kind.ENDING ? o.ending().name().charAt(0) + "-" + o.index() : o.id();
             label(o.label(), "§7[" + code + "] " + color + "§l" + o.name() + "\n" + sub);
         }
         for (CourseModel.Label l : model.labels) label(l.pos(), ChatColor.translateAlternateColorCodes('&', l.text()));
+    }
+
+    private int endingParts(CourseModel.Difficulty d) {
+        int n = 0;
+        for (Obstacle o : model.obstacles) if (o.kind() == Kind.ENDING && o.ending() == d) n = Math.max(n, o.index());
+        return Math.max(1, n);
     }
 
     private void label(Pos p, String text) {
@@ -484,6 +508,34 @@ final class CourseWorld {
                 }
             }
         }
+        for (int i = 0; i < model.cycles.size() && i < cycleState.length; i++) {
+            CourseModel.Cycle c = model.cycles.get(i);
+            int f = c.frameAt(tick);
+            if (f != cycleState[i]) showFrame(i, c, f, true);
+        }
+    }
+
+    /** Put frame {@code f} of cycle {@code i} into the world (only the cells that differ from the shown frame). */
+    private void showFrame(int i, CourseModel.Cycle c, int f, boolean effects) {
+        int prev = cycleState[i];
+        cycleState[i] = f;
+        int[] to = c.frames()[f], from = prev >= 0 ? c.frames()[prev] : null;
+        int sounds = 0;
+        for (int k = 0; k < to.length; k++) {
+            if (from != null && from[k] == to[k]) continue;
+            CourseModel.BlockPos p = c.cells().get(k);
+            org.bukkit.block.Block b = world.getBlockAt(p.x() + offX, p.y() + offY, p.z() + offZ);
+            BlockData d = cycleData[i][to[k]];
+            if (effects && c.destroy() && d.getMaterial().isAir() && !b.getType().isAir()) {
+                BlockData old = b.getBlockData();
+                world.spawnParticle(Particle.BLOCK, b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5, 10, 0.25, 0.25, 0.25, 0, old);
+                if (sounds++ < 6) world.playSound(b.getLocation().add(0.5, 0.5, 0.5), old.getSoundGroup().getBreakSound(), org.bukkit.SoundCategory.BLOCKS, 0.8f, 1f);
+            }
+            b.setBlockData(d, false);
+        }
+        if (effects && prev >= 0 && !c.sound().isEmpty())
+            for (CourseModel.BlockPos p : c.sounds())
+                world.playSound(new Location(world, p.x() + offX + 0.5, p.y() + offY + 0.5, p.z() + offZ + 0.5), c.sound(), org.bukkit.SoundCategory.BLOCKS, 1f, 1f);
     }
 
     /** Put every timed block in its "on" state (between games, so admins can see the course). */
@@ -495,6 +547,7 @@ final class CourseWorld {
             for (CourseModel.BlockPos p : t.positions()) world.getBlockAt(p.x() + offX, p.y() + offY, p.z() + offZ).setBlockData(d, false);
             if (i < timedState.length) timedState[i] = -1;
         }
+        for (int i = 0; i < model.cycles.size() && i < cycleState.length; i++) showFrame(i, model.cycles.get(i), 0, false);
     }
 
     int mainCount() { return model == null ? 15 : model.ofKind(Kind.MAIN).size(); }
