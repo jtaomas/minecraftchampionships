@@ -44,6 +44,10 @@ public class TeamScoring {
     private final Set<UUID> spectators = new LinkedHashSet<>();
     /** Registered players per team at the start of the current game (null = use the live count). */
     private final Map<String, Integer> sizeSnapshot = new HashMap<>();
+    /** Players who are quitting right now (still listed online during the quit event). */
+    private final Set<UUID> leaving = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Head-to-head pairing: team -> its opposing team (both directions), see {@link #setOpponents}. */
+    private final Map<String, String> opponents = new HashMap<>();
     private boolean shortTeamBonus = true;
     /** Players that never count as a side (staff, unteamed spectators): hidden from standings. */
     private java.util.function.Predicate<UUID> excluded = id -> false;
@@ -308,9 +312,71 @@ public class TeamScoring {
         if (!shortTeamBonus || id == null) return 1.0;
         String t = playerTeams.get(id);
         if (t == null) return 1.0;
-        int n = teamSizeNow(t);
+        double f = ownTeamFactor(t);
+        String opp = opponents.get(t);
+        if (opp != null) f = Math.max(f, ownTeamFactor(opp));   // head-to-head: both sides get the larger bonus
+        return f;
+    }
+
+    /** Factor of one team on its own: {@code teams.size / min(registered size, players online now)}, never below 1. */
+    private double ownTeamFactor(String team) {
+        if (!shortTeamBonus || team == null) return 1.0;
+        int n = teamSizeLive(team);
         if (n <= 0) return 1.0;
         return Math.max(1.0, maxTeamSize / (double) n);
+    }
+
+    /**
+     * Effective size of a team right now: the smaller of its registered size (snapshot at game start) and the number of
+     * its members who are online and take part (not staff, not an unteamed spectator). A team with nobody online counts
+     * as 0 (factor 1.0). A member who rejoins counts again at once.
+     */
+    public int teamSizeLive(String team) {
+        int reg = teamSizeNow(team);
+        if (reg <= 0) return 0;
+        if (Bukkit.getServer() == null) return reg;   // unit tests without a server
+        int online = 0;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            UUID u = p.getUniqueId();
+            if (leaving.contains(u) || !team.equals(playerTeams.get(u)) || excluded.test(u)) continue;
+            online++;
+        }
+        return Math.min(reg, online);
+    }
+
+    /** Called from the quit event: the player is still in Bukkit's online list there, but must not count any more. */
+    public void markLeaving(UUID id) { if (id != null) leaving.add(id); }
+
+    /** Called from the join event. */
+    public void markJoined(UUID id) { if (id != null) leaving.remove(id); }
+
+    /**
+     * Head-to-head pairing: while active, the players of both teams use the larger of the two teams' factors, so a
+     * short-handed side gives its opponent the same bonus. Accepts "TEAM:Red" or "Red"; anything that is not a registered
+     * team (solo squads) or two identical teams is ignored.
+     */
+    public void setOpponents(String a, String b) {
+        a = teamName(a); b = teamName(b);
+        if (a == null || b == null || a.equals(b) || teamIndex(a) < 0 || teamIndex(b) < 0) return;
+        opponents.put(a, b);
+        opponents.put(b, a);
+    }
+
+    /** Ends the pairing of these two teams (only if they are still paired with each other). */
+    public void clearOpponents(String a, String b) {
+        a = teamName(a); b = teamName(b);
+        if (a == null || b == null) return;
+        if (b.equals(opponents.get(a))) opponents.remove(a);
+        if (a.equals(opponents.get(b))) opponents.remove(b);
+    }
+
+    public void clearOpponents() { opponents.clear(); }
+
+    private static String teamName(String key) {
+        if (key == null) return null;
+        if (key.startsWith("TEAM:")) return key.substring(5);
+        if (key.contains(":")) return null;
+        return key;
     }
 
     /** "x1.33", "x2", "x1.5". */

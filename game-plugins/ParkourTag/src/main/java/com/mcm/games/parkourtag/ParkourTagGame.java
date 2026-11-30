@@ -298,6 +298,7 @@ public final class ParkourTagGame implements McmGame, Listener {
     private void cleanup() {
         boolean wasRunning = running;
         running = false;
+        unpairAll();
         if (task != null) { task.cancel(); task = null; }
         builder.cancelCallbacks();
         if (!wasRunning) return;
@@ -807,6 +808,7 @@ public final class ParkourTagGame implements McmGame, Listener {
 
     private void startRound(int r) {
         roundIndex = r;
+        unpairAll();
         matches.clear();
         byeSides.clear();
         roles.clear();
@@ -842,6 +844,7 @@ public final class ParkourTagGame implements McmGame, Listener {
             }
             Match m = setupMatch(new Match(arena++, a, b), ma, mb);
             matches.add(m);
+            pair(a, b);   // head-to-head fairness: a short-handed side gives the other team its coin bonus
             if (!benched.isEmpty()) benchPlayers(m, benched, big, small);
         }
         for (Side s : round.byes()) if (!onlineMembers(s).isEmpty()) byeSides.add(s);
@@ -1187,7 +1190,19 @@ public final class ParkourTagGame implements McmGame, Listener {
                 title(p, "§c§lRound Over!", "");
         }
         huntedShown.clear();
+        unpairAll();   // all round-end pools above are paid
         ctx.setTimer(INTERMISSION_SECONDS, INTERMISSION_SECONDS, McmGameContext.NEXT_ROUND_IN);
+    }
+
+    // head-to-head pairing (core API 3.8.0; an older core lacks it and the bonus just stays per team)
+    private void pair(Side a, Side b) {
+        if (ctx == null || a == null || b == null) return;
+        try { ctx.setOpponents(a.key, b.key); } catch (NoSuchMethodError | AbstractMethodError ignored) { }
+    }
+
+    private void unpairAll() {
+        if (ctx == null) return;
+        try { ctx.clearOpponents(); } catch (NoSuchMethodError | AbstractMethodError ignored) { }
     }
 
     // ------------------------------------------------------------------ admin testing hooks
@@ -1210,6 +1225,7 @@ public final class ParkourTagGame implements McmGame, Listener {
             frozen.clear();
             clearVision();
             for (Player p : online()) p.removePotionEffect(PotionEffectType.BLINDNESS);
+            unpairAll();
             ctx.broadcast("§7Round " + (roundIndex + 1) + " was skipped by an admin (no round-end points).");
         } else if (phase != Phase.INTERMISSION) {
             return false;

@@ -81,8 +81,11 @@ teams:
 coins:
   mcc-team-size: 4 # MCC team size. A team pool ('160 coins shared amongst the team') pays pool / this to each member, the MCC per-member share.
   team-pool-split: mcc # mcc = each member gets pool / coins.mcc-team-size (default); team = the pool is split across the side's online members.
-  short-team-bonus: true # Short-team bonus: every coin a player earns is multiplied by teams.size / registered team size (a team of 3 = x1.33, a duo = x2).
-                         # The size is snapshotted at the start of each game. Team pools and split side points are not scaled twice.
+  short-team-bonus: true # Short-team bonus: every coin a player earns is multiplied by teams.size / team size (a team of 3 = x1.33, a duo = x2).
+                         # Live: the team size is the smaller of its registered size (snapshot at game start) and its members ONLINE now (staff/spectators excluded),
+                         # so a team of 4 that loses a player mid-event gets x1.33 in every game until he rejoins (HUD 'Team Bonus' follows). 0 online = x1.
+                         # Head-to-head games (Battle Box, Parkour Tag) pair the two teams of a match: both use the larger factor, so it is fair both ways.
+                         # Team pools and split side points are not scaled twice.
   event-multiplier:
     enabled: true # MCC coin multiplier per game slot of a championship (game-plugins/COINS.md). Games award base (x1.0) MCC coins.
     eight-games: # MCC regular event: game 1 x1.0, 2-3 x1.5, 4-5 x2.0, 6-7 x2.5, 8 x3.0. Other playlist lengths (except 6) map proportionally onto this list.

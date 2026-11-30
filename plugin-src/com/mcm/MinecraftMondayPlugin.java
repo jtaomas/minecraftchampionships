@@ -417,8 +417,11 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().addDefault("staff", new ArrayList<String>());
         getConfig().options().copyDefaults(true);
         getConfig().setInlineComments("coins.short-team-bonus", List.of(
-                "Short-team bonus: every coin a player earns is multiplied by teams.size / registered team size (a team of 3 = x1.33, a duo = x2).",
-                "The size is snapshotted at the start of each game. Team pools and split side points are not scaled twice."));
+                "Short-team bonus: every coin a player earns is multiplied by teams.size / team size (a team of 3 = x1.33, a duo = x2).",
+                "Live: the team size is the smaller of its registered size (snapshot at game start) and its members ONLINE now (staff/spectators excluded),",
+                "so a team of 4 that loses a player mid-event gets x1.33 in every game until he rejoins (HUD 'Team Bonus' follows). 0 online = x1.",
+                "Head-to-head games (Battle Box, Parkour Tag) pair the two teams of a match: both use the larger factor, so it is fair both ways.",
+                "Team pools and split side points are not scaled twice."));
         getConfig().setInlineComments("teams.size", List.of(
                 "Players per full team (/mcm teamsize <n> changes and saves it). Auto-balance and the team cap count registered members, online or not."));
         getConfig().setInlineComments("teams.count", List.of(
@@ -2886,6 +2889,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         scoring.ensurePlayer(p.getUniqueId());
+        scoring.markJoined(p.getUniqueId());
         scoring.rememberName(p.getUniqueId(), p.getName());
         final boolean staff = isStaff(p);
         // Late joiner during a championship: no automatic team. He picks a team that still has a free slot himself
@@ -2946,6 +2950,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         externalParticipants.remove(e.getPlayer().getUniqueId());
         coreSpectators.remove(e.getPlayer().getUniqueId());
+        scoring.markLeaving(e.getPlayer().getUniqueId());   // short-team bonus follows the live online count
         if (hub != null) Bukkit.getScheduler().runTask(this, () -> { if (hub != null) hub.refreshDisplays(); });
         if (currentGame != GameType.LOBBY && alivePlayers.remove(e.getPlayer().getUniqueId())) {
             if (currentGame == GameType.PARKOUR || currentGame == GameType.DROPPER) {
@@ -4509,6 +4514,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         currentGame = GameType.EXTERNAL;
         activeExternal = g;
         scoring.snapshotTeamSizes();
+        scoring.clearOpponents();
         externalRoster.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
             scoring.ensurePlayer(p.getUniqueId());
@@ -4527,7 +4533,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) {
             double f = externalParticipants.contains(p.getUniqueId()) ? scoring.teamCoinFactor(p.getUniqueId()) : 1.0;
             if (f > 1.0) p.sendMessage(ChatColor.AQUA + "Team bonus " + ChatColor.YELLOW + TeamScoring.formatFactor(f) + ChatColor.GRAY
-                    + " - your team has " + scoring.teamSizeNow(scoring.getTeam(p.getUniqueId())) + " of " + scoring.getMaxTeamSize()
+                    + " - your team has " + scoring.teamSizeLive(scoring.getTeam(p.getUniqueId())) + " of " + scoring.getMaxTeamSize()
                     + " players, so every coin you earn is multiplied.");
         }
         snapshotGamePoints();
@@ -4579,6 +4585,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         timerShowTime = true;
         if (activeCtx != null) activeCtx.done = true;
         activeCtx = null;
+        scoring.clearOpponents();
         try { g.stop(); } catch (Throwable t) { getLogger().log(Level.SEVERE, "Game '" + g.id() + "' failed to stop cleanly", t); }
     }
 
@@ -4592,6 +4599,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             activeExternal = null;
             if (activeCtx != null) activeCtx.done = true;
             activeCtx = null;
+            scoring.clearOpponents();
             championshipMode = false;
             returnToLobby(ChatColor.RED + "The running game's plugin was disabled. Returned to lobby.");
         }
@@ -4676,6 +4684,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         }
 
         @Override public double teamCoinFactor(UUID player) { return scoring.teamCoinFactor(player); }
+
+        @Override public void setOpponents(String sideA, String sideB) { if (!done) scoring.setOpponents(sideA, sideB); }
+
+        @Override public void clearOpponents(String sideA, String sideB) { scoring.clearOpponents(sideA, sideB); }
+
+        @Override public void clearOpponents() { scoring.clearOpponents(); }
 
         @Override public int registeredTeamSize(String sideKey) { return scoring.registeredSizeOfSide(sideKey); }
 

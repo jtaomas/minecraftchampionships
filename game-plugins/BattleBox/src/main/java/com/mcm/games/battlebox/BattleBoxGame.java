@@ -219,6 +219,7 @@ public final class BattleBoxGame implements McmGame {
         boolean wasRunning = running;
         running = false;
         phase = Phase.IDLE;
+        unpairAll();
         if (wasRunning) {
             if (ctx != null) for (Player p : players()) cleanPlayer(p);
             removeEntities();
@@ -242,6 +243,7 @@ public final class BattleBoxGame implements McmGame {
         cancelTasks();
         running = false;
         phase = Phase.IDLE;
+        unpairAll();
         for (Player p : players()) cleanPlayer(p);
         removeEntities();
         ctx = null;
@@ -561,6 +563,7 @@ public final class BattleBoxGame implements McmGame {
         pendingSide.clear();
         watching.clear();
         watchMatch.clear();
+        unpairAll();
         matches.clear();
         byes.clear();
         matchOf.clear();
@@ -799,6 +802,7 @@ public final class BattleBoxGame implements McmGame {
         Set<UUID> online = activeIds();   // benched players stay spectators: no kit, no fight
         for (Match m : matches) {
             openGates(m);
+            if (!m.b.dummy) pair(m);   // head-to-head fairness: a short-handed side gives the other team its coin bonus
             for (Side s : new Side[]{m.a, m.b}) {
                 if (s.dummy) continue;
                 for (UUID u : s.members) {
@@ -1022,6 +1026,7 @@ public final class BattleBoxGame implements McmGame {
         } else {
             for (Side s : new Side[]{m.a, m.b}) awardTeam(s, active, drawCoins, "draw");
         }
+        unpair(m);   // after the pool is paid
         for (Side s : new Side[]{m.a, m.b}) {
             for (UUID u : s.members) {
                 if (!online.contains(u)) continue;
@@ -1060,6 +1065,22 @@ public final class BattleBoxGame implements McmGame {
         boolean allDone = true;
         for (Match x : matches) if (!x.done) { allDone = false; break; }
         if (allDone && phase == Phase.FIGHT) startEnd();
+    }
+
+    // head-to-head pairing (core API 3.8.0; an older core lacks it and the bonus just stays per team)
+    private void pair(Match m) {
+        if (ctx == null || m.a == null || m.b == null || m.a.teamKey == null || m.b.teamKey == null) return;
+        try { ctx.setOpponents(m.a.teamKey, m.b.teamKey); } catch (NoSuchMethodError | AbstractMethodError ignored) { }
+    }
+
+    private void unpair(Match m) {
+        if (ctx == null || m.a == null || m.b == null || m.a.teamKey == null || m.b.teamKey == null) return;
+        try { ctx.clearOpponents(m.a.teamKey, m.b.teamKey); } catch (NoSuchMethodError | AbstractMethodError ignored) { }
+    }
+
+    private void unpairAll() {
+        if (ctx == null) return;
+        try { ctx.clearOpponents(); } catch (NoSuchMethodError | AbstractMethodError ignored) { }
     }
 
     /** Personal coins; the core prints "+N coins (Battle Box ...)" with the event multiplier applied. */

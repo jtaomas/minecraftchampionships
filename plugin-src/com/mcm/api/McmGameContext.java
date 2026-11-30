@@ -122,6 +122,22 @@ public interface McmGameContext {
     default double teamCoinFactor(UUID player) { return 1.0; }
 
     /**
+     * Head-to-head fairness for games where two teams face each other (a match, a hunter-vs-runner pairing): while paired,
+     * both teams use the LARGER of their two short-team factors, so when one side is short-handed (a player left) the
+     * opposing team gets the same multiplier. Keys are side keys ("TEAM:Red"); solo/squad keys and a team paired with
+     * itself are ignored. Call again for each new pairing and {@link #clearOpponents(String, String)} (or
+     * {@link #clearOpponents()}) when the match ends; the core also clears everything when the game ends.
+     * Older cores lack this method: call it inside try/catch for NoSuchMethodError/AbstractMethodError. @since 3.8.0
+     */
+    default void setOpponents(String sideA, String sideB) { }
+
+    /** Ends the pairing made by {@link #setOpponents} for these two sides. @since 3.8.0 */
+    default void clearOpponents(String sideA, String sideB) { }
+
+    /** Ends every head-to-head pairing of this game. @since 3.8.0 */
+    default void clearOpponents() { }
+
+    /**
      * Players registered on a side for this event, online or not (snapshot at game start): the team's registered size for
      * a "TEAM:x" key, 1 for "SOLO:x". Default (older cores): the side's online participants. @since 3.5.0
      */
