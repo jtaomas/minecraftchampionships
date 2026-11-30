@@ -7,7 +7,7 @@ map mcc6_full
 title MCC 6 Replica (full)
 blocks mcc6_full.mcmi.gz
 credit MCC 6 Parkour Warrior replica "Championship Parkour" by Throw_Away_Account (Planet Minecraft), built by TryHardOfDoom
-fall -30
+fall 3
 start 7.5 15.0 2.5 0
 section 1 The Lofty Leap
 section 2 The Hanging Hoops

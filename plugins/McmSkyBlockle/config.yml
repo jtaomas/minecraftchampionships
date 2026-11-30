@@ -67,18 +67,16 @@ border:
   enabled: true
   points:
     - [0, map+8]
-    - [420, map+8]
-    - [450, start+10]
-    - [540, start+10]
-    - [570, fort+10]
-    - [660, fort+10]
-    - [690, brewing+8]
-    - [780, brewing+8]
-    - [810, enchanting+6]
-    - [900, enchanting+6]
-    - [930, castle+4]
-    - [990, castle+4]
-    - [1020, arena]
+    - [360, map+8]
+    - [420, spawn+16]
+    - [540, spawn+16]
+    - [600, 175]
+    - [720, 175]
+    - [780, 120]
+    - [870, 120]
+    - [930, 75]
+    - [990, 75]
+    - [1020, mid+10]
   # damage per second outside the border: [seconds after GO, damage], linear in between (PENDING_RESEARCH)
   damage:
     - [0, 1.0]
@@ -95,7 +93,6 @@ border:
 # ---------------------------------------------------------------- map
 map:
   # auto = use com.mcm.games.skyblockle.map.SkyMap if it is in the jar, else the stub; or force: skymap | stub
-  generator: auto
   # 0 = new random seed every game
   seed: 0
   # world y of the map's local y = 0
@@ -103,7 +100,7 @@ map:
   # build only as many wedges as there are sides (confirmed), clamped to this range
   # SkyMap needs at least 2 wedges (a 1-side test game gets 2 wedges, one unused)
   min-wedges: 2
-  max-wedges: 10
+  max-wedges: 12
   # blocks players may build above the highest map block
   build-height-above-map: 24
   # spectators are kept within map radius + this, and within the map's height range +/- this
@@ -121,7 +118,6 @@ loot:
   random-slots: true
   # Chest refills: seconds after GO at which every map chest gets a fresh roll in its empty slots.
   # Empty list = never (video research: no refill seen, L).
-  refill-at: []
 
 # ---------------------------------------------------------------- world rules
 world:

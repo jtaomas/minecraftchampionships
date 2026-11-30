@@ -1,0 +1,130 @@
+# Shown for 20 s after a game is picked, before it starts. Max 4 tips per game.
+# One entry per game id players can be sent into. Plain text, no colour codes.
+# Only rules that are implemented in the game code (checked per entry).
+
+acerace:
+  - "Cross the checkpoints in order. Skipping one sends you back."
+  - "Elytra zones give you wings; boost rings only work mid-glide."
+  - "Falling or touching a kill block puts you at your last checkpoint."
+
+battlebox:
+  - "Pick a kit from the menu (nether star) before the gates drop."
+  - "To win, fill all 9 centre blocks. Wiping out the enemy is not enough."
+  - "In the centre, break neutral or enemy blocks and place your colour."
+  - "Charge items: right-click for you, or hit an enemy to use on them."
+
+bingo:
+  - "Type /top to get back to the surface."
+  - "The book shows every structure and teleports you to teammates."
+  - "Completing a row, column or diagonal gives extra coins."
+  - "Right-click the Cave Finder compass to point to a big cave."
+
+lockout:
+  - "The first team to get an item claims its square for good."
+  - "Own a whole row, column or diagonal for bonus coins."
+  - "Type /top to get to the surface; the book teleports you to teammates."
+
+buildmart:
+  - "Right-click the compass, pick a block, and it glows on its shelf."
+  - "Right-click the red button on a gold post to take a blueprint."
+  - "Golden Builds have no reference copy. Memorise it, 2 minutes."
+  - "Falling in a hole loses everything you are carrying."
+
+dodgebolt:
+  - "Only two arrows exist, and one hit eliminates. Make them count."
+  - "Falling in the lava eliminates you; the edges shrink into it."
+  - "After 3 minutes, the side with more players standing wins the round."
+  - "Winning Dodgebolt makes your team the event champion."
+
+findthebutton:
+  - "Right-click the one hidden button. Earlier finders get more coins."
+  - "After 45 s, particles and chimes appear when you are near it."
+  - "If your whole team finds it, everyone gets a bonus."
+  - "Once you find it, you spectate until the round ends."
+
+footrace:
+  - "Run 3 laps and cross every checkpoint in order."
+  - "Falling or touching magma sends you back to your last checkpoint."
+  - "Punching knocks rivals back but does no damage."
+  - "Shortcuts across the void are faster if you can jump them."
+
+gridrunners:
+  - "Clearing a room opens its neighbours, so you can split up."
+  - "Stuck? A hint comes after 60 s and the room skips itself at 3 min."
+  - "The first player to reach the gold corner finishes for the whole team."
+  - "You can't die here: lethal hits just heal you."
+
+hitw:
+  - "A wall pushes you off if you are not standing in a hole."
+  - "You can't hit or push other players, and they look see-through."
+  - "The platform shrinks at 2:00 and 3:30. OVERDRIVE starts at 5:00."
+
+meltdown:
+  - "Rooms freeze from the outside in, and the cold drains your health."
+  - "The Frost Bow freezes enemies. They shatter after 40 s unless thawed."
+  - "Place a Heater to thaw teammates. Enemies can punch it out."
+  - "Right-click a Hand Warmer to heal and resist the cold for 8 s."
+
+parkourtag:
+  - "Hunters tag runners by hitting them. A tagged runner is out."
+  - "Each round your team picks a new hunter in rotation."
+  - "Runners: right-click the Eye of Ender to see the hunter for 3 s."
+
+parkourwarrior:
+  - "Side paths at each hub give bronze, silver and gold medals once."
+  - "Right-click the paper scroll to leave a side path."
+  - "Finishing an ending raises your team multiplier; Hard the most."
+  - "In the last 30 s of overtime, a fall ends your run."
+
+race:
+  - "No snowballs and no punching here. It is a pure race."
+  - "Pass the rings or checkpoints in order or you get sent back."
+  - "Crashing into a wall or a hard landing sends you to a checkpoint."
+
+railroadrush:
+  - "Build rails from the start rail. Your planks crumble after 8 s."
+  - "Spend team gold at the Gold Trader villager for rails and dynamite."
+  - "TNT carts ride your track and blast the copper doors open."
+  - "Gold Rushes teleport everyone to a shared mine."
+
+rocketspleef:
+  - "You start with 0 rockets and reload one at a time."
+  - "Rockets knock back everyone, teammates too. Punches deal no damage."
+  - "Your single firework only works while gliding on the elytra."
+  - "TNT Time: after 2:00 TNT rains down and fireworks are removed."
+
+sandsoftime:
+  - "Hold Sand of Time and right-click the hourglass for +10 s."
+  - "Bank gold at the Sphinx (20% fee) or leave by EXIT to keep it all."
+  - "Dying loses your carried gold; a teammate can revive you with sand."
+  - "Place carpets to mark your trail."
+
+sandsoftime15:
+  - "You have your own hourglass, and all pickups are yours alone."
+  - "Sand of Time gives +10 s. Keys open matching treasure chests."
+  - "Walk out the purple portal to keep all coins, or only 75% if you die."
+  - "Mobs keep spawning. Each kill gives 3 coins."
+
+skyblockle:
+  - "Trade 10 logs with a Log Trader for lava, ice or a sapling."
+  - "Step in a Soul Altar's fire to revive a teammate (costs health)."
+  - "Right-click spell items for speed, healing, invisibility and more."
+  - "Guardians lock dungeon chests. Defeat them to open it."
+
+mccskybattle:
+  - "Open the Skymart with /skymart or the slot 9 item."
+  - "Mine gold and diamonds to spend. Each kill gives a diamond."
+  - "Upgrades apply to your whole team, and dead teammates can still shop."
+  - "Open barrels for loot shared with your team."
+
+hungergames:
+  - "The Crate Tracker compass points to the nearest coin crate."
+  - "Crates give coins only, no items. Breaking one pays your team."
+  - "In Last Stand, your max health slowly drains."
+  - "Tactical TNT and the Heavy Mace can turn up in centre chests."
+
+tgttos:
+  - "Punch a goal chicken in the finish row to finish."
+  - "Concrete refills endlessly and snowballs regrow every 3 s."
+  - "You take no damage. Falling or lava sends you back with a full kit."
+  - "Once half the players finish, the clock drops to 20 s."

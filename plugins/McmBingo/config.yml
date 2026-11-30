@@ -6,7 +6,7 @@ lockout-enabled: false
 
 card:
   # Items per tier on a card: [easy, medium, hard, very hard] (must add up to 25)
-  bingo-mix: [9, 10, 5, 1]
+  bingo-mix: [13, 7, 4, 1]
   lockout-mix: [6, 10, 6, 3]
   # At most this many squares that can be made from wood alone
   max-wood-only-items: 2
@@ -17,9 +17,9 @@ card:
 # Every value is a TEAM pool shared amongst the team: each member gets the MCC per-member share (pool / 4).
 coins:
   # Bingo: coins per square by tier [easy, medium, hard, very hard]. MCC pays the same for every square: 50.
-  bingo-tier: [50, 50, 50, 50]
+  bingo-tier: [40, 55, 70, 85]   # OURS (owner): harder squares pay more
   # % of that for the 1st team to get the square, 2nd, 3rd, ... (MCC 50 / 40 / 30 / 20 / 10, 6th-10th team 5)
-  bingo-placement-percent: [100, 80, 60, 40, 20, 10]
+  bingo-placement-percent: [100, 90, 80, 70, 60]   # OURS (owner): never below 60%
   bingo-line-first-4: 200    # MCC: each of a team's first four lines (rows, columns, diagonals)
   bingo-line-later: 100      # MCC: each of the remaining eight lines
   bingo-full-card: 0         # OURS: MCC has no full-card bonus (0 = off)
@@ -55,7 +55,7 @@ world:
   # Place a village, temples, a ruined portal, a shipwreck and buried treasure in each game area
   place-structures: true
   # Extra worm caves: chance per chunk that a tunnel system starts there, and the share that opens to the surface
-  extra-cave-chance-per-chunk: 0.06
-  extra-cave-entrance-share: 0.3
+  cave-systems-per-chunk: 0   # 0 = vanilla caves (owner)
+  cave-entrances-per-system: 1.4
 
 debug-timing: false

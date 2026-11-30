@@ -1,5 +1,13 @@
 teams:
-  74771901-6620-4a4e-937e-4a73189c6f80: Green
+  d4532da4-2d4d-4640-bfa5-6e4275e2f91e: Red
+  d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2: Blue
+  74771901-6620-4a4e-937e-4a73189c6f80: Aqua
+  d4a92a51-c364-4a78-82cf-ea2304ec04eb: Aqua
+  fe4afd73-1565-41ba-a950-ef6b7ea9fbbb: Lime
 names:
+  d4532da4-2d4d-4640-bfa5-6e4275e2f91e: leetdestroyer
+  d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2: anemioa
   74771901-6620-4a4e-937e-4a73189c6f80: aFein
+  d4a92a51-c364-4a78-82cf-ea2304ec04eb: Vortorix
+  fe4afd73-1565-41ba-a950-ef6b7ea9fbbb: skibertum
 spectators: []
