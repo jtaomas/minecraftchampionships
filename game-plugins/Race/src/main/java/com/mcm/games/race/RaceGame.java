@@ -1059,6 +1059,8 @@ final class RaceGame implements McmGame {
         if (mf.crashKills && s.crashKills && !p.isInsideVehicle()) {
             boolean fresh = prev == null || tick - r.lastRespawnTick < 10 || tick - goTick < 10;
             String why = crash.step(p, r.vel, fresh, s, mf, new double[]{x1, ly(now.getY()), z1});
+            if (why != null && plugin.getConfig().getBoolean("debug-hits", false))
+                plugin.getLogger().info(String.format("Race crash: %s %s [%s] vel %.2f,%.2f,%.2f tick %d", p.getName(), why, crash.lastHit, r.vel.getX(), r.vel.getY(), r.vel.getZ(), tick - goTick));
             if (why != null) {
                 McmFx.soundAt(now, Sound.ENTITY_PLAYER_BIG_FALL, 1.5f, 0.8f);
                 McmFx.burst(now.clone().add(0, 0.5, 0), Color.RED, 16);
@@ -1282,6 +1284,9 @@ final class RaceGame implements McmGame {
      * ("skipped") or the lap line too early = MISSED CHECKPOINT and back to your last checkpoint; the lap line after the last
      * checkpoint counts a lap, and after the final lap it finishes the race. Returns true if the racer was sent back / finished.
      */
+    /** strict-gates: how far around the opening (blocks) a forward crossing of the gate plane still counts as a miss. */
+    private static final double STRICT_SLACK = 12;
+
     private boolean courseStep(Player p, Racer r, Location now, double x0, double y0, double z0, double x1, double y1, double z1) {
         MapFeatures mf = fx.features();
         MapFeatures.Course course = mf.course;
@@ -1294,6 +1299,20 @@ final class RaceGame implements McmGame {
             if (c.gate() == null || c.order() <= curCp || !c.gate().through(x0, y0, z0, x1, y1, z1) || !c.gate().forward(x0, z0, x1, z1)) continue;
             if (c.order() == curCp + 1) { if (hit < 0) hit = ci; }
             else { missed(p, r, curCp + 1); return true; }
+        }
+        int nextOrder = curCp + 1, nextGates = 0;
+        for (MapFeatures.Checkpoint c : mf.checkpoints) if (c.gate() != null && c.order() == nextOrder) nextGates++;
+        if (hit < 0 && course.strict() && nextGates == 1) {
+            // strict-gates: forward through the plane of the one next gate, near it but not through its opening = missed at once
+            for (MapFeatures.Checkpoint c : mf.checkpoints) {
+                MapFeatures.Gate g = c.gate();
+                if (g == null || c.order() != nextOrder) continue;
+                double a0 = g.along(x0, z0), a1 = g.along(x1, z1), ac = g.across(x1, z1);
+                if (a0 < 0 && a1 >= 0 && Math.abs(ac) <= g.halfW() + STRICT_SLACK && y1 >= g.y0() - STRICT_SLACK && y1 <= g.y1() + STRICT_SLACK) {
+                    missed(p, r, curCp + 1);
+                    return true;
+                }
+            }
         }
         if (hit >= 0) {
             MapFeatures.Checkpoint c = mf.checkpoints.get(hit);
@@ -1828,6 +1847,16 @@ final class RaceGame implements McmGame {
     double lz(double wz) { return plugin.placer().lz(cur.slot, wz); }
 
     // ===================================================================== combat & karma
+
+    /** Move packet of a participant (GameListener): feeds the elytra crash rule with every position, not just the one sampled per tick. */
+    void onMove(Player p, Location from, Location to) {
+        if (fx == null || !isRacing(p) || p.isInsideVehicle() || !p.isGliding()) return;
+        MapFeatures mf = fx.features();
+        if (!mf.crashKills || !s.crashKills) return;
+        Racer r = racers.get(p.getUniqueId());
+        if (r == null || tick - r.lastRespawnTick < 10 || tick - goTick < 10) return;
+        crash.moveContact(p, from, to, mf, new double[]{lx(to.getX()), ly(to.getY()), lz(to.getZ())});
+    }
 
     boolean isRacing(Player p) {
         if (!running || phase != Phase.RUNNING) return false;

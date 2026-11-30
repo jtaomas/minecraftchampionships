@@ -272,7 +272,7 @@ public final class ImportedMaps {
                 ls = new Spawn(at.get(0), at.get(1), at.get(2), (float) lsec.getDouble("yaw", 0));
             }
             f.course = new MapFeatures.Course(courseSec.getBoolean("mandatory", true), lapLine, ls,
-                    courseSec.getString("missed-title", "MISSED CHECKPOINT"));
+                    courseSec.getString("missed-title", "MISSED CHECKPOINT"), courseSec.getBoolean("strict-gates", false));
             f.wrongWayTicks = (int) Math.round(courseSec.getDouble("wrong-way-seconds", 0) * 20);
             List<Double> lr = courseSec.getDoubleList("lap-ring");
             if (lr.size() == 7) f.markerRings.put(0, lr.stream().mapToDouble(Double::doubleValue).toArray());
@@ -282,6 +282,7 @@ public final class ImportedMaps {
             for (MapFeatures.Zone z : f.zones)
                 if (z.kind() != MapFeatures.ZoneKind.SLOW) throw new IOException("zone " + z.name() + ": boost zones are not allowed on boat maps (use kind: slow)");
         // ---- elytra rules (all optional; absent = the old behaviour)
+        f.crashKills = kit == Kit.ELYTRA_FIREWORKS;                    // every elytra map crashes on a solid block unless it says crash-kills: false
         if (y.contains("crash-kills")) f.crashKills = y.getBoolean("crash-kills");
         if (y.contains("floor-kills")) f.floorKills = y.getBoolean("floor-kills");
         for (String b : y.getStringList("floor-blocks")) f.floorBlocks.add(b.contains(":") ? b.substring(b.indexOf(':') + 1) : b);

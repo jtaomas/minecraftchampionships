@@ -61,7 +61,7 @@ public final class BattleBoxGame implements McmGame {
     int killCoins = 15;      // MCC: per personal elimination
     int winCoins = 160;      // MCC: team pool for capturing / holding the most centre (40 each in a team of 4)
     int drawCoins = 60;      // MCC: team pool to both teams on a draw (15 each)
-    int byeCoins = 60;       // OURS: MCC has no byes (10 teams, round robin); a bye pays like a draw
+    int byeCoins = 160;      // OURS: MCC has no byes (10 teams, round robin); with an odd team count a bye pays like a round win
     private static final long ASSIST_WINDOW_MS = 10_000;
 
     enum Phase { IDLE, INTRO, BUILDING, KIT, FIGHT, END }
@@ -159,7 +159,7 @@ public final class BattleBoxGame implements McmGame {
         killCoins = Math.max(0, c.getInt("coins.elimination", 15));
         winCoins = Math.max(0, c.getInt("coins.round-win", 160));
         drawCoins = Math.max(0, c.getInt("coins.draw", 60));
-        byeCoins = Math.max(0, c.getInt("coins.bye", 60));
+        byeCoins = Math.max(0, c.getInt("coins.bye", winCoins));   // default: the same team pool as a round win
         benchUneven = c.getBoolean("bench-uneven-teams", true);
         geo = new ArenaGeo();
     }
@@ -781,6 +781,8 @@ public final class BattleBoxGame implements McmGame {
                 prep(p, GameMode.SPECTATOR);
                 p.teleport(overview(0, false, 0));
                 McmFx.title(p, ChatColor.GRAY + "Bye round", ChatColor.WHITE + "Your side sits this one out (+" + byeCoins + " team coins)", 5, 50, 10);
+                p.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "BYE ROUND! " + ChatColor.GRAY + "There is an odd number of teams, so your team sits out round "
+                        + (round + 1) + " and spectates a live match. It still earns " + byeCoins + " shared team coins. Every team gets one bye.");
             }
         }
         secondsLeft = phaseTotal = FastTest.secs((round == 0) ? firstKitSeconds : kitSeconds);

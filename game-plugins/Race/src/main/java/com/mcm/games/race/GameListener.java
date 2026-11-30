@@ -69,6 +69,12 @@ final class GameListener implements Listener {
      * detected here, at the attack itself (Paper fires this before the invulnerability check). Cancelled so the
      * chicken takes no hit and no knockback. Ignores earlier cancellation on purpose.
      */
+    /** Every client position packet of a racer: the elytra crash rule looks at each one (see CrashCheck.moveContact). */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMove(org.bukkit.event.player.PlayerMoveEvent e) {
+        if (e.getTo() != null && e.hasExplicitlyChangedPosition() && in(e.getPlayer())) game.onMove(e.getPlayer(), e.getFrom(), e.getTo());
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onAttack(PrePlayerAttackEntityEvent e) {
         Entity target = e.getAttacked();

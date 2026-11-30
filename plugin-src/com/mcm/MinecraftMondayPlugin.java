@@ -2023,10 +2023,19 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 continueChampionship();
             }
         };
-        pendingRevealAfter = after;
+        // between championship games: keep players on the standings for at least 20 s before the Decision Dome
+        final boolean[] ranAfter = {false};
+        final Runnable afterOnce = () -> { if (ranAfter[0]) return; ranAfter[0] = true; after.run(); };
+        final int shownTeams = Math.min(placeKeys.size(), 3);
+        final long revealTicks = shownTeams == 0 ? 0L : (shownTeams - 1) * 50L + 60L;
+        final long holdTicks = (wasChampionship && !championshipOver && !McmApi.isFastTest()) ? Math.max(0L, 400L - revealTicks) : 0L;
+        final Runnable afterReveal = holdTicks <= 0 ? afterOnce : () -> {
+            pendingTransitionTask = new BukkitRunnable() { @Override public void run() { afterOnce.run(); } }.runTaskLater(this, holdTicks);
+        };
+        pendingRevealAfter = afterOnce;
         // McmFx.placementReveal shortens itself to ~1 s in fast-test mode
-        pendingTransitionTask = McmFx.placementReveal(this, new CoreView(), placeKeys, placeDetails, after);
-        setPendingWait("results reveal", after);
+        pendingTransitionTask = McmFx.placementReveal(this, new CoreView(), placeKeys, placeDetails, afterReveal);
+        setPendingWait("results reveal", afterOnce);
     }
 
     /** Between events of a championship (playlistIndex already points at the next event). */

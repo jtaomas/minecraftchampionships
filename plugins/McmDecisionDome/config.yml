@@ -7,15 +7,15 @@ dial:
   refill-vote: 6       # top the dial up before this vote (MCC default)
 
 phases:
-  opening-seconds: 5.0
-  voting-seconds: 30.0
-  settle-seconds: 5.0
+  opening-seconds: 4.0
+  voting-seconds: 21.0
+  settle-seconds: 3.0
   dividers-seconds: 1.5
   tally-seconds: 1.0
-  reveal-seconds: 5.0
+  reveal-seconds: 4.0
   remove-seconds: 2.0
   refill-seconds: 2.0
-  teleport-seconds: 8.0
+  teleport-seconds: 6.0
 
 chickens:
   allow-cross-wedge: true

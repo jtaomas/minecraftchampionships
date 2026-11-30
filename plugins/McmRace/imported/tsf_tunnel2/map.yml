@@ -24,8 +24,10 @@ start:
   drop-floor-block: minecraft:glass
   drop-floor: [[20, 200, 12, 30, 200, 20]]
 # TODO(missed-ring): missed-ring handling for TSF maps is a new map.yml key (Race engine agent is adding it); add the key here once it is reported.
+crash-kills: true
 course:
   mandatory: true
+  strict-gates: true
   missed-title: "MISSED GATE"
   lap-line: {"at": [26.5, 1366.5], "dir": [0.0, 1.0], "width": 47.0, "depth": 3.0, "y": [-14.0, 21.0]}
 checkpoints:

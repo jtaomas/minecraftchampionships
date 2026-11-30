@@ -84,7 +84,11 @@ public final class MapFeatures {
     public int minRockets = 0;
     /** Firework rockets in the elytra kit for this map (null = config {@code kit.fireworks}; 0 = a pure glide map, no rockets). */
     public Integer kitRockets = null;
-    /** Block ids (minecraft:...) that never count as a wall for the crash rule (ring frames: clipping a frame is not a crash). */
+    /**
+     * Deprecated, no longer read: the crash rule used to skip these blocks (ring frames: "clipping a frame is not a crash"). Owner,
+     * 2026-11-30: ring frames and their inner edges must crash like any solid block, so every solid block counts. The key in map.yml
+     * ({@code crash-ignore}) is still parsed so old files load.
+     */
     public final java.util.Set<String> crashIgnore = new java.util.HashSet<>();
     /**
      * Wrong-way timer (elytra courses, 0 = off): a racer whose velocity points more than 120 degrees away from their next checkpoint
@@ -102,7 +106,7 @@ public final class MapFeatures {
     public int lastOrder() { int m = 0; for (Checkpoint c : checkpoints) m = Math.max(m, c.order()); return m; }
 
     public boolean isEmpty() {
-        return movers.isEmpty() && toggles.isEmpty() && gates.isEmpty() && checkpoints.isEmpty() && refills.isEmpty() && depots.isEmpty() && traps.isEmpty() && zones.isEmpty() && lamps.isEmpty() && noReverse.isEmpty() && arrows.isEmpty() && routes.isEmpty() && course == null && laneGuard == null;
+        return movers.isEmpty() && toggles.isEmpty() && gates.isEmpty() && checkpoints.isEmpty() && refills.isEmpty() && depots.isEmpty() && traps.isEmpty() && zones.isEmpty() && lamps.isEmpty() && noReverse.isEmpty() && arrows.isEmpty() && routes.isEmpty() && course == null && laneGuard == null && !crashKills;
     }
 
     // ================================================================== bonus, checkpoints, refills, depots
@@ -195,8 +199,14 @@ public final class MapFeatures {
         }
     }
 
-    /** Ordered mandatory checkpoints + the lap line (counts a lap after the last checkpoint) and the lap-start spawn. */
-    public record Course(boolean mandatory, Gate lapLine, Spawn lapSpawn, String missedTitle) {}
+    /**
+     * Ordered mandatory checkpoints + the lap line (counts a lap after the last checkpoint) and the lap-start spawn.
+     * {@code strict} (map.yml {@code course.strict-gates}): flying forward through the PLANE of the next gate outside its opening is a
+     * miss at once (the ring does not count, back to the last checkpoint) instead of only when a later gate is crossed.
+     */
+    public record Course(boolean mandatory, Gate lapLine, Spawn lapSpawn, String missedTitle, boolean strict) {
+        public Course(boolean mandatory, Gate lapLine, Spawn lapSpawn, String missedTitle) { this(mandatory, lapLine, lapSpawn, missedTitle, false); }
+    }
 
     /** Off-lane guard: boats not over one of {@code blocks} (block ids) for {@code ticks} are put back at the last good position. */
     public record LaneGuard(java.util.Set<String> blocks, int ticks, int boatlessTicks) {}

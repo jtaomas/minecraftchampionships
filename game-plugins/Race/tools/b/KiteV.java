@@ -631,19 +631,10 @@ final class KiteV {
     /** Bonus openings, refills, checkpoints: every box sits on an opening the lines can fly; checkpoints on the 5 ledges. */
     static void features(TgMapData d, Check.Report r) {
         com.mcm.games.race.model.MapFeatures f = KiteFestival.feats();
-        java.util.Map<String, int[]> groups = new java.util.LinkedHashMap<>();
-        int open = 0;
-        for (var g : f.gates) {
-            groups.computeIfAbsent(g.group(), k -> new int[4])[g.tier()]++;
-            boolean any = false;
-            for (int x = g.box().minX(); x <= g.box().maxX() && !any; x++)
-                for (int y = g.box().minY(); y <= g.box().maxY() && !any; y++) if (d.blocks.get(x, y, g.box().minZ()) == null) any = true;
-            if (any) open++;
-        }
-        StringBuilder sb = new StringBuilder();
-        for (var e : groups.entrySet()) sb.append(String.format(" %s: %d medium, %d hard;", e.getKey(), e.getValue()[1], e.getValue()[2]));
-        r.check(open == f.gates.size() && groups.size() == 5, String.format("%d bonus openings in %d sections (best tier per section pays once, only on finishing; config default medium 1 / hard 3, cap 15):%s medium line earns %d, hard line %d",
-                f.gates.size(), groups.size(), sb, groups.size(), 3 * groups.size()));
+        r.check(f.gates.isEmpty(), "no line-bonus gates on Kite (owner 2026-11-30): hard (red) openings pay +" + KiteFestival.REFILL + " rockets only; finishing and placement score as usual");
+        int hardOpen = 0, hardRefill = 0;
+        for (var sc : KiteCourse.SCREENS) for (var h : sc.holes()) if (h.k().tier >= 2) { hardOpen++; if (KiteFestival.refillHole(sc, h)) hardRefill++; }
+        r.check(hardOpen > 0 && hardOpen == hardRefill, hardRefill + "/" + hardOpen + " hard (red) openings give +" + KiteFestival.REFILL + " rockets");
         r.check(f.refills.size() >= 6, f.refills.size() + " gold refill openings (+" + KiteFestival.REFILL + " rockets each, once per opening per attempt): " + KiteFestival.REFILL_SCREENS
                 + "; SAFE' refilled " + (lastSafe == null ? 0 : lastSafe.refilled) + ", FAST " + (lastFast == null ? 0 : lastFast.refilled) + " on the way (6 up front)");
         int air = 0;

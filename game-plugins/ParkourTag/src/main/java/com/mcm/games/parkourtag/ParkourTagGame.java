@@ -82,6 +82,7 @@ public final class ParkourTagGame implements McmGame, Listener {
     private int PTS_TAG_ALL_BASE = 42;     // MCC: hunter tags all runners, 7 less every 10 s
     private int PTS_TAG_ALL_STEP = 7;
     private int PTS_FIRST_CLEAR = 120;     // MCC: shared amongst the team whose hunter tags all enemy runners first
+    private int PTS_BYE = 120;             // OURS: MCC has no byes; a bye side is paid the first-clear team pool (same as winning the round)
     // Pool shares divide by the players who actually played the match (4-member team: 1 hunter + 3 runners = pool / 3
     // and pool / 4, as in MCC); benched players are not counted.
 
@@ -843,6 +844,12 @@ public final class ParkourTagGame implements McmGame, Listener {
         }
         for (Side s : round.byes()) if (!onlineMembers(s).isEmpty()) byeSides.add(s);
 
+        // A bye side is paid the team pool of a round win (shared like every MCC team pool), once per round.
+        for (Side s : byeSides) {
+            List<UUID> on = onlineMembers(s);
+            splitPoints(on, PTS_BYE, on.size(), "Bye round: your team sits this round out");
+        }
+
         // Bye sides watch from above arena 0.
         for (Side s : byeSides) {
             for (UUID u : onlineMembers(s)) {
@@ -853,6 +860,7 @@ public final class ParkourTagGame implements McmGame, Listener {
                 p.setGameMode(GameMode.SPECTATOR);
                 p.teleport(spectatorSpot(mapBlockForRound(r) * arenaCount));
                 title(p, "§7Round " + (r + 1), "§7Your side has a bye this round - spectate!");
+                p.sendMessage("§6§lBYE ROUND! §7There is an odd number of teams, so your team sits out round " + (r + 1) + " and spectates a live match. It still earns " + PTS_BYE + " shared team coins. Every team gets one bye.");
             }
         }
         // Anyone not placed anywhere (e.g. side vanished) spectates too.
@@ -1515,15 +1523,21 @@ public final class ParkourTagGame implements McmGame, Listener {
         PTS_TAG_ALL_BASE = Math.max(0, c.getInt("coins.tag-all", 42));
         PTS_TAG_ALL_STEP = Math.max(0, c.getInt("coins.tag-all-step", 7));
         PTS_FIRST_CLEAR = Math.max(0, c.getInt("coins.first-clear-pool", 120));
+        PTS_BYE = Math.max(0, c.getInt("coins.bye-pool", PTS_FIRST_CLEAR));
         benchUneven = c.getBoolean("bench-uneven-teams", true);
     }
 
     /** "Shared amongst" pool: each listed player gets {@code total / mccShare}, mccShare = players who played the match. */
     private void splitPoints(List<UUID> members, int total, int mccShare, String reason) {
         if (members.isEmpty() || total <= 0) return;
-        int per = Math.round((float) total / Math.max(1, mccShare));
-        if (per <= 0) return;
-        for (UUID u : members) ctx.addPoints(u, per, reason);
+        // The pool is already divided over the players who played; the core multiplies every coin by the short-team
+        // factor (x4/3 for a trio), which would pay a short side more than the pool: take the factor out here.
+        double base = total / (double) Math.max(1, mccShare);
+        if (base <= 0) return;
+        for (UUID u : members) {
+            double f = Math.max(1.0, ctx.teamCoinFactor(u));
+            ctx.addCoins(u, base / f, reason);
+        }
     }
 
     private void messageMatch(Match m, String msg) {

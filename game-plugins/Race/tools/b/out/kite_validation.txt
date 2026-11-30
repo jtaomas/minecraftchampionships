@@ -1,8 +1,8 @@
 Race Kite Festival v3 - validation report (seed -2672200582948235544)
 === kite_festival ===
-  388723 blocks, 72 block types, generated in 273 ms, bounds x -234..234 y -47..180 z -243..242, scenery share 6%; paste >= 10 ticks at the BuildQueue cap of 40k blocks/tick (more if the 25 ms/tick budget binds)
+  388723 blocks, 72 block types, generated in 377 ms, bounds x -234..234 y -47..180 z -243..242, scenery share 6%; paste >= 10 ticks at the BuildQueue cap of 40k blocks/tick (more if the 25 ms/tick budget binds)
   ok    inside the contract box (x/z -250..250, y -60..180)
-  ok    generation under a second (273 ms)
+  ok    generation under a second (377 ms)
   ok    material richness: 72 block types (>= 25)
   ok    contract check (TgMapData.check): clean
   ok    no concrete of any colour in blocks or variants (0); reserved team colours: white,orange,magenta,light_blue,yellow,lime,pink,cyan,purple,blue,green,red
@@ -91,7 +91,8 @@ Race Kite Festival v3 - validation report (seed -2672200582948235544)
         turn 1 wrecking ball (pendulum, period 6.5 s, reach 18.9, aimed at the every line): easy never near; medium open 66%; hard open 67%; closes its line 34%
         turn 2 wrecking ball (pendulum, period 6.5 s, reach 18.9, aimed at the every line): easy never near; medium open 70%; hard open 70%; closes its line 30%
         turn 3 wrecking ball (pendulum, period 6.5 s, reach 18.9, aimed at the every line): easy never near; medium open 68%; hard open 69%; closes its line 32%
-  ok    42 bonus openings in 5 sections (best tier per section pays once, only on finishing; config default medium 1 / hard 3, cap 15): opening: 3 medium, 3 hard; tunnel & lift: 5 medium, 3 hard; stack & masts: 4 medium, 4 hard; dive & needle: 6 medium, 6 hard; S-canyon: 4 medium, 4 hard; medium line earns 5, hard line 15
+  ok    no line-bonus gates on Kite (owner 2026-11-30): hard (red) openings pay +2 rockets only; finishing and placement score as usual
+  ok    20/20 hard (red) openings give +2 rockets
   ok    28 gold refill openings (+2 rockets each, once per opening per attempt): [tunnel exit, ring stack, low arch, swing 2]; SAFE' refilled 8, FAST 8 on the way (6 up front)
   ok    11 air checkpoints (50 trigger boxes), every respawn in an empty cell: void / hazard / mover / crash respawns go there with a fresh kit
   ok    10 boost rings (7 lime openings + 3 freestanding hairpin-exit frames), zones in features: 10; minRockets 2, floorKills true

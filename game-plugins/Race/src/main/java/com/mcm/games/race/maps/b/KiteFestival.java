@@ -107,7 +107,7 @@ public final class KiteFestival implements TgMap {
         d.notes.put("finish", "a full-canyon arch at leg D z " + FINISH_Z + ": the finish volume is the whole cross-section (5 deep), the floor sends you back before it");
         d.notes.put("crash", "crash kills (owner, feedback 3): a wall slam, a nose dive or a big fall = back to the last checkpoint (config elytra.*)");
         d.notes.put("rockets", "kit " + 2 + " + " + EXTRA_ROCKETS + " extra (TgMapData.extraItems); +" + REFILL + " per gold refill ring (" + String.join(", ", REFILL_SCREENS) + "); topped up to " + KiteCourse.MIN_ROCKETS + " at every checkpoint");
-        d.notes.put("features", feats().movers.size() + " movers (portcullises, gate pendulums, hairpin pendulums, windmill), " + feats().gates.size() + " bonus openings in 5 groups, "
+        d.notes.put("features", feats().movers.size() + " movers (portcullises, gate pendulums, hairpin pendulums, windmill), " + "no line-bonus points (hard openings give +" + REFILL + " rockets), "
                 + KiteCourse.CPS.size() + " air checkpoints, " + KiteCourse.RINGS.size() + " boost rings, " + feats().refills.size() + " refill openings");
         d.hazardBlocks.add("minecraft:fire");
         d.notes.put("failure", "touching the canyon floor = back to the last checkpoint (in the air); leaving the canyon or climbing above the lid = back to the last checkpoint");
@@ -391,11 +391,11 @@ public final class KiteFestival implements TgMap {
 
     /**
      * Start signage (feedback 3): a board over the canyon ahead of the gantry (above the crest, behind drop 1) with
-     * the colour language and the points: EASY in lime, MEDIUM +1 in orange, HARD +3 in red.
+     * the colour language: EASY in lime, MEDIUM in orange, HARD in red (hard openings give extra rockets, no points).
      */
     private void signboard(G g) {
         int z = 26;
-        String[] t = {"EASY", "MEDIUM +1", "HARD +3"};
+        String[] t = {"EASY", "MEDIUM", "HARD"};
         String[] col = {"lime_wool", "orange_wool", "red_wool"};
         // one board each side of the canyon, outside the walls, facing the gantry (contract box: y <= 180)
         for (int x2 : new int[]{(int) Math.floor(LA - HW - 3), (int) Math.floor(LA + HW + 42)}) {
@@ -705,7 +705,7 @@ public final class KiteFestival implements TgMap {
         MapFeatures f = new MapFeatures();
         for (Screen sc : KiteCourse.SCREENS)
             for (Hole h : sc.holes()) {
-                if (h.k().tier > 0) f.gates.add(new MapFeatures.BonusGate(group(sc.seg()), sc.name() + " " + h.k().label().toLowerCase(), h.k().tier, holeBox(sc, h)));
+                // owner 2026-11-30: no line-bonus points on Kite; hard (red) openings only pay rockets (refillHole), finishing / placement score as usual
                 if (refillHole(sc, h)) f.refills.add(new MapFeatures.Refill(sc.name() + (h.k().tier >= 2 ? " hard ring" : " ring"), holeBox(sc, h), REFILL));
             }
         // 11 air checkpoints (audit N7): a plane across the canyon at each, the respawn is 6 blocks past it on the safe line, in the air
