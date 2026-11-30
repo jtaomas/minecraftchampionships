@@ -22,4 +22,4 @@ pen:
 decoys: []
 notes:
   n0: "plane door gate: 88 of the map's own barrier blocks open at GO"
-  n1: "drop map: leave the plane, fall 74 blocks (no fall damage in TGTTOS) onto the target; chickens on the target"
+  n1: "drop map: leave the plane, fall 74 blocks (no fall damage in TGTTOS) with concrete + pickaxe clutch blocks onto the target; chickens on the target"

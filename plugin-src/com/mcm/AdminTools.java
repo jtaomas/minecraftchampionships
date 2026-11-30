@@ -262,7 +262,7 @@ final class AdminTools implements Listener {
                 ChatColor.GRAY + "Cuts every countdown, vote, intermission and", ChatColor.GRAY + "results wait to 1 s. Saved across restarts.",
                 ChatColor.YELLOW + "Click to turn " + (fast ? "OFF" : "ON") + ChatColor.DARK_GRAY + "  (/mcm fast)"));
         inv.setItem(11, button(Material.CLOCK, ChatColor.GREEN + "" + ChatColor.BOLD + "Skip wait",
-                ChatColor.GRAY + "Finish the countdown / vote / intermission /", ChatColor.GRAY + "results reveal that is running right now.",
+                ChatColor.GRAY + "Finish the briefing / countdown / vote /", ChatColor.GRAY + "intermission / reveal running right now.",
                 ChatColor.DARK_GRAY + "/mcm skipwait"));
         inv.setItem(12, button(Material.SPECTRAL_ARROW, ChatColor.GOLD + "" + ChatColor.BOLD + "Skip round / map",
                 ChatColor.GRAY + "End only the current round or map (no coins)", ChatColor.GRAY + "and go on to the next one.",

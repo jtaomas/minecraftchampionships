@@ -19,7 +19,19 @@ start:
 pen:
   box: [71, 35, -10, 84, 36, 10]
   ring: none
+checkpoints:
+  - name: "Wall 1"
+    order: 1
+    trigger: [31, 15, -24, 33, 94, 24]
+    spawn-box: [31, 28, -10, 31, 28, 10]
+    yaw: -90
+  - name: "Wall 2"
+    order: 2
+    trigger: [48, 12, -26, 52, 94, 26]
+    spawn-box: [49, 27, -14, 50, 27, 14]
+    yaw: -90
 decoys: []
 notes:
   n0: "start gate: 120 of the map's own barrier blocks open at GO"
   n1: "finish: the map's own chicken area, kept as built"
+  n2: "checkpoints: Wall 1 ledge (X=31, Y=28) and Wall 2 base platform (X=49..50, Y=27)"

@@ -256,6 +256,7 @@ final class Castle {
         t.climbs.add(new int[]{2, RIM_Y + 1, 22, 12});
         t.set(0, 10, 22, "lantern[hanging=true,waterlogged=false]");
         t.chest(-2, RIM_Y + 1, 22, "east", IslandType.CASTLE);
+        t.chest(-2, 12, 22, "east", IslandType.CASTLE);
         // balcony outside the gate
         for (int x = -2; x <= 2; x++) for (int z = z1 + 1; z <= z1 + 2; z++) {
             t.set(x, RIM_Y, z, Math.abs(x) == 2 ? "polished_andesite" : "stone_bricks");

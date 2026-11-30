@@ -84,6 +84,7 @@ final class Islands {
         blob(t, 3, m, 0, 3.2, seed, grass, dirt, 2, under);
         oakTree(t, -2, 1, 2, 5, seed, "oak_log[axis=y]", LEAF_OAK);
         t.chest(2, 1, -2, "west", IslandType.START);
+        t.chest(-2, 1, -2, "east", IslandType.START);
         int[][] sp = {{0, -1}, {1, 0}, {-1, 0}, {0, 1}};
         for (int[] s : sp) t.spawns.add(new int[]{s[0], 1, s[1]});
         return t;
@@ -291,6 +292,7 @@ final class Islands {
         t.set(0, 6, 0, "chain[axis=y,waterlogged=false]");
         t.set(0, 5, 0, "lantern[hanging=true,waterlogged=false]");
         t.chest(-3, 1, -3, "east", IslandType.FORT);
+        t.chest(0, 8, 0, "south", IslandType.FORT);
         return t;
     }
 
@@ -390,7 +392,9 @@ final class Islands {
         }
         t.set(-2, 1, -1, "cauldron");
         t.set(2, 1, -2, null);
-        t.chest(2, 1, -2, "west", IslandType.MID);
+        t.chest(2, 1, -2, "west", IslandType.MID, "grass");
+        t.set(-2, 1, 2, null);
+        t.chest(-2, 1, 2, "east", IslandType.MID, "grass");
         return t;
     }
 
@@ -487,6 +491,8 @@ final class Islands {
         }
         t.set(0, 8, 0, "glass");
         t.set(0, 16, 0, "lantern[hanging=false,waterlogged=false]");
+        t.set(3, 1, 0, null);
+        t.chest(3, 1, 0, "west", IslandType.MID, "showpiece");
         return t;
     }
 
@@ -511,6 +517,8 @@ final class Islands {
         t.set(-2, 1, 2, "cobblestone");
         t.set(3, 1, -1, "mossy_cobblestone");
         t.set(-1, 1, -2, "cobblestone_slab[type=bottom,waterlogged=false]");
+        t.set(-3, 1, 0, null);
+        t.chest(-3, 1, 0, "east", IslandType.MID, "showpiece");
         return t;
     }
 
@@ -539,6 +547,8 @@ final class Islands {
         }
         t.set(-2, 2, -1, "short_grass");
         t.set(2, 2, -2, "fern");
+        t.set(4, 1, 0, null);
+        t.chest(4, 1, 0, "west", IslandType.MID, "showpiece");
         return t;
     }
 }

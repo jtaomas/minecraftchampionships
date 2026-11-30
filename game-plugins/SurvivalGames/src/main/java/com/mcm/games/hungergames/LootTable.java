@@ -2,44 +2,28 @@ package com.mcm.games.hungergames;
 
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionType;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Chest loot for MCC Survival Games (id: hungergames).
+ * Chest loot for 1.21.1 MCC Survival Games / Hunger Games (id: hungergames).
  *
- * <h2>Source of every entry</h2>
- * Everything in {@link #ENTRIES} is traceable to the saved MCC research. MCC has never published item weights, stack
- * sizes, per-tier chest counts or enchant levels, so those cannot be copied; where a number is ours it is marked
- * "ours" below and in the README section "Loot table sources". Source tags:
- * <ul>
- *   <li><b>SG1</b> = research/mcc_archive/survival_games/sg-1/notes.md section 1 "Loot" (MCC 31 + Hermit Takeover
- *       frames: iron helmet / iron armour pieces, chainmail, leather, stone/iron sword, bow, arrows "8+", fishing rod,
- *       steak, cooked porkchop, bread, cake, golden apple, healing potion, splash potion, oak planks, cobblestone) and
- *       its HUD section (water bucket in the hotbar).</li>
- *   <li><b>SG2</b> = sg-2/REFERENCE_IMAGES.md frame 020210 "inventory-spectral-arrow" (spectral arrows in the loot set).</li>
- *   <li><b>W31</b> = wiki History MCC 31 "iron chestplates and iron axes have been removed, and the frequency of other
- *       armour types and splash damage potions are increased".</li>
- *   <li><b>WTCC</b> = wiki History The Copper Crown "loot pool refreshed ... wind charges, chorus fruit and golden
- *       apples. Fire Aspect book is no longer included". (The copper armour, "sparks" and "orbs" of that update are not
- *       in Minecraft 1.21.1 or not identifiable, so they are not implemented; Fire Aspect is simply absent.)</li>
- *   <li><b>W19</b> = wiki History MCC 19 "Snowballs can now be found in chests".</li>
- *   <li><b>W14</b> = wiki History MCC 14 "Added boat to the chest lootable".</li>
- *   <li><b>W3</b> = wiki History MCC 3 "Elytra is removed from the chest lootable" (so none).</li>
- *   <li><b>HOUSE</b> = not MCC. Kept on the owner's instruction: Tactical TNT and the Heavy Mace.</li>
- * </ul>
- * Not in any MCC source, so removed from the old table: enchanted books, enchanted/plain crossbows, tipped arrows,
- * shields, ender pearls, diamond gear, golden/ gold armour, axes, cobwebs, lapis, swiftness/regeneration/wind-charged
- * potions, golden carrots. No chest item is enchanted, because no source gives an enchant level (players enchant at
- * the map's tables with infinite XP).
+ * <p>Balanced for modern 1.21 combat across {@link Tier#OUTER}, {@link Tier#GOOD}, and {@link Tier#CORNUCOPIA}:
+ * includes shields, axes, crossbows, tipped arrows, wind charges, chorus fruit, ender pearls, XP bottles,
+ * enchanted books/gear, varied splash/lingering/regeneration potions, tactical TNT, and Heavy Mace.
+ * Each chest rolls distinct items with at most one piece per armour slot.
  */
 public final class LootTable {
     public enum Tier {
@@ -47,37 +31,35 @@ public final class LootTable {
         OUTER,
         /** Cornucopia / centre chests (distance &lt;= 20 from the map centre). */
         CORNUCOPIA,
-        /** "Good" chests (tower tops, hidden nooks, far edges): better than OUTER, below the centre. */
+        /** "Good" chests (tower tops, hidden nooks, far edges): stronger than OUTER, below CORNUCOPIA. */
         GOOD
     }
 
-    /** weights: {outer, centre}. Weight 0 = never in that tier. All weights are ours (MCC publishes none). */
-    private record Entry(String source, int outerWeight, int centreWeight, java.util.function.Function<ThreadLocalRandom, ItemStack> make) {
-        /** GOOD = the better of the two weights, except house TNT which stays centre-only. */
+    private record Entry(String id, int outerWeight, int goodWeight, int centreWeight,
+                         java.util.function.Function<ThreadLocalRandom, ItemStack> make) {
         int weight(Tier tier) {
             return switch (tier) {
                 case OUTER -> outerWeight;
+                case GOOD -> goodWeight;
                 case CORNUCOPIA -> centreWeight;
-                case GOOD -> source.startsWith("HOUSE") ? 0 : Math.max(outerWeight, centreWeight);
             };
         }
     }
 
-    /** Items per chest (ours; MCC publishes no counts). */
-    private static final int OUTER_MIN = 4, OUTER_MAX = 7;
-    private static final int CENTRE_MIN = 6, CENTRE_MAX = 9;
-    private static final int GOOD_MIN = 5, GOOD_MAX = 8;
-    /** HOUSE: Heavy Mace chance per centre chest fill (unchanged from the old table). */
-    public static final double HEAVY_MACE_CHANCE = 0.04;
+    private static final int OUTER_MIN = 5, OUTER_MAX = 7;
+    private static final int GOOD_MIN = 6, GOOD_MAX = 8;
+    private static final int CENTRE_MIN = 7, CENTRE_MAX = 10;
+    public static final double HEAVY_MACE_CHANCE = 0.06;
 
     private static final List<Entry> ENTRIES = new ArrayList<>();
 
-    private static void add(String source, int outerWeight, int centreWeight, java.util.function.Function<ThreadLocalRandom, ItemStack> make) {
-        ENTRIES.add(new Entry(source, outerWeight, centreWeight, make));
+    private static void add(String id, int outerW, int goodW, int centreW,
+                            java.util.function.Function<ThreadLocalRandom, ItemStack> make) {
+        ENTRIES.add(new Entry(id, outerW, goodW, centreW, make));
     }
 
-    private static void add(String source, int outerWeight, int centreWeight, Material m) {
-        add(source, outerWeight, centreWeight, r -> new ItemStack(m));
+    private static void add(String id, int outerW, int goodW, int centreW, Material m) {
+        add(id, outerW, goodW, centreW, r -> new ItemStack(m));
     }
 
     private static int between(ThreadLocalRandom r, int lo, int hi) {
@@ -85,66 +67,93 @@ public final class LootTable {
     }
 
     static {
-        // ---- weapons (SG1: "stone/iron sword, bow, arrows (stack of 8+), fishing rod"; SG2: spectral arrows)
-        add("SG1 stone sword", 3, 1, Material.STONE_SWORD);
-        add("SG1 iron sword", 1, 3, Material.IRON_SWORD);
-        add("SG1 bow", 2, 2, Material.BOW);
-        add("SG1 arrows (stack 8+; count 8-16 ours)", 3, 3, r -> new ItemStack(Material.ARROW, between(r, 8, 16)));
-        add("SG2 spectral arrows (count 3-6 ours)", 1, 1, r -> new ItemStack(Material.SPECTRAL_ARROW, between(r, 3, 6)));
-        add("SG1 fishing rod", 1, 1, Material.FISHING_ROD);
+        // ---- weapons & ranged (1.21 swords, axes, shields, bows, crossbows, tipped arrows, trident)
+        add("stone_sword", 4, 2, 1, Material.STONE_SWORD);
+        add("iron_sword", 1, 3, 4, Material.IRON_SWORD);
+        add("iron_sword_sharp", 0, 1, 2, r -> enchanted(Material.IRON_SWORD, Enchantment.SHARPNESS, 1));
+        add("diamond_sword", 0, 0, 1, Material.DIAMOND_SWORD);
+        add("stone_axe", 2, 1, 0, Material.STONE_AXE);
+        add("iron_axe", 1, 2, 3, Material.IRON_AXE);
+        add("shield", 1, 2, 2, Material.SHIELD);
+        add("bow", 2, 2, 2, Material.BOW);
+        add("bow_power", 0, 1, 2, r -> enchanted(Material.BOW, Enchantment.POWER, 1));
+        add("crossbow", 1, 2, 2, Material.CROSSBOW);
+        add("crossbow_qc", 0, 1, 2, r -> enchanted(Material.CROSSBOW, Enchantment.QUICK_CHARGE, 1));
+        add("arrows", 3, 3, 4, r -> new ItemStack(Material.ARROW, between(r, 8, 16)));
+        add("spectral_arrows", 1, 2, 2, r -> new ItemStack(Material.SPECTRAL_ARROW, between(r, 4, 8)));
+        add("tipped_slowness", 0, 1, 2, r -> tippedArrow(PotionType.SLOWNESS, between(r, 4, 6)));
+        add("tipped_harming", 0, 1, 1, r -> tippedArrow(PotionType.HARMING, between(r, 3, 5)));
+        add("trident", 0, 1, 1, Material.TRIDENT);
+        add("fishing_rod", 1, 1, 1, Material.FISHING_ROD);
 
-        // ---- armour (SG1: iron/chain/leather pieces; W31: no iron chestplate, other armour more frequent)
-        add("SG1 leather helmet", 2, 1, Material.LEATHER_HELMET);
-        add("SG1 leather chestplate", 2, 1, Material.LEATHER_CHESTPLATE);
-        add("SG1 leather leggings", 2, 1, Material.LEATHER_LEGGINGS);
-        add("SG1 leather boots", 2, 1, Material.LEATHER_BOOTS);
-        add("SG1 chainmail helmet", 2, 2, Material.CHAINMAIL_HELMET);
-        add("SG1 chainmail chestplate", 2, 2, Material.CHAINMAIL_CHESTPLATE);
-        add("SG1 chainmail leggings", 2, 2, Material.CHAINMAIL_LEGGINGS);
-        add("SG1 chainmail boots", 2, 2, Material.CHAINMAIL_BOOTS);
-        add("SG1 iron helmet", 1, 2, Material.IRON_HELMET);
-        add("SG1 iron leggings", 1, 2, Material.IRON_LEGGINGS);
-        add("SG1 iron boots", 1, 2, Material.IRON_BOOTS);
-        // W31: iron chestplate and iron axe are intentionally absent.
+        // ---- armour (distinct slot per chest; 1.21 tiers & enchantments)
+        add("leather_helmet", 2, 0, 0, Material.LEATHER_HELMET);
+        add("leather_chestplate", 2, 0, 0, Material.LEATHER_CHESTPLATE);
+        add("leather_leggings", 2, 0, 0, Material.LEATHER_LEGGINGS);
+        add("leather_boots", 2, 0, 0, Material.LEATHER_BOOTS);
+        add("chain_helmet", 2, 2, 1, Material.CHAINMAIL_HELMET);
+        add("chain_chestplate", 2, 2, 1, Material.CHAINMAIL_CHESTPLATE);
+        add("chain_leggings", 2, 2, 1, Material.CHAINMAIL_LEGGINGS);
+        add("chain_boots", 2, 2, 1, Material.CHAINMAIL_BOOTS);
+        add("iron_helmet", 1, 3, 3, Material.IRON_HELMET);
+        add("iron_chestplate", 0, 2, 3, Material.IRON_CHESTPLATE);
+        add("iron_leggings", 1, 3, 3, Material.IRON_LEGGINGS);
+        add("iron_boots", 1, 3, 3, r -> r.nextDouble() < 0.35
+                ? enchanted(Material.IRON_BOOTS, Enchantment.FEATHER_FALLING, 1)
+                : new ItemStack(Material.IRON_BOOTS));
+        add("diamond_helmet", 0, 0, 1, Material.DIAMOND_HELMET);
+        add("diamond_chestplate", 0, 0, 1, Material.DIAMOND_CHESTPLATE);
+        add("diamond_leggings", 0, 0, 1, Material.DIAMOND_LEGGINGS);
+        add("diamond_boots", 0, 0, 1, Material.DIAMOND_BOOTS);
 
-        // ---- food (SG1: steak, cooked porkchop, bread, cake; golden apple SG1 + WTCC). Counts ours.
-        add("SG1 steak (count 2-4 ours)", 3, 2, r -> new ItemStack(Material.COOKED_BEEF, between(r, 2, 4)));
-        add("SG1 cooked porkchop (count 2-4 ours)", 3, 2, r -> new ItemStack(Material.COOKED_PORKCHOP, between(r, 2, 4)));
-        add("SG1 bread (count 3-5 ours)", 2, 1, r -> new ItemStack(Material.BREAD, between(r, 3, 5)));
-        add("SG1 cake", 1, 1, Material.CAKE);
-        add("SG1+WTCC golden apple", 1, 2, Material.GOLDEN_APPLE);
+        // ---- food & healing consumables
+        add("steak", 3, 3, 2, r -> new ItemStack(Material.COOKED_BEEF, between(r, 2, 5)));
+        add("porkchop", 3, 3, 2, r -> new ItemStack(Material.COOKED_PORKCHOP, between(r, 2, 5)));
+        add("bread", 2, 1, 1, r -> new ItemStack(Material.BREAD, between(r, 3, 5)));
+        add("golden_carrot", 1, 3, 3, r -> new ItemStack(Material.GOLDEN_CARROT, between(r, 2, 4)));
+        add("cake", 1, 1, 1, Material.CAKE);
+        add("golden_apple", 1, 2, 3, r -> new ItemStack(Material.GOLDEN_APPLE, between(r, 1, 2)));
+        add("chorus_fruit", 1, 2, 2, r -> new ItemStack(Material.CHORUS_FRUIT, between(r, 2, 4)));
 
-        // ---- potions (SG1: healing potion + splash potion; W31: splash damage potions more frequent => harming x2)
-        add("SG1 healing potion", 1, 1, r -> potion(Material.POTION, PotionType.HEALING));
-        add("SG1 splash healing", 1, 2, r -> potion(Material.SPLASH_POTION, PotionType.HEALING));
-        add("W31 splash harming (weight doubled for 'increased frequency')", 2, 4, r -> potion(Material.SPLASH_POTION, PotionType.HARMING));
+        // ---- potions (balanced 1.21 variety; no splash-harming flood)
+        add("pot_healing", 1, 1, 1, r -> potion(Material.POTION, PotionType.HEALING));
+        add("splash_healing", 1, 2, 3, r -> potion(Material.SPLASH_POTION, PotionType.STRONG_HEALING));
+        add("splash_regen", 1, 2, 2, r -> potion(Material.SPLASH_POTION, PotionType.REGENERATION));
+        add("splash_swiftness", 1, 2, 2, r -> potion(Material.SPLASH_POTION, PotionType.SWIFTNESS));
+        add("splash_harming", 1, 2, 2, r -> potion(Material.SPLASH_POTION, PotionType.HARMING));
+        add("splash_slow_fall", 0, 1, 1, r -> potion(Material.SPLASH_POTION, PotionType.SLOW_FALLING));
+        add("lingering_poison", 0, 1, 1, r -> potion(Material.LINGERING_POTION, PotionType.POISON));
 
-        // ---- blocks / utility (SG1: planks, cobblestone, water bucket; W19 snowballs; W14 boat; WTCC wind charge, chorus fruit)
-        add("SG1 oak planks (count 6-10 ours)", 3, 1, r -> new ItemStack(Material.OAK_PLANKS, between(r, 6, 10)));
-        add("SG1 cobblestone (count 6-10 ours)", 3, 1, r -> new ItemStack(Material.COBBLESTONE, between(r, 6, 10)));
-        add("SG1 water bucket", 1, 1, Material.WATER_BUCKET);
-        add("W19 snowballs (count 4-8 ours)", 2, 1, r -> new ItemStack(Material.SNOWBALL, between(r, 4, 8)));
-        add("W14 oak boat", 1, 0, Material.OAK_BOAT);
-        add("WTCC wind charges (count 3-6 ours)", 1, 1, r -> new ItemStack(Material.WIND_CHARGE, between(r, 3, 6)));
-        add("WTCC chorus fruit (count 2-3 ours)", 1, 1, r -> new ItemStack(Material.CHORUS_FRUIT, between(r, 2, 3)));
-
-        // ---- HOUSE (not MCC): Tactical TNT, centre chests only. Weight 1 of 0 outer / (total centre weight) per pick.
-        add("HOUSE tactical TNT (count 1-2)", 0, 1, r -> tacticalTnt(between(r, 1, 2)));
+        // ---- mobility, enchanting, utility & blocks
+        add("wind_charge", 2, 3, 3, r -> new ItemStack(Material.WIND_CHARGE, between(r, 4, 8)));
+        add("ender_pearl", 0, 1, 2, r -> new ItemStack(Material.ENDER_PEARL, between(r, 1, 2)));
+        add("xp_bottle", 1, 2, 3, r -> new ItemStack(Material.EXPERIENCE_BOTTLE, between(r, 2, 4)));
+        add("book_prot", 0, 1, 2, r -> book(Enchantment.PROTECTION, 1));
+        add("book_sharp", 0, 1, 2, r -> book(Enchantment.SHARPNESS, 1));
+        add("book_power", 0, 1, 1, r -> book(Enchantment.POWER, 1));
+        add("book_qc", 0, 1, 1, r -> book(Enchantment.QUICK_CHARGE, 1));
+        add("cobweb", 1, 2, 2, r -> new ItemStack(Material.COBWEB, between(r, 2, 3)));
+        add("flint_and_steel", 1, 1, 1, Material.FLINT_AND_STEEL);
+        add("water_bucket", 1, 2, 2, Material.WATER_BUCKET);
+        add("oak_planks", 2, 2, 1, r -> new ItemStack(Material.OAK_PLANKS, between(r, 8, 14)));
+        add("cobblestone", 2, 2, 1, r -> new ItemStack(Material.COBBLESTONE, between(r, 8, 14)));
+        add("scaffolding", 1, 2, 2, r -> new ItemStack(Material.SCAFFOLDING, between(r, 8, 14)));
+        add("snowball", 2, 1, 1, r -> new ItemStack(Material.SNOWBALL, between(r, 4, 8)));
+        add("oak_boat", 1, 1, 0, Material.OAK_BOAT);
+        add("tactical_tnt", 0, 1, 2, r -> tacticalTnt(between(r, 1, 2)));
     }
 
     private LootTable() {}
 
-    /** Total weight of a tier, for odds reporting. */
     public static int totalWeight(Tier tier) {
         int sum = 0;
         for (Entry e : ENTRIES) sum += e.weight(tier);
         return sum;
     }
 
-    /** Weight of the Tactical TNT entry in a tier. */
     public static int tntWeight(Tier tier) {
         for (Entry e : ENTRIES) {
-            if (e.source.startsWith("HOUSE tactical TNT")) return tier == Tier.OUTER ? e.outerWeight : e.centreWeight;
+            if ("tactical_tnt".equals(e.id)) return e.weight(tier);
         }
         return 0;
     }
@@ -175,24 +184,87 @@ public final class LootTable {
         Collections.shuffle(slots, rng);
 
         int idx = 0;
-        // HOUSE: Heavy Mace, centre chests only.
         if (tier == Tier.CORNUCOPIA && idx < slots.size() && rng.nextDouble() < HEAVY_MACE_CHANCE) {
             inv.setItem(slots.get(idx++), heavyMace());
         }
-        int total = totalWeight(tier);
+        Set<String> usedIds = new HashSet<>();
+        Set<String> usedArmour = new HashSet<>();
         for (; idx < count && idx < slots.size(); idx++) {
-            inv.setItem(slots.get(idx), roll(rng, tier, total));
+            Entry e = rollDistinct(rng, tier, usedIds, usedArmour);
+            if (e == null) break;
+            usedIds.add(e.id);
+            String arm = armourSlot(e.id);
+            if (arm != null) usedArmour.add(arm);
+            inv.setItem(slots.get(idx), e.make.apply(rng));
         }
     }
 
-    private static ItemStack roll(ThreadLocalRandom rng, Tier tier, int total) {
-        int pick = rng.nextInt(total);
+    private static String armourSlot(String id) {
+        if (id.endsWith("_helmet")) return "helmet";
+        if (id.endsWith("_chestplate")) return "chestplate";
+        if (id.endsWith("_leggings")) return "leggings";
+        if (id.endsWith("_boots")) return "boots";
+        return null;
+    }
+
+    private static Entry rollDistinct(ThreadLocalRandom rng, Tier tier, Set<String> usedIds, Set<String> usedArmour) {
+        int sum = 0;
         for (Entry e : ENTRIES) {
             int w = e.weight(tier);
-            if (pick < w) return e.make.apply(rng);
+            if (w <= 0 || usedIds.contains(e.id)) continue;
+            String arm = armourSlot(e.id);
+            if (arm != null && usedArmour.contains(arm)) continue;
+            sum += w;
+        }
+        if (sum <= 0) {
+            for (Entry e : ENTRIES) sum += e.weight(tier);
+            if (sum <= 0) return null;
+            int pick = rng.nextInt(sum);
+            for (Entry e : ENTRIES) {
+                int w = e.weight(tier);
+                if (pick < w) return e;
+                pick -= w;
+            }
+            return null;
+        }
+        int pick = rng.nextInt(sum);
+        for (Entry e : ENTRIES) {
+            int w = e.weight(tier);
+            if (w <= 0 || usedIds.contains(e.id)) continue;
+            String arm = armourSlot(e.id);
+            if (arm != null && usedArmour.contains(arm)) continue;
+            if (pick < w) return e;
             pick -= w;
         }
-        return new ItemStack(Material.BREAD);
+        return null;
+    }
+
+    private static ItemStack enchanted(Material m, Enchantment ench, int level) {
+        ItemStack it = new ItemStack(m);
+        ItemMeta meta = it.getItemMeta();
+        if (meta != null) {
+            meta.addEnchant(ench, level, true);
+            it.setItemMeta(meta);
+        }
+        return it;
+    }
+
+    private static ItemStack book(Enchantment ench, int level) {
+        ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+        if (book.getItemMeta() instanceof EnchantmentStorageMeta meta) {
+            meta.addStoredEnchant(ench, level, true);
+            book.setItemMeta(meta);
+        }
+        return book;
+    }
+
+    private static ItemStack tippedArrow(PotionType type, int amount) {
+        ItemStack it = new ItemStack(Material.TIPPED_ARROW, amount);
+        if (it.getItemMeta() instanceof PotionMeta meta) {
+            meta.setBasePotionType(type);
+            it.setItemMeta(meta);
+        }
+        return it;
     }
 
     private static ItemStack potion(Material m, PotionType type) {

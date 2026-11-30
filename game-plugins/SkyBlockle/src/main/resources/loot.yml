@@ -1,15 +1,8 @@
-# Sky Blockle loot tables by island type.
+# Sky Blockle loot tables (loaded from plugins/McmSkyBlockle/loot.yml; defaults copied from jar).
+# Edit and run /sbl reload - no rebuild required.
 #
-# Tiers ascend towards the centre: start/generator (0) -> mid islands (1) -> fort (2) -> brewing/enchanting (3)
-# -> castle (4). Each tier keeps its power level, but every chest rolls its own selection from the tier's
-# categories, so chests of the same tier differ (owner feedback after the first playtest).
-#
-# Comments mark each item: R = seen in a real classic chest (video research skyblockle_video.md §1, confidence in
-# brackets), A = added default for same-tier variety (NOT researched), remix = from the remix data
-# (skyblockle_rules.md §3, not verified for classic).
-#
-# Table format:
-#   tier: 0-4             power tier (the offline loot check enforces it)
+# Structure of each chest section:
+#   tier: N               progression check (0=spawn, 1=mid, 2=fort, 3=brewing/enchanting, 4=castle)
 #   slots:                fixed layout, slot -> item. Slot = number (0-26) or "r<row>c<col>" (row 1-3, col 1-9)
 #   fixed: [...]          items always added (random empty slots)
 #   categories:           <name>: {picks: 2 | "1-2", items: [...]}  - that many DISTINCT picks per chest
@@ -18,361 +11,454 @@
 #   {item: <material>, amount: 3 | "1-4", weight: 10, enchants: {sharpness: 1}, potion: healing, name: "&aText"}
 #   - for enchanted_book, "enchants" become stored enchantments
 #   - potion / splash_potion / lingering_potion / tipped_arrow take "potion: <potion type>"
-#
-# How a game is dealt (LootDeal.java): chests are grouped into areas (one team wedge, one shared between-team
-# slot, the castle). In an area, picks are "least dealt first": the entry handed out the fewest times so far wins,
-# ties by weight, so e.g. the 4 castle chests share out all 4 diamond armour pieces before any repeats. A chest never
-# gets two pieces for the same armour slot, nor the same item twice from a category while others are left.
-# Fairness: wedge 0 is rolled once and copied exactly (items, amounts, slots) to every other wedge; shared slot 0 is
-# copied to every shared slot. Only the castle is random per game. Everything is re-rolled every game.
-#
-# Table choice: <type>_<variant> if present (variant from the map, or inferred for MID chests from the block
-# under the chest: pillar / spike / grass), else <type>.
 
-# Start island chest - FIXED as observed (video #1/#2, H; identical in MCC 1 and MCC 4). Kept fixed on purpose:
-# it is what makes the first minutes work (saplings, seeds, cane, food). Unconfirmed IDs: terracotta, wheat_seeds,
-# oak_sapling.
 start:
   tier: 0
-  slots:
-    r1c4: {item: sugar_cane, amount: 9}
-    r1c6: {item: terracotta, amount: 6}
-    r2c2: {item: oak_sapling, amount: 1}
-    r2c4: {item: wheat_seeds, amount: 3}
-    r2c5: {item: apple, amount: 6}
-    r2c6: {item: snowball, amount: 8}
-    r2c8: {item: acacia_sapling, amount: 1}
-    r3c4: {item: milk_bucket}
-    r3c5: {item: milk_bucket}
-    r3c6: {item: milk_bucket}
+  fixed:
+    - {item: oak_sapling, amount: 2}
+    - {item: sugar_cane, amount: 6}
+    - {item: wheat_seeds, amount: 4}
+  categories:
+    blocks:
+      picks: 2
+      items:
+        - {item: cobblestone, amount: 16-24, weight: 5}
+        - {item: oak_planks, amount: 16-24, weight: 5}
+        - {item: scaffolding, amount: 8-14, weight: 4}
+        - {item: terracotta, amount: 12-16, weight: 3}
+    food:
+      picks: 1-2
+      items:
+        - {item: cooked_beef, amount: 3-5, weight: 5}
+        - {item: golden_carrot, amount: 2-4, weight: 4}
+        - {item: baked_potato, amount: 4-6, weight: 4}
+        - {item: sweet_berries, amount: 6-10, weight: 3}
+    supplies:
+      picks: 2
+      items:
+        - {item: stone_pickaxe, weight: 4}
+        - {item: stone_axe, weight: 4}
+        - {item: bow, weight: 3}
+        - {item: arrow, amount: 8-14, weight: 4}
+        - {item: leather_chestplate, weight: 3}
+        - {item: leather_boots, enchants: {feather_falling: 1}, weight: 3}
+        - {item: chainmail_helmet, weight: 2}
+        - {item: chainmail_boots, weight: 2}
+        - {item: flint, amount: 3-5, weight: 2}
+        - {item: feather, amount: 4-6, weight: 2}
+        - {item: string, amount: 3-4, weight: 2}
 
-# Generator hut chest - FIXED as observed (video #3/#4, H; identical in two events): spare water + lava, ice,
-# leather, XP. Unconfirmed: red_mushroom, flint, ice, bottle count (4-5).
 generator:
   tier: 0
-  slots:
-    r1c2: {item: red_mushroom, amount: 1}
-    r1c9: {item: flint, amount: 3}
-    r2c4: {item: leather, amount: 12}
-    r2c5: {item: ice, amount: 6}
-    r2c6: {item: egg, amount: 3}
-    r3c2: {item: coal, amount: 3}
-    r3c4: {item: water_bucket}
-    r3c6: {item: lava_bucket}
-    r3c8: {item: experience_bottle, amount: 4}
+  fixed:
+    - {item: ice, amount: 6}
+    - {item: lava_bucket}
+  categories:
+    blocks:
+      picks: 1-2
+      items:
+        - {item: cobblestone, amount: 16-24, weight: 5}
+        - {item: stone_bricks, amount: 12-20, weight: 4}
+        - {item: scaffolding, amount: 8-12, weight: 4}
+    resources:
+      picks: 2-3
+      items:
+        - {item: coal, amount: 6-10, weight: 4}
+        - {item: iron_ingot, amount: 2-4, weight: 4}
+        - {item: leather, amount: 8-12, weight: 3}
+        - {item: flint, amount: 3-5, weight: 3}
+        - {item: feather, amount: 4-6, weight: 3}
+        - {item: arrow, amount: 8-12, weight: 4}
+        - {item: snowball, amount: 8, weight: 3}
+        - {item: fishing_rod, weight: 2}
+        - {item: stone_sword, weight: 3}
+        - {item: shield, weight: 2}
 
-# Hidden chest inside the generator island's rock - FIXED as observed (video #5, M). Book: plain (enchantment unread).
 generator_hidden:
   tier: 0
-  slots:
-    r2c5: {item: potato, amount: 1}
-    r2c6: {item: book, amount: 1}
-    r2c7: {item: experience_bottle, amount: 1}
+  fixed:
+    - {item: iron_ingot, amount: 4}
+    - {item: shield}
+  categories:
+    bonus:
+      picks: 3
+      items:
+        - {item: crossbow, weight: 3}
+        - {item: wind_charge, amount: 4-6, weight: 4}
+        - {item: spectral_arrow, amount: 6-8, weight: 3}
+        - {item: chainmail_chestplate, weight: 3}
+        - {item: chainmail_leggings, weight: 3}
+        - {item: experience_bottle, amount: 3-5, weight: 3}
+        - {item: cobweb, amount: 2-4, weight: 3}
+        - {item: tnt, amount: 1-2, weight: 2}
+        - {item: golden_carrot, amount: 3-5, weight: 3}
+        - {item: scaffolding, amount: 10-16, weight: 3}
 
-# ---------------------------------------------------------------- tier 1: mid islands
-
-# Tall pillar / tower top. Core = the researched "risky climb = diamond + mobility" (video #8/#9, H).
 mid_pillar:
   tier: 1
   fixed:
-    - {item: diamond, amount: 1}                    # R (H)
-    - {item: ender_pearl, amount: 1-2}              # R (H: 1 in #8, 2 in #9)
+    - {item: diamond, amount: 1}
+    - {item: ender_pearl, amount: 1-2}
   categories:
     utility:
-      picks: 2
+      picks: 3
       items:
-        - {item: cobweb, amount: 3, weight: 6}      # R (H)
-        - {item: snowball, amount: 4, weight: 6}    # R (H)
-        - {item: redstone, amount: 3, weight: 4}    # R (H)
-        - {item: bone, amount: 1, weight: 2}        # R (H, #9)
-        - {item: tnt, amount: 1, weight: 2}         # R (M, stone mid structure #11)
-        - {item: arrow, amount: 4-6, weight: 3}     # A
+        - {item: wind_charge, amount: 4-8, weight: 5}
+        - {item: cobweb, amount: 2-4, weight: 4}
+        - {item: tnt, amount: 1-2, weight: 3}
+        - {item: spectral_arrow, amount: 6-10, weight: 3}
+        - {item: tipped_arrow, potion: slowness, amount: 4-6, weight: 3}
+        - {item: tipped_arrow, potion: poison, amount: 4-6, weight: 2}
+        - {item: water_bucket, weight: 3}
+        - {item: lava_bucket, weight: 2}
+        - {item: shield, weight: 3}
+        - {item: crossbow, weight: 3}
+        - {item: scaffolding, amount: 10-16, weight: 4}
     armour:
-      picks: 0-1
+      picks: 1
       items:
-        - {item: chainmail_leggings, weight: 3}     # R (M, stone mid structure #11)
-        - {item: chainmail_helmet, weight: 3}       # A
-        - {item: chainmail_boots, weight: 3}        # A
-        - {item: chainmail_chestplate, weight: 2}   # A
+        - {item: chainmail_helmet, weight: 3}
+        - {item: chainmail_chestplate, weight: 2}
+        - {item: chainmail_leggings, weight: 3}
+        - {item: chainmail_boots, enchants: {feather_falling: 1}, weight: 3}
 
-# Spike / small rock islet. Core = red islet chest (video #12, M): one diamond, water + lava, blocks, raw meat.
 mid_spike:
   tier: 1
   fixed:
-    - {item: diamond, amount: 1}                    # R (M)
+    - {item: diamond, amount: 1}
   categories:
     buckets:
       picks: 1
       items:
-        - {item: water_bucket, weight: 5}           # R (M)
-        - {item: lava_bucket, weight: 5}            # R (M)
+        - {item: water_bucket, weight: 4}
+        - {item: lava_bucket, weight: 3}
+        - {item: powder_snow_bucket, weight: 2}
     blocks:
-      picks: 1
+      picks: 1-2
       items:
-        - {item: mossy_cobblestone, amount: 8, weight: 5}  # R (M)
-        - {item: sandstone, amount: 8, weight: 4}          # R (M, #11)
-        - {item: cobblestone, amount: 8-12, weight: 3}     # A
-        - {item: oak_planks, amount: 8-12, weight: 3}      # A
+        - {item: scaffolding, amount: 10-16, weight: 4}
+        - {item: stone_bricks, amount: 16-24, weight: 4}
+        - {item: cobblestone, amount: 16-24, weight: 3}
+        - {item: oak_planks, amount: 16-24, weight: 3}
     food:
       picks: 1
       items:
-        - {item: porkchop, amount: 2, weight: 5}    # R (M)
-        - {item: beef, amount: 2, weight: 5}        # R (M)
-        - {item: chicken, amount: 2, weight: 3}     # A
-        - {item: melon_slice, amount: 3-5, weight: 3}  # R (showpiece #7: melon slice) / A amount
+        - {item: cooked_beef, amount: 4-6, weight: 5}
+        - {item: golden_carrot, amount: 3-5, weight: 4}
+        - {item: cooked_porkchop, amount: 4-6, weight: 3}
+        - {item: pumpkin_pie, amount: 3-5, weight: 2}
     utility:
-      picks: 2
+      picks: 2-3
       items:
-        - {item: snowball, amount: 8, weight: 5}    # R (M)
-        - {item: coal, amount: 5, weight: 4}        # R (M)
-        - {item: experience_bottle, amount: 1, weight: 4}  # R (M)
-        - {item: cobweb, amount: 3, weight: 3}      # R (M, #11)
-        - {item: redstone_torch, amount: 1, weight: 1}     # R (M, #11)
+        - {item: crossbow, weight: 3}
+        - {item: shield, weight: 3}
+        - {item: wind_charge, amount: 4-8, weight: 4}
+        - {item: spectral_arrow, amount: 4-8, weight: 3}
+        - {item: tipped_arrow, potion: harming, amount: 3-5, weight: 2}
+        - {item: cobweb, amount: 2-4, weight: 3}
+        - {item: tnt, amount: 1-2, weight: 3}
+        - {item: flint_and_steel, weight: 2}
+        - {item: fishing_rod, weight: 2}
     armour:
-      picks: 0-1
+      picks: 1
       items:
-        - {item: chainmail_leggings, weight: 3}     # R (M, #11)
-        - {item: chainmail_helmet, weight: 3}       # A
-        - {item: chainmail_boots, weight: 3}        # A
-        - {item: chainmail_chestplate, weight: 2}   # A
+        - {item: chainmail_helmet, weight: 3}
+        - {item: chainmail_chestplate, weight: 2}
+        - {item: chainmail_leggings, weight: 3}
+        - {item: chainmail_boots, weight: 3}
 
-# Between-team grass island - DEFAULT, NOT RESEARCHED (never opened on camera; remix: bow, arrows).
 mid_grass:
   tier: 1
   categories:
     weapons:
-      picks: 1
+      picks: 1-2
       items:
-        - {item: stone_sword, weight: 6}            # A
-        - {item: stone_axe, weight: 4}              # A
-        - {item: bow, weight: 4}                    # remix
+        - {item: stone_sword, weight: 4}
+        - {item: stone_axe, weight: 4}
+        - {item: bow, weight: 3}
+        - {item: crossbow, weight: 3}
+        - {item: shield, weight: 3}
+        - {item: wind_charge, amount: 4-6, weight: 4}
+        - {item: arrow, amount: 8-14, weight: 4}
     tools:
       picks: 1
       items:
-        - {item: stone_pickaxe, weight: 6}          # A
-        - {item: stone_shovel, weight: 3}           # A
-        - {item: shears, weight: 2}                 # A (cobwebs)
+        - {item: iron_pickaxe, weight: 4}
+        - {item: iron_shovel, weight: 2}
+        - {item: shears, weight: 2}
+        - {item: flint_and_steel, weight: 2}
+        - {item: water_bucket, weight: 3}
     blocks:
       picks: 1-2
       items:
-        - {item: cobblestone, amount: 8-16, weight: 6}  # A
-        - {item: oak_planks, amount: 8-16, weight: 6}   # A
-        - {item: dirt, amount: 8-16, weight: 4}         # A
+        - {item: scaffolding, amount: 10-16, weight: 4}
+        - {item: oak_planks, amount: 16-24, weight: 4}
+        - {item: cobblestone, amount: 16-24, weight: 4}
+        - {item: moss_block, amount: 12-20, weight: 2}
     food:
       picks: 1
       items:
-        - {item: cooked_beef, amount: 2-4, weight: 5}   # A
-        - {item: bread, amount: 2-4, weight: 5}         # A
-        - {item: baked_potato, amount: 2-4, weight: 3}  # A
+        - {item: golden_carrot, amount: 3-5, weight: 4}
+        - {item: cooked_beef, amount: 4-6, weight: 5}
+        - {item: glow_berries, amount: 6-10, weight: 3}
+        - {item: cooked_mutton, amount: 4-6, weight: 3}
     utility:
+      picks: 1-2
+      items:
+        - {item: cobweb, amount: 2-4, weight: 3}
+        - {item: tnt, amount: 1-2, weight: 2}
+        - {item: experience_bottle, amount: 3-5, weight: 3}
+        - {item: spectral_arrow, amount: 4-8, weight: 3}
+        - {item: iron_ingot, amount: 2-4, weight: 3}
+        - {item: gold_ingot, amount: 3-6, weight: 2}
+        - {item: feather, amount: 4-8, weight: 2}
+        - {item: string, amount: 3-6, weight: 2}
+    armour:
       picks: 1
       items:
-        - {item: arrow, amount: 4-8, weight: 5}     # remix
-        - {item: snowball, amount: 4-8, weight: 4}  # A (snowballs recur everywhere, R)
-        - {item: cobweb, amount: 2, weight: 3}      # A
-    armour:
-      picks: 0-1
-      items:
-        - {item: leather_helmet, weight: 3}         # A
-        - {item: leather_chestplate, weight: 2}     # A
-        - {item: leather_leggings, weight: 2}       # A
-        - {item: leather_boots, weight: 3}          # A
+        - {item: chainmail_helmet, weight: 3}
+        - {item: chainmail_chestplate, weight: 2}
+        - {item: chainmail_leggings, weight: 3}
+        - {item: chainmail_boots, weight: 3}
 
-# Generic MID (no variant; the unidentified stone mid structure, video #11, L/M). Not placed by SkyMap.
 mid:
   tier: 1
   fixed:
-    - {item: chainmail_leggings}                    # R (M)
+    - {item: chainmail_leggings}
   categories:
     utility:
       picks: 3
       items:
-        - {item: tnt, amount: 1, weight: 4}         # R (M)
-        - {item: cobweb, amount: 3, weight: 4}      # R (M)
-        - {item: redstone_torch, amount: 1, weight: 2}  # R (M)
-        - {item: snowball, amount: 2, weight: 4}    # R (M)
+        - {item: shield, weight: 3}
+        - {item: crossbow, weight: 3}
+        - {item: wind_charge, amount: 4-8, weight: 4}
+        - {item: cobweb, amount: 2-4, weight: 3}
+        - {item: tnt, amount: 1-2, weight: 2}
+        - {item: tipped_arrow, potion: slowness, amount: 4-6, weight: 3}
+        - {item: lava_bucket, weight: 2}
+        - {item: water_bucket, weight: 3}
+        - {item: golden_carrot, amount: 3-5, weight: 4}
     blocks:
-      picks: 1
+      picks: 1-2
       items:
-        - {item: sandstone, amount: 8, weight: 5}   # R (M)
-        - {item: melon, amount: 8, weight: 3}       # R (M, "green block", ID unconfirmed)
+        - {item: scaffolding, amount: 10-16, weight: 4}
+        - {item: stone_bricks, amount: 16-24, weight: 4}
+        - {item: oak_planks, amount: 16-24, weight: 4}
 
-# Showpiece island - observed "ship" chest (video #7). SkyMap's showpieces have no chests; kept fixed for maps
-# that set variant "showpiece".
 mid_showpiece:
   tier: 1
-  slots:
-    r1c2: {item: wheat, amount: 12}
-    r1c4: {item: cobweb, amount: 2}
-    r1c5: {item: experience_bottle, amount: 4}
-    r1c6: {item: cobweb, amount: 2}
-    r1c8: {item: melon_slice, amount: 1}
-    r2c2: {item: bone, amount: 3}
-    r2c4: {item: water_bucket}
-    r2c5: {item: diamond, amount: 2}
-    r2c6: {item: lava_bucket}
-    r2c8: {item: snowball, amount: 4}
-    r3c2: {item: sandstone, amount: 10}
-    r3c3: {item: coal, amount: 3}
-    r3c4: {item: oak_door, amount: 1}
-    r3c5: {item: trident}
+  fixed:
+    - {item: experience_bottle, amount: 4}
+  categories:
+    treasure:
+      picks: 2
+      items:
+        - {item: ender_pearl, amount: 1-2, weight: 4}
+        - {item: wind_charge, amount: 6-8, weight: 4}
+        - {item: crossbow, enchants: {quick_charge: 1}, weight: 3}
+        - {item: shield, weight: 3}
+        - {item: tnt, amount: 2, weight: 3}
+        - {item: cobweb, amount: 3-5, weight: 3}
+        - {item: tipped_arrow, potion: harming, amount: 4-6, weight: 2}
+    armour:
+      picks: 1
+      items:
+        - {item: chainmail_helmet, enchants: {protection: 1}, weight: 3}
+        - {item: chainmail_chestplate, enchants: {protection: 1}, weight: 2}
+        - {item: chainmail_leggings, weight: 3}
+        - {item: chainmail_boots, enchants: {feather_falling: 1}, weight: 3}
+    supplies:
+      picks: 2
+      items:
+        - {item: scaffolding, amount: 12-18, weight: 4}
+        - {item: golden_carrot, amount: 4-6, weight: 4}
+        - {item: cooked_beef, amount: 5-7, weight: 4}
+        - {item: iron_ingot, amount: 3-5, weight: 3}
+        - {item: diamond, amount: 1, weight: 2}
 
-# ---------------------------------------------------------------- tier 2: fort
-
-# Fort - DEFAULT, NOT RESEARCHED (seen from outside only; remix: snowballs, stone swords, food, cobble, water).
 fort:
   tier: 2
   categories:
     armour:
-      picks: 2
+      picks: 1-2
       items:
-        - {item: iron_helmet, weight: 5}            # A
-        - {item: iron_chestplate, weight: 4}        # A
-        - {item: iron_leggings, weight: 4}          # A
-        - {item: iron_boots, weight: 5}             # A
+        - {item: iron_helmet, weight: 4}
+        - {item: iron_chestplate, weight: 2}
+        - {item: iron_leggings, weight: 3}
+        - {item: iron_boots, enchants: {feather_falling: 1}, weight: 4}
+        - {item: chainmail_chestplate, weight: 3}
+        - {item: chainmail_leggings, weight: 3}
     weapons:
-      picks: 1
+      picks: 1-2
       items:
-        - {item: iron_sword, weight: 5}             # A
-        - {item: stone_sword, weight: 3}            # remix
-        - {item: iron_axe, weight: 3}               # A
-        - {item: bow, weight: 3}                    # A
-        - {item: shield, weight: 3}                 # A
+        - {item: iron_sword, weight: 3}
+        - {item: iron_axe, weight: 3}
+        - {item: bow, weight: 4}
+        - {item: crossbow, enchants: {quick_charge: 1}, weight: 3}
+        - {item: shield, weight: 3}
+        - {item: arrow, amount: 10-16, weight: 4}
+        - {item: tipped_arrow, potion: harming, amount: 4-6, weight: 2}
+        - {item: tipped_arrow, potion: slowness, amount: 4-6, weight: 3}
     blocks:
-      picks: 1
+      picks: 1-2
       items:
-        - {item: cobblestone, amount: 12-16, weight: 5}  # remix
-        - {item: oak_planks, amount: 12-16, weight: 4}   # A
-        - {item: deepslate_bricks, amount: 8-12, weight: 2}  # A
+        - {item: scaffolding, amount: 12-20, weight: 4}
+        - {item: stone_bricks, amount: 16-24, weight: 4}
+        - {item: cobblestone, amount: 16-24, weight: 4}
+        - {item: obsidian, amount: 2-4, weight: 1}
     food:
       picks: 1
       items:
-        - {item: cooked_beef, amount: 2-4, weight: 5}    # remix (food)
-        - {item: bread, amount: 3-4, weight: 4}          # A
-        - {item: cooked_porkchop, amount: 2-3, weight: 3}  # A
+        - {item: cooked_beef, amount: 4-6, weight: 5}
+        - {item: golden_carrot, amount: 3-5, weight: 4}
+        - {item: cooked_porkchop, amount: 4-6, weight: 3}
     utility:
-      picks: 1-2
+      picks: 2
       items:
-        - {item: ender_pearl, amount: 1, weight: 4}      # A
-        - {item: snowball, amount: 4-8, weight: 4}       # remix
-        - {item: water_bucket, weight: 3}                # remix
-        - {item: arrow, amount: 4-8, weight: 4}          # A
-        - {item: cobweb, amount: 2, weight: 2}           # A
+        - {item: wind_charge, amount: 4-8, weight: 5}
+        - {item: ender_pearl, amount: 1, weight: 2}
+        - {item: tnt, amount: 1-2, weight: 3}
+        - {item: cobweb, amount: 3-4, weight: 3}
+        - {item: splash_potion, potion: healing, weight: 3}
+        - {item: splash_potion, potion: swiftness, weight: 3}
+        - {item: lava_bucket, weight: 2}
+        - {item: water_bucket, weight: 3}
+        - {item: flint_and_steel, weight: 2}
 
-# ---------------------------------------------------------------- tier 3: brewing + enchanting
-
-# Brewing deck - DEFAULT, NOT RESEARCHED (brewing never seen on camera; remix: arrows, healing potions, cobwebs).
 brewing:
   tier: 3
   fixed:
-    - {item: blaze_powder, amount: 2}               # A (fuel for the deck's brewing stand)
+    - {item: blaze_powder, amount: 2}
   categories:
     ingredients:
       picks: 2
       items:
-        - {item: nether_wart, amount: 2-4, weight: 6}     # A
-        - {item: glistering_melon_slice, amount: 1-2, weight: 4}  # A
-        - {item: sugar, amount: 1-2, weight: 4}           # A
-        - {item: magma_cream, amount: 1, weight: 3}       # A
-        - {item: rabbit_foot, amount: 1, weight: 2}       # A
+        - {item: glistering_melon_slice, amount: 2-3, weight: 4}
+        - {item: glowstone_dust, amount: 2-3, weight: 3}
+        - {item: redstone, amount: 2-3, weight: 3}
+        - {item: gunpowder, amount: 2-3, weight: 4}
+        - {item: breeze_rod, amount: 1-2, weight: 3}
+        - {item: golden_carrot, amount: 3-5, weight: 4}
+        - {item: nether_wart, amount: 2-4, weight: 3}
     bottles:
       picks: 1
       items:
-        - {item: glass_bottle, amount: 2-3, weight: 5}    # A
+        - {item: glass_bottle, amount: 3-6, weight: 4}
+        - {item: experience_bottle, amount: 4-6, weight: 3}
     potions:
-      picks: 1-2
+      picks: 2
       items:
-        - {item: potion, potion: healing, weight: 5}        # remix
-        - {item: splash_potion, potion: healing, weight: 4} # remix
-        - {item: potion, potion: swiftness, weight: 3}      # A
-        - {item: potion, potion: fire_resistance, weight: 3}  # A
-        - {item: potion, potion: leaping, weight: 2}        # A
+        - {item: splash_potion, potion: healing, weight: 5}
+        - {item: splash_potion, potion: regeneration, weight: 3}
+        - {item: splash_potion, potion: swiftness, weight: 4}
+        - {item: splash_potion, potion: fire_resistance, weight: 3}
+        - {item: splash_potion, potion: slow_falling, weight: 3}
+        - {item: splash_potion, potion: harming, weight: 2}
+        - {item: splash_potion, potion: poison, weight: 2}
+        - {item: lingering_potion, potion: healing, weight: 2}
+        - {item: lingering_potion, potion: poison, weight: 2}
     utility:
       picks: 1-2
       items:
-        - {item: arrow, amount: 2-4, weight: 5}           # remix
-        - {item: cobweb, amount: 1-2, weight: 4}          # remix
-        - {item: golden_apple, amount: 1, weight: 2}      # A
-        - {item: experience_bottle, amount: 2-3, weight: 3}  # A (levels for the enchanting deck's anvil)
+        - {item: golden_apple, amount: 1, weight: 3}
+        - {item: wind_charge, amount: 4-8, weight: 4}
+        - {item: ender_pearl, amount: 1-2, weight: 3}
+        - {item: tipped_arrow, potion: harming, amount: 4-6, weight: 3}
+        - {item: tipped_arrow, potion: weakness, amount: 4-6, weight: 2}
 
-# Enchanting deck chest. Core = observed (video #10, H books/lapis/XP, M others): lapis x6, XP x3 and a row of ~8
-# level-I books (Power, Sharpness, Protection seen; Loyalty seen in inventories). The deck has an enchanting table,
-# 4 bookshelves and an anvil (research §2/§7, H).
 enchanting:
   tier: 3
   fixed:
-    - {item: lapis_lazuli, amount: 6}               # R (H)
-    - {item: experience_bottle, amount: 3}          # R (H)
-    - {item: experience_bottle, amount: 4}          # A: extra levels so the books can be put on with the anvil
+    - {item: lapis_lazuli, amount: 6}
+    - {item: experience_bottle, amount: 6}
   categories:
     books:
-      picks: 8                                      # R (H: ~8 books in row 3)
+      picks: 2
       items:
-        - {item: enchanted_book, enchants: {protection: 1}, weight: 5}   # R (H)
-        - {item: enchanted_book, enchants: {sharpness: 1}, weight: 5}    # R (H)
-        - {item: enchanted_book, enchants: {power: 1}, weight: 4}        # R (H)
-        - {item: enchanted_book, enchants: {loyalty: 1}, weight: 2}      # R (H, in inventories)
-        - {item: enchanted_book, enchants: {unbreaking: 1}, weight: 3}   # A
-        - {item: enchanted_book, enchants: {feather_falling: 1}, weight: 3}  # A
-        - {item: enchanted_book, enchants: {knockback: 1}, weight: 2}    # A
-        - {item: enchanted_book, enchants: {efficiency: 1}, weight: 2}   # A
-        - {item: enchanted_book, enchants: {projectile_protection: 1}, weight: 2}  # A
+        - {item: enchanted_book, enchants: {protection: 1}, weight: 5}
+        - {item: enchanted_book, enchants: {sharpness: 1}, weight: 5}
+        - {item: enchanted_book, enchants: {power: 1}, weight: 4}
+        - {item: enchanted_book, enchants: {quick_charge: 1}, weight: 3}
+        - {item: enchanted_book, enchants: {multishot: 1}, weight: 2}
+        - {item: enchanted_book, enchants: {piercing: 1}, weight: 2}
+        - {item: enchanted_book, enchants: {sweeping_edge: 1}, weight: 2}
+        - {item: enchanted_book, enchants: {feather_falling: 1}, weight: 3}
+        - {item: enchanted_book, enchants: {knockback: 1}, weight: 2}
+        - {item: enchanted_book, enchants: {loyalty: 1}, weight: 2}
+        - {item: enchanted_book, enchants: {unbreaking: 1}, weight: 2}
+        - {item: enchanted_book, enchants: {efficiency: 1}, weight: 2}
     misc:
-      picks: 3
+      picks: 2
       items:
-        - {item: melon, amount: 8, weight: 4}       # R (M, "green block", ID unconfirmed)
-        - {item: coal, amount: 2, weight: 4}        # R (H)
-        - {item: cobweb, amount: 5, weight: 4}      # R (H)
-        - {item: fire_charge, amount: 1, weight: 3} # R (M, "orange orb", ID unconfirmed)
-        - {item: bone, amount: 1, weight: 2}        # R (M)
-        - {item: bread, amount: 3, weight: 3}       # A
-        - {item: arrow, amount: 6, weight: 3}       # A
+        - {item: golden_apple, amount: 1, weight: 3}
+        - {item: iron_sword, weight: 3}
+        - {item: iron_axe, weight: 3}
+        - {item: crossbow, weight: 3}
+        - {item: shield, weight: 3}
+        - {item: iron_chestplate, weight: 2}
+        - {item: ender_pearl, amount: 1, weight: 3}
+        - {item: wind_charge, amount: 4-6, weight: 4}
 
-# ---------------------------------------------------------------- tier 4: castle
-
-# Central castle (4 tower chests) - DEFAULT, NOT RESEARCHED (no castle chest opened on camera; remix: diamond boots,
-# golden carrots, mobility). Random per game; the 4 chests share out the armour, so each piece shows up twice.
 castle:
   tier: 4
   categories:
     armour:
+      picks: 1-2
+      items:
+        - {item: diamond_helmet, weight: 2}
+        - {item: diamond_chestplate, weight: 1}
+        - {item: diamond_leggings, weight: 2}
+        - {item: diamond_boots, enchants: {feather_falling: 1}, weight: 2}
+        - {item: iron_helmet, enchants: {protection: 1}, weight: 4}
+        - {item: iron_chestplate, enchants: {protection: 1}, weight: 3}
+        - {item: iron_leggings, enchants: {protection: 1}, weight: 4}
+        - {item: iron_boots, enchants: {feather_falling: 2}, weight: 4}
+    weapons:
       picks: 2
       items:
-        - {item: diamond_helmet, weight: 5}         # A
-        - {item: diamond_chestplate, weight: 4}     # A
-        - {item: diamond_leggings, weight: 4}       # A
-        - {item: diamond_boots, weight: 5}          # remix
-    weapons:
-      picks: 1
-      items:
-        - {item: diamond_sword, weight: 5}          # A
-        - {item: diamond_axe, weight: 3}            # A
-        - {item: bow, weight: 3}                    # A
-        - {item: diamond_pickaxe, weight: 2}        # A
+        - {item: diamond_sword, weight: 2}
+        - {item: diamond_axe, weight: 2}
+        - {item: iron_sword, enchants: {sharpness: 1}, weight: 4}
+        - {item: trident, enchants: {loyalty: 1}, weight: 2}
+        - {item: bow, enchants: {power: 1}, weight: 3}
+        - {item: crossbow, enchants: {quick_charge: 1}, weight: 3}
+        - {item: crossbow, enchants: {multishot: 1}, weight: 2}
+        - {item: shield, weight: 3}
+        - {item: tipped_arrow, potion: harming, amount: 6-8, weight: 3}
+        - {item: tipped_arrow, potion: slowness, amount: 6-8, weight: 3}
+        - {item: spectral_arrow, amount: 8-12, weight: 3}
     food:
       picks: 1
       items:
-        - {item: golden_apple, amount: 1-2, weight: 6}  # A
-        - {item: golden_carrot, amount: 3-5, weight: 4} # remix
+        - {item: golden_apple, amount: 1-2, weight: 4}
+        - {item: golden_carrot, amount: 4-8, weight: 4}
+        - {item: cooked_beef, amount: 5-8, weight: 4}
+        - {item: cooked_porkchop, amount: 4-8, weight: 3}
     books:
       picks: 1
       items:
-        - {item: enchanted_book, enchants: {sharpness: 2}, weight: 4}   # A
-        - {item: enchanted_book, enchants: {protection: 2}, weight: 4}  # A
-        - {item: enchanted_book, enchants: {power: 2}, weight: 3}       # A
-        - {item: enchanted_book, enchants: {feather_falling: 2}, weight: 2}  # A
+        - {item: enchanted_book, enchants: {sharpness: 2}, weight: 4}
+        - {item: enchanted_book, enchants: {protection: 2}, weight: 4}
+        - {item: enchanted_book, enchants: {power: 2}, weight: 3}
+        - {item: enchanted_book, enchants: {feather_falling: 2}, weight: 2}
+        - {item: enchanted_book, enchants: {quick_charge: 2}, weight: 2}
+        - {item: enchanted_book, enchants: {sweeping_edge: 2}, weight: 2}
     utility:
-      picks: 2
+      picks: 2-3
       items:
-        - {item: ender_pearl, amount: 1-2, weight: 5}   # remix (mobility)
-        - {item: arrow, amount: 8-16, weight: 4}        # A
-        - {item: experience_bottle, amount: 4-6, weight: 4}  # A (levels for the level-II books)
-        - {item: splash_potion, potion: healing, weight: 3}  # A
-        - {item: cobweb, amount: 3-4, weight: 2}        # A
-        - {item: water_bucket, weight: 2}               # A
+        - {item: ender_pearl, amount: 1-2, weight: 4}
+        - {item: wind_charge, amount: 6-10, weight: 5}
+        - {item: splash_potion, potion: healing, weight: 4}
+        - {item: splash_potion, potion: swiftness, weight: 3}
+        - {item: splash_potion, potion: regeneration, weight: 3}
+        - {item: splash_potion, potion: slow_falling, weight: 2}
+        - {item: lingering_potion, potion: poison, weight: 2}
+        - {item: experience_bottle, amount: 5-8, weight: 4}
+        - {item: cobweb, amount: 3-5, weight: 3}
+        - {item: tnt, amount: 2-3, weight: 3}
+        - {item: scaffolding, amount: 12-20, weight: 4}
+        - {item: totem_of_undying, weight: 1}
 
-# Contents of every brewing stand block in the map (slot 0-2 bottles, 3 ingredient, 4 fuel).
-# DEFAULT, NOT RESEARCHED for classic (remix S4: 3 awkward potions pre-loaded).
 brewing_stand:
   slots:
     0: {item: potion, potion: awkward}

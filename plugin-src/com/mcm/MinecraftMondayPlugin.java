@@ -1305,7 +1305,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    private static final List<String> TESTING_SUBS = List.of("fast", "skipwait", "skip", "next", "map", "maps", "tools", "mapedit", "help");
+    private static final List<String> TESTING_SUBS = List.of("fast", "skipwait", "skipbriefing", "briefing", "skip", "next", "map", "maps", "tools", "mapedit", "help");
 
     private boolean isTestingSub(String s) { return TESTING_SUBS.contains(s.toLowerCase(Locale.ROOT)); }
 
@@ -1340,6 +1340,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 cmdFast(sender, on);
             }
             case "skipwait" -> cmdSkipWait(sender);
+            case "skipbriefing" -> {
+                if (!skipBriefingNow(sender)) {
+                    sender.sendMessage(ChatColor.YELLOW + "No briefing is running right now. "
+                            + ChatColor.GRAY + "Use /mcm briefing off (or /mcm fast on) to disable briefings.");
+                }
+            }
+            case "briefing" -> cmdBriefing(sender, args);
             case "skip" -> cmdSkipRound(sender);
             case "next" -> cmdSkipEvent(sender);
             case "map", "maps" -> mapCommand(sender, args);
@@ -1358,7 +1365,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         s.sendMessage(y + "/mcm" + g + " - Tournament Controller GUI   " + y + "/mcm tools" + g + " - Admin Tools GUI (also the feather)");
         s.sendMessage(y + "/mcm start [mcc]" + g + " - start the MM (or MCC) championship   " + y + "/mcm play <game>" + g + " - play one game");
         s.sendMessage(y + "/mcm fast [on|off]" + g + " - fast-test mode: every lobby/intermission/vote/reveal/countdown wait <= 1 s (saved)");
-        s.sendMessage(y + "/mcm skipwait" + g + " - finish the wait that is running now (countdown, vote, intermission, reveal)");
+        s.sendMessage(y + "/mcm skipwait" + g + " - finish the wait that is running now (briefing, countdown, vote, intermission, reveal)");
+        s.sendMessage(y + "/mcm skipbriefing" + g + " / " + y + "/mcm briefing [on|off|skip]" + g + " - skip or toggle pre-game briefings");
         s.sendMessage(y + "/mcm skip" + g + " - skip the current ROUND/MAP only (no coins); the game continues with the next round");
         s.sendMessage(y + "/mcm next" + g + " - skip the WHOLE current game/event and advance the championship");
         s.sendMessage(y + "/mcm map [id]" + g + " - list the running game's maps / force the next map; " + y + "/mcm map <game> [id]" + g + " before starting");
@@ -1400,6 +1408,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             return;
         }
         if (currentGame == GameType.EXTERNAL && activeExternal != null) {
+            if (skipBriefingNow(sender)) return;
             McmGame g = activeExternal;
             boolean handled = false;
             try { handled = g.skipWait(); }
@@ -1474,6 +1483,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     /** What the core is waiting on right now (for the tools menu), or null. */
     String pendingWaitDescription() {
         if (pendingTransitionTask != null && pendingWaitLabel != null) return pendingWaitLabel;
+        if (briefingTask != null && briefingGame != null) return "briefing of " + briefingGame.displayName();
         if (currentGame != GameType.LOBBY && currentGame != GameType.EXTERNAL && startFreezeTicks > 0) return "pre-round countdown";
         return null;
     }
@@ -1608,13 +1618,14 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         if (sender instanceof Player pl && !pl.isOp()) return List.of(); // admin commands are never offered to players
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            out.addAll(List.of("start", "play", "fast", "skipwait", "skip", "next", "map", "mapedit", "tools", "stop", "reset", "games",
+            out.addAll(List.of("start", "play", "fast", "skipwait", "skipbriefing", "briefing", "skip", "next", "map", "mapedit", "tools", "stop", "reset", "games",
                     "teamsize", "team", "spectate", "lobby", "preview", "selftest", "help"));
         } else if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "team" -> out.addAll(List.of("list", "add", "set", "balance", "clear", "count"));
                 case "spectate" -> out.addAll(List.of("on", "off", "list"));
                 case "fast" -> out.addAll(List.of("on", "off"));
+                case "briefing" -> out.addAll(List.of("on", "off", "skip"));
                 case "start", "championship" -> out.add("mcc");
                 case "play" -> out.addAll(allGameIds());
                 case "teamsize" -> out.addAll(List.of("1", "2", "3", "4", "5"));
@@ -4244,14 +4255,62 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      * players wouldn't know from MCC (Build Mart's Block Finder compass, Bingo's /top and teleport book, ...).
      * Each tip gets a subtitle in turn, and the whole list goes to chat. The top bar counts down "BRIEFING".
      */
+    private boolean skipBriefingNow(CommandSender sender) {
+        if (briefingGame == null || activeExternal != briefingGame) return false;
+        McmGame g = briefingGame;
+        cancelBriefing();
+        timerLabel = null;
+        String who = sender instanceof Player pl ? pl.getName() : "Console";
+        sender.sendMessage(ChatColor.GREEN + "Skipped: " + ChatColor.WHITE + "briefing of " + g.displayName() + ChatColor.GREEN + ".");
+        broadcast(ChatColor.GOLD + who + " skipped the briefing.");
+        launchExternal(g);
+        return true;
+    }
+
+    private void cmdBriefing(CommandSender sender, String[] args) {
+        String sub = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+        if ("skip".equals(sub)) {
+            if (!skipBriefingNow(sender)) {
+                sender.sendMessage(ChatColor.YELLOW + "No briefing is running right now.");
+            }
+            return;
+        }
+        boolean now;
+        if (sub.isEmpty()) now = !getConfig().getBoolean("briefing.enabled", true);
+        else if ("on".equals(sub) || "true".equals(sub)) now = true;
+        else if ("off".equals(sub) || "false".equals(sub)) now = false;
+        else {
+            sender.sendMessage(ChatColor.YELLOW + "Usage: /mcm briefing [on|off|skip]");
+            return;
+        }
+        getConfig().set("briefing.enabled", now);
+        saveConfig();
+        sender.sendMessage(ChatColor.GOLD + "Pre-game briefing: " + (now
+                ? ChatColor.GREEN + "" + ChatColor.BOLD + "ON" + ChatColor.GRAY + " (20 s house-rules before games, unless fast-test is on)."
+                : ChatColor.RED + "" + ChatColor.BOLD + "OFF" + ChatColor.GRAY + " (skipped automatically for testing)."));
+        if (!now) skipBriefingNow(sender);
+    }
+
     private void briefThenStart(McmGame g) {
         List<String> tips = new ArrayList<>(briefingTips(g.id()));
         tips.removeIf(t -> t == null || t.isBlank());
         int secs = getConfig().getInt("briefing.seconds", 20);
-        if (!getConfig().getBoolean("briefing.enabled", true) || tips.isEmpty() || secs <= 0) { launchExternal(g); return; }
+        boolean enabled = getConfig().getBoolean("briefing.enabled", true);
+        boolean fastSkip = McmApi.isFastTest() && getConfig().getBoolean("briefing.skip-in-fast-test", true);
+        if (!enabled || tips.isEmpty() || secs <= 0 || fastSkip) {
+            if (enabled && !tips.isEmpty() && fastSkip) {
+                if (tips.size() > 4) tips = tips.subList(0, 4);
+                broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "HOW " + g.displayName().toUpperCase(Locale.ROOT) + " WORKS HERE:");
+                for (String t : tips) broadcast(ChatColor.YELLOW + " • " + ChatColor.WHITE + t);
+                broadcast(ChatColor.GRAY + "(Fast-test active: skipping " + secs + " s briefing.)");
+            }
+            launchExternal(g);
+            return;
+        }
         if (tips.size() > 4) tips = tips.subList(0, 4);
         final List<String> list = tips;
-        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "HOW " + g.displayName().toUpperCase(Locale.ROOT) + " WORKS HERE:");
+        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "HOW " + g.displayName().toUpperCase(Locale.ROOT) + " WORKS HERE:"
+                + ChatColor.GRAY + " (/mcm skipbriefing to skip)");
         for (String t : list) broadcast(ChatColor.YELLOW + " • " + ChatColor.WHITE + t);
         briefingGame = g;
         timerLabel = "BRIEFING";

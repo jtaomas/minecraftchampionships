@@ -1,41 +1,14 @@
-# Survival Games loot (current)
+# Survival Games loot (1.21 MCC combat variety)
 
-**Chest sizes:** normal 4-7 items, good 5-8, centre 6-9. Nothing is enchanted. There are no refills.
+**Chest sizes:** outer 5-7 items, good 6-8, cornucopia/centre 7-10. Each chest rolls distinct items with at most one piece per armour slot. There are no refills.
 
-Each number is how often an item is in a chest of that type.
+## Outer & Good Chests
+- **Weapons & Ranged:** Stone Sword, Iron Sword, Stone Axe, Iron Axe, Bow, Crossbow, Arrows (8-16), Spectral Arrows (4-8), Tipped Arrows (Slowness), Shield, Fishing Rod
+- **Armour:** Leather, Chainmail, Iron Boots (incl. Feather Falling I in Good), Iron Helmet / Leggings
+- **Blocks & Utility:** Oak Planks (8-14), Cobblestone (8-14), Scaffolding (6-12), Snowballs (4-8), Wind Charges (3-6), Cobwebs, Water Bucket, Flint and Steel, Experience Bottles (Good), Light Enchanted Books (Protection I / Sharpness I / Quick Charge I in Good)
+- **Food & Potions:** Steak, Porkchop, Bread, Golden Carrot, Golden Apple (Good), Chorus Fruit, Cake, Splash Healing / Swiftness / Slow Falling, Lingering Poison (Good), Splash Harming (low weight)
 
-| Item | Normal | Good | Centre |
-|---|---|---|---|
-| **Weapons** | | | |
-| Stone sword | 26% | 26% | 14% |
-| Iron sword | 9% | 26% | 37% |
-| Bow | 18% | 18% | 26% |
-| Arrows (8-16) | 26% | 26% | 37% |
-| Spectral arrows (3-6) | 9% | 10% | 14% |
-| Fishing rod | 9% | 10% | 14% |
-| Heavy Mace | - | - | 4% |
-| Tactical TNT (1-2) | - | - | 14% |
-| **Armour (each piece)** | | | |
-| Leather | 18% | 18% | 14% |
-| Chainmail | 18% | 18% | 26% |
-| Iron (no chestplate) | 9% | 18% | 26% |
-| **Food** | | | |
-| Steak (2-4) | 26% | 26% | 26% |
-| Porkchop (2-4) | 26% | 26% | 26% |
-| Bread (3-5) | 18% | 18% | 14% |
-| Golden apple | 9% | 18% | 26% |
-| Cake | 9% | 10% | 14% |
-| Chorus fruit (2-3) | 9% | 10% | 14% |
-| **Potions** | | | |
-| Splash Harming | 18% | 34% | 46% |
-| Splash Healing | 9% | 18% | 26% |
-| Healing | 9% | 10% | 14% |
-| **Blocks and utility** | | | |
-| Oak planks (6-10) | 26% | 26% | 14% |
-| Cobblestone (6-10) | 26% | 26% | 14% |
-| Snowballs (4-8) | 18% | 18% | 14% |
-| Water bucket | 9% | 10% | 14% |
-| Wind charges (3-6) | 9% | 10% | 14% |
-| Oak boat | 9% | 10% | - |
-
-**Not in the loot at all:** shields, crossbows, axes, diamond gear, iron chestplate, ender pearls, enchanted books, other potions (speed, strength, regen), lava, flint and steel, XP bottles.
+## Cornucopia / Centre Chests
+- **Weapons & Ranged:** Iron Sword, Sharpness I Iron Sword, Diamond Sword (rare), Iron Axe, Power I Bow, Quick Charge I Crossbow, Trident (rare), Shield, Heavy Mace (rare, 0.06x rate), Tactical TNT (1-2), Tipped Arrows (Harming / Slowness)
+- **Armour:** Chainmail, Iron (including Iron Chestplate & Feather Falling I Boots), rare Diamond piece
+- **Utility & Consumables:** Golden Apple, Golden Carrots, Ender Pearl, Wind Charges (4-8), Experience Bottles (3-6), Enchanted Books (Protection I / Sharpness I / Power I / Quick Charge I), Splash Healing / Regeneration / Swiftness / Harming (reduced weight), Lingering Poison, Lava Bucket, Cobwebs

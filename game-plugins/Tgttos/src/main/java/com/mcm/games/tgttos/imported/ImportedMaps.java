@@ -76,9 +76,17 @@ public final class ImportedMaps {
             // owner: TGTTOS is run / jump / bridge / punch. Elytra and boat maps belong to the Race plugin, droppers to the core Dropper.
             case "bridge", "run" -> { type = MapType.BRIDGE; kit = Kit.CONCRETE_PICKAXE_SNOWBALLS; }
             case "parkour" -> { type = MapType.PARKOUR; kit = Kit.SNOWBALLS_ONLY; }
-            case "drop" -> { type = MapType.DROP; kit = Kit.SNOWBALLS_ONLY; }   // skydive-style fall maps: no building, fall damage is always off
+            case "drop" -> { type = MapType.DROP; kit = Kit.CONCRETE_PICKAXE_SNOWBALLS; }   // skydive-style fall maps: fall damage off, concrete + pickaxe for clutches
             case "elytra", "glide", "boat" -> throw new IOException("type " + typeS + " is not a TGTTOS map (TGTTOS takes bridge | parkour | drop)");
             default -> throw new IOException("type must be bridge|parkour|drop: " + typeS);
+        }
+        String kitOverride = y.getString("kit", "").trim().toLowerCase(Locale.ROOT);
+        if (!kitOverride.isEmpty()) {
+            kit = switch (kitOverride) {
+                case "blocks", "concrete", "concrete_pickaxe_snowballs" -> Kit.CONCRETE_PICKAXE_SNOWBALLS;
+                case "snowballs", "snowballs_only", "none" -> Kit.SNOWBALLS_ONLY;
+                default -> throw new IOException("kit must be blocks|snowballs: " + kitOverride);
+            };
         }
         String credit = y.getString("credit", "unknown");
 

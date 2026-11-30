@@ -154,7 +154,7 @@ public final class Validate {
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, Integer> e : copies.entrySet()) sb.append(e.getKey()).append(" x").append(e.getValue()).append(", ");
         r.line("wedge identity: " + (mismatches == 0 ? "all copies block-identical" : mismatches + " differing cells") + " (" + sb
-                + "positions equal within " + String.format("%.2f", Math.max(worstR, worstA)) + " blocks of rounding). Showpieces cycle 3 designs (scenery, no chests).");
+                + "positions equal within " + String.format("%.2f", Math.max(worstR, worstA)) + " blocks of rounding). Showpieces cycle 3 designs (with showpiece chests).");
     }
 
     private static int[] bbox(Tpl t) {

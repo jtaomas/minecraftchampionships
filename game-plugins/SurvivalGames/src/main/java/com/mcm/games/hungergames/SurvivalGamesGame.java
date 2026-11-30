@@ -152,7 +152,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             "uid.dat", "session.lock", "map.yml", "level.dat_old", "playerdata", "stats", "entities"
     );
     private static final Set<Material> PLACEABLE_BLOCKS = Set.of(
-            Material.OAK_PLANKS, Material.COBBLESTONE, Material.COBWEB, Material.FIRE, Material.TNT
+            Material.OAK_PLANKS, Material.COBBLESTONE, Material.COBWEB, Material.FIRE, Material.TNT, Material.SCAFFOLDING
     );
     private static final Set<PotionEffectType> HARMFUL_POTION_EFFECTS = Set.of(
             PotionEffectType.INSTANT_DAMAGE,

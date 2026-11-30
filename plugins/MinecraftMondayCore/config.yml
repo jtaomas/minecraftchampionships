@@ -111,3 +111,7 @@ resource-pack:
   force: false # Disconnect players who decline the resource pack prompt (false for local testing).
   public-host: '' # Optional override hostname for external players; blank uses the hostname each player joined with.
   prompt: Minecraft Championships uses this pack for the MCC look and sounds.
+briefing:
+  enabled: true
+  seconds: 20
+  skip-in-fast-test: true
