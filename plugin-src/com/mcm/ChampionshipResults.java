@@ -47,6 +47,7 @@ final class ChampionshipResults {
     private static final class Game {
         int index; String id = "", name = "", map = ""; int round = 1; double mult = 1.0;
         long startMs, endMs; boolean ended;
+        Object detail;                    // optional game-supplied data (McmApi.putResultDetail), e.g. the Dodgebolt match
         final Map<UUID, Integer> players = new LinkedHashMap<>();
     }
     private record Pay(long ms, UUID id, int game, int round, int coins, String reason) { }
@@ -149,6 +150,8 @@ final class ChampionshipResults {
             if ("lobby".equals(gid) || "unknown".equals(gid)) return;
             Game g = gameFor(cur);
             if (g.id.isEmpty()) fillGame(g);
+            Object det = com.mcm.api.McmApi.takeResultDetail(g.id.isEmpty() ? gid : g.id);
+            if (det != null) g.detail = det;
             g.endMs = System.currentTimeMillis();
             g.ended = true;
             cur++;
@@ -472,6 +475,13 @@ final class ChampionshipResults {
             }
             m.put("teamCoins", tc);
             m.put("playerCoins", pc);
+            Object det = g.detail;
+            if (det == null && !g.ended && !g.id.isEmpty()) {
+                // the finale may still be running when the champion is announced: take what it reported so far
+                det = com.mcm.api.McmApi.takeResultDetail(g.id);
+                if (det != null) { g.detail = det; }
+            }
+            if (det != null) m.put("detail", det);
             gms.add(m);
         }
         root.put("games", gms);

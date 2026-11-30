@@ -1,5 +1,6 @@
 package com.mcm.games.dodgebolt;
 
+import com.mcm.api.McmApi;
 import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmGameContext;
@@ -79,6 +80,13 @@ public final class DodgeboltGame implements McmGame, Listener {
     private final int[] score = new int[2];
     private final int[] matchElims = new int[2];
     private final Map<UUID, Integer> kills = new HashMap<>();
+    // match log for the championship results page (McmApi.putResultDetail)
+    private final List<Map<String, Object>> roundLog = new ArrayList<>();
+    private List<Map<String, Object>> roundEvents = new ArrayList<>();
+    private final Map<UUID, Integer> shotsBy = new HashMap<>(), deathsBy = new HashMap<>(), roundsSurvived = new HashMap<>();
+    private final Map<UUID, String> nameOf = new HashMap<>();
+    private int roundShotsA, roundShotsB;
+    private String champion;
     private boolean testMode;      // one group empty (e.g. an admin testing alone)
     private boolean finished;
     private boolean checkQueued;
@@ -137,9 +145,13 @@ public final class DodgeboltGame implements McmGame, Listener {
         Arrays.fill(score, 0);
         Arrays.fill(matchElims, 0);
         kills.clear();
+        roundLog.clear(); roundEvents = new ArrayList<>();
+        shotsBy.clear(); deathsBy.clear(); roundsSurvived.clear(); nameOf.clear();
+        champion = null;
         round = 0;
         roundsPlayed = 0;
         seatCounter = 0;
+        publishDetail();
 
         // Everyone not in the finale watches from the stands.
         for (Player p : new ArrayList<>(ctx.participants())) {
@@ -369,6 +381,8 @@ public final class DodgeboltGame implements McmGame, Listener {
         clutchShown.clear();
         roundKills = 0;
         roundShots = 0;
+        roundShotsA = 0; roundShotsB = 0;
+        roundEvents = new ArrayList<>();
         elapsed = 0;
         for (int g = 0; g < 2; g++) {
             List<Player> list = g == 0 ? a : b;
@@ -552,6 +566,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         clearRoundObjects();
 
         String sub;
+        recordRound(winner, reason, false);
         if (winner >= 0) {
             score[winner]++;
             arena.setScore(score[0], score[1]);
@@ -620,6 +635,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         state = State.ROUND_END;
         clearRoundObjects();
         ctx.broadcast(ChatColor.GRAY + "Round " + round + " was skipped by an admin (no score, no points).");
+        recordRound(-1, "Skipped by an admin", true);
         phaseSeconds = 0;
         secondTick();   // the normal intermission end: startRound()
         return true;
@@ -643,11 +659,91 @@ public final class DodgeboltGame implements McmGame, Listener {
         return -1;
     }
 
+    // ------------------------------------------------------------------ results page log
+
+    /** One finished round for the results page. Called before the score is updated (score[] is the score before it). */
+    private void recordRound(int winner, String reason, boolean skipped) {
+        try {
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("round", round);
+            r.put("winner", winner >= 0 ? groups[winner].name : null);
+            r.put("skipped", skipped);
+            if (reason != null) r.put("reason", org.bukkit.ChatColor.stripColor(reason));
+            int a = score[0] + (winner == 0 ? 1 : 0), b = score[1] + (winner == 1 ? 1 : 0);
+            r.put("score", new ArrayList<>(List.of(a, b)));
+            r.put("seconds", elapsed);
+            r.put("shots", new ArrayList<>(List.of(roundShotsA, roundShotsB)));
+            List<Object> left = new ArrayList<>();
+            for (int g = 0; g < 2; g++) {
+                List<Object> names = new ArrayList<>();
+                for (Player p : onlineMembers(g)) if (alive.contains(p.getUniqueId())) {
+                    names.add(p.getName());
+                    roundsSurvived.merge(p.getUniqueId(), 1, Integer::sum);
+                }
+                left.add(names);
+            }
+            r.put("standing", left);
+            r.put("flawless", winner >= 0 && !testMode && aliveCount(winner) == onlineMembers(winner).size());
+            r.put("events", roundEvents);
+            roundLog.add(r);
+            roundEvents = new ArrayList<>();
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Dodgebolt: could not log round " + round + ": " + ex.getMessage());
+        }
+        publishDetail();
+    }
+
+    /** The whole match so far, for results/mcc<N>.json (games[i].detail). */
+    private void publishDetail() {
+        try {
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("type", "dodgebolt");
+            List<Object> sides = new ArrayList<>();
+            for (int g = 0; g < 2; g++) {
+                Group gr = groups[g];
+                if (gr == null) { sides.add(null); continue; }
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("key", gr.key);
+                m.put("name", gr.name);
+                m.put("color", gr.color.name());
+                m.put("roundsWon", score[g]);
+                m.put("eliminations", matchElims[g]);
+                List<Object> pl = new ArrayList<>();
+                for (Map.Entry<UUID, Integer> e : groupOf.entrySet()) {
+                    if (e.getValue() != g) continue;
+                    UUID u = e.getKey();
+                    String n = nameOf.get(u);
+                    if (n == null) { OfflinePlayer op = Bukkit.getOfflinePlayer(u); n = op.getName(); if (n != null) nameOf.put(u, n); }
+                    Map<String, Object> pm = new LinkedHashMap<>();
+                    pm.put("uuid", u.toString());
+                    pm.put("name", n == null ? u.toString().substring(0, 8) : n);
+                    pm.put("kills", kills.getOrDefault(u, 0));
+                    pm.put("deaths", deathsBy.getOrDefault(u, 0));
+                    pm.put("shots", shotsBy.getOrDefault(u, 0));
+                    pm.put("roundsSurvived", roundsSurvived.getOrDefault(u, 0));
+                    pl.add(pm);
+                }
+                m.put("players", pl);
+                sides.add(m);
+            }
+            d.put("sides", sides);
+            d.put("roundsToWin", roundsToWin);
+            d.put("maxRounds", maxRounds);
+            d.put("champion", champion);
+            d.put("rounds", new ArrayList<>(roundLog));
+            McmApi.putResultDetail(ID, d);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("Dodgebolt: could not publish the match log: " + t.getMessage());
+        }
+    }
+
     private void celebrate(int w) {
         if (state == State.CELEBRATE || finished) return;
         state = State.CELEBRATE;
         clearRoundObjects();
         awardSide(w, ptsMatch, "Dodgebolt champions");
+        champion = groups[w].name;
+        publishDetail();
         if (declareWinner && groups[w].key != null) ctx.setEventWinner(groups[w].key);
         Group g = groups[w];
         String bar = g.color + "" + ChatColor.BOLD + "==============================";
@@ -744,6 +840,22 @@ public final class DodgeboltGame implements McmGame, Listener {
         world.spawnParticle(Particle.WAX_OFF, at.clone().add(0, 1, 0), 20, 0.4, 0.6, 0.4, 0.5);
         world.playSound(at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1.5f, 1f);
         String vName = groups[g].color + victim.getName();
+        try {
+            nameOf.put(v, victim.getName());
+            deathsBy.merge(v, 1, Integer::sum);
+            Map<String, Object> ev = new LinkedHashMap<>();
+            ev.put("t", elapsed);
+            ev.put("victim", victim.getName());
+            ev.put("victimSide", groups[g].name);
+            if (shooter != null) {
+                nameOf.put(shooter.getUniqueId(), shooter.getName());
+                Integer sg0 = groupOf.get(shooter.getUniqueId());
+                ev.put("by", shooter.getName());
+                ev.put("bySide", sg0 == null ? null : groups[sg0].name);
+                ev.put("how", "shot");
+            } else ev.put("how", fell ? "lava" : "out");
+            roundEvents.add(ev);
+        } catch (RuntimeException ignored) { }
         if (shooter != null) {
             Integer sg = groupOf.get(shooter.getUniqueId());
             if (sg != null) matchElims[sg]++;
@@ -1299,6 +1411,9 @@ public final class DodgeboltGame implements McmGame, Listener {
         world.playSound(p.getLocation(), Sound.ENTITY_ARROW_SHOOT, 1f, 0.8f);
         // MCC 6+: the arena shrinks one block for every 6 shots fired.
         roundShots++;
+        if (g == 0) roundShotsA++; else roundShotsB++;
+        shotsBy.merge(p.getUniqueId(), 1, Integer::sum);
+        nameOf.put(p.getUniqueId(), p.getName());
         if (shotsPerShrink > 0 && roundShots % shotsPerShrink == 0) requestShrink(1);
     }
 

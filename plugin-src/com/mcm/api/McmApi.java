@@ -102,4 +102,23 @@ public final class McmApi {
 
     /** Internal: set by MinecraftMondayCore ({@code /mcm fast}). */
     public static void setFastTest(boolean on) { fastTest = on; }
+
+    private static final Map<String, Object> RESULT_DETAIL = new HashMap<>();
+
+    /**
+     * Extra per-game data for the championship results page (results/mcc&lt;N&gt;.json, games[i].detail). A game
+     * may call this any number of times while it runs (the latest value wins); the core takes it when the game
+     * ends. Values: String, Number, Boolean, List and Map (String keys) only.
+     * @since 3.2.1
+     */
+    public static synchronized void putResultDetail(String gameId, Map<String, Object> detail) {
+        if (gameId == null) return;
+        if (detail == null) RESULT_DETAIL.remove(gameId.toLowerCase(Locale.ROOT));
+        else RESULT_DETAIL.put(gameId.toLowerCase(Locale.ROOT), detail);
+    }
+
+    /** Internal: the core takes (and clears) a game's result detail when it ends. */
+    public static synchronized Object takeResultDetail(String gameId) {
+        return gameId == null ? null : RESULT_DETAIL.remove(gameId.toLowerCase(Locale.ROOT));
+    }
 }

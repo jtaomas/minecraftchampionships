@@ -79,6 +79,42 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .prow .pv .diff{left:auto;right:21px;top:-6px;font-size:12px}
 .empty{padding:60px 0;text-align:center;color:var(--mut);font-size:14px}
 .foot{height:72px;background:var(--bg)}
+.db{margin-top:16px;display:flex;flex-direction:column;gap:16px}
+.db .vs{background:var(--box);border-radius:6px;padding:28px 24px 22px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px}
+.db .sd{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;min-width:0}
+.db .sd .ticon{width:44px;height:44px;border-radius:6px}
+.db .sd .crown{top:-16px;width:22px;height:15px}
+.db .sd .nm{font:800 18px/1.1 var(--num);color:var(--txt)}
+.db .sd .nm.lost{color:var(--nm)}
+.db .sd .mem{padding:0;gap:6px;flex-wrap:wrap;justify-content:center}
+.db .mid{text-align:center}
+.db .big{font:800 44px/1 var(--num);color:var(--txt);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.db .big i{font-style:normal;color:var(--mut);padding:0 10px}
+.db .sub{color:var(--nm);font-size:12px;margin-top:8px}
+.db .pips{display:flex;gap:5px;justify-content:center;margin-top:2px}
+.db .pip{width:10px;height:10px;border-radius:50%;background:#ffffff14}
+.db .pip.on{background:var(--acc)}
+.db .box{background:var(--box);border-radius:6px;padding-bottom:10px}
+.db .box h3{margin:0;padding:22px 24px 14px;font:700 13px "Open Sans",sans-serif;color:var(--txt)}
+.db .note{padding:0 24px 14px;color:var(--mut);font-size:13px}
+.db .rd{margin:0 14px 10px;background:var(--list);border-radius:6px;border-left:4px solid var(--tc,#555);padding:12px 16px}
+.db .rh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.db .rn{font:800 14px var(--num);color:var(--txt);width:74px}
+.db .rw{font:700 13px "Open Sans",sans-serif;color:var(--tc,var(--nm))}
+.db .rs{margin-left:auto;font:800 14px var(--num);color:var(--txt);font-variant-numeric:tabular-nums}
+.db .tag{font:700 10px "Montserrat",sans-serif;letter-spacing:.06em;padding:2px 6px;border-radius:3px;background:var(--acc);color:#222}
+.db .rm{color:var(--mut);font-size:12px;margin-top:4px}
+.db .ev{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:3px}
+.db .ev li{font-size:12.5px;color:var(--nm);display:flex;gap:10px}
+.db .ev .t{color:var(--mut);width:36px;flex:none;font-variant-numeric:tabular-nums}
+.db .ev b{font-weight:700}
+.db table{width:calc(100% - 28px);margin:0 14px;border-collapse:collapse;font-size:13px}
+.db th{text-align:right;color:var(--mut);font:700 11px "Open Sans",sans-serif;padding:6px 10px;text-transform:uppercase;letter-spacing:.04em}
+.db th:first-child,.db td:first-child{text-align:left}
+.db td{text-align:right;padding:7px 10px;color:var(--txt);font-variant-numeric:tabular-nums;border-top:1px solid #ffffff0a}
+.db td:first-child{border-left:3px solid var(--tc,#555);white-space:nowrap}
+.db td img{width:22px;height:22px;image-rendering:pixelated;vertical-align:middle;margin-right:10px}
+@media(max-width:860px){.db .vs{grid-template-columns:1fr;gap:14px}.db .big{font-size:36px}.db table{font-size:12px}.db th,.db td{padding:6px 5px}}
 @media(max-width:860px){.container{padding:0 12px 40px}.top .in{padding:0 12px}.cols{flex-direction:column}.lb,.rc,.trow{width:100%}.mem{gap:4px}.row1{flex-wrap:wrap;height:auto}.games{flex-basis:100%;overflow-x:auto;scrollbar-width:none}.gb{flex:none;width:48px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -10425,6 +10461,68 @@ function model(d){
   tm.sort(function(a,b){return b.v-a.v});
   return {pl:pl,tm:tm};
 }
+/* Dodgebolt finale: the matchup, the round-by-round log and per-player stats (games[i].detail from the server). */
+function bare(n){return String(n||"").replace(/ Team$/,"")}
+function teamOf(s){if(!s)return null;if(s.key&&s.key.indexOf("TEAM:")===0)return s.key.substring(5);return bare(s.name)}
+function mmss(n){n=Math.max(0,n|0);return Math.floor(n/60)+":"+("0"+(n%60)).slice(-2)}
+function dodge(d,G){
+  var D=G.detail||null,box=el("div","db"),sides,champ,rounds=[],toWin=3,score=[0,0];
+  if(D&&D.sides){
+    sides=D.sides.map(function(s){return s?{team:teamOf(s),name:s.name||"",players:s.players||[],won:s.roundsWon||0}:null});
+    champ=D.champion?bare(D.champion):null;rounds=D.rounds||[];toWin=D.roundsToWin||3;
+    score=[sides[0]?sides[0].won:0,sides[1]?sides[1].won:0];
+  }else{
+    /* older events kept no match log: the finalists are the top two teams on coins (Dodgebolt pays none), the champion is the declared winner */
+    var tops=d.teams.slice().sort(function(a,b){return b.total-a.total}).slice(0,2);
+    sides=tops.map(function(t){return {team:t.name,name:t.name+" Team",players:d.players.filter(function(p){return p.team===t.name}),won:null}});
+    champ=d.winner&&d.winner.by==="finale"?d.winner.team:null;
+  }
+  /* matchup */
+  var vs=el("div","vs");
+  function side(i){var s=sides[i],w=el("div","sd");if(!s){w.appendChild(el("div","nm","?"));return w}
+    var ic=el("div","ticon");ic.style.setProperty("--tc",tc(s.team));if(champ&&champ===s.team)ic.appendChild(crown());w.appendChild(ic);
+    w.appendChild(el("div","nm"+(champ&&champ!==s.team?" lost":""),s.team?s.team+" Team":s.name));
+    var me=el("div","mem");s.players.forEach(function(p){var h=el("div","hd");h.appendChild(head(p.name,s.team,32));h.appendChild(el("span","tt",p.name));me.appendChild(h)});w.appendChild(me);
+    if(s.won!=null){var pp=el("div","pips");for(var k=0;k<toWin;k++)pp.appendChild(el("span","pip"+(k<s.won?" on":"")));w.appendChild(pp)}
+    return w}
+  vs.appendChild(side(0));
+  var mid=el("div","mid");
+  if(D){var bg=el("div","big");bg.appendChild(document.createTextNode(score[0]));bg.appendChild(el("i","","–"));bg.appendChild(document.createTextNode(score[1]));mid.appendChild(bg)}
+  else mid.appendChild(el("div","big","VS"));
+  mid.appendChild(el("div","sub",(champ?champ+" Team take the crown":"Final duel")+" · first to "+toWin));
+  vs.appendChild(mid);vs.appendChild(side(1));box.appendChild(vs);
+  /* round log */
+  var rl=el("div","box");rl.appendChild(el("h3","","Round by round"));
+  if(!rounds.length)rl.appendChild(el("div","note",D?"No rounds were played.":"This event was played before the server saved the Dodgebolt round log, so only the matchup and the champion are known. From the next event every round, elimination and arrow is saved here."));
+  rounds.forEach(function(r){
+    var wt=r.winner?bare(r.winner):null,c=el("div","rd");if(wt)c.style.setProperty("--tc",tc(wt));
+    var h=el("div","rh");h.appendChild(el("span","rn","Round "+r.round));
+    var w=el("span","rw",r.skipped?"Skipped":(wt?wt+" Team win":"Draw"));if(wt)w.style.setProperty("--tc",tc(wt));h.appendChild(w);
+    if(r.flawless)h.appendChild(el("span","tag","FLAWLESS"));
+    if(r.score)h.appendChild(el("span","rs",r.score[0]+" – "+r.score[1]));c.appendChild(h);
+    var meta=[];if(r.seconds!=null)meta.push(mmss(r.seconds)+" long");
+    if(r.shots)meta.push((r.shots[0]+r.shots[1])+" arrows fired ("+r.shots[0]+" / "+r.shots[1]+")");
+    if(r.standing){var st=[];r.standing.forEach(function(l){if(l&&l.length)st.push(l.join(", "))});if(st.length)meta.push("Still standing: "+st.join(" / "))}
+    if(r.reason)meta.push(r.reason);
+    if(meta.length)c.appendChild(el("div","rm",meta.join(" · ")));
+    if(r.events&&r.events.length){var ul=el("ul","ev");r.events.forEach(function(e){var li=el("li");li.appendChild(el("span","t",mmss(e.t)));
+      var tx=el("span"),v=el("b","",e.victim);v.style.color=tc(bare(e.victimSide));tx.appendChild(v);
+      if(e.how==="shot"){tx.appendChild(document.createTextNode(" was tagged by "));var b=el("b","",e.by);b.style.color=tc(bare(e.bySide));tx.appendChild(b)}
+      else tx.appendChild(document.createTextNode(e.how==="lava"?" fell into the lava":" is out"));
+      li.appendChild(tx);ul.appendChild(li)});c.appendChild(ul)}
+    rl.appendChild(c)});
+  box.appendChild(rl);
+  /* player stats */
+  if(D&&sides.some(function(s){return s&&s.players.length})){
+    var ps=el("div","box");ps.appendChild(el("h3","","Player stats"));
+    var tb=el("table"),hr=el("tr");["Player","Eliminations","Deaths","Arrows","Hit rate","Rounds survived"].forEach(function(x){hr.appendChild(el("th","",x))});tb.appendChild(hr);
+    var all=[];sides.forEach(function(s){if(s)s.players.forEach(function(p){all.push({p:p,team:s.team})})});
+    all.sort(function(a,b){return (b.p.kills||0)-(a.p.kills||0)||(a.p.deaths||0)-(b.p.deaths||0)});
+    all.forEach(function(x){var tr=el("tr"),td=el("td");td.style.setProperty("--tc",tc(x.team));td.appendChild(head(x.p.name,x.team,22));td.appendChild(document.createTextNode(x.p.name));tr.appendChild(td);
+      var sh=x.p.shots||0;[x.p.kills||0,x.p.deaths||0,sh,sh?Math.round(100*(x.p.kills||0)/sh)+"%":"–",x.p.roundsSurvived||0].forEach(function(v){tr.appendChild(el("td","",v))});tb.appendChild(tr)});
+    ps.appendChild(tb);box.appendChild(ps)}
+  return box;
+}
 function render(){
   var d=cur(),app=document.getElementById("app");
   document.getElementById("demo").hidden=!DATA.some(function(x){return x.demo});
@@ -10450,6 +10548,7 @@ function render(){
     b.onmouseleave=function(){tt.style.opacity=0;setTimeout(function(){tt.style.display="none"},300)};
     b.onclick=function(){game=(game===i)?null:i;render()};gs.appendChild(b)});
   r1.appendChild(gs);app.appendChild(r1);
+  if(G&&G.id==="dodgebolt"){app.appendChild(dodge(d,G));prev={};prevKey=key;return}
   /* columns */
   var cols=el("div","cols"),lb=el("div","lb"),hdr=el("div","lbh");
   hdr.textContent=G?G.name:"Event Leaderboard";
