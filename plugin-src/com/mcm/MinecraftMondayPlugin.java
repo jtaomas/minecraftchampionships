@@ -4262,6 +4262,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         if (briefingGame == null || activeExternal != briefingGame) return false;
         McmGame g = briefingGame;
         cancelBriefing();
+        clearTipActionBar();
         timerLabel = null;
         String who = sender instanceof Player pl ? pl.getName() : "Console";
         sender.sendMessage(ChatColor.GREEN + "Skipped: " + ChatColor.WHITE + "briefing of " + g.displayName() + ChatColor.GREEN + ".");
@@ -4314,7 +4315,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         final List<String> list = tips;
         broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "HOW " + g.displayName().toUpperCase(Locale.ROOT) + " WORKS HERE:"
                 + ChatColor.GRAY + " (/mcm skipbriefing to skip)");
-        for (String t : list) broadcast(ChatColor.YELLOW + " • " + ChatColor.WHITE + t);
+        for (int idx = 0; idx < list.size(); idx++) {
+            broadcast(ChatColor.GOLD + "  " + (idx + 1) + ". " + ChatColor.YELLOW + list.get(idx));
+        }
         briefingGame = g;
         timerLabel = "BRIEFING";
         timerShowTime = true;
@@ -4322,7 +4325,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         timeLeft = secs;
         final int first = 3;                                          // the game's title card is up for ~3 s
         final int per = Math.max(3, (secs - first) / list.size());
+        final int stayTicks = Waits.fast() ? 12 : Math.max(20, per * 20 - 5);
         final int[] t = {0};
+        final String[] currentLine2 = {""};
         briefingTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
             if (activeExternal != g || briefingGame != g) { cancelBriefing(); return; }
             int sec = t[0]++;
@@ -4330,16 +4335,124 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             int k = sec - first;
             if (k >= 0 && k % per == 0 && k / per < list.size()) {
                 int i = k / per;
-                McmFx.titleCard(Bukkit.getOnlinePlayers(), ChatColor.GOLD + "" + ChatColor.BOLD + "TIP " + (i + 1) + "/" + list.size(),
-                        ChatColor.WHITE + list.get(i));
+                String[] parts = splitTipLines(list.get(i));
+                currentLine2[0] = parts[1];
+                showBriefingTipCard(i + 1, list.size(), parts[0], parts[1], stayTicks);
                 McmFx.sound(Bukkit.getOnlinePlayers(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.4f);
+            } else if (k >= 0 && !currentLine2[0].isEmpty()) {
+                sendTipActionBar(currentLine2[0]);
             }
             if (sec >= secs) {
                 cancelBriefing();
+                clearTipActionBar();
                 timerLabel = null;
                 launchExternal(g);
             }
         }, 0L, 20L);
+    }
+
+    /** Split a briefing rule into 1 or 2 short centred lines (<= ~38 chars each) so it never collides with the scoreboard. */
+    private static String[] splitTipLines(String tip) {
+        if (tip == null) return new String[]{"", ""};
+        String s = tip.trim().replaceAll("\\s+", " ");
+        if (s.length() <= 38) return new String[]{s, ""};
+        for (String sep : new String[]{". ", "; ", ": ", ", "}) {
+            int p = s.indexOf(sep);
+            while (p >= 0) {
+                int cut = sep.equals(", ") || sep.equals("; ") || sep.equals(": ") ? p + 1 : p + 1;
+                if (cut >= 14 && cut <= 40 && s.length() - cut - 1 <= 40) {
+                    return new String[]{s.substring(0, cut).trim(), s.substring(cut).trim()};
+                }
+                p = s.indexOf(sep, p + 1);
+            }
+        }
+        int mid = s.length() / 2;
+        int best = -1, bestDist = Integer.MAX_VALUE;
+        for (int i = 10; i < s.length() - 8; i++) {
+            if (s.charAt(i) == ' ' && Math.abs(i - mid) < bestDist) {
+                bestDist = Math.abs(i - mid);
+                best = i;
+            }
+        }
+        if (best > 0) return new String[]{s.substring(0, best).trim(), s.substring(best + 1).trim()};
+        return new String[]{s, ""};
+    }
+
+    /** Pixel width of mixed-case text in minecraft:default (used by mcc:hud) so dark plates frame tightly. */
+    private static int defaultTextWidth(String s, boolean bold) {
+        if (s == null || s.isEmpty()) return 0;
+        int w = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            int cw = switch (c) {
+                case 'i', '!', '.', ',', ':', ';', '|', '\'' -> 2;
+                case 'l', '`' -> 3;
+                case 'I', 't', '[', ']', ' ', '(', ')', '*', '<', '>' -> 4;
+                case 'f', 'k', '"', '{', '}' -> 5;
+                case '@', '~' -> 7;
+                default -> 6;
+            };
+            w += cw + (bold ? 1 : 0);
+        }
+        return w;
+    }
+
+    private void showBriefingTipCard(int num, int total, String line1, String line2, int stayTicks) {
+        String header = "TIP " + num + "/" + total;
+        var times = net.kyori.adventure.title.Title.Times.times(
+                java.time.Duration.ofMillis(Waits.fast() ? 100L : 150L),
+                java.time.Duration.ofMillis(stayTicks * 50L),
+                java.time.Duration.ofMillis(Waits.fast() ? 150L : 250L));
+        float progress = Math.max(0f, Math.min(1f, (float) num / Math.max(1, total)));
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (McmFx.hasPack(p)) {
+                var titleComp = McmFx.plate(
+                        net.kyori.adventure.text.Component.text(header,
+                                net.kyori.adventure.text.format.NamedTextColor.GOLD,
+                                net.kyori.adventure.text.format.TextDecoration.BOLD).font(McmFx.HUD_FONT),
+                        defaultTextWidth(header, true),
+                        net.kyori.adventure.text.format.NamedTextColor.BLACK,
+                        false, 8, progress, net.kyori.adventure.text.format.NamedTextColor.GOLD);
+                var subComp = McmFx.plate(
+                        net.kyori.adventure.text.Component.text(line1,
+                                net.kyori.adventure.text.format.NamedTextColor.YELLOW).font(McmFx.HUD_FONT),
+                        defaultTextWidth(line1, false),
+                        net.kyori.adventure.text.format.NamedTextColor.BLACK,
+                        false, 8, -1f, null);
+                p.showTitle(net.kyori.adventure.title.Title.title(titleComp, subComp, times));
+            } else {
+                p.showTitle(net.kyori.adventure.title.Title.title(
+                        net.kyori.adventure.text.Component.text(header,
+                                net.kyori.adventure.text.format.NamedTextColor.GOLD,
+                                net.kyori.adventure.text.format.TextDecoration.BOLD),
+                        net.kyori.adventure.text.Component.text(line1,
+                                net.kyori.adventure.text.format.NamedTextColor.YELLOW),
+                        times));
+            }
+        }
+        if (line2 != null && !line2.isEmpty()) sendTipActionBar(line2);
+        else clearTipActionBar();
+    }
+
+    private void sendTipActionBar(String line2) {
+        if (line2 == null || line2.isEmpty()) return;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (McmFx.hasPack(p)) {
+                p.sendActionBar(McmFx.plate(
+                        net.kyori.adventure.text.Component.text(line2,
+                                net.kyori.adventure.text.format.NamedTextColor.WHITE).font(McmFx.HUD_FONT),
+                        defaultTextWidth(line2, false),
+                        net.kyori.adventure.text.format.NamedTextColor.BLACK,
+                        false, 8, -1f, null));
+            } else {
+                p.sendActionBar(net.kyori.adventure.text.Component.text(line2,
+                        net.kyori.adventure.text.format.NamedTextColor.WHITE));
+            }
+        }
+    }
+
+    private void clearTipActionBar() {
+        for (Player p : Bukkit.getOnlinePlayers()) p.sendActionBar(net.kyori.adventure.text.Component.empty());
     }
 
     private void startExternal(McmGame g) {
