@@ -94431,6 +94431,9 @@ function gpays(d,G){return (d.payments||[]).filter(function(p){return p.game===G
 function pmaps(d,G){var nm={},tm={},by={};d.players.forEach(function(p){nm[p.uuid]=p.name;by[p.name]=p.uuid;tm[p.uuid]=(G.playerTeams&&G.playerTeams[p.uuid])||p.team});return {nm:nm,tm:tm,by:by}}
 /* split the payments into rounds: at a marker payment (race/TGTTOS 1st place, Battle Box bye) or at a quiet gap */
 function splitRounds(ps,G){
+  var DR=G.detail&&G.detail.rounds;
+  if(DR&&DR.length&&DR.every(function(r){return typeof r.start==="number"})){var X=DR.map(function(r){return {ps:[],start:r.start}});
+    ps.forEach(function(p){var t=T(p.t),k=0;for(var j=0;j<X.length;j++)if(t>=X[j].start)k=j;X[k].ps.push(p)});return X}
   var mk=null,gap=0;
   if(G.id==="race")mk=/Finished in 1st place/;else if(G.id==="tgttos")mk=/finishing in 1st place/;
   else if(G.id==="battlebox")mk=/Battle Box bye/;else if(G.id==="parkourtag")gap=24000;
@@ -94480,6 +94483,7 @@ function breakdown(d,G){
   if(gid==="battlebox")box.appendChild(bbRounds(R,M,D));
   else if(gid==="race"||gid==="tgttos")box.appendChild(raceRounds(R,M,D,gid));
   else if(gid==="parkourtag")box.appendChild(ptRounds(R,M,D));
+  else if(R.length>1||(D.rounds&&D.rounds.length))box.appendChild(genRounds(R,M,D));
   if(gid==="parkourwarrior")box.appendChild(pkwStages(ps,M));
   if(gid==="bingo")box.appendChild(bingoItems(ps,M));
   if(gid==="buildmart")box.appendChild(bmBuilds(ps,M));
@@ -94489,6 +94493,8 @@ function breakdown(d,G){
 function roundHead(b,i,R,D,extra){var r=R[i],t0=R.t0||R[0].start;var mp=D.rounds&&D.rounds[i]&&D.rounds[i].map;
   var h=el("div","rh2");h.appendChild(el("span","rn","Round "+(i+1)));if(mp)h.appendChild(el("span","rmap",mp));
   h.appendChild(el("span","rt","starts "+mmss((r.start-t0)/1000)+(extra?" · "+extra:"")));b.appendChild(h)}
+function genRounds(R,M,D){var b=sec("Round by round",R.length+(R.length===1?" round":" rounds"));
+  R.forEach(function(r,i){var c=el("div","rd2");roundHead(c,i,R,D);teamBars(c,sumBy(r.ps,function(p){return p.team}));var x=D.rounds&&D.rounds[i];if(x&&x.text)x.text.forEach(function(t){c.appendChild(el("div","lab2",t))});b.appendChild(c)});return b}
 function raceRounds(R,M,D,gid){
   var b=sec("Round by round",R.length+" rounds"+(D.rounds?"":" · rebuilt from the coin log"));
   R.forEach(function(r,i){var c=el("div","rd2");roundHead(c,i,R,D);
@@ -94508,7 +94514,8 @@ function bbRounds(R,M,D){
       else if(/round win/.test(p.reason)){if(win.indexOf(p.team)<0)win.push(p.team)}
       else{var v=victim(p.reason);if(v){var vt=M.tm[M.by[v]];kills.push({k:M.nm[p.uuid],kt:p.team,v:v,vt:vt});if(p.team&&vt&&p.team!==vt){pair[p.team]=vt;pair[vt]=pair[vt]||p.team}}}});
     win.forEach(function(t){/* a winner whose opponent made no kill: pair it with the team it eliminated */});
-    var seen={},matches=[];Object.keys(pair).forEach(function(a){var bb=pair[a];if(seen[a]||seen[bb])return;seen[a]=seen[bb]=1;matches.push([a,bb])});
+    var DM=D.rounds&&D.rounds[i]&&D.rounds[i].matches;if(DM){win=[];DM.forEach(function(m){if(m.winner)win.push(m.winner)});if(D.rounds[i].byes)bye=D.rounds[i].byes.slice()}
+    var seen={},matches=[];if(DM)DM.forEach(function(m){seen[m.teams[0]]=seen[m.teams[1]]=1;matches.push([m.teams[0],m.teams[1]||null,m])});Object.keys(pair).forEach(function(a){var bb=pair[a];if(seen[a]||seen[bb])return;seen[a]=seen[bb]=1;matches.push([a,bb])});
     win.forEach(function(t){if(!seen[t]){seen[t]=1;matches.push([t,null])}});
     roundHead(c,i,R,D,matches.length+" matches");
     var grid=el("div","mgrid");
@@ -94518,7 +94525,7 @@ function bbRounds(R,M,D){
         var ic=ticon(t);ic.className="ticon sm";if(w===t)ic.appendChild(crown());s.appendChild(ic);s.appendChild(el("span","mn",tname(t)));
         var dead=kills.filter(function(k){return k.vt===t}).map(function(k){return k.v});
         var mem=Object.keys(M.tm).filter(function(u){return M.tm[u]===t}).map(function(u){return M.nm[u]}).filter(function(n){return M.act[n]});
-        var alive=mem.filter(function(n){return dead.indexOf(n)<0});
+        var alive=(m[2]&&m[2].alive&&m[2].alive[t])||mem.filter(function(n){return dead.indexOf(n)<0});
         var st=el("div","surv");if(w===t)st.appendChild(el("span","lab2","Left standing: "+(alive.length?alive.join(", "):"–")));else st.appendChild(el("span","lab2",dead.length+" eliminated"));s.appendChild(st);
         card.appendChild(s);if(j===0)card.appendChild(el("div","vsx",w?"":"draw / timed out"))});
       var kl=kills.filter(function(k){return k.kt===a||k.kt===bb});
@@ -94540,6 +94547,7 @@ function ptRounds(R,M,D){
   R.forEach(function(r,i){var c=el("div","rd2");roundHead(c,i,R,D);teamBars(c,sumBy(r.ps,function(p){return p.team}));
     var tags=r.ps.filter(function(p){return /^You tagged/.test(p.reason)}),out=[],all=[];
     r.ps.forEach(function(p){if(/outlasted the hunter/.test(p.reason)&&out.indexOf(p.team)<0)out.push(p.team);if(/tagged all enemies first/.test(p.reason)&&all.indexOf(p.team)<0)all.push(p.team)});
+    var PM=D.rounds&&D.rounds[i]&&D.rounds[i].matches;if(PM&&PM.length){c.appendChild(el("div","lab","Matchups (hunters vs runners)"));PM.forEach(function(m){var ln=el("div","chips");ln.appendChild(tchip(m.teams[0],tname(m.teams[0])+(m.roles?" · "+(m.roles[m.teams[0]]||""):"")));ln.appendChild(el("span","lab2","vs"));if(m.teams[1])ln.appendChild(tchip(m.teams[1],tname(m.teams[1])+(m.roles?" · "+(m.roles[m.teams[1]]||""):"")));if(m.winner)ln.appendChild(el("span","lab2","→ "+tname(m.winner)+" win"));c.appendChild(ln)})}
     if(all.length){c.appendChild(el("div","lab","Hunters who tagged everyone first"));var x=el("div","chips");all.forEach(function(t){x.appendChild(tchip(t))});c.appendChild(x)}
     if(out.length){c.appendChild(el("div","lab","Runners who outlasted the hunter"));var y=el("div","chips");out.forEach(function(t){y.appendChild(tchip(t))});c.appendChild(y)}
     if(tags.length){c.appendChild(el("div","lab","Tags"));var ul=el("ul","ev");tags.forEach(function(p){var v=victim(p.reason),li=el("li"),a=el("b","",M.nm[p.uuid]);a.style.color=tc(p.team);li.appendChild(a);li.appendChild(document.createTextNode(" tagged "));var bb=el("b","",v);bb.style.color=tc(M.tm[M.by[v]]);li.appendChild(bb);ul.appendChild(li)});c.appendChild(ul)}
