@@ -1,0 +1,31 @@
+# Publishes the MCC results page to GitHub Pages (gh-pages branch).
+# The core writes plugins/MinecraftMondayCore/results/ (index.html + mcc<N>.json) after a real event;
+# commit and push those files and this workflow republishes the site.
+name: Results page
+on:
+  push:
+    branches: [main]
+    paths: ['plugins/MinecraftMondayCore/results/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: results-pages
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build site
+        run: |
+          mkdir -p site
+          cp plugins/MinecraftMondayCore/results/index.html site/
+          cp plugins/MinecraftMondayCore/results/*.json site/ 2>/dev/null || true
+          [ -d plugins/MinecraftMondayCore/results/photos ] && cp -r plugins/MinecraftMondayCore/results/photos site/ || true
+          rm -f site/in_progress.json
+          touch site/.nojekyll
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          publish_branch: gh-pages
+          force_orphan: true
