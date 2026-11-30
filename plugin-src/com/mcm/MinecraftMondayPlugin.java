@@ -2837,26 +2837,31 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
     // ==================== GAMEPLAY LISTENERS ====================
 
+    /** Hands a team member who was not in the running external game (late join / reconnect / picked a team mid-game)
+     *  to that game. Returns true if the game placed him itself. */
+    private boolean enterRunningGame(Player p, String team) {
+        if (currentGame != GameType.EXTERNAL || activeExternal == null || activeCtx == null) return false;
+        boolean handled = false;
+        boolean teamMember = team != null;
+        if (teamMember) externalParticipants.add(p.getUniqueId());
+        try { handled = activeExternal.onLateJoin(p, activeCtx); } catch (Throwable t) { getLogger().log(Level.WARNING, "onLateJoin failed", t); }
+        if (handled && (teamMember || externalRoster.contains(p.getUniqueId()) || p.getGameMode() != GameMode.SPECTATOR)) {
+            externalParticipants.add(p.getUniqueId());
+        } else if (!handled && teamMember && !externalRoster.contains(p.getUniqueId())) {
+            externalParticipants.remove(p.getUniqueId());
+        }
+        return handled;
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         scoring.ensurePlayer(p.getUniqueId());
         scoring.rememberName(p.getUniqueId(), p.getName());
         final boolean staff = isStaff(p);
-        // Late joiner during a championship: fill the partly filled team (3/4) before deciding whether he plays,
-        // so he gets the team colour, tab, sidebar and the game's late-join path like a reconnecting player.
-        if (championshipMode && !staff && scoring.getTeam(p.getUniqueId()) == null) {
-            String placed = scoring.placeInBestTeam(p.getUniqueId());
-            if (placed != null) {
-                p.sendMessage(ChatColor.AQUA + "Late join: you are on " + scoring.teamColor(placed) + ChatColor.BOLD + placed
-                        + " Team" + ChatColor.AQUA + " (" + scoring.registeredCount(placed) + "/" + scoring.getMaxTeamSize() + ").");
-                getLogger().info("Late join: " + p.getName() + " placed on " + placed + " ("
-                        + scoring.registeredCount(placed) + "/" + scoring.getMaxTeamSize() + ")");
-            } else {
-                p.sendMessage(ChatColor.RED + "All " + scoring.getActiveTeams() + " teams are full (" + scoring.getMaxTeamSize()
-                        + " each) - you are spectating. Ask an admin to make room.");
-            }
-        }
+        // Late joiner during a championship: no automatic team. He picks a team that still has a free slot himself
+        // (wool / /team); joinTeam then hands him to the running game like a reconnecting team member.
+        final boolean pickLater = championshipMode && !staff && scoring.getTeam(p.getUniqueId()) == null;
         final String rejoinTeam = scoring.getTeam(p.getUniqueId());
         if (currentGame == GameType.LOBBY) {
             resetPlayer(p, GameMode.ADVENTURE);
@@ -2870,23 +2875,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         } else {
             boolean handled = false;
             boolean eventPlayer = isEventPlayer(p);
-            if (eventPlayer && currentGame == GameType.EXTERNAL && activeExternal != null && activeCtx != null) {
-                // A team member who was not online when the game started (crashed before the start, joined late)
-                // is a participant from now on: the game can put him into the running round, and every later
-                // round of the game includes him (games read ctx.participants() when a round starts).
-                boolean teamMember = rejoinTeam != null;
-                if (teamMember) externalParticipants.add(p.getUniqueId());
-                try { handled = activeExternal.onLateJoin(p, activeCtx); } catch (Throwable t) { getLogger().log(Level.WARNING, "onLateJoin failed", t); }
-                // A starter the running game took back is a participant again, and so is anyone the game put back
-                // into play (not SPECTATOR). A new late joiner the game only seats in the stands is not a side:
-                // he must not earn team coins while watching and plays from the next game.
-                if (handled && (teamMember || externalRoster.contains(p.getUniqueId()) || p.getGameMode() != GameMode.SPECTATOR)) {
-                    externalParticipants.add(p.getUniqueId());
-                } else if (!handled && teamMember && !externalRoster.contains(p.getUniqueId())) {
-                    // the game has no late-join handling: he watches this game and plays from the next one
-                    externalParticipants.remove(p.getUniqueId());
-                }
-            }
+            if (eventPlayer) handled = enterRunningGame(p, rejoinTeam);
             if (!eventPlayer && currentGame == GameType.EXTERNAL) {
                 p.sendMessage(ChatColor.YELLOW + (staff ? "You are staff/spectator: watching " + currentDisplay() + "."
                         : "You have no team, so you are spectating. Ask an admin to put you on a team."));
@@ -2914,6 +2903,11 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         if (hub != null) Bukkit.getScheduler().runTask(this, () -> { if (hub != null) hub.refreshDisplays(); });
         scoring.applyTabNames();
         p.sendMessage(ChatColor.AQUA + "Tip: " + ChatColor.WHITE + "Right-click your Wool (or type " + ChatColor.YELLOW + "/team" + ChatColor.WHITE + ") to pick a team!");
+        if (pickLater) {
+            p.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "The championship is on! " + ChatColor.YELLOW
+                    + "Type /team (or right-click your Wool) and pick a team with a free slot to join in.");
+            McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "Pick a team!", ChatColor.YELLOW + "Type /team to join a team that is short", 5, 70, 15);
+        }
         if (p.isOp()) {
             p.sendMessage(ChatColor.GOLD + "Admin: " + ChatColor.WHITE + "Right-click Compass or type " + ChatColor.YELLOW + "/mcm" + ChatColor.WHITE + ", Admin Tools feather or " + ChatColor.YELLOW + "/mcm tools" + ChatColor.WHITE + " (fast test, skip wait/round, maps). " + ChatColor.YELLOW + "/mcm help" + ChatColor.WHITE + " lists commands.");
         }
@@ -4989,13 +4983,22 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         scoring.applyTabNames();
         refreshLobbyItems();
         if (hub != null) hub.refreshDisplays();
+        if (championshipMode && currentGame == GameType.EXTERNAL && p.getGameMode() == GameMode.SPECTATOR) {
+            final String team = tName;
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (!p.isOnline()) return;
+                coreSpectators.remove(p.getUniqueId());
+                if (enterRunningGame(p, team)) p.sendMessage(ChatColor.GREEN + "You're in! You join the game in progress.");
+                else p.sendMessage(ChatColor.YELLOW + "You play from the next game (this one can't take new players mid-way).");
+            });
+        }
         return true;
     }
 
     /** Hub team pads (index in TeamScoring order); only between events. */
     private void joinTeamFromPad(Player p, Integer idx) {
         if (currentGame != GameType.LOBBY || idx == null || idx < 0 || idx >= scoring.getActiveTeams()) return;
-        if (championshipMode) {
+        if (championshipMode && !canPickTeamNow(p)) {
             if (System.currentTimeMillis() - padLockNotice.getOrDefault(p.getUniqueId(), 0L) > 5000) {
                 padLockNotice.put(p.getUniqueId(), System.currentTimeMillis());
                 tellTeamsLocked(p);
