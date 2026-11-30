@@ -10,8 +10,8 @@ Everything drawn or synthesised here is original (own pixels, own samples).
 Adds:
   * mcc:item/dodgebolt/*   bow (4 states, MCC event-bow palette), bolt (violet), arrow-holder badge
   * minecraft:entity/projectiles/spectral_arrow.png   violet bolt in flight (Dodgebolt is the only user)
-  * vanilla bow / bow_pulling_0-2 / arrow item textures and the arrow entity = the Dodgebolt art (every bow, MCC)
-  * minecraft:items/spectral_arrow.json  CMD 7302/7303 for 1.21.4+ clients (models/item overrides are 1.21.1 only)
+  * minecraft:items/bow.json (CMD 7301 -> mcc dodgebolt bow incl. pulling, else vanilla) and items/spectral_arrow.json
+    (CMD 7302/7303) for 1.21.4+ clients; models/item overrides serve <=1.21.3. Vanilla bow/arrow textures are NOT replaced.
   * font glyphs in minecraft:default  U+E0A0.. (round pips, crown medallion, bolt badge, player pip)
   * sounds  mcc.kill (killer), mcc.teammate_down (teammates)  ->  assets/mcmshow/sounds/kill*.ogg
   * font mcc:bar  top-timer plate + fill line pieces and spaces (McmHud.plated, HUD audit 2026-11-29)
@@ -36,6 +36,10 @@ import sounds as S  # noqa: E402
 LIVE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, 'plugins', 'MinecraftMondayCore', 'pack', 'BlockShowdown_Pack.zip')
 OUT = os.path.join(ROOT, 'dist', 'BlockShowdownPack_pvp.zip')
 STAMP = (2026, 11, 29, 0, 0, 0)
+
+# entries of an earlier build (global Dodgebolt look on every bow/arrow) that must NOT be in the output: vanilla art returns
+DROP = {f'assets/minecraft/textures/item/{n}.png' for n in ('bow', 'bow_pulling_0', 'bow_pulling_1', 'bow_pulling_2', 'arrow')} | {
+    'assets/minecraft/textures/entity/projectiles/arrow.png'}
 
 # CustomModelData values (must match DodgeboltGame)
 CMD_BOW, CMD_BOLT, CMD_HOLDER = 7301, 7302, 7303
@@ -336,15 +340,27 @@ def build_additions(data):
     ent = 'assets/minecraft/textures/entity/projectiles/spectral_arrow.png'
     new[ent] = png(spectral_entity(Image.open(io.BytesIO(data[ent]))))
 
-    # Owner 2026-11-30: the Dodgebolt look on EVERY bow and arrow, as in MCC, not only on the CMD items. The vanilla
-    # texture paths get the same art, so the bow looks right whatever the client's item-model path is (1.21.4+
-    # clients through ViaVersion ignore models/item/*.json custom_model_data overrides: that is why the CMD 7301 bow
-    # still looked vanilla). The CMD overrides stay for 1.21.1 clients; items/spectral_arrow.json adds them for 1.21.4+.
-    for n in ('bow', 'bow_pulling_0', 'bow_pulling_1', 'bow_pulling_2'):
-        new[f'assets/minecraft/textures/item/{n}.png'] = new[base + n + '.png']
-    new['assets/minecraft/textures/item/arrow.png'] = new[base + 'bolt.png']
-    new['assets/minecraft/textures/entity/projectiles/arrow.png'] = new[ent]   # same UV layout as spectral_arrow
-    assert 'assets/minecraft/items/spectral_arrow.json' not in data
+    # Owner 2026-11-30 (revised): the Dodgebolt bow/bolt art is ONLY for the CMD items (other games keep the vanilla
+    # bow/arrow). Vanilla bow/bow_pulling_*/arrow item textures and the arrow entity are restored (DROP below).
+    #  - <=1.21.3 clients: models/item/bow.json overrides on custom_model_data (already in the live zip).
+    #  - 1.21.4+ clients (ViaVersion): they read assets/minecraft/items/<item>.json and ignore those overrides, so
+    #    items/bow.json dispatches on custom_model_data (ViaVersion maps the legacy int to floats[0]). 1.21.1 ignores items/.
+    def bow_defs(prefix):
+        def m(n):
+            return {'type': 'minecraft:model', 'model': prefix + n}
+        return {'type': 'minecraft:condition', 'property': 'minecraft:using_item',
+                'on_false': m('bow'),
+                'on_true': {'type': 'minecraft:range_dispatch', 'property': 'minecraft:use_duration', 'scale': 0.05,
+                            'entries': [{'threshold': 0.65, 'model': m('bow_pulling_1')},
+                                        {'threshold': 0.9, 'model': m('bow_pulling_2')}],
+                            'fallback': m('bow_pulling_0')}}
+    new['assets/minecraft/items/bow.json'] = jdump({'model': {
+        'type': 'minecraft:range_dispatch', 'property': 'minecraft:custom_model_data',
+        'fallback': bow_defs('minecraft:item/'),
+        'entries': [
+            {'threshold': float(CMD_BOW), 'model': bow_defs('mcc:item/dodgebolt/')},
+            {'threshold': float(CMD_BOW + 1), 'model': bow_defs('minecraft:item/')},
+        ]}})
     new['assets/minecraft/items/spectral_arrow.json'] = jdump({'model': {
         'type': 'minecraft:range_dispatch', 'property': 'minecraft:custom_model_data',
         'fallback': {'type': 'minecraft:model', 'model': 'minecraft:item/spectral_arrow'},
@@ -372,7 +388,6 @@ def build_additions(data):
                            'height': img.height, 'chars': [chr(cp)]})
     new['assets/minecraft/font/default.json'] = jdump(fnt)
 
-    assert 'assets/mcc/font/bar.json' not in data
     new.update(bar_font())
 
     new['assets/mcmshow/sounds/kill.ogg'] = ogg(kill_sound())
@@ -399,6 +414,8 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with zipfile.ZipFile(OUT, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as zo:
         for n in names:  # original order, original bytes unless replaced
+            if n in DROP:
+                continue
             zi = zipfile.ZipInfo(n, infos[n].date_time)
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = infos[n].external_attr
