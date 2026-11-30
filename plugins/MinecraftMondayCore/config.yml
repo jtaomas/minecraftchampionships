@@ -3,6 +3,7 @@ results:
   min-players: 24
   first-number: 1
   include-minecraft-monday: false
+  auto-publish: true # After the champion is announced, commit + push only the results files so glenaven.com updates (uses this PC's git sign-in).
 staff: # Player names that are staff/spectators: never put on a team or into a game as a solo side. Same as /mcm spectate on, or the permission mcm.staff.
   []
 finale-game: dodgebolt # Played last, between the top two teams, and never a Decision Dome vote option (MCC: Dodgebolt). Empty = none.

@@ -18,7 +18,7 @@ Config (`plugins/MinecraftMondayCore/config.yml`): `results.enabled`, `results.m
 
 **Totals:** the core's own team points are authoritative. The summed coin log is stored too (`coinSum`, `coinsMatchCore`). The winner is the finale's declared team (Dodgebolt) when there is one, else the highest team total.
 
-**After an event:** commit only the `results/` files (`git add plugins/MinecraftMondayCore/results/mcc<N>.json plugins/MinecraftMondayCore/results/index.html plugins/MinecraftMondayCore/results/next.txt`) and republish `index.html` as the MCC results Artifact (same Artifact each time).
+**After an event:** nothing to do. When the champion is announced the server commits only the results files (`mcc<N>.json`, `index.html`, `next.txt`) and pushes them to `origin/main` (config `results.auto-publish`, default on), using the git sign-in already saved on the hosting PC; the GitHub Action then deploys https://glenaven.com. It never touches world or other files. The console says `Results website: published ...` or why it failed; on failure double-click `tools/mcc_results/publish.bat`.
 
 **Files in this folder**
 - `plugin-src/results/page.html` (template, embedded in the core jar; placeholder `/*MCC_DATA*/[]`)

@@ -184,6 +184,11 @@ final class ChampionshipResults {
             write(fileName, json, true);
             writeNext(next);
             deleteProgress();
+            if (plugin.getConfig().getBoolean("results.auto-publish", true)) {
+                final List<String> files = List.of(fileName, "index.html", prefix.equals("mcc") ? "next.txt" : "next_mm.txt");
+                final String msg = (prefix.equals("mcc") ? "MCC " : "Minecraft Monday ") + number + " results";
+                submit(() -> ResultsPublisher.publish(plugin.getLogger(), dir, files, msg));
+            }
             plugin.getLogger().info("Championship results: saved " + fileName + " (" + playerCount + " players, "
                     + games.size() + " games). Next number: " + next + ".");
         } catch (Throwable t) {
