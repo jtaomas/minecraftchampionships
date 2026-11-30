@@ -24,9 +24,9 @@ border:
   initial-radius: 124
   last-stand-radius: 20
   stages:
-    - { wait: 180, shrink: 120, size: 256 }
-    - { wait: 35, shrink: 40, size: 120 }
-    - { wait: 20, shrink: 35, radius-percent: 0 }
+    # owner 2026-11-30: one continuous shrink. Round clock = 12 s countdown + 20 s grace + fight time.
+    # 30 s warning at 2:30 round clock, shrink starts 3:00 (148 s after grace), reaches the Last Stand size at 7:30.
+    - { wait: 148, shrink: 270, radius-percent: 0 }
 
 combat:
   mace-max-damage: 11.0

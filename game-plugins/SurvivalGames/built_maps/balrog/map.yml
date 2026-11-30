@@ -220,6 +220,4 @@ crate_sites:
   - [14, 44, -511]
   - [-129, 57, -534]
   - [26, 28, -629]
-# start border 408 across; 2:00 wait, 5:00 shrink to 256 across (done at 7:00), then the global schedule
-border_schedule:
-  - [120, 300, 256]
+# border: uses the global continuous schedule (owner 2026-11-30)
