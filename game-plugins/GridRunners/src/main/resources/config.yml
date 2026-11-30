@@ -9,3 +9,20 @@ coins:
   room-minimum: 0
   # MCC course placement: 1st 500 ... 10th 55 (11th and later teams get the last value)
   course-placement: [500, 400, 320, 255, 200, 155, 120, 95, 75, 55]
+
+# MCC x Minecraft 15th Anniversary Party course (game id gridrunners15, world folder mcc15_gridrunners).
+# Personal coins, paid when the game ends (base x1.0; scale multiplies them, the core applies the event multiplier).
+mcc15:
+  room-seconds: 60        # each of the 3 challenge rooms ("You have 1 minute in each room")
+  sprint-seconds: 60      # time limit of the final sprint (not in the original; the game must end)
+  straggler-seconds: 15   # after a room opens, players still behind are moved in and the door closes
+  intro-seconds: 10
+  coins:
+    kill: 3
+    wave: 10              # every player in the room, per monster wave defeated
+    paint-block: 3        # per canvas block painted
+    painting: 10          # every player of the team, per painting completed
+    ingredient: 5         # per ingredient stack put into the cake
+    cake: 10              # every player of the team, per cake baked
+    scale: 1.0
+    finish-bonus: []      # optional extra coins by finish place (1st, 2nd, ...); empty = like the original

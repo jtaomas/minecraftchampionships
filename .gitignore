@@ -58,3 +58,4 @@ plugins/MinecraftMondayCore/results/*.tmp
 tsf_view/
 mcc15_*/
 mcc_pw28/
+resourcepack/staged/mcc15*/
