@@ -129,6 +129,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     private ExternalContext activeCtx;
     private String finishedNameOverride;
     private final List<String> externalSidebar = new ArrayList<>();
+    /** Per-player lines under the coin block (ctx.setSidebarFooter), e.g. Build Mart's BUILD SLOTS. */
+    private java.util.function.Function<UUID, List<String>> externalFooter;
     private final Set<UUID> externalParticipants = new LinkedHashSet<>();
     /** Everyone who was a participant when the running external game started (to hand rejoiners back to it). */
     private final Set<UUID> externalRoster = new HashSet<>();
@@ -3966,7 +3968,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 .forEach(e -> ranked.put(e.getKey(), e.getValue()));
         int gameNo = championshipMode ? Math.min(playlist.size(), playlistIndex + 1) : 0;
         return new McmHud.State(event, lobby ? null : currentDisplay(), gameNo, championshipMode ? playlist.size() : 0, map,
-                roundNumber, maxRounds, lines, ranked, !lobby, Bukkit.getOnlinePlayers().size(), lobby ? 1.0 : currentCoinMultiplier());
+                roundNumber, maxRounds, lines, ranked, !lobby, Bukkit.getOnlinePlayers().size(), lobby ? 1.0 : currentCoinMultiplier(),
+                !lobby && currentGame == GameType.EXTERNAL && activeExternal != null ? externalFooter : null);
     }
 
     private void resetPlayer(Player p, GameMode gm) {
@@ -4222,6 +4225,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         alivePlayers.clear();
         finishOrder.clear();
         externalSidebar.clear();
+        externalFooter = null;
         externalParticipants.clear();
         coreSpectators.clear();
         builtInZone = null;
@@ -4460,6 +4464,11 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             if (done) return;
             externalSidebar.clear();
             if (lines != null) externalSidebar.addAll(lines);
+        }
+
+        @Override public void setSidebarFooter(java.util.function.Function<UUID, List<String>> perPlayer) {
+            if (done) return;
+            externalFooter = perPlayer;
         }
 
         @Override public void finish(String reason) {

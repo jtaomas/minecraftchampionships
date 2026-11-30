@@ -176,6 +176,13 @@ public interface McmGameContext {
     void setSidebarLines(List<String> lines);
 
     /**
+     * Per-player lines drawn UNDER the Game Coins block (MCC Build Mart's {@code BUILD SLOTS:} with the team's three
+     * plots). While set, the coin block shows only the player's own team and "Your Coins" is dropped so the sidebar
+     * stays within 15 lines. Lines keep the game's own colours. Pass null to clear. @since 3.8.0
+     */
+    default void setSidebarFooter(java.util.function.Function<java.util.UUID, List<String>> perPlayer) { }
+
+    /**
      * End the game: the core prints standings, returns everyone to the lobby and moves to the next event.
      * Runs synchronously: when it returns, players are already in the lobby, so it is safe to clear the arena
      * right after. The core does NOT call {@link McmGame#stop()} after finish. Calls after the first are ignored.

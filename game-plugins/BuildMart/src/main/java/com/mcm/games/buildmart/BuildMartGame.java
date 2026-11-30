@@ -1365,20 +1365,31 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
 
     private void updateSidebar() {
         if (ctx == null) return;
+        // MCC (bm-2 ui/02, pfb #51): no builds-completed ranking; the coins block then each team's BUILD SLOTS
         List<String> lines = new ArrayList<>();
-        lines.add("§aBuilds completed:");
-        List<Team> order = new ArrayList<>(teams.values());
-        order.sort((a, b) -> b.built - a.built);
-        for (int i = 0; i < Math.min(5, order.size()); i++)
-            lines.add(" " + ctx.sideLabel(order.get(i).side) + "§7: §f" + order.get(i).built);
         if (galleryEnabled && goldEnabled) {
-            lines.add("");
             if (goldOpen && goldBuild != null)
                 lines.add("§6Gold: §f" + goldBuild.name + " §7" + mmss(secondsToGoldLeft()));
             else
                 lines.add("§6Gold in: §f" + mmss(secondsToGold()));
         }
         ctx.setSidebarLines(lines);
+        ctx.setSidebarFooter(this::buildSlotLines);
+    }
+
+    /** MCC sidebar: {@code BUILD SLOTS:} then {@code ↳ Empty Plot #n} or {@code ↳ <build> (x<stars> ★)} for the player's team. */
+    private List<String> buildSlotLines(java.util.UUID id) {
+        String side = sideOf.get(id);
+        Team t = side == null ? null : teams.get(side);
+        if (t == null) return List.of();
+        List<String> out = new ArrayList<>();
+        out.add("§aBUILD SLOTS:");
+        for (int s = 0; s < 3; s++) {
+            BuildDef d = t.slot[s];
+            if (d == null) out.add("§7 ↳ §fEmpty Plot §7#" + (s + 1));
+            else out.add("§7 ↳ §f" + d.name + (t.goldSlot[s] ? " §6(x" + goldStars + " ★)" : " §e(x" + d.stars + " ★)"));
+        }
+        return out;
     }
 
     void actionBar(Player p, String s) { McmFx.actionBar(p, lc(s)); }

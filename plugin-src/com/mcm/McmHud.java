@@ -50,7 +50,7 @@ final class McmHud {
     /** Everything the sidebar needs for one update, gathered by the plugin. */
     record State(String event, String game, int gameNo, int gameTotal, String map, int round, int rounds,
                  List<String> gameLines, Map<String, Integer> sideCoins, boolean gameCoins, int online,
-                 double multiplier) { }
+                 double multiplier, java.util.function.Function<UUID, List<String>> footer) { }
 
     private final TeamScoring scoring;
     private final Map<UUID, Scoreboard> boards = new HashMap<>();
@@ -179,14 +179,27 @@ final class McmHud {
         add(left, right, coinHead, null);
         int coinFrom = left.size();
         List<TextColor> dotColor = new ArrayList<>();
-        coinRows(p, s, pack, left, right, dotColor);
+        List<String> footer = null;
+        if (s.footer() != null) {
+            try { footer = s.footer().apply(p.getUniqueId()); } catch (RuntimeException ignored) { }
+        }
+        boolean hasFooter = footer != null && !footer.isEmpty();
+        coinRows(p, s, pack, left, right, dotColor, hasFooter);
         int coinTo = left.size();
         // short team (3 of 4 players): the team bonus takes the blank line, so the sidebar stays within 15 lines
         double bonus = s.gameCoins() ? scoring.teamCoinFactor(p.getUniqueId()) : 1.0;
         if (bonus > 1.0) add(left, right, labelled("Team Bonus", TeamScoring.formatFactor(bonus), NamedTextColor.YELLOW, pack), null);
         else add(left, right, Component.empty(), null);
-        add(left, right, hud("Your Coins: ", HEAD, pack).append(hud(String.valueOf(scoring.getPlayerPoints(p.getUniqueId())), VALUE, pack))
-                .append(Component.space()).append(icon(COIN, pack, "⛃", NamedTextColor.GOLD)), null);
+        if (hasFooter) {
+            // MCC Build Mart (bm-2 ui/02): "BUILD SLOTS:" and the team's plots sit under the coins, no "Your Coins" line
+            for (String line : footer) {
+                if (left.size() >= ENTRIES.length) break;
+                add(left, right, line == null || ChatColor.stripColor(line).isBlank() ? Component.empty() : segments(line, pack), null);
+            }
+        } else {
+            add(left, right, hud("Your Coins: ", HEAD, pack).append(hud(String.valueOf(scoring.getPlayerPoints(p.getUniqueId())), VALUE, pack))
+                    .append(Component.space()).append(icon(COIN, pack, "⛃", NamedTextColor.GOLD)), null);
+        }
 
         // The sidebar is as wide as its widest line (name + ": " + score); dot leaders run each coin row out to it.
         final int spacer = 6, minDots = 2 * 2;
@@ -304,7 +317,8 @@ final class McmHud {
     }
 
     /** Leader, then the viewer's side with its neighbours (all sides when there are five or fewer), MCC style. */
-    private void coinRows(Player p, State s, boolean pack, List<Component> left, List<Component> right, List<TextColor> dotColor) {
+    private void coinRows(Player p, State s, boolean pack, List<Component> left, List<Component> right, List<TextColor> dotColor,
+                          boolean ownOnly) {
         List<Map.Entry<String, Integer>> ranked = new ArrayList<>(s.sideCoins().entrySet());
         if (ranked.isEmpty()) {
             add(left, right, Component.text("-", NamedTextColor.GRAY), null);
@@ -318,7 +332,9 @@ final class McmHud {
         int me = -1;
         for (int i = 0; i < ranked.size(); i++) if (ranked.get(i).getKey().equals(mine)) me = i;
         List<Integer> show = new ArrayList<>();
-        if (ranked.size() <= 5) {
+        if (ownOnly && me >= 0) {
+            show.add(me);   // MCC Build Mart: only your own team's row above BUILD SLOTS (bm-2 ui/02)
+        } else if (ranked.size() <= 5) {
             for (int i = 0; i < ranked.size(); i++) show.add(i);
         } else {
             show.add(0);
