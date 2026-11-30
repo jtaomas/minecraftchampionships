@@ -152,6 +152,7 @@ final class RaceGame implements McmGame {
     private long tick;
     private int preLeft, timeLeft;
     private boolean timeSkipped;
+    private int sinceFirst;               // seconds since the first finisher of this round
     private long goMillis;
     /** Points handed out this round (for /mcm skip: the skipped round pays nothing). */
     private final Map<UUID, Integer> roundPts = new HashMap<>();
@@ -341,6 +342,7 @@ final class RaceGame implements McmGame {
         bonusSides.clear();
         roundPts.clear(); roundSidePts.clear(); sideShare.clear();
         timeSkipped = false;
+        sinceFirst = 0;
         loadStarted = System.currentTimeMillis();
         ctx.setSidebarLines(sidebar());
         ctx.setTimer(s.preRoundSeconds, s.preRoundSeconds, round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN);
@@ -498,8 +500,11 @@ final class RaceGame implements McmGame {
 
     /** Round length: the map's own {@code roundSeconds()} if it sets one (imported maps), else config round-seconds. */
     private int roundSecs() {
+        Integer o = cur == null ? null : s.roundSecondsByMap.get(cur.map.id());
+        if (o != null && o > 0) return o;
         int m = cur == null ? 0 : cur.map.roundSeconds();
-        return m > 0 ? m : s.roundSeconds;
+        int v = m > 0 ? m : s.roundSeconds;
+        return s.maxRoundSeconds > 0 ? Math.min(v, s.maxRoundSeconds) : v;
     }
 
     private void go() {
@@ -2297,6 +2302,24 @@ final class RaceGame implements McmGame {
                         timeLeft = s.timeSkipSeconds;
                         ctx.broadcast("§6⏩ Time skip! §7" + Math.round(s.timeSkipFraction * 100) + "% have finished - §e" + s.timeSkipSeconds + " s left!");
                         McmFx.sound(on, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.5f);
+                    }
+                }
+                if (s.timeSkip && on.size() >= 2 && timeLeft > 0) {
+                    int fin2 = 0;
+                    for (Player p : on) if (isFinished(p)) fin2++;
+                    if (s.timeSkipSeconds2 > 0 && timeLeft > s.timeSkipSeconds2 && fin2 >= Math.ceil(on.size() * s.timeSkipFraction2)) {
+                        timeSkipped = true;
+                        timeLeft = s.timeSkipSeconds2;
+                        ctx.broadcast("§6⏩ Time skip! §7" + Math.round(s.timeSkipFraction2 * 100) + "% have finished - §e" + s.timeSkipSeconds2 + " s left!");
+                    }
+                    if (s.afterFirstSeconds > 0 && !finishOrder.isEmpty()) {
+                        sinceFirst++;
+                        int cap = Math.max(0, s.afterFirstSeconds - sinceFirst);
+                        if (timeLeft > cap) {
+                            if (!timeSkipped) ctx.broadcast("§6⏩ Time skip! §7The round ends §e" + cap + " s§7 after the first finisher!");
+                            timeSkipped = true;
+                            timeLeft = cap;
+                        }
                     }
                 }
                 ctx.setTimer(Math.max(0, timeLeft), roundSecs(), McmGameContext.TIME_LEFT);

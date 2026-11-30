@@ -18,12 +18,19 @@ map:
 
 game:
   countdown-seconds: 10            # default
-  time-seconds: 600                # MCC: 10:00 (owner 2026-11-30, was 360)
+  time-seconds: 720                # MCC: 12:00 (was 10:00; nobody finished MCC 1, +2 min; total with countdown+overtime stays under 14 min)
   overtime-seconds: 30             # researched: 30 s, a fall ends the run
   scroll-removed-at-seconds-left: 30      # researched (30 s mark)
   ending-switch-until-seconds-left: 30    # researched (30 s mark)
   bonus-return-delay-ticks: 30     # default: delay before auto-return after a bonus path's 3rd obstacle
   end-delay-seconds: 6             # default: results shown before returning to the lobby
+  # Skip (linear replica course only): after skip.after-falls falls OR skip.after-seconds seconds on the same section, the runner gets a
+  # feather (hotbar slot 7) that moves them to the next checkpoint WITHOUT paying the skipped checkpoint's coins (announced as skipped).
+  skip:
+    enabled: true
+    after-falls: 8
+    after-seconds: 150
+    max-per-player: 0   # 0 = unlimited
   start-leash-blocks: 4            # default: how far players may wander during the countdown
 
 daylight:

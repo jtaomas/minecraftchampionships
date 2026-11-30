@@ -10,6 +10,8 @@ import java.util.List;
 final class Settings {
     int rounds, roundSeconds, preRoundSeconds, intermissionSeconds;
     boolean timeSkip; double timeSkipFraction; int timeSkipSeconds;
+    double timeSkipFraction2; int timeSkipSeconds2; int afterFirstSeconds, maxRoundSeconds;
+    java.util.Map<String, Integer> roundSecondsByMap = new java.util.HashMap<>();
     int baseY, spacing;
     int concrete, snowballs, fireworks; Material pickaxe;
     /** Race rules (defaults, not researched): finish on a line / gate volume, no snowballs, no punching. */
@@ -39,6 +41,12 @@ final class Settings {
         s.timeSkip = c.getBoolean("time-skip.enabled", true);
         s.timeSkipFraction = c.getDouble("time-skip.finished-fraction", 0.5);
         s.timeSkipSeconds = c.getInt("time-skip.seconds-left", 20);
+        s.timeSkipFraction2 = c.getDouble("time-skip.finished-fraction-2", 0.8);
+        s.timeSkipSeconds2 = c.getInt("time-skip.seconds-left-2", 0);       // 0 = off
+        s.afterFirstSeconds = c.getInt("time-skip.after-first-finish-seconds", 0);   // 0 = off
+        s.maxRoundSeconds = c.getInt("max-round-seconds", 0);                // 0 = off; caps every map's own limit
+        org.bukkit.configuration.ConfigurationSection bm = c.getConfigurationSection("round-seconds-by-map");
+        if (bm != null) for (String k : bm.getKeys(false)) s.roundSecondsByMap.put(k, bm.getInt(k));
         s.baseY = c.getInt("world.base-y", 64);
         s.spacing = Math.max(520, c.getInt("world.map-spacing", 600));
         s.concrete = c.getInt("kit.concrete", 64);

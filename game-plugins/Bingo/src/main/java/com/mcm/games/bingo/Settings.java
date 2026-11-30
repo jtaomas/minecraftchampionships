@@ -13,7 +13,7 @@ final class Settings {
     int[] bingoTierPoints = {0, 40, 55, 70, 85};          // OURS (owner): harder squares pay more; MCC pays 50 for any square
     int[] placementPercent = {100, 90, 80, 70, 60};       // OURS (owner): never below 60%; MCC goes down to 10%
     int[] lockoutTierPoints = {0, 100, 100, 100, 100};    // OURS (lockout is not in current MCC)
-    int bingoLineFirst4 = 200, bingoLineLater = 100, bingoFullCard = 0;   // MCC lines; full card is ours (0 = off)
+    int bingoLineFirst4 = 120, bingoLineLater = 50, bingoLineMaxPaid = 6, bingoFullCard = 0;   // MCC lines; full card is ours (0 = off)
     int lockoutLine = 200;                                 // OURS
     int[] lockoutPlacement = {0, 0, 0};                    // OURS (0 = off)
     int killPoints = 0;
@@ -50,6 +50,7 @@ final class Settings {
         s.lockoutTierPoints = mix(c.getIntegerList("coins.lockout-tier"), s.lockoutTierPoints);
         s.bingoLineFirst4 = c.getInt("coins.bingo-line-first-4", s.bingoLineFirst4);
         s.bingoLineLater = c.getInt("coins.bingo-line-later", s.bingoLineLater);
+        s.bingoLineMaxPaid = Math.max(0, c.getInt("coins.bingo-line-max-paid", s.bingoLineMaxPaid));
         s.bingoFullCard = c.getInt("coins.bingo-full-card", s.bingoFullCard);
         s.lockoutLine = c.getInt("coins.lockout-line", s.lockoutLine);
         s.lockoutPlacement = arr(c.getIntegerList("coins.lockout-placement"), s.lockoutPlacement);

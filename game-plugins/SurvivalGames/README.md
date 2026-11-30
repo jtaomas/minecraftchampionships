@@ -37,7 +37,7 @@ MCC-style Survival Games for **MinecraftMondayCore** (Paper 1.21.1, Java 21). Th
 - Quit during PvP phases: elimination as before (kill credit within 10 s of the last hit).
 
 ### Chest refill
-MCC has no refill: `refill-at-elapsed-seconds: 0` (off). If an admin turns it on, empty slots are restocked and nothing a player stashed is deleted.
+Refill at `refill-at-elapsed-seconds: 268` (5:00 round clock; 0 = off). If an admin turns it on, empty slots are restocked and nothing a player stashed is deleted.
 
 ## Loot table sources (`LootTable.java`)
 MCC has never published item weights, stack sizes, items-per-chest or enchant levels. The table therefore contains **only items the research supports**; every number below that MCC does not give is marked *ours*. Sources (all under `game-plugins/research/mcc_archive/`, which is private and not committed):

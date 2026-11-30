@@ -832,7 +832,8 @@ public final class BingoGame implements McmGame, Listener {
             if (!all) continue;
             done.add(li);
             int pts = lockout ? cfg.lockoutLine : (done.size() <= 4 ? cfg.bingoLineFirst4 : cfg.bingoLineLater);
-            double each = awardSide(ctx, side, pts, "Bingo line: " + BingoItem.lineName(li));
+            if (!lockout && done.size() > cfg.bingoLineMaxPaid) pts = 0;   // OURS: cap on paid lines per team (blowout limiter)
+            double each = pts > 0 ? awardSide(ctx, side, pts, "Bingo line: " + BingoItem.lineName(li)) : 0;
             lineCelebration(side, li, done.size(), pts, each);
         }
     }
@@ -1225,7 +1226,7 @@ public final class BingoGame implements McmGame, Listener {
             scoring.add("§7Final placement: §f+" + join(cfg.lockoutPlacement, " / +"));
         } else {
             scoring.add("§7Later finders get " + join(cfg.placementPercent, "% / ") + "%");
-            scoring.add("§6★ Line §7(row, column, diagonal): first 4 §f+" + cfg.bingoLineFirst4 + "§7, then §f+" + cfg.bingoLineLater);
+            scoring.add("§6★ Line §7(row, column, diagonal): first 4 §f+" + cfg.bingoLineFirst4 + "§7, then §f+" + cfg.bingoLineLater + "§7 (max " + cfg.bingoLineMaxPaid + " paid lines)");
             scoring.add("  §8team pool, each member gets a quarter");
             if (cfg.bingoFullCard > 0) scoring.add("§7Full card: §f+" + cfg.bingoFullCard);
         }

@@ -61,7 +61,7 @@ public final class BattleBoxGame implements McmGame {
     int killCoins = 15;      // MCC: per personal elimination
     int winCoins = 160;      // MCC: team pool for capturing / holding the most centre (40 each in a team of 4)
     int drawCoins = 60;      // MCC: team pool to both teams on a draw (15 each)
-    int byeCoins = 160;      // OURS: MCC has no byes (10 teams, round robin); with an odd team count a bye pays like a round win
+    int byeCoins = 80;       // OURS: MCC has no byes (10 teams, round robin); with an odd team count a bye pays like a round win
     private static final long ASSIST_WINDOW_MS = 10_000;
 
     enum Phase { IDLE, INTRO, BUILDING, KIT, FIGHT, END }

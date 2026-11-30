@@ -691,6 +691,11 @@ public final class RocketSpleefGame implements McmGame, Listener {
             SpectatorGuard.makeSpectator(victim, spectatorHome());
             victim.playSound(victim.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.4f, 1.6f);
         }
+        // OURS: placement bonus for the last players out (2nd / 3rd last alive), only in rounds that started with 6+ players
+        if (startCount >= 6) {
+            if (alive.size() == 1 && cfg.ptsSecondPlace > 0) coins(victimId, cfg.ptsSecondPlace, "2nd last alive");
+            else if (alive.size() == 2 && cfg.ptsThirdPlace > 0) coins(victimId, cfg.ptsThirdPlace, "3rd last alive");
+        }
         // MCC coins: every survivor outlives this player (the core keeps fractions exact)
         for (UUID s : alive) if (cfg.ptsOutlive > 0) coins(s, cfg.ptsOutlive, "Outlived a player");
         // chat wording from the MCC 13 VOD

@@ -15,7 +15,7 @@ timings:
   grace-seconds: 20                    # ~20s grace period
   game-seconds: 448                    # ~7m28s active + 12s countdown + 20s grace = 8:00 per round
   round-intermission-seconds: 8        # Pause between Round 1 and Round 2
-  refill-at-elapsed-seconds: 0         # MCC has no chest refill: 0 = off.
+  refill-at-elapsed-seconds: 268        # chest refill + announcement at 5:00 round clock (12 s countdown + 20 s grace + 268 s)
   crate-count: 4                       # 4 Coin Crates per round
   crate-drop-seconds: 16               # Faster crate descent to fit 8-min round pace
   crate-break-seconds: 6               # Fixed break duration (tools do not speed up)
@@ -25,9 +25,10 @@ border:
   initial-radius: 124
   last-stand-radius: 20                # MCC 25+: larger Last Stand arena (not 1 block)
   stages:
-    # owner 2026-11-30: one continuous shrink. Round clock = 12 s countdown + 20 s grace + fight time.
-    # 30 s warning at 2:30 round clock, shrink starts 3:00 (148 s after grace), reaches the Last Stand size at 7:30.
-    - { wait: 148, shrink: 270, radius-percent: 0 }
+    # Round clock = 12 s countdown + 20 s grace + fight time. Two-step shrink so the middle of the round has fights:
+    # 3:00 shrink to 55% (60 s), 4:30 warning, 5:00 chest refill + final shrink to Last Stand size, reached at 7:30 (same end as before).
+    - { wait: 148, shrink: 60, radius-percent: 55 }
+    - { wait: 60, shrink: 150, radius-percent: 0 }
 
 combat:
   mace-max-damage: 11.0                # Nerfed cap on 1.21 Mace raw hit damage (5.5 hearts pre-armor)
@@ -37,10 +38,10 @@ combat:
 # MCC coins (base x1.0; core applies event multiplier). Source: MCC Wiki Survival Games (MCC 19+).
 coins:
   scale-for-multi-round: true          # Divide per-award coins across multi-round play so 2 rounds match 1 MCC event total
-  kill: 65
+  kill: 100
   outlive: 3
   airdrop: 180
-  placement: [650, 600, 560, 520, 480, 450, 420, 390, 360, 330]
+  placement: [490, 450, 420, 390, 360, 340, 315, 295, 270, 250]
 
 # End-of-round Glowing: every living player glows once ANY condition below is met (re-applied each second, removed at round end).
 glowing:

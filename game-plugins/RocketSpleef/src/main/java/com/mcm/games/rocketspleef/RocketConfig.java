@@ -30,7 +30,7 @@ public final class RocketConfig {
     public final long killCreditMs;
 
     public final double ptsOutlive;
-    public final int ptsElimination, ptsSoleTeamSurvival;
+    public final int ptsElimination, ptsSoleTeamSurvival, ptsSecondPlace, ptsThirdPlace;
 
     /** Launch speed (blocks/tick) that peaks at {@link #rocketJumpHeight} blocks under vanilla player gravity. */
     public final double rocketJumpVelocity;
@@ -90,7 +90,9 @@ public final class RocketConfig {
         // MCC coins, old Rocket Spleef (final values MCC 12-13; base x1.0, the core applies the event multiplier). COINS.md
         ptsOutlive = c.getDouble("coins.outlive", 3);                   // MCC 8+: another player dies while you are alive
         ptsElimination = c.getInt("coins.elimination", 10);             // MCC 12+: personal elimination (last hit)
-        ptsSoleTeamSurvival = c.getInt("coins.sole-team-survival", 100); // MCC 3+: lasting the round, only if one team is left
+        ptsSoleTeamSurvival = c.getInt("coins.sole-team-survival", 250); // MCC 3+: lasting the round, only if one team is left (OURS: raised)
+        ptsSecondPlace = c.getInt("coins.second-place", 100);            // OURS: last one out before the winner(s)
+        ptsThirdPlace = c.getInt("coins.third-place", 50);               // OURS: second-to-last one out
 
         rocketJumpVelocity = velocityForHeight(rocketJumpHeight);
     }

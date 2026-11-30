@@ -84,6 +84,7 @@ final class TgttosGame implements McmGame {
         final Set<Integer> rings = new HashSet<>();
         long lastDepotTick = -1000;
         int roundBonus;
+        int roundCpCoins;
         Racer(UUID id, String name, int rounds) { this.id = id; this.name = name; this.places = new int[rounds]; }
     }
 
@@ -311,7 +312,7 @@ final class TgttosGame implements McmGame {
         for (Racer r : racers.values()) {
             r.finished = false; r.karma = 0; r.protection = 0; r.lockUntil = 0;
             r.airPeakY = Double.NaN; r.lastLoc = null; r.vel = new Vector(); r.refillPending = false;
-            r.checkpoint = -1; r.bonus.clear(); r.rings.clear(); r.roundBonus = 0;
+            r.checkpoint = -1; r.bonus.clear(); r.rings.clear(); r.roundBonus = 0; r.roundCpCoins = 0;
         }
         punchAccepted = punchRejected = 0;
         lastPunch = "-";
@@ -891,6 +892,13 @@ final class TgttosGame implements McmGame {
             if (c.order() > r.checkpoint && through(c.trigger(), x0, y0, z0, x1, y1, z1)) {
                 r.checkpoint = c.order();
                 temp(r, "§b✔ Checkpoint: §f" + c.name());
+                int cpc = Math.min(s.checkpointCoins, s.checkpointCap - r.roundCpCoins);   // first time only: order only ever rises within a round
+                if (cpc > 0) {
+                    r.roundCpCoins += cpc;
+                    r.points += cpc;
+                    ctx.addPoints(r.id, cpc, "Checkpoint reached: " + c.name());
+                    roundPts.merge(r.id, cpc, Integer::sum);
+                }
                 McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.4f);
             }
         for (int i = 0; i < mf.refills.size(); i++) {

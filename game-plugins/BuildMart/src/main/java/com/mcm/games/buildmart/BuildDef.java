@@ -33,6 +33,12 @@ final class BuildDef {
     final BlockData[][] floor = new BlockData[SIZE][SIZE];          // [z][x]
     final BlockData[][][] cells;                                     // [y][z][x], null = air
     final String[][][] canon;                                        // [y][z][x]
+    // The same build turned 180 degrees about the vertical axis: what the team must build on its COPY plot. The reference
+    // (template / gallery pad) is looked at from the south facing north; the copy plot is built from the aisle facing south,
+    // so a straight copy of the coordinates would look left-right mirrored. Turning it 180 deg makes it look identical.
+    final BlockData[][] floorR = new BlockData[SIZE][SIZE];
+    final BlockData[][][] cellsR;
+    final String[][][] canonR;
     final int height;
     final int blockCount;
     final LinkedHashMap<Material, Integer> materials = new LinkedHashMap<>();
@@ -85,7 +91,25 @@ final class BuildDef {
             }
         }
         blockCount = count;
+        cellsR = new BlockData[height][SIZE][SIZE];
+        canonR = new String[height][SIZE][SIZE];
+        for (int z = 0; z < SIZE; z++) for (int x = 0; x < SIZE; x++)
+            floorR[z][x] = turn(floor[SIZE - 1 - z][SIZE - 1 - x]);
+        for (int y = 0; y < height; y++)
+            for (int z = 0; z < SIZE; z++)
+                for (int x = 0; x < SIZE; x++) {
+                    BlockData src = cells[y][SIZE - 1 - z][SIZE - 1 - x];
+                    cellsR[y][z][x] = src == null ? null : turn(src);
+                    canonR[y][z][x] = src == null ? Canonical.AIR : Canonical.of(cellsR[y][z][x]);
+                }
         if (o.has("guessed")) for (JsonElement g : o.getAsJsonArray("guessed")) guessed.add(g.getAsString());
+    }
+
+    /** A block turned 180 degrees about the vertical axis (facing, rotation, etc). */
+    static BlockData turn(BlockData bd) {
+        BlockData c = bd.clone();
+        c.rotate(org.bukkit.block.structure.StructureRotation.CLOCKWISE_180);
+        return c;
     }
 
     private void rows(JsonArray a, String what) {

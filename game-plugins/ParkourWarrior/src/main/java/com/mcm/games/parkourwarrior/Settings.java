@@ -28,6 +28,11 @@ final class Settings {
     int bonusReturnDelayTicks = 30;
     int endDelaySeconds = 6;
     int startLeash = 4;
+    // linear-course skip (config game.skip.*): after N falls or M seconds on one section a skip item moves the runner on, unpaid
+    boolean skipEnabled = true;
+    int skipAfterFalls = 8;
+    int skipAfterSeconds = 150;
+    int skipMax = 0;                // 0 = unlimited skips per runner
     // daylight
     long dayStart = 0, dayEnd = 12500;
     // players
@@ -74,6 +79,10 @@ final class Settings {
         s.bonusReturnDelayTicks = Math.max(0, c.getInt("game.bonus-return-delay-ticks", s.bonusReturnDelayTicks));
         s.endDelaySeconds = Math.max(0, c.getInt("game.end-delay-seconds", s.endDelaySeconds));
         s.startLeash = Math.max(1, c.getInt("game.start-leash-blocks", s.startLeash));
+        s.skipEnabled = c.getBoolean("game.skip.enabled", s.skipEnabled);
+        s.skipAfterFalls = Math.max(1, c.getInt("game.skip.after-falls", s.skipAfterFalls));
+        s.skipAfterSeconds = Math.max(10, c.getInt("game.skip.after-seconds", s.skipAfterSeconds));
+        s.skipMax = Math.max(0, c.getInt("game.skip.max-per-player", s.skipMax));
         s.dayStart = c.getLong("daylight.start-time", s.dayStart);
         s.dayEnd = c.getLong("daylight.end-time", s.dayEnd);
         // ghost-players (set by /pw ghost) wins; players.translucent is the older name of the same switch

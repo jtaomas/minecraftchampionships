@@ -61,6 +61,9 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
 
     // ---------------------------------------------------------------- config
     private int gameSeconds, pregameSeconds, regrowTicks, coinBase, coinDecay, coinMin;
+    private double partialShare = 0.8;
+    private List<Integer> rampCaps = List.of(16, 30);   // gallery.ramp-max-blocks: size cap of the 1st, 2nd... stocking
+    private int stockNo;
     private boolean bookEnabled, fast;
     // Blueprint Gallery (MCC Pride 25 "Blueprint Update") and Gold Builds (MCC 14+), see BUILDS.md
     private boolean galleryEnabled, goldEnabled;
@@ -150,8 +153,10 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         coinDecay = c.getInt("coins.decay-per-completion", 2);
         coinMin = c.getInt("coins.min-per-build", 10);
         goldBonus = Math.max(0, c.getInt("coins.gold-bonus", 30));
+        partialShare = Math.max(0, Math.min(1, c.getDouble("coins.partial-share", 0.8)));
         bookEnabled = c.getBoolean("shopping-list-book", true);
         galleryEnabled = c.getBoolean("gallery.enabled", true);
+        rampCaps = c.getIntegerList("gallery.ramp-max-blocks");
         galleryRestockSeconds = Math.max(20, c.getInt("gallery.restock-seconds", 90));
         galleryAppearTicks = (int) Math.round(Math.max(0, c.getDouble("gallery.appear-delay-seconds", 2)) * 20);
         List<Integer> tiers = c.getIntegerList("gallery.tiers");
@@ -407,12 +412,12 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             for (int y = 0; y < d.height; y++)
                 for (int z = 0; z < 7; z++)
                     for (int x = 0; x < 7; x++) {
-                        BlockData want = d.cells[y][z][x];
+                        BlockData want = d.cellsR[y][z][x];
                         if (want == null) continue;
                         Material item = BuildDef.shopItem(want);
                         if (item == null) continue;
                         String have = Canonical.of(world.getBlockAt(px + x, MallMap.PLOT_FLOOR_Y + 1 + y, pz + z).getBlockData());
-                        if (have.equals(d.canon[y][z][x])) out.merge(item, -BuildDef.shopCount(want), Integer::sum);
+                        if (have.equals(d.canonR[y][z][x])) out.merge(item, -BuildDef.shopCount(want), Integer::sum);
                     }
         }
         out.values().removeIf(n -> n <= 0);
@@ -705,7 +710,11 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             }
     }
 
-    private void placeFloor(int px, int pz, BuildDef d) { placeFloorAt(px - 3, MallMap.PLOT_FLOOR_Y, pz - 3, d); }
+    private void placeFloor(int px, int pz, BuildDef d, boolean turned) {
+        BlockData[][] f = turned ? d.floorR : d.floor;
+        for (int z = 0; z < 7; z++) for (int x = 0; x < 7; x++)
+            world.getBlockAt(px - 3 + x, MallMap.PLOT_FLOOR_Y, pz - 3 + z).setBlockData(f[z][x], false);
+    }
 
     private void placeFloorAt(int x0, int y, int z0, BuildDef d) {
         for (int z = 0; z < 7; z++) for (int x = 0; x < 7; x++)
@@ -731,12 +740,12 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                     world.getBlockAt(x0 + x, y0 + y, z0 + z).setType(Material.AIR, false);
     }
 
-    void placeBuild(int px, int pz, BuildDef d, String rotateFirstStair) {
+    void placeBuild(int px, int pz, BuildDef d, String rotateFirstStair, boolean turned) {
         boolean rotated = false;
         for (int y = 0; y < d.height; y++)
             for (int z = 0; z < 7; z++)
                 for (int x = 0; x < 7; x++) {
-                    BlockData bd = d.cells[y][z][x];
+                    BlockData bd = (turned ? d.cellsR : d.cells)[y][z][x];
                     if (bd == null) continue;
                     bd = bd.clone();
                     if (bd instanceof Leaves l) l.setPersistent(true);
@@ -759,10 +768,10 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         t.slot[s] = d;
         t.goldSlot[s] = d != null && gold;
         if (d != null) {
-            placeFloor(px, MallMap.copyZ(), d);
+            placeFloor(px, MallMap.copyZ(), d, true);
             if (!t.goldSlot[s]) {
-                placeFloor(px, MallMap.templateZ(), d);
-                placeBuild(px, MallMap.templateZ(), d, null);
+                placeFloor(px, MallMap.templateZ(), d, false);
+                placeBuild(px, MallMap.templateZ(), d, null, false);
             }
         }
         if (t.holo[s] == null || !t.holo[s].isValid()) {
@@ -806,7 +815,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         for (int y = 0; y < BuildDef.MAX_H; y++)
             for (int z = 0; z < 7; z++)
                 for (int x = 0; x < 7; x++) {
-                    String want = y < d.height ? d.canon[y][z][x] : Canonical.AIR;
+                    String want = y < d.height ? d.canonR[y][z][x] : Canonical.AIR;
                     String have = Canonical.of(world.getBlockAt(px + x, MallMap.PLOT_FLOOR_Y + 1 + y, pz + z).getBlockData());
                     if (!want.equals(Canonical.AIR)) {
                         total++;
@@ -874,7 +883,10 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                 if (t.goldSlot[s]) continue;         // MCC (since BG): gold builds are excluded from the end-of-game %
                 Progress pr = evaluate(t, s);
                 if (pr.total == 0) continue;
-                coins += (int) Math.floor((double) pr.correct / pr.total * coinValue(t.slot[s]));
+                // Partial credit: the share of the build's value (coins.partial-share, below 1 so finishing is clearly better)
+                // times the fraction of its blocks that are right, minus wrong blocks (so spamming blocks is no free coins).
+                double frac = Math.max(0, pr.correct - pr.wrong) / (double) pr.total;
+                coins += (int) Math.round(frac * partialShare * coinValue(t.slot[s]));
             }
             if (coins > 0) {
                 for (Player p : members) c.addCoins(p.getUniqueId(), coins, "Unfinished builds filled in");
@@ -1114,6 +1126,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         allPool.clear();
         allPool.addAll(builds);
         Collections.shuffle(allPool, random);
+        stockNo = 0;
         tierPools.clear();
         goldPool.clear();
         List<BuildDef> gl = new ArrayList<>();
@@ -1195,6 +1208,13 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     }
 
     private BuildDef draw(int tier, BuildDef avoid) {
+        // Easy start: the first stockings only offer small builds (gallery.ramp-max-blocks), then the normal tiers apply.
+        if (stockNo < rampCaps.size() && tier != 7) {
+            int cap = rampCaps.get(stockNo);
+            List<BuildDef> small = new ArrayList<>();
+            for (BuildDef d : builds) if (d.blockCount <= cap && d != avoid && !onAnyPad(d) && !inUse(d)) small.add(d);
+            if (!small.isEmpty()) return small.get(random.nextInt(small.size()));
+        }
         LinkedList<BuildDef> pool = tierPools.computeIfAbsent(tier, k -> {
             List<BuildDef> l = new ArrayList<>();
             for (BuildDef d : builds) if (d.stars == k) l.add(d);
@@ -1236,6 +1256,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
 
     private void restockGallery() {
         galleryRestockTick += galleryRestockSeconds * 20L;
+        stockNo++;
         int n = 0;
         for (GalleryPad p : gallery) {
             if (p.gold() || p.pending != null || p.build == null) continue;
@@ -1755,7 +1776,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                     if (t.slot[s] == null) { say(sender, "slot empty"); return true; }
                     int px = MallMap.plotX(t.room, s);
                     clearVolume(px, MallMap.copyZ(), false);
-                    placeBuild(px, MallMap.copyZ(), t.slot[s], a.length > 3 && a[3].equalsIgnoreCase("rotate") ? "rotate" : null);
+                    placeBuild(px, MallMap.copyZ(), t.slot[s], a.length > 3 && a[3].equalsIgnoreCase("rotate") ? "rotate" : null, true);
                     dirty.add((long) t.room * 3 + s);
                     say(sender, "filled team " + t.room + " slot " + (s + 1) + " with " + t.slot[s].id + (a.length > 3 ? " (one stair rotated)" : ""));
                 }
@@ -1796,8 +1817,8 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                     int s = a.length > 2 ? Integer.parseInt(a[2]) - 1 : 0;
                     int px = MallMap.plotX(MallMap.ROOMS - 1, s);
                     clearVolume(px, MallMap.templateZ(), true);
-                    placeFloor(px, MallMap.templateZ(), d);
-                    placeBuild(px, MallMap.templateZ(), d, null);
+                    placeFloor(px, MallMap.templateZ(), d, false);
+                    placeBuild(px, MallMap.templateZ(), d, null, false);
                     say(sender, "preview " + d.id + " on room " + (MallMap.ROOMS - 1) + " template " + (s + 1) + " at " + px + "," + MallMap.templateZ());
                 }
                 case "fdump" -> {

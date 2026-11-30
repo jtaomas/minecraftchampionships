@@ -1171,7 +1171,11 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (refillAt > 0 && !chestsRefilled && elapsed >= refillAt) {
             chestsRefilled = true;
             refillActiveChests();
-            ctx.broadcast(ChatColor.AQUA + "All chests have been restocked.");
+            ctx.broadcast(ChatColor.AQUA + "[!] " + ChatColor.GRAY + "All chests have been restocked! Fresh loot, go fight for it.");
+            for (Player p : ctx.participants()) {
+                McmFx.title(p, ChatColor.AQUA + "" + ChatColor.BOLD + "CHESTS REFILLED!", ChatColor.YELLOW + "New loot across the map", 0, 50, 15);
+                p.playSound(p.getLocation(), Sound.BLOCK_CHEST_OPEN, 1.0f, 1.0f);
+            }
         }
 
         if (phase == Phase.ACTIVE

@@ -26,6 +26,7 @@ final class Settings {
     boolean crashKills, floorKills; double crashMinSpeed, crashKeep, hardLandingSpeed; float hardFallBlocks;
     boolean snowKarma, logSnowballs;
     boolean randomSeeds;
+    int checkpointCoins, checkpointCap;
     boolean bonusEnabled; List<Integer> bonusTier = new ArrayList<>(); int bonusCap;
     String decoyMessage; int decoyRadius; boolean decoysEnabled;
     List<String> punsVoid = new ArrayList<>(), punsHazard = new ArrayList<>();
@@ -102,6 +103,8 @@ final class Settings {
         s.bonusTier = c.getIntegerList("coins.line-bonus-tier");                // OURS (MCC has no line bonus)
         if (s.bonusTier.isEmpty()) s.bonusTier = List.of(5, 15);
         s.bonusCap = Math.max(0, c.getInt("coins.line-bonus-cap", 75));
+        s.checkpointCoins = Math.max(0, c.getInt("coins.checkpoint", 0));          // OURS: paid the first time a racer reaches each checkpoint in a round
+        s.checkpointCap = Math.max(0, c.getInt("coins.checkpoint-cap", 20));        // OURS: max checkpoint coins per racer per round
         s.decoyMessage = org.bukkit.ChatColor.translateAlternateColorCodes('&', c.getString("goal.decoy-message", "haha lol"));
         s.decoyRadius = Math.max(1, c.getInt("goal.decoy-leash-radius", 4));
         s.decoysEnabled = c.getBoolean("goal.decoys", false);

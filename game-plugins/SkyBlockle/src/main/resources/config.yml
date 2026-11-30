@@ -23,11 +23,11 @@ end-delay-seconds: 8
 # Base x1.0 values; the core applies the event multiplier. Source: MCC wiki, Skyblockle "Coin Rewards"
 # (https://mcchampionship.fandom.com/wiki/Skyblockle; research/mcc_archive/skyblockle/skb-1). See game-plugins/COINS.md.
 coins:
-  kill: 70
+  kill: 110
   # to every OTHER living player each time a player dies
-  survive-death: 10
+  survive-death: 9
   # to every player still alive when the game ends (last side standing or time-out)
-  alive-at-end: 150
+  alive-at-end: 80
   # team kills give nothing (confirmed); friendly fire is off (confirmed)
   team-kill: 0
 
@@ -68,24 +68,24 @@ start-xp-levels: 0
 # points: [seconds after GO, half-size in blocks]. Radius may be a number or a map token:
 #   map, castle, arena, enchanting, brewing, fort, pillar, start, generator, rock  (optionally +N / -N)
 # The border moves linearly between consecutive points; a move starting at time T is a "shrink" at T.
-# TIMING from video research (H): first shrink at 7:00 elapsed, then every 2 minutes (9:00, 11:00, 13:00, 15:00),
+# TIMING from video research (H): first shrink at 5:00 elapsed (was 7:00; moved earlier after MCC 1), then every 2 minutes (9:00, 11:00, 13:00, 15:00),
 # last regular shrink at 1:30 left (16:30), then a 30 s "LAST STAND".
 # PENDING_RESEARCH: the radius of each step, how long each step moves (30 s here), the final size, damage.
 border:
   enabled: true
   points:
     - [0, map+8]
-    - [420, map+8]
-    - [450, start+10]
-    - [540, start+10]
-    - [570, fort+10]
+    - [300, map+8]
+    - [330, start+10]
+    - [480, start+10]
+    - [510, fort+10]
     - [660, fort+10]
     - [690, brewing+8]
-    - [780, brewing+8]
-    - [810, enchanting+6]
-    - [900, enchanting+6]
-    - [930, castle+4]
-    - [990, castle+4]
+    - [810, brewing+8]
+    - [840, enchanting+6]
+    - [930, enchanting+6]
+    - [960, castle+4]
+    - [1000, castle+4]
     - [1020, arena]
   # damage per second outside the border: [seconds after GO, damage], linear in between (PENDING_RESEARCH)
   damage:
@@ -93,7 +93,7 @@ border:
     - [1080, 4.0]
   # "LAST STAND" phase shown in the sidebar from this time (seconds after GO) for last-stand-seconds.
   # PENDING_RESEARCH: what happens when it reaches 0 (not seen) - here nothing extra, the game runs to 18:00.
-  last-stand-at: 990
+  last-stand-at: 1000
   last-stand-seconds: 30
   # cyan particle wall at the border, drawn within this distance of each player (0 = off)
   particles-distance: 24
@@ -131,7 +131,7 @@ loot:
   random-slots: true
   # Chest refills: seconds after GO at which every map chest gets a fresh roll in its empty slots.
   # Empty list = never (video research: no refill seen, L).
-  refill-at: []
+  refill-at: [420]
 
 # ---------------------------------------------------------------- world rules
 world:

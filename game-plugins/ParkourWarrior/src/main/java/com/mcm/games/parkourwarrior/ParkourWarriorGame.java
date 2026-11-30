@@ -248,6 +248,7 @@ public final class ParkourWarriorGame implements McmGame {
         goTick = tick;
         elapsed = 0;
         for (Run r : runs.values()) {
+            r.cpSinceTick = tick;
             Player p = Bukkit.getPlayer(r.id);
             if (p != null && r.online) giveItems(p, r);
         }
@@ -417,7 +418,69 @@ public final class ParkourWarriorGame implements McmGame {
                 inv.setItem(8, item(Material.COMPASS, 1, "§bReturn to the Fork §7(right-click)", "fork",
                         "§7Switch to a different ending.", "§7Allowed until " + s.switchLockAt + " s remain."));
         }
+        if (r.status == Run.Status.ACTIVE && inPlay() && r.skipOffered && canSkip(r))
+            inv.setItem(6, item(Material.FEATHER, 1, "§6Skip this checkpoint §7(right-click)", "skip",
+                    "§7Moves you on to the next checkpoint.", "§7No coins are paid for the skipped one."));
         inv.setHeldItemSlot(4);
+    }
+
+    // ---- skip (linear course) ----
+
+    /** A runner on a linear course who has not reached the last section may skip (and is under the optional cap). */
+    private boolean canSkip(Run r) {
+        if (!s.skipEnabled || !linearCourse()) return false;
+        if (s.skipMax > 0 && r.skips >= s.skipMax) return false;
+        return r.cp < course.model().linear.checkpoints.size();
+    }
+
+    private void resetSkipState(Player p, Run r) {
+        r.cpFalls = 0;
+        r.cpSinceTick = tick;
+        if (r.skipOffered) {
+            r.skipOffered = false;
+            if (p != null && p.isOnline()) giveItems(p, r);
+        }
+    }
+
+    /** Once a second: offer the skip after skip.after-falls falls or skip.after-seconds seconds on the same section. */
+    private void checkSkipOffers() {
+        if (!s.skipEnabled || phase != Phase.RUNNING || !linearCourse()) return;
+        for (Run r : runs.values()) {
+            if (r.status != Run.Status.ACTIVE || !r.online || r.skipOffered || !canSkip(r)) continue;
+            if (r.cpSinceTick < 0) r.cpSinceTick = tick;
+            boolean byFalls = r.cpFalls >= s.skipAfterFalls;
+            boolean byTime = (tick - r.cpSinceTick) >= s.skipAfterSeconds * 20L;
+            if (!byFalls && !byTime) continue;
+            Player p = Bukkit.getPlayer(r.id);
+            if (p == null) continue;
+            r.skipOffered = true;
+            giveItems(p, r);
+            p.sendMessage(ChatColor.GOLD + "Stuck? " + ChatColor.WHITE + "You can skip this section: right-click the "
+                    + ChatColor.GOLD + "feather" + ChatColor.WHITE + " in your hotbar. The skipped checkpoint pays no coins.");
+            McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.2f);
+        }
+    }
+
+    private void useSkip(Player p, Run r) {
+        if (!r.skipOffered || !canSkip(r)) return;
+        CourseModel.Linear L = course.model().linear;
+        int k = r.cp + 1;                       // the checkpoint being skipped
+        r.cp = k;
+        r.completed.add(sectionId(k));          // marked done, but no coins
+        r.skips++;
+        r.cpFalls = 0;
+        r.cpSinceTick = tick;
+        r.skipOffered = false;
+        giveItems(p, r);
+        teleport(p, course.loc(respawnFor(r)));
+        r.noFallUntilTick = tick + 10;
+        r.lastPos = null;
+        String name = k - 1 < L.sections.size() ? L.sections.get(k - 1) : sectionId(k);
+        p.sendMessage(ChatColor.GOLD + "Skipped " + ChatColor.YELLOW + "checkpoint " + k + ChatColor.WHITE + " (" + name + ")"
+                + ChatColor.GRAY + " - no coins for it. Good luck on the next section!");
+        McmFx.title(p, "", ChatColor.GOLD + "Checkpoint " + k + " skipped", 5, 30, 10);
+        McmFx.sound(p, Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 1.2f);
+        spawnUpdated(p, r);
     }
 
     void onItemUse(Player p, String id) {
@@ -428,6 +491,7 @@ public final class ParkourWarriorGame implements McmGame {
         r.lastItemUseMs = now;
         if ("scroll".equals(id)) useScroll(p, r);
         else if ("fork".equals(id)) useForkItem(p, r);
+        else if ("skip".equals(id)) useSkip(p, r);
     }
 
     private void useScroll(Player p, Run r) {
@@ -597,6 +661,7 @@ public final class ParkourWarriorGame implements McmGame {
         CourseModel.Linear L = m.linear;
         String id = sectionId(k);
         boolean first = r.completed.add(id);
+        if (k > r.cp) resetSkipState(p, r);
         r.cp = Math.max(r.cp, k);
         Obstacle o = m.obstacle(id);
         String name = k - 1 < L.sections.size() ? L.sections.get(k - 1) : id;
@@ -639,6 +704,7 @@ public final class ParkourWarriorGame implements McmGame {
 
     private void onFall(Player p, Run r, double x, double z, String msg) {
         r.falls++;
+        r.cpFalls++;
         if (phase == Phase.OVERTIME) { knockOut(p, r); return; }
         Pos target = respawnFor(r);
         if (!linearCourse()) for (Obstacle o : prog.candidates(r.node)) {
@@ -806,6 +872,7 @@ public final class ParkourWarriorGame implements McmGame {
     private void secondTick() {
         elapsed++;
         int left = secondsLeft();
+        checkSkipOffers();
         if (!scrollRemoved && left <= s.scrollRemoveAt) removeScrolls();
         if (!switchLocked && left <= s.switchLockAt) lockSwitching();
         if (phase == Phase.RUNNING && left <= 0) startOvertime();

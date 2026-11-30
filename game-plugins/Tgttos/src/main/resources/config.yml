@@ -93,6 +93,8 @@ coins:
   team-bonus: [100, 75, 50, 25]   # MCC: first four teams with every member finished; shared (MCC share = pool / 4 each)
   line-bonus-tier: [5, 15]   # OURS (owner feedback 3; MCC has no line bonus): per gate group the best tier flown pays once: medium (orange) 5, hard (red) 15
   line-bonus-cap: 75         # OURS: max per racer per round; paid only on finishing
+  checkpoint: 4              # OURS (2026-12-01, MCC 1 data: Red 2468 vs Purple 116): coins each time a racer reaches a checkpoint, first time only per round; slower players still score
+  checkpoint-cap: 20         # OURS: max checkpoint coins per racer per round (finish placement stays dominant: first 26 + top10 52 + 40-ish placement)
 
 bonus:                       # line bonus (maps with colour-coded gates: Kite Festival, Frozen Canal); coins under coins.line-bonus-*
   enabled: true

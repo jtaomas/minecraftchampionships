@@ -19,13 +19,21 @@ race:                        # Race rules - defaults, not researched
   snowballs: false           # true = racers also get kit.snowballs
   punching: false            # true = player punches knock back as in TGTTOS
   hide-racers: true          # true = racers cannot see each other (player, armour, elytra, boat) and never collide; you still see your own boat
-round-seconds: 300
-pre-round-seconds: 15        # in the start strip with the kit in hand; the last 3 s are the 3-2-1 title
-intermission-seconds: 6      # round results before the next map
+round-seconds: 300           # default limit for a map that sets none (maps' own map.yml round-seconds win over this)
+max-round-seconds: 210       # 0 = off. Hard cap on every map's own limit (owner 2026-12-01: Race was the longest game, 24 min)
+round-seconds-by-map:        # per-map override (wins over map.yml and the cap); map id -> seconds
+  looplake: 240
+  hylur_boat: 210
+  frozen_canal: 330
+pre-round-seconds: 10        # in the start strip with the kit in hand; the last 3 s are the 3-2-1 title (was 15)
+intermission-seconds: 5      # round results before the next map (was 6); the next map is pasted during the round
 time-skip:
   enabled: true              # (default, MCC Island rule)
   finished-fraction: 0.5
-  seconds-left: 20
+  seconds-left: 15           # was 20
+  finished-fraction-2: 0.8   # second tier: this share finished -> seconds-left-2 (0 = off)
+  seconds-left-2: 6
+  after-first-finish-seconds: 100  # 0 = off. The round ends this long after the FIRST finisher, even if < 50% have finished
 
 world:
   base-y: 64                 # world y of local y = 0

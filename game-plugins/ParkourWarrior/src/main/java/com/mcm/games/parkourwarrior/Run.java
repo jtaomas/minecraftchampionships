@@ -25,6 +25,11 @@ final class Run {
     int falls;
     int cp;                   // linear (replica) course: last checkpoint reached (0 = start)
     long finishTick = -1;
+    // linear course skip: falls / game ticks spent on the current section, whether the skip item is on offer, skips used
+    int cpFalls;
+    long cpSinceTick = -1;
+    boolean skipOffered;
+    int skips;
 
     // transient
     long noFallUntilTick;

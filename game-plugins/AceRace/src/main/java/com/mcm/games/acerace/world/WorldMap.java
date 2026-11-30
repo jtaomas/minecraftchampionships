@@ -50,6 +50,9 @@ public final class WorldMap {
     public final List<Box> elytraZones = new ArrayList<>();
     /** Boxes where gliding is not allowed: a gliding racer inside loses the elytra (stops flying over a section). */
     public final List<Box> elytraNoFly = new ArrayList<>();
+    /** Boxes that move the racer's respawn point on entry (a checkpoint with no pad): box, then x, y, z, yaw to respawn at. */
+    public record CheckpointZone(Box box, double x, double y, double z, float yaw) { }
+    public final List<CheckpointZone> checkpointZones = new ArrayList<>();
     /**
      * Arrow pads: every {@code arrowFrom} block in {@code arrowArea} is swapped for {@code arrowTo} (the pack draws it as
      * a green arrow) while a race runs, facing along {@link #route} ("route") or keeping its own facing ("keep").
@@ -104,6 +107,14 @@ public final class WorldMap {
         this.boostStrength = c.getDouble("boost-strength", 2.0);
         for (Object o : c.getList("elytra-zones", List.of())) elytraZones.add(box(ints(o), "elytra-zone"));
         for (Object o : c.getList("elytra-no-fly", List.of())) elytraNoFly.add(box(ints(o), "elytra-no-fly"));
+        for (Object o : c.getList("checkpoint-zones", List.of())) {
+            if (o instanceof List<?> l && l.size() == 10 && l.stream().allMatch(v -> v instanceof Number)) {
+                List<Integer> bx = new ArrayList<>();
+                for (int i = 0; i < 6; i++) bx.add(((Number) l.get(i)).intValue());
+                checkpointZones.add(new CheckpointZone(box(bx, "checkpoint-zone"), ((Number) l.get(6)).doubleValue(),
+                        ((Number) l.get(7)).doubleValue(), ((Number) l.get(8)).doubleValue(), ((Number) l.get(9)).floatValue()));
+            } else problems.add("checkpoint-zones entries need minX minY minZ maxX maxY maxZ x y z yaw");
+        }
         ConfigurationSection ap = c.getConfigurationSection("arrow-pads");
         if (ap != null) {
             this.arrowFrom = Material.matchMaterial(ap.getString("from", "yellow_glazed_terracotta"));

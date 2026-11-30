@@ -218,6 +218,18 @@ public final class WorldRace implements McmGame {
                     break;
                 }
             }
+            for (int zi = 0; zi < map.checkpointZones.size(); zi++) {
+                WorldMap.CheckpointZone cz = map.checkpointZones.get(zi);
+                if (!cz.box().contains(loc.getX(), loc.getY(), loc.getZ())) continue;
+                Integer lastIn = r.zoneHits.put(zi, tick);
+                if (lastIn != null && lastIn >= tick - 1) continue;   // only on entering the zone
+                Location to = new Location(world, cz.x(), cz.y(), cz.z(), cz.yaw(), 0f);
+                if (r.checkpoint == null || !r.checkpoint.getWorld().equals(world) || r.checkpoint.distanceSquared(to) > 4) {
+                    cue(p, r, "mcc.ar.checkpoint_pass");
+                }
+                r.checkpoint = to;
+                r.cpElytra = false;
+            }
             if (map.hoop != null && r.prev != null && throughHoop(r.prev, loc)) setSlot(p, EquipmentSlot.CHEST, "elytra");
             if (p.isGliding()) {
                 for (Box z : map.elytraNoFly) {
@@ -813,6 +825,7 @@ public final class WorldRace implements McmGame {
         final Map<String, Integer> sounds = new HashMap<>();
         final Map<Integer, Integer> rings = new HashMap<>();
         final Map<Integer, Integer> ruleHits = new HashMap<>();
+        final Map<Integer, Integer> zoneHits = new HashMap<>();
 
         Racer(UUID id) { this.id = id; }
     }
