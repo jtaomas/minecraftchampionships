@@ -75,6 +75,28 @@ public final class MapFeatures {
     public final java.util.Set<String> floorBlocks = new java.util.HashSet<>();
     /** ... except inside these regions (landing field, ledges). */
     public final List<Region> floorSafe = new ArrayList<>();
+    /**
+     * E4: per-map floor rule. null = config {@code elytra.floor-kills}; true / false overrides it for this map. With true and an
+     * empty {@link #floorBlocks}, ANY ground outside {@link #floorSafe} counts (TSF: touching the ground inside a tunnel = death).
+     */
+    public Boolean floorKills = null;
+    /** E3: rocket floor. A racer holding fewer firework rockets than this after a checkpoint or a respawn is topped up (0 = off). */
+    public int minRockets = 0;
+    /** Firework rockets in the elytra kit for this map (null = config {@code kit.fireworks}; 0 = a pure glide map, no rockets). */
+    public Integer kitRockets = null;
+    /** Block ids (minecraft:...) that never count as a wall for the crash rule (ring frames: clipping a frame is not a crash). */
+    public final java.util.Set<String> crashIgnore = new java.util.HashSet<>();
+    /**
+     * Wrong-way timer (elytra courses, 0 = off): a racer whose velocity points more than 120 degrees away from their next checkpoint
+     * for {@code wrongWayTicks / 2} gets a WRONG WAY title; after {@code wrongWayTicks} they are sent back to their last checkpoint.
+     */
+    public int wrongWayTicks = 0;
+    /**
+     * Ring-shaped course markers (elytra): checkpoint order -> {cx, cy, cz, nx, ny, nz, r} in map-local coordinates (order 0 = the lap
+     * line). When a checkpoint has one, its next-gate marker is a per-player particle rim around the ring (plus faint guide particles
+     * towards it) instead of the posts-and-beam arch.
+     */
+    public final Map<Integer, double[]> markerRings = new java.util.HashMap<>();
 
     /** Highest checkpoint order (the number of mandatory checkpoints per lap; alternates share an order). */
     public int lastOrder() { int m = 0; for (Checkpoint c : checkpoints) m = Math.max(m, c.order()); return m; }
@@ -93,9 +115,15 @@ public final class MapFeatures {
      * satisfies that order, and the racer respawns at the spawn of the gate they actually passed. {@code branch} names the line
      * ("F2 hard", "F2 easy"; null = shared course).
      */
-    public record Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate, String branch) {
-        public Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate) { this(order, name, trigger, spawns, boats, gate, null); }
-        public Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats) { this(order, name, trigger, spawns, boats, null, null); }
+    public record Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate, String branch, double airSpeed) {
+        public Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate, String branch) { this(order, name, trigger, spawns, boats, gate, branch, 0); }
+        public Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate) { this(order, name, trigger, spawns, boats, gate, null, 0); }
+        public Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats) { this(order, name, trigger, spawns, boats, null, null, 0); }
+        /**
+         * E2 air checkpoint: one spawn, no boats, no gate, no branch. {@code airSpeed > 0} = the respawn is mid-air: the racer is launched
+         * along the spawn's yaw / pitch at this speed (blocks/tick) and starts gliding one tick later.
+         */
+        public Checkpoint(int order, String name, Region trigger, Spawn spawn, double airSpeed) { this(order, name, trigger, List.of(spawn), List.of(), null, null, airSpeed); }
     }
 
     /** Fork metadata for the HUD and stats: shared gate orders around the fork and the names of its lines. */
@@ -111,7 +139,12 @@ public final class MapFeatures {
      * Direction arrow: a marching group of chevrons on the lane surface at (x, z) pointing along (dx, dz), {@code size} blocks wide,
      * optionally with a floating label. Styles pick the colour: easy (green), hard (red), merge (cyan), turn (amber), other (white).
      */
-    public record Arrow(double x, double z, double dx, double dz, double size, String style, String label) {}
+    public record Arrow(double x, double z, double dx, double dz, double size, String style, String label, double y) {
+        /** Old form: the arrow lies at the default height (local y 1.03, just above a y 0 lane). */
+        public Arrow(double x, double z, double dx, double dz, double size, String style, String label) { this(x, z, dx, dz, size, style, label, Double.NaN); }
+        /** Local y of the arrow's underside: {@code y} when set (per-arrow height, lanes at several levels), else 1.03. */
+        public double baseY() { return Double.isNaN(y) ? 1.03 : y; }
+    }
 
     /** A course centre line (map-local x, z) in driving direction. */
     public record Route(String name, double[][] pts) {
@@ -168,7 +201,7 @@ public final class MapFeatures {
     /** Off-lane guard: boats not over one of {@code blocks} (block ids) for {@code ticks} are put back at the last good position. */
     public record LaneGuard(java.util.Set<String> blocks, int ticks, int boatlessTicks) {}
 
-    public enum ZoneKind { BOOST, SLOW }
+    public enum ZoneKind { BOOST, SLOW, AIR_BOOST }
 
     /**
      * Boost / slow zone. BOOST: when a racer passes through the gate (once per {@code cooldownTicks}) their velocity along the
@@ -177,7 +210,32 @@ public final class MapFeatures {
      * every onTicks + offTicks, from GO, shifted by phase; offTicks 0 = always).
      */
     public record Zone(String name, ZoneKind kind, Gate gate, double push, double cap, double factor, int cooldownTicks,
-                       int onTicks, int offTicks, int phaseTicks, List<Part> parts, String sound) {
+                       int onTicks, int offTicks, int phaseTicks, List<Part> parts, String sound, double lift) {
+        public Zone(String name, ZoneKind kind, Gate gate, double push, double cap, double factor, int cooldownTicks,
+                    int onTicks, int offTicks, int phaseTicks, List<Part> parts, String sound) {
+            this(name, kind, gate, push, cap, factor, cooldownTicks, onTicks, offTicks, phaseTicks, parts, sound, 0);
+        }
+
+        /**
+         * E1 elytra boost ring (Clouds 2 feel). The ring is the gate slab: centre (cx, cz), travel direction (dirX, dirZ), halfW = radius,
+         * halfD = 1.5, y0 / y1 = cy -+ radius; the runtime treats it as a disc (crossing point within radius of (cx, cy, cz)).
+         * push = target speed (b/t), cap = max speed after the boost, factor = look weight (0 = ring axis only, 1 = pure look
+         * direction), cooldown 40 ticks per racer, glide required.
+         */
+        public static Zone airRing(String name, double cx, double cy, double cz, double dirX, double dirZ, double radius, double speed) {
+            return airRing(name, cx, cy, cz, dirX, dirZ, radius, speed, 0);
+        }
+
+        /** {@link #airRing} plus an upward kick: {@code lift} b/t is added to the vertical velocity after the boost (lift rings for climbs). */
+        public static Zone airRing(String name, double cx, double cy, double cz, double dirX, double dirZ, double radius, double speed, double lift) {
+            double l = Math.sqrt(dirX * dirX + dirZ * dirZ);
+            return new Zone(name, ZoneKind.AIR_BOOST, new Gate(cx, cz, dirX / l, dirZ / l, radius, 1.5, cy - radius, cy + radius), speed, speed + 0.2, 0.5, 40,
+                    0, 0, 0, List.of(), null, lift);
+        }
+
+        /** Ring centre y of an AIR_BOOST zone. */
+        public double cy() { return (gate.y0() + gate.y1()) / 2; }
+
         public boolean on(long t) {
             if (offTicks <= 0) return true;
             long p = onTicks + offTicks;

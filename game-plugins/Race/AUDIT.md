@@ -183,6 +183,8 @@ Images: `rainforest_run_top.png`, `rainforest_run_top_annotated.png`, `rainfores
 10. (38, 545), tight S, half width 3: **G** ring then **D** crusher (never fully closed). The last gate before the open bottom run to the finish.
 
 ### 5.4 Kite Festival (elytra, built-in)
+> **Superseded by `KITE_VS_TSF_AUDIT.md` (v3 rebuild: rock canyon, 15/9/3 openings, chambers + arches, hazard lid, boost rings, 11 air checkpoints, finish arch). The text below describes the v2 map.**
+
 Images: `kite_festival_top.png`, `kite_festival_iso.png`, `kite_festival_start.png`. Sources: README, `KiteFestival.java`.
 
 **What is there.** A folded canyon: 4 straight legs and 3 hairpins, about 1,430 blocks of centre line, 29 gates (square frames in three tiers: lime safe 9-11, orange fast 5-7, red needle 4x4 or 5x5), mast rows, tubes, ledges, 16 rockets and no refills. Expert times 43 s (fast) to 61 s (safe); median estimate 85 s.

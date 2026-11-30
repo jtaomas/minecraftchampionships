@@ -71,7 +71,7 @@ final class MapRegistry {
                 }
                 TgMap m = (TgMap) c.getDeclaredConstructor().newInstance();
                 if (!ids.add(m.id().toLowerCase(Locale.ROOT))) { log.warning("Race: duplicate map id " + m.id() + " (" + cn + "); skipped."); continue; }
-                entries.add(new Entry(m, entries.size(), false));
+                entries.add(new Entry(m, nextSlot(entries, m), false));
             } catch (ClassNotFoundException e) {
                 if (listed) log.warning("Race: map class " + cn + " not found; skipped.");
             } catch (NoSuchMethodException e) {
@@ -82,7 +82,7 @@ final class MapRegistry {
         }
         String sm = stubMode == null ? "auto" : stubMode.toLowerCase(Locale.ROOT);
         if (sm.equals("always") || (sm.equals("auto") && entries.size() < rounds)) {
-            entries.add(new Entry(new StubBridgeMap(), entries.size(), true));
+            entries.add(new Entry(new StubBridgeMap(), nextSlot(entries, null), true));
         }
         return entries;
     }
@@ -97,8 +97,19 @@ final class MapRegistry {
         for (Entry e : entries) ids.add(e.map.id().toLowerCase(Locale.ROOT));
         for (com.mcm.games.race.imported.ImportedMap m : com.mcm.games.race.imported.ImportedMaps.loadAll(dir, log)) {
             if (!ids.add(m.id())) { log.warning("Race: imported map id " + m.id() + " is already used; skipped."); continue; }
-            entries.add(new Entry(m, entries.size(), false));
+            entries.add(new Entry(m, nextSlot(entries, m), false));
         }
+    }
+
+    /**
+     * Slot for the next map: the first index after every slot already taken (including the free side slots of wide maps), plus half of
+     * this map's own span (it sits in the middle of its span). With only 1-slot maps this is entries.size(), as before.
+     */
+    static int nextSlot(List<Entry> entries, TgMap m) {
+        int next = 0;
+        for (Entry e : entries) next = Math.max(next, e.slot + (Math.max(1, e.map.slotSpan()) - 1) / 2 + 1);
+        int half = m == null ? 0 : (Math.max(1, m.slotSpan()) - 1) / 2;
+        return next + half;
     }
 
     /** Main thread: make a scanned + validated list the live one. */

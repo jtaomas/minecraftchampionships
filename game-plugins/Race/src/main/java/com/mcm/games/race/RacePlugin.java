@@ -71,6 +71,7 @@ public final class RacePlugin extends JavaPlugin {
     public void onDisable() {
         try {
             if (game != null) game.stop();
+            TsfView.shutdown();
             if (paster != null) { paster.cancelAll(); paster.releaseAll(); }
             if (worker != null) worker.shutdownNow();
         } catch (Throwable t) {

@@ -24,9 +24,11 @@ public final class ImportedMap implements TgMap {
     final MapFeatures features;
     final TgMapData data;
     final String folder;
+    final int slotSpan;
 
     ImportedMap(String id, String name, MapType type, Kit kit, String credit, int lethalFall, int roundSeconds, boolean rotation,
-                List<int[]> decoys, MapFeatures features, TgMapData data, String folder) {
+                List<int[]> decoys, MapFeatures features, TgMapData data, String folder, int slotSpan) {
+        this.slotSpan = slotSpan;
         this.id = id; this.name = name; this.type = type; this.kit = kit; this.credit = credit;
         this.lethalFall = lethalFall; this.roundSeconds = roundSeconds; this.rotation = rotation;
         this.decoys = decoys; this.features = features; this.data = data; this.folder = folder;
@@ -45,6 +47,7 @@ public final class ImportedMap implements TgMap {
     @Override public int roundSeconds() { return roundSeconds; }
     @Override public String credit() { return credit; }
     @Override public boolean inRotation() { return rotation; }
+    @Override public int slotSpan() { return slotSpan; }
 
     /** Source folder (for /race info). */
     public String folder() { return folder; }

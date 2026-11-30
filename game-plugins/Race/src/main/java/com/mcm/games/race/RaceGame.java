@@ -98,6 +98,10 @@ final class RaceGame implements McmGame {
         long[] zoneCd = new long[0];
         final Map<String, Long> hitCd = new HashMap<>();
         long lapNoticeUntil;
+        /** Wrong-way timer (MapFeatures.wrongWayTicks): ticks in a row flying away from the next checkpoint. */
+        int wrongTicks;
+        /** Consecutive ticks the boat has been seen above the floor (boatSettle). */
+        int airTicks;
         Racer(UUID id, String name, int rounds) { this.id = id; this.name = name; this.places = new int[rounds]; }
     }
 
@@ -440,7 +444,7 @@ final class RaceGame implements McmGame {
             // nobody online to look at: same computation as giveKit
             if (kit.bridging()) { have.put(Material.WHITE_CONCRETE, s.concrete); have.put(s.pickaxe, 1); }
             if (kit != Kit.ELYTRA_FIREWORKS && s.snowballs > 0 && s.raceSnowballs) have.put(Material.SNOWBALL, s.snowballs);
-            if (kit == Kit.ELYTRA_FIREWORKS) { have.put(Material.ELYTRA, 1); if (s.fireworks > 0) have.put(Material.FIREWORK_ROCKET, s.fireworks); }
+            if (kit == Kit.ELYTRA_FIREWORKS) { have.put(Material.ELYTRA, 1); if (kitRockets() > 0) have.put(Material.FIREWORK_ROCKET, kitRockets()); }
             for (String x : data.extraItems) { ItemStack it = parseItem(x); if (it != null) have.merge(it.getType(), it.getAmount(), Integer::sum); }
         }
         List<String> parts = new ArrayList<>();
@@ -467,8 +471,12 @@ final class RaceGame implements McmGame {
         if (mf != null && !mf.isEmpty()) {
             if (!mf.refills.isEmpty()) ft.append(" §6Gold rings refill rockets.");
             if (!mf.depots.isEmpty()) ft.append(" §bLost your boat? Depots give a fresh one.");
-            if (mf.course != null && mf.course.mandatory()) ft.append(" §e" + mf.laps + " laps§b: pass the glowing checkpoints in order - skipping one sends you back!"
-                    + (mf.zones.stream().anyMatch(z -> z.kind() == MapFeatures.ZoneKind.BOOST) ? " Boost zones push you along the lane." : "") + " Leaving the ice sends you back.");
+            boolean air = kit == Kit.ELYTRA_FIREWORKS;
+            if (mf.course != null && mf.course.mandatory()) ft.append(" §e" + mf.laps + (mf.laps == 1 ? " lap" : " laps") + "§b: "
+                    + (air ? "fly through the rings in order - missing one sends you back!" : "pass the glowing checkpoints in order - skipping one sends you back!")
+                    + (mf.zones.stream().anyMatch(z -> z.kind() == MapFeatures.ZoneKind.BOOST) ? " Boost zones push you along the lane." : "")
+                    + (mf.zones.stream().anyMatch(z -> z.kind() == MapFeatures.ZoneKind.AIR_BOOST) ? " Every ring boosts you (§6orange§b = surge, §alime§b = lift)." : "")
+                    + (mf.laneGuard != null ? " Leaving the ice sends you back." : ""));
             else if (!mf.checkpoints.isEmpty()) ft.append(" §bCheckpoints save your progress.");
             if (!mf.gates.isEmpty() && s.bonusEnabled) ft.append(" §aLime = easy§7, §6orange = medium +" + s.tierPoints(1) + "§7, §cred = hard +" + s.tierPoints(2)
                     + " §7per section (best per section, max " + s.bonusCap + ", paid if you finish)!");
@@ -745,6 +753,38 @@ final class RaceGame implements McmGame {
         t.addEntry(b.getUniqueId().toString());
     }
 
+    /**
+     * Boats have gravity OFF (boatNoCollide: a no-physics boat with gravity sinks into the floor on the server and the client is snapped into it),
+     * so after a step down or a slope a client-driven boat would hover where it was ("my boat is floating"). Gravity is switched on only while the
+     * boat is seen clearly above the floor (2 ticks in a row) and off again once it rests on it, so it falls to the ice, then keeps the 0.0004 seat
+     * inside the 0.001 floor-friction window. Boats over water are left alone.
+     */
+    private void boatSettle(Player p, Racer r) {
+        if (!(p.getVehicle() instanceof Boat boat) || !boat.getScoreboardTags().contains(ENT_TAG)) { r.airTicks = 0; return; }
+        MapFeatures mf = cur == null ? null : cur.map.features();
+        if (mf != null && mf.boatCollision) return;                    // vanilla physics boats settle by themselves
+        Location bl = boat.getLocation();
+        int bx = bl.getBlockX(), bz = bl.getBlockZ();
+        double sy = Double.NaN;
+        for (int y = (int) Math.floor(bl.getY() + 0.5); y >= (int) Math.floor(bl.getY()) - 12; y--) {
+            Block b = world.getBlockAt(bx, y, bz);
+            if (b.isLiquid()) return;
+            if (b.isPassable()) continue;
+            double top = b.getBoundingBox().getMaxY();
+            if (top <= 0) continue;
+            sy = top;
+            break;
+        }
+        if (Double.isNaN(sy)) return;
+        double gap = bl.getY() - sy;
+        if (gap > 0.12) {
+            if (++r.airTicks >= 2 && !boat.hasGravity()) boat.setGravity(true);
+        } else if (gap <= 0.03) {
+            r.airTicks = 0;
+            if (boat.hasGravity()) boat.setGravity(false);
+        }
+    }
+
     private static void boatTeamDrop(Boat b) {
         org.bukkit.scoreboard.Team t = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(BOAT_TEAM);
         if (t != null && b != null) t.removeEntry(b.getUniqueId().toString());
@@ -782,7 +822,7 @@ final class RaceGame implements McmGame {
             }
             case ELYTRA_FIREWORKS -> {
                 inv.setChestplate(unbreakable(new ItemStack(Material.ELYTRA)));
-                if (s.fireworks > 0) inv.setItem(0, new ItemStack(Material.FIREWORK_ROCKET, s.fireworks));
+                if (kitRockets() > 0) inv.setItem(0, new ItemStack(Material.FIREWORK_ROCKET, kitRockets()));
             }
         }
         for (String x : data.extraItems) {
@@ -791,6 +831,39 @@ final class RaceGame implements McmGame {
         }
         inv.setHeldItemSlot(0);
         p.updateInventory();
+    }
+
+    /** Firework rockets in the elytra kit: the map's own count (MapFeatures.kitRockets) or config kit.fireworks. */
+    private int kitRockets() {
+        MapFeatures mf = cur == null ? null : cur.map.features();
+        return mf != null && mf.kitRockets != null ? Math.max(0, mf.kitRockets) : s.fireworks;
+    }
+
+    /** E3: top a racer up to the map's rocket floor (MapFeatures.minRockets). */
+    private void topUpRockets(Player p, Racer r) {
+        MapFeatures mf = cur == null ? null : cur.map.features();
+        if (mf == null || mf.minRockets <= 0 || cur.map.kit() == Kit.BOAT) return;
+        int have = 0;
+        for (ItemStack it : p.getInventory().getContents()) if (it != null && it.getType() == Material.FIREWORK_ROCKET) have += it.getAmount();
+        if (have >= mf.minRockets) return;
+        p.getInventory().addItem(new ItemStack(Material.FIREWORK_ROCKET, mf.minRockets - have));
+        temp(r, "§6Rockets topped up");
+    }
+
+    /** E2: put the racer into a glide one tick later (a teleported player is not gliding; Ace Race scheduleGlide). */
+    private void glideNextTick(Player p) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline() || !running || p.isGliding()) return;
+            @SuppressWarnings("deprecation") boolean ground = p.isOnGround();
+            ItemStack chest = p.getInventory().getChestplate();
+            if (!ground && chest != null && chest.getType() == Material.ELYTRA) p.setGliding(true);
+        }, 1L);
+    }
+
+    /** Unit vector of a Minecraft yaw / pitch (degrees). */
+    static Vector dirFromYawPitch(float yaw, float pitch) {
+        double ry = Math.toRadians(yaw), rp = Math.toRadians(pitch);
+        return new Vector(-Math.sin(ry) * Math.cos(rp), -Math.sin(rp), Math.cos(ry) * Math.cos(rp));
     }
 
     /** kit.snowballs snowballs: a stack of 16 in the kit slot, the rest in the next free slots (snowballs stack to 16). */
@@ -844,7 +917,10 @@ final class RaceGame implements McmGame {
         if (r == null || data == null) return;
         if (tick - r.lastRespawnTick < 5) return;
         r.lastRespawnTick = tick;
+        Location died = p.getLocation();
         r.rings.clear();                        // a new attempt: refills can be taken again
+        java.util.Arrays.fill(r.zoneCd, 0L);    // ... and every boost ring boosts again (an air respawn flies through its ring)
+        r.wrongTicks = 0;
         if (fx != null) fx.arrowsReset(p);
         r.slowUntil = 0;
         MapFeatures.Checkpoint cp = phase == Phase.RUNNING ? checkpointOf(r) : null;
@@ -855,11 +931,24 @@ final class RaceGame implements McmGame {
             TgMapData.Spawn sp = cp.spawns().get(rnd.nextInt(cp.spawns().size()));
             TgMapData.Spawn bs = cp.boats().isEmpty() ? sp : cp.boats().get(rnd.nextInt(cp.boats().size()));
             placeAt(p, r, sp, bs, false);
+            if (cp.airSpeed() > 0 && cur.map.kit() != Kit.BOAT) {          // E2: mid-air respawn, gliding, facing the next ring
+                p.setVelocity(dirFromYawPitch(sp.yaw(), sp.pitch()).multiply(cp.airSpeed()));
+                glideNextTick(p);
+                r.immuneUntil = tick + IMMUNE_TICKS;
+            }
         } else if (phase == Phase.RUNNING && course != null && course.lapSpawn() != null) {
             placeAt(p, r, course.lapSpawn(), course.lapSpawn(), false);            // lap start: just past the lap line
         } else {
             int idx = rnd.nextInt(Math.max(1, data.startSpawns.size()));
             placeAtStart(p, r, idx, false);
+        }
+        if (phase == Phase.RUNNING) topUpRockets(p, r);
+        boolean elytra = cur.map.kit() == Kit.ELYTRA_FIREWORKS;
+        if (phase == Phase.RUNNING && hazard && elytra && died.getWorld() == world) {      // E6: TSF death burst where the racer crashed
+            Location at = died.clone().add(0, 0.8, 0);
+            McmFx.burst(at, McmFx.colorOf(McmFx.sideColor(ctx, r.side)), 40);
+            world.spawnParticle(org.bukkit.Particle.EXPLOSION, at, 3, 1.5, 1.5, 1.5, 0);
+            for (Player o : world.getPlayers()) if (o.getLocation().distanceSquared(at) < 50 * 50) o.playSound(at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1f, 0.8f);
         }
         if (phase == Phase.RUNNING && title != null) {
             McmFx.title(p, title, sub == null ? "" : sub, 0, 40, 10);
@@ -875,7 +964,7 @@ final class RaceGame implements McmGame {
                 String line = lines.get(rnd.nextInt(lines.size()));
                 ctx.broadcast("§8☠ §7" + (line.contains("%s") ? String.format(line, name) : name + " " + line));
             }
-            McmFx.sound(p, Sound.ENTITY_CHICKEN_HURT, 1f, 0.8f);
+            if (!elytra) McmFx.sound(p, Sound.ENTITY_CHICKEN_HURT, 1f, 0.8f);
             temp(r, cp != null ? "§cBack to checkpoint §f" + cp.name() + "§c! §7Kit refilled." : "§cBack to the start! §7Kit refilled.");
         }
     }
@@ -980,7 +1069,9 @@ final class RaceGame implements McmGame {
         }
         boolean immune = tick < r.immuneUntil;
         if (!mf.movers.isEmpty() && !immune) {
-            double rad = p.isGliding() ? 0.35 : 0.4;
+            // a racer in a boat is tested with a boat-wide sphere (hull half width 0.69) at hull height and again at rider height, so a boom / slab
+            // that visibly touches the boat or the rider's body is a hit (rev 3: the rotating boom missed about half of the time with 0.4)
+            double rad = p.isGliding() ? 0.35 : p.isInsideVehicle() && cur.map.kit() == Kit.BOAT ? 0.6 : 0.4;
             FeatureRuntime.HitResult hr = fx.hit(x0, y0, z0, x1, y1, z1, rad);
             if (hr == null && !p.isGliding()) hr = fx.hit(x0, y0 + 0.8, z0, x1, y1 + 0.8, z1, rad);
             if (hr != null) {
@@ -1009,6 +1100,7 @@ final class RaceGame implements McmGame {
                     r.checkpoint = c.order(); r.cpIdx = ci; r.branch = c.branch();
                     temp(r, "§b✔ Checkpoint: §f" + c.name());
                     McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.4f);
+                    topUpRockets(p, r);
                 }
             }
         }
@@ -1126,6 +1218,7 @@ final class RaceGame implements McmGame {
         if (r.zoneCd.length != mf.zones.size()) r.zoneCd = new long[mf.zones.size()];
         for (int i = 0; i < mf.zones.size(); i++) {
             MapFeatures.Zone z = mf.zones.get(i);
+            if (z.kind() == MapFeatures.ZoneKind.AIR_BOOST) { airBoost(p, r, i, z, now, x0, y0, z0, x1, y1, z1); continue; }
             org.bukkit.entity.Entity ve = p.getVehicle();
             if (ve == null) continue;
             if (z.kind() == MapFeatures.ZoneKind.BOOST) {
@@ -1149,6 +1242,37 @@ final class RaceGame implements McmGame {
             }
         }
         return false;
+    }
+
+    /**
+     * E1 elytra boost ring (Clouds 2 feel): a gliding racer (no vehicle) crossing the ring plane forwards, within the ring radius of its
+     * centre, once per cooldown: velocity = normalize(look weight x look + (1 - look weight) x ring axis) x min(cap, max(target, |v|)),
+     * then the zone's lift is added on y (lift rings).
+     */
+    private void airBoost(Player p, Racer r, int i, MapFeatures.Zone z, Location now, double x0, double y0, double z0, double x1, double y1, double z1) {
+        MapFeatures.Gate g = z.gate();
+        if (p.getVehicle() != null || !p.isGliding() || tick < r.zoneCd[i]) return;
+        if (!g.through(x0, y0, z0, x1, y1, z1) || !g.forward(x0, z0, x1, z1)) return;
+        double a0 = g.along(x0, z0), a1 = g.along(x1, z1);                  // crossing point on the plane (along = 0): a disc test
+        double u = Math.abs(a1 - a0) < 1e-6 ? 1 : Math.max(0, Math.min(1, a0 / (a0 - a1)));
+        double cx = x0 + (x1 - x0) * u, cyy = y0 + (y1 - y0) * u, cz = z0 + (z1 - z0) * u;
+        if (Math.hypot(g.across(cx, cz), cyy - z.cy()) > g.halfW()) return;
+        r.zoneCd[i] = tick + z.cooldownTicks();
+        Vector look = p.getLocation().getDirection();
+        Vector dir = look.multiply(z.factor()).add(new Vector(g.dirX(), 0, g.dirZ()).multiply(1 - z.factor()));
+        if (dir.lengthSquared() < 1e-6) dir = new Vector(g.dirX(), 0, g.dirZ());
+        dir.normalize();
+        double speed = Math.min(z.cap(), Math.max(z.push(), r.vel.length()));
+        Vector v = dir.multiply(speed);
+        if (z.lift() != 0) v.setY(Math.max(v.getY(), 0) + z.lift());
+        p.setVelocity(v);
+        r.wrongTicks = 0;
+        McmFx.soundAt(now, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1.0f, z.lift() > 0 ? 1.5f : 1.2f);
+        if (z.sound() != null) now.getWorld().playSound(now, z.sound(), org.bukkit.SoundCategory.PLAYERS, 1f, 1f);
+        McmFx.burst(now, z.lift() > 0 ? Color.LIME : z.push() >= 2.6 ? Color.ORANGE : Color.AQUA, 20);
+        temp(r, z.lift() > 0 ? "§a§l▲ LIFT ▲" : z.push() >= 2.6 ? "§6§l»» SURGE »»" : "§b§l» BOOST »");
+        if (plugin.getConfig().getBoolean("debug-hits", false))
+            plugin.getLogger().info(String.format("Race air boost: %s %s speed %.2f lift %.2f b/tick tick %d", p.getName(), z.name(), speed, z.lift(), tick - goTick));
     }
 
     /** Index of the next gate for the HUD / marker: 0-based checkpoint list index, N = the lap line. */
@@ -1182,7 +1306,10 @@ final class RaceGame implements McmGame {
             temp(r, "§b✔ Checkpoint §f" + c.order() + "§7/" + n + " §8| §7lap " + r.lap + "/" + mf.laps + (c.branch() != null ? " §8| §e" + c.branch() : ""));
             McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.4f);
             refreshMarker(p, r);
+            topUpRockets(p, r);
+            r.wrongTicks = 0;
         }
+        if (mf.wrongWayTicks > 0 && wrongWayStep(p, r, mf, curCp, x1, y1, z1)) return true;
         MapFeatures.Gate ll = course.lapLine();
         if (ll != null && ll.through(x0, y0, z0, x1, y1, z1) && ll.forward(x0, z0, x1, z1)) {
             if (curCp >= n) {
@@ -1204,6 +1331,32 @@ final class RaceGame implements McmGame {
             }
         }
         return false;
+    }
+
+    /**
+     * Wrong-way timer (MapFeatures.wrongWayTicks): a gliding racer whose velocity points more than 120 degrees away from their next gate
+     * gets WRONG WAY after half the time and is sent back to the last checkpoint after the full time. Returns true if sent back.
+     */
+    private boolean wrongWayStep(Player p, Racer r, MapFeatures mf, int curCp, double x, double y, double z) {
+        if (!p.isGliding() || tick < r.immuneUntil) { r.wrongTicks = 0; return false; }
+        MapFeatures.Gate g = null;
+        for (MapFeatures.Checkpoint c : mf.checkpoints) if (c.order() == curCp + 1 && c.gate() != null) { g = c.gate(); break; }
+        if (g == null) g = mf.course.lapLine();
+        if (g == null) return false;
+        double tx = g.cx() - x, ty = (g.y0() + g.y1()) / 2 - y, tz = g.cz() - z, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+        double vl = r.vel.length();
+        if (tl < 8 || vl < 0.25) { r.wrongTicks = Math.max(0, r.wrongTicks - 2); return false; }
+        double cos = (r.vel.getX() * tx + r.vel.getY() * ty + r.vel.getZ() * tz) / (vl * tl);
+        if (cos > -0.5) { r.wrongTicks = Math.max(0, r.wrongTicks - 2); return false; }
+        r.wrongTicks++;
+        if (r.wrongTicks == mf.wrongWayTicks / 2) {
+            McmFx.title(p, "§c§lWRONG WAY", "§7Turn around - the next ring is behind you", 0, 25, 5);
+            McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
+        }
+        if (r.wrongTicks < mf.wrongWayTicks) return false;
+        r.wrongTicks = 0;
+        respawn(p, false, null, "§c§lWRONG WAY", "§7Back to your last ring");
+        return true;
     }
 
     private void missed(Player p, Racer r, int expected) {
@@ -1904,10 +2057,13 @@ final class RaceGame implements McmGame {
                 if (out || y < data.voidY) placeAtStart(p, r, r.spawnIdx, false);
                 continue;
             }
+            if (phase == Phase.RUNNING) boatSettle(p, r);
             if (phase != Phase.RUNNING || r.finished) continue;
             if (y < data.voidY || (data.playBounds != null && !data.playBounds.contains(x, y, z))) { respawn(p, false); continue; }
             // Race finish: crossing the finish line / gate volume (the map's pen region, 1 block of slack all round)
-            if (s.finishLine && data.pen != null && (fx == null || fx.features().course == null) && finishVolume(data.pen).contains(x, y, z)) { whack(p, null); continue; }
+            if (s.finishLine && data.pen != null && (fx == null || fx.features().course == null) && (finishVolume(data.pen).contains(x, y, z)                          // E5: swept test (a fast glider can skip a thin volume)
+                    || prevLoc != null && prevLoc.getWorld() == l.getWorld() && prevLoc.distanceSquared(l) < 100
+                       && through(finishVolume(data.pen), lx(prevLoc.getX()), ly(prevLoc.getY()), lz(prevLoc.getZ()), x, y, z))) { whack(p, null); continue; }
             boolean hz = false;
             for (TgMapData.Region hr : data.hazardRegions) if (hr.contains(x, y, z)) { hz = true; break; }
             if (!hz && !hazardMats.isEmpty()) {

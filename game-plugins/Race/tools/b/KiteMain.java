@@ -38,7 +38,7 @@ public final class KiteMain {
         Set<String> types = new HashSet<>();
         d.blocks.forEach((x, y, z, s) -> types.add(Bs.id(s)));
         Region bb = d.blockBounds();
-        r.line("TGTTOS Kite Festival v2 - validation report (seed " + seed + ")");
+        r.line("Race Kite Festival v3 - validation report (seed " + seed + ")");
         r.line("=== kite_festival ===");
         r.line(String.format("  %d blocks, %d block types, generated in %d ms, bounds x %d..%d y %d..%d z %d..%d, scenery share %.0f%%; paste >= %d ticks at the BuildQueue cap of 40k blocks/tick (more if the 25 ms/tick budget binds)",
                 d.blocks.size(), types.size(), ms, bb.minX(), bb.maxX(), bb.minY(), bb.maxY(), bb.minZ(), bb.maxZ(), g.sceneryShare() * 100, (d.blocks.size() + 39999) / 40000));
@@ -51,7 +51,6 @@ public final class KiteMain {
         Check.stairs(g, r);
         r.check(d.chickenSpawns.size() >= 8 && d.chickenSpawns.stream().allMatch(c -> d.pen.contains(c.x(), c.y(), c.z())),
                 d.chickenSpawns.size() + " chicken spawns inside the pen " + (d.pen.maxX() - d.pen.minX() + 1) + " x " + (d.pen.maxZ() - d.pen.minZ() + 1));
-        { var fr = com.mcm.games.race.model.FinishRow.check(d); r.check(fr.ok(), fr.text() + " (owner, feedback 3: the ending is a whole row of chickens)"); }
         Check.landmark(d, Check.afterGo(d, d.blocks), g.landmark, r);
         r.line("        (offline ray only: the goal kite is ~330 blocks from the gantry, beyond a normal client view distance)");
         r.line("  kit: elytra + kit.fireworks (2) + " + d.extraItems + " from extraItems = " + (2 + com.mcm.games.race.maps.b.KiteFestival.EXTRA_ROCKETS) + " rockets up front; +" + KiteFestival.REFILL + " per gold refill opening (" + KiteFestival.feats().refills.size() + " openings)");

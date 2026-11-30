@@ -51,7 +51,7 @@ bridging:                    # owner decision (playtest 1): the concrete stack n
   refill-delay-ticks: 1      # (default) 1 = next tick, i.e. instant; raise for a visible refill delay
 
 elytra:
-  floor-drop-delay-seconds: 3  # (default) elytra maps: at GO the barrier opens but the gantry floor stays this long,
+  floor-drop-delay-seconds: 0  # (Kite audit N2: drop at GO; was 3) elytra maps: at GO the barrier opens but the gantry floor stays this long,
                                # so racers can shove each other off before it drops. 0 = drop at GO.
   # owner (feedback 3): crashing kills on maps that opt in (Kite Festival) - no real damage, the racer goes back to
   # the last checkpoint. Measured every tick from the racer's movement, not vanilla's fly-into-wall threshold.

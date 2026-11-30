@@ -39,6 +39,12 @@ import java.util.zip.GZIPInputStream;
 public final class ImportedMaps {
     /** Local x must stay inside the slot (slots are {@code map-spacing} = 600 apart on x). */
     public static final int MAX_ABS_X = 290;
+
+    /**
+     * Local x limit of a map that spans {@code span} slots (map.yml {@code slot-span}: 1, 3 or 5; the map sits in the middle slot and the
+     * registry leaves the slots on both sides empty): 290 + 600 per extra slot on each side.
+     */
+    public static int maxAbsX(int span) { return MAX_ABS_X + 600 * Math.max(0, (span - 1) / 2); }
     private static final int MAX_BLOCKS = 6_000_000;
 
     private ImportedMaps() {}
@@ -181,10 +187,18 @@ public final class ImportedMaps {
                     Map<?, ?> gm = (Map<?, ?>) go;
                     MapFeatures.Gate cg = gate((Map<?, ?>) gm.get("gate"));
                     int[] s = nums(gm.get("spawn"));
-                    Spawn sp = new Spawn(s[0] + 0.5, s[1], s[2] + 0.5, s.length > 3 ? s[3] : num(gm.get("yaw"), 0));
+                    // spawn: [x, y, z, yaw, pitch]; an air spawn (air-speed > 0) keeps its exact x / y / z (doubles), block spawns are centred
+                    double airSpeed = gm.containsKey("air-speed") ? dbl(gm.get("air-speed")) : m.containsKey("air-speed") ? dbl(m.get("air-speed")) : 0;
+                    Spawn sp = airSpeed > 0 ? airSpawn(gm.get("spawn"))
+                            : new Spawn(s[0] + 0.5, s[1], s[2] + 0.5, s.length > 3 ? s[3] : num(gm.get("yaw"), 0), s.length > 4 ? s[4] : 0f);
                     String bn = gm.get("branch") == null ? null : String.valueOf(gm.get("branch"));
                     String gname = gm.get("name") != null ? String.valueOf(gm.get("name")) : (bn != null ? n + " (" + bn + ")" : n);
-                    f.checkpoints.add(new MapFeatures.Checkpoint(o, gname, cg.bounds(), List.of(sp), kit == Kit.BOAT ? List.of(sp) : List.of(), cg, bn));
+                    f.checkpoints.add(new MapFeatures.Checkpoint(o, gname, cg.bounds(), List.of(sp), kit == Kit.BOAT ? List.of(sp) : List.of(), cg, bn, airSpeed));
+                    if (gm.get("ring") instanceof List<?> rl && rl.size() == 7) {
+                        double[] rr = new double[7];
+                        for (int i = 0; i < 7; i++) rr[i] = dbl(rl.get(i));
+                        f.markerRings.putIfAbsent(o, rr);
+                    }
                 }
                 order = o + 1;
                 continue;
@@ -211,7 +225,8 @@ public final class ImportedMaps {
             double ddx = dbl(dv.get(0)), ddz = dbl(dv.get(1)), dl = Math.sqrt(ddx * ddx + ddz * ddz);
             if (dl < 1e-6) throw new IOException("arrow dir is zero");
             f.arrows.add(new MapFeatures.Arrow(dbl(at.get(0)), dbl(at.get(1)), ddx / dl, ddz / dl, m.containsKey("size") ? dbl(m.get("size")) : 5.0,
-                    m.containsKey("style") ? String.valueOf(m.get("style")) : "plain", m.get("label") == null ? null : String.valueOf(m.get("label"))));
+                    m.containsKey("style") ? String.valueOf(m.get("style")) : "plain", m.get("label") == null ? null : String.valueOf(m.get("label")),
+                    m.containsKey("y") ? dbl(m.get("y")) : Double.NaN));
         }
         for (Map<?, ?> m : y.getMapList("routes")) {
             List<?> pl = (List<?>) m.get("pts");
@@ -258,11 +273,22 @@ public final class ImportedMaps {
             }
             f.course = new MapFeatures.Course(courseSec.getBoolean("mandatory", true), lapLine, ls,
                     courseSec.getString("missed-title", "MISSED CHECKPOINT"));
+            f.wrongWayTicks = (int) Math.round(courseSec.getDouble("wrong-way-seconds", 0) * 20);
+            List<Double> lr = courseSec.getDoubleList("lap-ring");
+            if (lr.size() == 7) f.markerRings.put(0, lr.stream().mapToDouble(Double::doubleValue).toArray());
         }
         for (Map<?, ?> m : y.getMapList("zones")) f.zones.add(zone(m));
         if (kit == Kit.BOAT)                                                       // owner: no boost pads on boat maps (validator)
             for (MapFeatures.Zone z : f.zones)
-                if (z.kind() == MapFeatures.ZoneKind.BOOST) throw new IOException("zone " + z.name() + ": boost zones are not allowed on boat maps (use kind: slow)");
+                if (z.kind() != MapFeatures.ZoneKind.SLOW) throw new IOException("zone " + z.name() + ": boost zones are not allowed on boat maps (use kind: slow)");
+        // ---- elytra rules (all optional; absent = the old behaviour)
+        if (y.contains("crash-kills")) f.crashKills = y.getBoolean("crash-kills");
+        if (y.contains("floor-kills")) f.floorKills = y.getBoolean("floor-kills");
+        for (String b : y.getStringList("floor-blocks")) f.floorBlocks.add(b.contains(":") ? b.substring(b.indexOf(':') + 1) : b);
+        for (int[] b : boxes(y, "floor-safe")) f.floorSafe.add(Region.of(b[0], b[1], b[2], b[3], b[4], b[5]));
+        for (String b : y.getStringList("crash-ignore")) f.crashIgnore.add(b.contains(":") ? b : "minecraft:" + b);
+        f.minRockets = Math.max(0, y.getInt("min-rockets", 0));
+        if (y.contains("rockets")) f.kitRockets = Math.max(0, y.getInt("rockets"));
         for (MapFeatures.Lamp l : f.lamps) {
             boolean ok = false;
             for (MapFeatures.Mover mv : f.movers) ok |= mv.name().equals(l.mover()) && mv.motion() == MapFeatures.Motion.ROTOR;
@@ -282,16 +308,19 @@ public final class ImportedMaps {
         blocks.seal();
 
         // ---- sanity: everything must stay inside the slot on x
+        int span = y.getInt("slot-span", 1);
+        if (span != 1 && span != 3 && span != 5) throw new IOException("slot-span must be 1, 3 or 5: " + span);
+        int lim = maxAbsX(span);
         int[] bad = {0};
-        blocks.forEach((x, yy, z, s) -> { if (Math.abs(x) > MAX_ABS_X) bad[0]++; });
-        if (bad[0] > 0) throw new IOException(bad[0] + " blocks outside local x +-" + MAX_ABS_X + " (would overlap the next slot)");
-        if (Math.abs(d.playBounds.minX()) > MAX_ABS_X || Math.abs(d.playBounds.maxX()) > MAX_ABS_X)
-            throw new IOException("play-bounds outside local x +-" + MAX_ABS_X);
+        blocks.forEach((x, yy, z, s) -> { if (Math.abs(x) > lim) bad[0]++; });
+        if (bad[0] > 0) throw new IOException(bad[0] + " blocks outside local x +-" + lim + " (would overlap the next slot; slot-span " + span + ")");
+        if (Math.abs(d.playBounds.minX()) > lim || Math.abs(d.playBounds.maxX()) > lim)
+            throw new IOException("play-bounds outside local x +-" + lim);
 
         int lethal = y.getInt("lethal-fall", 0);
         int rs = y.getInt("round-seconds", 0);
         boolean rot = y.getBoolean("rotation", true);
-        return new ImportedMap(id, name, type, kit, credit, lethal, rs, rot, decoys, f.isEmpty() ? MapFeatures.NONE : f, d, folder.getName());
+        return new ImportedMap(id, name, type, kit, credit, lethal, rs, rot, decoys, f.isEmpty() ? MapFeatures.NONE : f, d, folder.getName(), span);
     }
 
     // ------------------------------------------------------------------ block file
@@ -396,7 +425,23 @@ public final class ImportedMaps {
 
     /** {name, kind: boost|slow, gate, push, cap, factor, cooldown, on, off, phase, parts, sound}. */
     static MapFeatures.Zone zone(Map<?, ?> m) throws IOException {
-        MapFeatures.ZoneKind k = "slow".equalsIgnoreCase(String.valueOf(m.containsKey("kind") ? m.get("kind") : "boost")) ? MapFeatures.ZoneKind.SLOW : MapFeatures.ZoneKind.BOOST;
+        String ks = String.valueOf(m.containsKey("kind") ? m.get("kind") : "boost").toLowerCase(Locale.ROOT);
+        if (ks.equals("air_boost") || ks.equals("air-boost") || ks.equals("ring")) {
+            // {name, kind: air_boost, ring: [cx, cy, cz], dir: [dx, dz], radius, speed, cap, look, lift, cooldown} (E1 airRing)
+            List<?> c = (List<?>) m.get("ring"), dv = (List<?>) m.get("dir");
+            if (c == null || c.size() < 3 || dv == null || dv.size() < 2) throw new IOException("air_boost zone needs ring: [x,y,z] and dir: [dx,dz]");
+            double dx = dbl(dv.get(0)), dz = dbl(dv.get(1));
+            if (dx * dx + dz * dz < 1e-9) throw new IOException("air_boost zone dir is zero");
+            double sp = m.containsKey("speed") ? dbl(m.get("speed")) : 2.0;
+            MapFeatures.Zone z = MapFeatures.Zone.airRing(String.valueOf(m.get("name")), dbl(c.get(0)), dbl(c.get(1)), dbl(c.get(2)), dx, dz,
+                    m.containsKey("radius") ? dbl(m.get("radius")) : 7.5, sp, m.containsKey("lift") ? dbl(m.get("lift")) : 0);
+            if (m.containsKey("cap") || m.containsKey("look") || m.containsKey("cooldown") || m.containsKey("sound"))
+                z = new MapFeatures.Zone(z.name(), z.kind(), z.gate(), z.push(), m.containsKey("cap") ? dbl(m.get("cap")) : z.cap(),
+                        m.containsKey("look") ? dbl(m.get("look")) : z.factor(), m.containsKey("cooldown") ? ((Number) m.get("cooldown")).intValue() : z.cooldownTicks(),
+                        0, 0, 0, List.of(), m.get("sound") == null ? null : String.valueOf(m.get("sound")), z.lift());
+            return z;
+        }
+        MapFeatures.ZoneKind k = "slow".equals(ks) ? MapFeatures.ZoneKind.SLOW : MapFeatures.ZoneKind.BOOST;
         List<MapFeatures.Part> parts = new ArrayList<>();
         if (m.get("parts") instanceof List<?> pl) for (Object o : pl) parts.add(part((Map<?, ?>) o));
         return new MapFeatures.Zone(String.valueOf(m.get("name")), k, gate((Map<?, ?>) m.get("gate")),
@@ -512,4 +557,11 @@ public final class ImportedMaps {
     }
 
     private static float num(Object o, float def) { return o instanceof Number n ? n.floatValue() : def; }
+
+    /** Air spawn [x, y, z, yaw, pitch] at its exact (double) position. */
+    private static Spawn airSpawn(Object o) throws IOException {
+        List<?> l = (List<?>) o;
+        if (l == null || l.size() < 3) throw new IOException("spawn must be [x,y,z,yaw,pitch]");
+        return new Spawn(dbl(l.get(0)), dbl(l.get(1)), dbl(l.get(2)), l.size() > 3 ? (float) dbl(l.get(3)) : 0f, l.size() > 4 ? (float) dbl(l.get(4)) : 0f);
+    }
 }

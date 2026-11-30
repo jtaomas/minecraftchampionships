@@ -64,4 +64,10 @@ public interface TgMap {
 
     /** {@code false} = only played when chosen with {@code /race map} / {@code /mcm map}, never picked at random. */
     default boolean inRotation() { return true; }
+
+    /**
+     * Slots this map occupies on x (1, 3 or 5; default 1). A wider map sits in the middle slot of its span and the registry keeps the
+     * slots on both sides of it free, so its local x may reach 290 + 600 per extra slot each side (imported maps: {@code slot-span}).
+     */
+    default int slotSpan() { return 1; }
 }

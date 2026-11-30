@@ -15,20 +15,27 @@ final class KiteGlide {
     private KiteGlide() {}
 
     /** Waypoint: position, target feet y, optional gate window, optional "fire a rocket here". */
-    record Wp(double x, double z, double y, double yMin, double yMax, String gate, boolean rocket, int refill) {
-        static Wp at(double x, double z, double y) { return new Wp(x, z, y, -1e9, 1e9, null, false, 0); }
-        static Wp gate(double x, double z, double y, double lo, double hi, String name) { return new Wp(x, z, y, lo, hi, name, false, 0); }
-        Wp withRocket() { return new Wp(x, z, y, yMin, yMax, gate, true, refill); }
+    record Wp(double x, double z, double y, double yMin, double yMax, String gate, boolean rocket, int refill, double boostY) {
+        static Wp at(double x, double z, double y) { return new Wp(x, z, y, -1e9, 1e9, null, false, 0, Double.NaN); }
+        static Wp gate(double x, double z, double y, double lo, double hi, String name) { return new Wp(x, z, y, lo, hi, name, false, 0, Double.NaN); }
+        Wp withRocket() { return new Wp(x, z, y, yMin, yMax, gate, true, refill, boostY); }
         /** A gold refill ring: passing it inside the window adds n rockets. */
-        Wp withRefill(int n) { return new Wp(x, z, y, yMin, yMax, gate, rocket, n); }
+        Wp withRefill(int n) { return new Wp(x, z, y, yMin, yMax, gate, rocket, n, boostY); }
+        /** An air boost ring centred at height cy (radius BOOST_R): crossing its plane within the radius sets the velocity (E1). */
+        Wp withBoost(double cy) { return new Wp(x, z, y, yMin, yMax, gate, rocket, refill, cy); }
     }
+
+    /** Air ring (KITE_VS_TSF_AUDIT E1): velocity = dir * min(cap, max(push, |v|)), dir = normalize(0.5 look + 0.5 axis). */
+    static final double BOOST_R = 7.5, BOOST_PUSH = 2.0, BOOST_CAP = 2.2, BOOST_LOOK = 0.5;
 
     static final class Flight {
         final List<double[]> pts = new ArrayList<>();   // x, y, z, speed b/s, path s
         double time, length, maxSpeed, minSpeed = 99, minClear = 99, minFloorMargin = 999;
-        int collisions, rockets, gates, gatesOk, refilled;
+        int collisions, rockets, gates, gatesOk, refilled, boosts;
+        final List<Integer> boostIdx = new ArrayList<>();
         final List<String> notes = new ArrayList<>();
         final List<String> splits = new ArrayList<>();
+        String minClearAt = "";
         boolean ok = true;
     }
 
@@ -127,14 +134,22 @@ final class KiteGlide {
                         fl.splits.add(String.format("%s %.1fs", g.gate(), (t + 1) / 20.0));
                     }
                     if (g.rocket()) armed = 40;
+                    if (!Double.isNaN(g.boostY()) && Math.abs(y - g.boostY()) <= BOOST_R) {
+                        double f = Math.toRadians(pitch), lx = Math.cos(f), ly = -Math.sin(f);
+                        double vm = Math.hypot(v[0], v[1]);
+                        double dx = BOOST_LOOK * lx + (1 - BOOST_LOOK), dy = BOOST_LOOK * ly, dl = Math.hypot(dx, dy);
+                        double sp = Math.min(BOOST_CAP, Math.max(BOOST_PUSH, vm));
+                        v[0] = dx / dl * sp; v[1] = dy / dl * sp;
+                        fl.boosts++; fl.boostIdx.add(t);
+                    }
                     gateIdx++;
                 }
                 // a marked spot arms a rocket; it is fired as soon as the pilot is below rocket speed (a rocket slows a faster glider down)
-                if (armed > 0 && rockets > 0 && boostLeft == 0 && v[0] < 1.55 && pitch > -8) { rockets--; fl.rockets++; boostLeft = BOOST_TICKS; armed = 0; }
+                if (armed > 0 && rockets > 0 && boostLeft == 0 && v[0] < 1.55 && pitch > -8) { rockets--; fl.rockets++; fl.splits.add(String.format("ROCKET s%.0f y%.0f v%.0f", s, y, Math.hypot(v[0], v[1]) * 20)); boostLeft = BOOST_TICKS; armed = 0; }
                 if (armed > 0) armed--;
                 // expert habit: any time the glide drops below EAGER (blocks/tick) and the nose is not up, fire (keeps 1 for the end)
-                if (EAGER > 0 && rockets > 1 && boostLeft == 0 && v[0] < EAGER && pitch > -8 && t > fallTicks + 140) { rockets--; fl.rockets++; boostLeft = BOOST_TICKS; }
-                if (rescue && rockets > 0 && boostLeft == 0 && v[0] < 1.1 && yt - y > 4) { rockets--; fl.rockets++; boostLeft = BOOST_TICKS; fl.notes.add(String.format("rescue rocket at s=%.0f", s)); }
+                if (EAGER > 0 && rockets > 1 && boostLeft == 0 && v[0] < EAGER && pitch > -8 && t > fallTicks + 140) { rockets--; fl.rockets++; fl.splits.add(String.format("ROCKET s%.0f y%.0f v%.0f", s, y, Math.hypot(v[0], v[1]) * 20)); boostLeft = BOOST_TICKS; }
+                if (rescue && rockets > 0 && boostLeft == 0 && v[0] < 1.1 && yt - y > 4) { rockets--; fl.rockets++; fl.splits.add(String.format("ROCKET s%.0f y%.0f v%.0f", s, y, Math.hypot(v[0], v[1]) * 20)); boostLeft = BOOST_TICKS; fl.notes.add(String.format("rescue rocket at s=%.0f", s)); }
                 tick(v, pitch, boostLeft > 0);
                 double kappa = 0;
                 for (int i = 1; i < n - 1; i++) if (Math.abs(s - cum[i]) <= spread[i]) kappa += turn[i] / (2 * spread[i]);
@@ -164,6 +179,7 @@ final class KiteGlide {
         for (int i = 0; i < fl.pts.size(); i++) {
             double[] p = fl.pts.get(i);
             double clear = clearance(blocks, p[0], p[1], p[2]);
+            if (clear < fl.minClear) fl.minClearAt = String.format("(%.1f, %.1f, %.1f)", p[0], p[1], p[2]);
             fl.minClear = Math.min(fl.minClear, clear);
             if (i < fl.pts.size() - 12) {
                 double[] nn = KiteCourse.nearest(p[0], p[2]);

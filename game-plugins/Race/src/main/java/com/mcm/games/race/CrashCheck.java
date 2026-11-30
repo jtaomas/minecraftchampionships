@@ -56,14 +56,15 @@ final class CrashCheck {
         } else if (a.valid) {
             double hPrev = Math.hypot(a.vx, a.vz), hNow = Math.hypot(vel.getX(), vel.getZ());
             boolean water = p.isInWater() || p.getLocation().getBlock().getType() == Material.WATER;
-            if (a.gliding && hPrev >= s.crashMinSpeed && hNow < hPrev * s.crashKeep && wallAhead(p.getLocation(), a.vx, a.vz)) {
+            boolean fk = mf.floorKills != null ? mf.floorKills : s.floorKills;          // E4: per-map floor rule
+            if (a.gliding && hPrev >= s.crashMinSpeed && hNow < hPrev * s.crashKeep && wallAhead(p.getLocation(), a.vx, a.vz, mf.crashIgnore)) {
                 why = "slammed into a wall";
             } else if (ground && !water && a.gliding && a.vy <= -s.hardLandingSpeed) {
                 why = "nose-dived into the ground";
             } else if (ground && !water && !gl && a.fall >= s.hardFallBlocks) {
                 why = "fell " + Math.round(a.fall) + " blocks";
-            } else if (s.floorKills && ground && !mf.floorBlocks.isEmpty() && onFloor(p, mf, local)) {
-                why = "touched the canyon floor";
+            } else if (fk && ground && !water && onFloor(p, mf, local)) {
+                why = mf.floorBlocks.isEmpty() ? "touched the ground" : "touched the canyon floor";
             }
         }
         a.vx = vel.getX(); a.vy = vel.getY(); a.vz = vel.getZ();
@@ -74,7 +75,7 @@ final class CrashCheck {
     }
 
     /** Solid (non-passable) block within 1 block ahead of the racer in direction (vx, vz), at body height. */
-    private static boolean wallAhead(Location l, double vx, double vz) {
+    private static boolean wallAhead(Location l, double vx, double vz, java.util.Set<String> ignore) {
         double h = Math.hypot(vx, vz);
         if (h < 1e-6) return false;
         double ux = vx / h, uz = vz / h;
@@ -82,14 +83,16 @@ final class CrashCheck {
         for (double k : new double[]{0.35, 0.7, 1.05})
             for (double dy : new double[]{0.1, 0.5, 0.9}) {
                 Block b = w.getBlockAt((int) Math.floor(l.getX() + ux * k), (int) Math.floor(l.getY() + dy), (int) Math.floor(l.getZ() + uz * k));
-                if (!b.isPassable() && b.getType() != Material.BARRIER) return true;
+                if (!b.isPassable() && b.getType() != Material.BARRIER && (ignore.isEmpty() || !ignore.contains(b.getType().getKey().toString()))) return true;
             }
         return false;
     }
 
     private static boolean onFloor(Player p, MapFeatures mf, double[] local) {
         Block under = p.getLocation().clone().add(0, -0.2, 0).getBlock();
-        if (!mf.floorBlocks.contains(under.getType().getKey().getKey())) return false;
+        // an empty block list = any ground (only reachable with a per-map floorKills: true; the config rule keeps needing a list)
+        if (!mf.floorBlocks.isEmpty() && !mf.floorBlocks.contains(under.getType().getKey().getKey())) return false;
+        if (mf.floorBlocks.isEmpty() && mf.floorKills == null) return false;
         for (TgMapData.Region r : mf.floorSafe) if (r.contains(local[0], local[1], local[2])) return false;
         return true;
     }

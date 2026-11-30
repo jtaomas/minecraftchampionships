@@ -8,8 +8,9 @@ import java.util.List;
  *
  * <p>The course is a canyon folded into the 500 x 500 slot as four legs joined by three 180-degree turns:
  * leg A x -164.5 (+Z, from the gantry), turn 1 round (-109.5, 160), leg B x -54.5 (-Z), turn 2 round (0.5, -160),
- * leg C x 55.5 (+Z), turn 3 round (110.5, 160), leg D x 165.5 (-Z) into the landing field and the pen. Canyon interior
- * half width 18.5 (37 columns), turn radius 55 on the centre line. {@code s} = distance along the centre line.
+ * leg C x 55.5 (+Z), turn 3 round (110.5, 160), leg D x 165.5 (-Z) into the landing field and the finish arch. Canyon
+ * interior half width {@link #hw(double)}: 18.5 (37 columns) on the legs, 26 inside the turns (wide chambers, cosine
+ * ramp over {@link #RAMP} blocks), turn radius 55 on the centre line. {@code s} = distance along the centre line.
  *
  * <p>Two nominal altitude profiles (feet y over s): SAFE (wide openings) and FAST (tight openings / tunnel / needle).
  * Every screen opening is placed on its line's profile, the canyon floor follows the lowest line 15 below
@@ -19,6 +20,8 @@ public final class KiteCourse {
     private KiteCourse() {}
 
     public static final double HW = 18.5;
+    /** Interior half width inside a turn piece and the length of the cosine ramp before / after it (KITE_VS_TSF_AUDIT N5). */
+    public static final double HW_TURN = 26, RAMP = 25;
     public static final double R = 55;
     public static final double LA = -164.5, LB = -54.5, LC = 55.5, LD = 165.5;
     public static final double Z_TOP = 160, Z_BOT = -160, Z_START = -8, Z_END = 60;
@@ -106,15 +109,29 @@ public final class KiteCourse {
 
     public static double legX(int leg) { return PIECES.get(leg * 2).x(); }
 
+    /** Interior half width at s: 18.5 on the legs, 26 in the turns, cosine ramp over RAMP blocks before and after each turn. */
+    public static double hw(double s) {
+        double w = 0;
+        for (int i = 1; i < PIECES.size(); i += 2) {
+            Piece p = PIECES.get(i);
+            double a = p.s0() - RAMP, b = p.s1() + RAMP;
+            if (s <= a || s >= b) continue;
+            double t = s < p.s0() ? (s - a) / RAMP : s > p.s1() ? (b - s) / RAMP : 1;
+            w = Math.max(w, 0.5 - 0.5 * Math.cos(Math.PI * t));
+        }
+        return HW + (HW_TURN - HW) * w;
+    }
+
     // ------------------------------------------------------------------ altitude plan
 
     /** Nominal feet y of the safe line: control points (s, y). */
     static final double[][] SAFE = {{14.5, 174}, {40, 162}, {65, 154}, {146, 140}, {341, 112}, {439, 98},
             {543, 83}, {661, 66}, {834, 39}, {1000, 15}, {1154, -4}, {1326, -32}, {1362, -37}, {1415, -44}};
     /** Nominal feet y of the fast line. */
-    static final double[][] FAST = {{14.5, 174}, {40, 162}, {65, 154}, {90, 149}, {146, 141}, {341, 114},
-            {369, 112}, {439, 104}, {465, 103}, {517, 107}, {543, 104}, {661, 82}, {760, 64}, {834, 51}, {858, 43}, {884, 44},
-            {910, 45}, {936, 44}, {992, 40}, {1018, 36}, {1108, 26}, {1154, 18}, {1326, -22}, {1362, -37}, {1415, -44}};
+    static final double[][] FAST = {{14.5, 174}, {40, 171}, {88, 167}, {116, 162}, {146, 157}, {168, 152}, {200, 146}, {260, 134}, {341, 114},
+            {369, 112}, {439, 108}, {465, 111}, {491, 107.5}, {517, 104}, {543, 100}, {600, 93}, {661, 82}, {760, 66}, {834, 50},
+            {846, 50}, {858, 52.5}, {884, 49}, {910, 45.4}, {936, 41.8}, {964, 38.3}, {992, 35.5}, {1018, 30}, {1048, 26}, {1078, 22.5},
+            {1108, 19}, {1154, 12}, {1326, -21}, {1362, -36}, {1415, -44}};
 
     public static double safeY(double s) { return interp(SAFE, s); }
     public static double fastY(double s) { return interp(FAST, s); }
@@ -130,7 +147,7 @@ public final class KiteCourse {
 
     /**
      * Opening kinds. Owner (feedback 3): three lines, one colour each - SAFE = EASY (lime, 9-11), FAST = MEDIUM
-     * (orange, 5-7), NEEDLE / BRUTAL = HARD (red, 3x3 rings and 1-wide slots). FINISH = the last wall's 1-wide slit.
+     * (orange, 5-7), NEEDLE / BRUTAL = HARD (red, 3x3 rings and 1-wide slots). FINISH is only a colour entry now (the finish is the arch across the whole canyon).
      */
     public enum K {
         SAFE(0), FAST(1), NEEDLE(2), FINISH(0), BRUTAL(2);
@@ -179,72 +196,61 @@ public final class KiteCourse {
 
     static int x0(int leg, double dx, int w) { return (int) Math.round(legX(leg) + dx - w / 2.0); }
 
-    /** Hole of kind k centred dx from the leg centre, on its line's nominal height (+dy). */
-    static Hole hole(int leg, int z, K k, double dx, int w, double dy) {
-        double s = sOn(leg, z);
-        double y = (k == K.SAFE ? safeY(s) : fastY(s)) + dy;
-        return new Hole(x0(leg, dx, w), (int) Math.round(y - (w - 0.6) / 2.0), w, w, k);
-    }
-
-    /** Rectangular opening w x h centred dx from the leg centre on its line's nominal height (+dy). */
-    static Hole rect(int leg, int z, K k, double dx, int w, int h, double dy) {
-        double s = sOn(leg, z);
-        double y = (k == K.SAFE ? safeY(s) : fastY(s)) + dy;
-        return new Hole(x0(leg, dx, w), (int) Math.round(y - (h - 0.6) / 2.0), w, h, k);
-    }
-
     static Hole slot(int leg, K k, double dx, int w) { return new Hole(x0(leg, dx, w), Integer.MIN_VALUE, w, 0, k); }
 
     static void screen(String seg, String name, int leg, int z, int style, Hole... hs) { SCREENS.add(new Screen(seg, name, leg, z, style, List.of(hs))); }
 
-    /** Opening widths of the three lines (feedback 3): easy 9, medium 6 (5-wide mast slots), hard 3 (1-wide mast slits). */
-    public static final int WE = 9, WM = 6, WH = 3;
+    /**
+     * Opening sizes (KITE_VS_TSF_AUDIT N3): the lime line is a big 15 x 15 square (TSF's tightest easy squeeze is 17 x 19),
+     * the orange line 9 x 9 directly above it, the red 3 x 3 (owner's hard line) beside it.
+     */
+    public static final int WE = 15, WM = 9, WH = 3;
     /** Minimum clear wall between two openings of a screen (edge to edge, sideways or vertically). */
     public static final int GAP = 5;
-    /** Height of the last wall's 1-wide slit (from the meadow floor + 1). */
-    public static final int LAST_H = 12;
+    /** Sideways offset of the red 3 x 3 (and the orange slot of a mast row) from the leg centre. */
+    public static final double RED_DX = 14;
+    /** Cells above which a hole is too close to the 178 build cap (the orange then moves beside). */
+    static final int CREST_CAP = 178;
 
-
-    /** Side by side: easy / medium / hard centred dx from the leg centre, each on its line's height. */
-    static void row(String seg, String name, int leg, int z, double e, double m, double h) {
-        screen(seg, name, leg, z, 0, hole(leg, z, K.SAFE, e, WE, 0), hole(leg, z, K.FAST, m, WM, 0), hole(leg, z, K.NEEDLE, h, WH, 0));
-    }
-
-    /** Mast row: full-height slots side by side (easy 9, medium 5, hard 1). */
-    static void masts(String seg, String name, int leg, int z, double e, double m, double h) {
-        screen(seg, name, leg, z, 1, slot(leg, K.SAFE, e, 9), slot(leg, K.FAST, m, 5), slot(leg, K.BRUTAL, h, 1));
-    }
+    private static boolean redLeft;
 
     /**
-     * Stacked at dx (only where the safe line runs 20+ below the fast one): easy on the safe line, medium on the fast
-     * line, hard 3 x 3 between them - a dive below the medium opening (easy pushed down if needed to keep GAP).
+     * One three-line gate: lime on the safe line at dx {@code limeDx}, orange directly above it (on the fast line, pushed
+     * up to lime top + GAP), red 3 x 3 beside the lime at its centre height at dx +-14 (side alternates per gate; the lime of
+     * a "slalom" gate slides 3 the other way).
      */
-    static void stack(String seg, String name, int leg, int z, double dx) {
-        Hole e = hole(leg, z, K.SAFE, dx, WE, 0), m = hole(leg, z, K.FAST, dx, WM, 0);
-        if (m.y0() - (e.y0() + e.h()) < 2 * GAP + WH) e = new Hole(e.x0(), m.y0() - 2 * GAP - WH - e.h(), e.w(), e.h(), e.k());
-        int room = m.y0() - (e.y0() + e.h());
-        int hy = m.y0() - GAP - WH;
-        Hole h = new Hole(x0(leg, dx, WH), hy, WH, WH, K.NEEDLE);
-        screen(seg, name, leg, z, 0, e, m, h);
+    static void gate(String seg, String name, int leg, int z, boolean slalom) {
+        redLeft = !redLeft;
+        int side = redLeft ? -1 : 1;
+        double limeDx = slalom ? -side * 3.0 : 0;
+        double s = sOn(leg, z);
+        int ly0 = (int) Math.round(safeY(s) - (WE - 0.6) / 2.0);
+        Hole lime = new Hole(x0(leg, limeDx, WE), ly0, WE, WE, K.SAFE);
+        int oy = (int) Math.max(Math.round(fastY(s) - (WM - 0.6) / 2.0), ly0 + WE + GAP);
+        Hole orange = new Hole(x0(leg, limeDx, WM), oy, WM, WM, K.FAST);
+        Hole red = new Hole(x0(leg, side * RED_DX, WH), ly0 + (WE - WH) / 2, WH, WH, K.NEEDLE);
+        screen(seg, name, leg, z, 0, lime, orange, red);
+    }
+
+    /** Mast row: full-height slots side by side (lime 13 centred, orange 5 at dx -+14, brutal 1 at dx +-12 on the other side). */
+    static void masts(String seg, String name, int leg, int z) {
+        redLeft = !redLeft;
+        int side = redLeft ? -1 : 1;
+        screen(seg, name, leg, z, 1, slot(leg, K.SAFE, 0, 13), slot(leg, K.FAST, -side * 14.0, 5), slot(leg, K.BRUTAL, side * 12.0, 1));
     }
 
     static {
         final int A = 0, B = 1, C = 2, D = 3;
         K S = K.SAFE, F = K.FAST;
-        // Drop Gate Run: two wall-to-wall 7-tall letterboxes (The Glider's Challenge L02-L03, MIT), then the three lines
-        // split: from here every gate has an easy (lime), a medium (orange) and a hard (red) opening, never closer than
-        // GAP blocks, side by side on some gates and stacked on others (owner, feedback 3)
-        screen("Drop Gate Run", "drop 1", A, 30, 0, rect(A, 30, S, 0, 37, 7, 0));
-        screen("Drop Gate Run", "drop 2", A, 55, 0, rect(A, 55, S, 0, 37, 7, 0));
-        row("Drop Gate Run", "drop 3", A, 80, -10.5, 3, 13.5);
-        row("Canyon Slalom", "slalom 1", A, 108, -10.5, 3, 13.5);
-        row("Canyon Slalom", "slalom 2", A, 138, 10.5, -3, -13.5);
-        // Tunnel Split (leg B runs -Z): easy 11 x 11 tube on the outside, medium 5 x 5 tube with two bends
-        double sx = 8, fx = -10;
-        Tube safeT = new Tube("safe tube", S, 11, B, new double[][]{
-                {132, LB + sx, 0}, {110, LB + 11, 0}, {85, LB + 5, 0}, {62, LB + 8, 0}});
-        Tube fastT = new Tube("fast tube", F, 5, B, new double[][]{
-                {132, LB + fx, 0}, {118, LB + fx, 0}, {104, LB - 5, 0}, {90, LB - 5, 0}, {76, LB - 11, 0}, {62, LB - 9, 0}});
+        // Drop Gate Run: the two letterbox walls are gone (audit N2): the first gate is "drop 3", the canyon is open at the start
+        gate("Drop Gate Run", "drop 3", A, 80, false);
+        gate("Canyon Slalom", "slalom 1", A, 108, true);
+        gate("Canyon Slalom", "slalom 2", A, 138, true);
+        // Tunnel Split (leg B runs -Z): easy 15 x 15 tube on the outside, medium 7 x 7 tube on the other side (min 5 rock between)
+        Tube safeT = new Tube("safe tube", S, 15, B, new double[][]{
+                {132, LB + 9, 0}, {110, LB + 9, 0}, {85, LB + 7, 0}, {62, LB + 9, 0}});
+        Tube fastT = new Tube("fast tube", F, 7, B, new double[][]{
+                {132, LB - 12, 0}, {118, LB - 12, 0}, {104, LB - 13, 0}, {90, LB - 13, 0}, {76, LB - 12, 0}, {62, LB - 12, 0}});
         for (Tube t : new Tube[]{safeT, fastT})
             for (double[] p : t.path()) {
                 double s = sOn(B, p[0]);
@@ -254,43 +260,150 @@ public final class KiteCourse {
         TUBES.add(fastT);
         screen("Tunnel Split", "tunnel mouth", B, 132, 2, tubeHole(safeT, 132), tubeHole(fastT, 132));
         screen("Tunnel Split", "tunnel exit", B, 62, 2, tubeHole(safeT, 62), tubeHole(fastT, 62));
-        row("Lift Hill", "lift 1", B, 36, 10.5, -3, -13.5);
-        row("Lift Hill", "lift 2", B, 10, -10.5, 3, 13.5);
-        row("Lift Hill", "lift 3", B, -16, 10.5, -3, -13.5);
-        // Ring Stack: the hard ring is the first fire ring (The Glider's Challenge L14 fire rings, MIT)
-        row("Ring Stack", "ring stack", B, -42, 10.5, -3, -13.5);
-        // Tether Forest: mast rows of full-height slots (Glider's Challenge L13 bar curtain: the 1-wide slit is hard)
-        masts("Tether Forest", "masts 1", B, -68, 10.5, -3, -13.5);
-        masts("Tether Forest", "masts 2", B, -98, -10.5, 3, 13.5);
-        masts("Tether Forest", "masts 3", B, -128, 10.5, -3, -13.5);
+        gate("Lift Hill", "lift 1", B, 36, true);
+        gate("Lift Hill", "lift 2", B, 10, false);
+        gate("Lift Hill", "lift 3", B, -16, true);
+        gate("Ring Stack", "ring stack", B, -42, false);
+        // Tether Forest: mast rows of full-height slots
+        masts("Tether Forest", "masts 1", B, -68);
+        masts("Tether Forest", "masts 2", B, -98);
+        masts("Tether Forest", "masts 3", B, -128);
         // Dive & Pull-up (leg C, +Z)
-        row("Dive & Pull-up", "low arch", C, -136, 10.5, -3, -13.5);
-        // (medium 2 lower: the medium line comes out of the low-arch dive)
-        screen("Dive & Pull-up", "pull-up 1", C, -110, 0, hole(C, -110, K.SAFE, 10.5, WE, 0), hole(C, -110, K.FAST, -3, WM, -2), hole(C, -110, K.NEEDLE, -13.5, WH, -2));
-        row("Dive & Pull-up", "pull-up 2", C, -84, -10.5, 3, 13.5);
-        // Needle: stacked - the hard 3 x 3 sits between the easy and the medium openings (a dive)
-        stack("Needle", "needle 1", C, -58, 0);
-        row("Needle", "needle 2", C, -30, -10.5, 3, 13.5);
-        stack("Needle", "needle 3", C, -2, 0);
+        gate("Dive & Pull-up", "low arch", C, -136, false);
+        gate("Dive & Pull-up", "pull-up 1", C, -110, false);
+        gate("Dive & Pull-up", "pull-up 2", C, -84, false);
+        gate("Needle", "needle 1", C, -58, false);
+        gate("Needle", "needle 2", C, -30, false);
+        gate("Needle", "needle 3", C, -2, false);
         // S-Canyon
-        row("S-Canyon", "swing 1", C, 24, 10.5, -3, -13.5);
-        stack("S-Canyon", "swing 2", C, 54, 0);
-        row("S-Canyon", "swing 3", C, 84, -10.5, 3, 13.5);
-        stack("S-Canyon", "swing 4", C, 114, 0);
-        // the last wall (owner, feedback 3): one 1-wide slit everyone must thread, 12 tall from the meadow up
-        screen("Finish & Field", "last wall", D, 124, 3, new Hole(x0(D, 0, 1), FIELD_Y + 1, 1, LAST_H, K.FINISH));
+        gate("S-Canyon", "swing 1", C, 24, true);
+        gate("S-Canyon", "swing 2", C, 54, false);
+        gate("S-Canyon", "swing 3", C, 84, true);
+        gate("S-Canyon", "swing 4", C, 114, false);
+        // no last wall (audit N8): the finish is a full-width arch at leg D z 124, built by KiteFestival.finishArch
     }
 
     static Hole tubeHole(Tube t, int z) { return new Hole(t.x0(z), t.y0(z), t.inner(), t.inner(), t.k()); }
+
+    // ------------------------------------------------------------------ chambers: pillars + arches (audit N5)
+
+    /** Leg D z of the finish arch (whole canyon cross-section, pen z 122..126). */
+    public static final int FINISH_Z = 124;
+    /** s of the rock arches (two per hairpin, after the split pillar and before the exit), each 6 blocks deep along s. */
+    public static final double[] ARCH_S = {230, 300, 720, 790, 1210, 1280};
+    public static final double ARCH_HALF = 3, PILLAR_R = 4;
+
+    /** Underside of a rock arch at s: 9 above the higher of the two lines. */
+    public static double archBottom(double s) { return Math.max(safeY(s), fastY(s)) + 9; }
+
+    public static boolean inArch(double s) {
+        for (double a : ARCH_S) if (s >= a - ARCH_HALF && s < a + ARCH_HALF) return true;
+        return false;
+    }
+
+    /** Split pillars: {x, z, s} on the centre line 20% into each turn (the safe line passes outside, the fast line inside). */
+    public static List<double[]> pillars() {
+        List<double[]> r = new ArrayList<>();
+        for (int i = 1; i < PIECES.size(); i += 2) {
+            Piece p = PIECES.get(i);
+            double s = p.s0() + 0.2 * p.len();
+            double[] c = at(s);
+            r.add(new double[]{c[0], c[1], s});
+        }
+        return r;
+    }
+
+    // ------------------------------------------------------------------ boost rings + checkpoints (audit N6 / N7)
+
+    /** Direction of travel along z on a leg: +1 on legs A and C, -1 on B and D. */
+    public static int travel(int leg) { return leg == 0 || leg == 2 ? 1 : -1; }
+
+    public static Screen screenNamed(String name) {
+        for (Screen sc : SCREENS) if (sc.name().equals(name)) return sc;
+        throw new IllegalStateException(name);
+    }
+
+    /**
+     * Air boost ring (Clouds 2 feel): centre (cx, cy, cz), travel direction (dirX, dirZ), radius 7.5. Seven are the lime openings
+     * below, three are freestanding frames at the hairpin exits (centred ~5 above the safe line so both lines can use them).
+     */
+    public record Ring(String name, double cx, double cy, double cz, double dirX, double dirZ, boolean freestanding, int leg) {}
+
+    public static final String[] BOOST_SCREENS = {"slalom 1", "tunnel exit", "lift 2", "ring stack", "low arch", "needle 2", "swing 2"};
+    public static final List<Ring> RINGS = new ArrayList<>();
+    public static final double RING_R = 7.5, RING_SPEED = 2.0;
+
+    /** Checkpoint plan: kind 0 = a plane across the canyon at leg z (screen / ring), 1 = a radial cut in a hairpin (arch). */
+    public record Cp(String name, double s, int kind, int leg, int z, double cx, double cy) {}
+
+    public static final List<Cp> CPS = new ArrayList<>();
+    /** Rockets a racer is topped up to at every checkpoint (MapFeatures.minRockets) and the air speed of the respawn (blocks / tick). */
+    public static final int MIN_ROCKETS = 2;
+    public static final double CP_AIR_SPEED = 1.2;
+    public static final float CP_PITCH = 10f;
+
+    static {
+        for (String n : BOOST_SCREENS) {
+            Screen sc = screenNamed(n);
+            Hole h = sc.get(K.SAFE);
+            RINGS.add(new Ring(n, h.cx(), h.y0() + h.h() / 2.0, sc.z() + 0.5, 0, travel(sc.leg()), false, sc.leg()));
+        }
+        for (int t = 1; t < PIECES.size(); t += 2) {
+            Piece p = PIECES.get(t);
+            int leg = (t + 1) / 2;
+            Piece lp = PIECES.get(leg * 2);
+            double s = p.s1() + 12;
+            int z = (int) Math.round(lp.z0() + Math.signum(lp.z1() - lp.z0()) * 12);
+            int y0 = (int) Math.round(safeY(s) + 4.0 - WE / 2.0);
+            RINGS.add(new Ring("turn " + ((t + 1) / 2) + " exit ring", legX(leg), y0 + WE / 2.0, z + 0.5, 0, travel(leg), true, leg));
+        }
+        // 11 checkpoints in course order
+        CPS.add(cpScreen("slalom 1"));
+        CPS.add(cpArch("turn 1 arch", ARCH_S[0]));
+        CPS.add(cpRing("turn 1 exit ring"));
+        CPS.add(cpScreen("tunnel exit"));
+        CPS.add(cpScreen("masts 1"));
+        CPS.add(cpArch("turn 2 arch", ARCH_S[2]));
+        CPS.add(cpRing("turn 2 exit ring"));
+        CPS.add(cpScreen("needle 1"));
+        CPS.add(cpScreen("swing 2"));
+        CPS.add(cpArch("turn 3 arch", ARCH_S[4]));
+        CPS.add(cpRing("turn 3 exit ring"));
+    }
+
+    private static Cp cpScreen(String name) {
+        Screen sc = screenNamed(name);
+        Hole h = sc.get(K.SAFE);
+        return new Cp(name, sc.s(), 0, sc.leg(), sc.z(), h.cx(), h.slot() ? safeY(sc.s()) + 0.3 : h.feetMid());
+    }
+
+    private static Cp cpRing(String name) {
+        for (Ring r : RINGS) if (r.name().equals(name)) return new Cp(name, sOn(r.leg(), r.cz() - 0.5), 0, r.leg(), (int) Math.floor(r.cz()), r.cx(), safeY(sOn(r.leg(), r.cz() - 0.5) + 6) + 0.3);
+        throw new IllegalStateException(name);
+    }
+
+    private static Cp cpArch(String name, double s) { return new Cp(name, s, 1, -1, 0, 0, 0); }
+
+    /** Respawn point {x, y, z, yaw, pitch} of a checkpoint: 6 blocks past its plane on the safe line, facing along the course. */
+    public static double[] cpSpawn(Cp c) {
+        if (c.kind() == 0) {
+            int tr = travel(c.leg());
+            return new double[]{c.cx(), c.cy(), c.z() + 0.5 + tr * 6.0, tr > 0 ? 0 : 180, CP_PITCH};
+        }
+        double s = c.s() + 6;
+        double[] a = at(s), b = at(s + 1);
+        double yaw = Math.toDegrees(Math.atan2(-(b[0] - a[0]), b[1] - a[1]));
+        return new double[]{a[0], safeY(s) + 6.3, a[1], yaw, CP_PITCH};   // a little above the safe line: a slow respawn glide loses height
+    }
 
     // ------------------------------------------------------------------ floor / crest
 
     private static int[] floorArr, crestArr;
 
-    /** Canyon floor (top block y) at s: 15 below the lowest line within the next 40 blocks, never rising, >= the field. */
+    /** Canyon floor (top block y) at s: 15 below the lowest line (12 below the lowest opening edge) within the next 40 blocks, never rising, >= the field. */
     public static int floorY(double s) { ensure(); return floorArr[idx(s)]; }
 
-    /** Wall / screen crest (top block y) at s: 16 above the highest line or opening within +-30, capped. */
+    /** Wall / screen crest (top block y) at s: 12 above the highest line or opening within +-30, capped. */
     public static int crestY(double s) { ensure(); return crestArr[idx(s)]; }
 
     private static int idx(double s) { return (int) Math.max(0, Math.min(floorArr.length - 1, Math.round(s))); }
@@ -299,22 +412,22 @@ public final class KiteCourse {
         if (floorArr != null) return;
         int n = (int) Math.ceil(LEN) + 1;
         double[] hi = new double[n], lo = new double[n];
-        for (int i = 0; i < n; i++) { hi[i] = Math.max(safeY(i), fastY(i)); lo[i] = Math.min(safeY(i), fastY(i)); }
+        for (int i = 0; i < n; i++) { hi[i] = Math.max(safeY(i), fastY(i)); lo[i] = Math.min(safeY(i), fastY(i)) - 15; }
         for (Screen sc : SCREENS)
             for (Hole h : sc.holes()) {
                 if (h.slot()) continue;
                 int i = (int) Math.round(sc.s());
                 hi[i] = Math.max(hi[i], h.y0() + h.h());
-                lo[i] = Math.min(lo[i], h.y0() - 1);
+                lo[i] = Math.min(lo[i], h.y0() - 1 - 12);   // floor: 15 below the lowest line, 12 below the lowest opening edge
             }
         int[] f = new int[n], c = new int[n];
         double[] fm = new double[n];
         double prev = 1e9;
-        double sf = sOn(3, 124) - 2;
+        double sf = sOn(3, FINISH_Z) - 2;
         for (int i = 0; i < n; i++) {
             double m = 1e9;
             for (int j = i; j <= Math.min(n - 1, i + 40); j++) m = Math.min(m, lo[j]);
-            prev = Math.min(prev, Math.floor(m - 15));
+            prev = Math.min(prev, Math.floor(m));
             fm[i] = i >= sf ? FIELD_Y : Math.max(FIELD_Y, prev);
         }
         // never steeper than 1 block per 4 along the course (no cliffs in the meadow, walls stay closed)
@@ -323,9 +436,9 @@ public final class KiteCourse {
             f[i] = (int) Math.floor(fm[i]);
             double mx = -1e9;
             for (int j = Math.max(0, i - 30); j <= Math.min(n - 1, i + 30); j++) mx = Math.max(mx, hi[j]);
-            int cr = (int) Math.ceil(mx + 16);
+            int cr = (int) Math.ceil(mx + 12);   // audit N4: the crest is 12 above the highest line / opening (was 16)
             if (i < 40) cr = Math.min(cr, 171);
-            c[i] = Math.min(178, cr);
+            c[i] = Math.min(CREST_CAP, cr);
         }
         floorArr = f;
         crestArr = c;
@@ -333,10 +446,10 @@ public final class KiteCourse {
 
     /** Segment name at s (for reports). */
     public static String segment(double s) {
-        String[][] seg = {{"0", "Launch Gantry"}, {"16", "Drop Gate Run"}, {"92", "Canyon Slalom"}, {"168", "Turn 1 (hairpin + ledge A)"},
+        String[][] seg = {{"0", "Launch Gantry"}, {"16", "Drop Gate Run"}, {"92", "Canyon Slalom"}, {"168", "Turn 1 (chamber, pillar, arches)"},
                 {"352", "Tunnel Split"}, {"441", "Lift Hill"}, {"530", "Ring Stack"}, {"556", "Tether Forest"},
-                {"661", "Turn 2 (hairpin + ledge B)"}, {"834", "Dive & Pull-up"}, {"915", "Needle"}, {"995", "S-Canyon"},
-                {"1154", "Turn 3 (spiral + ledge C)"}, {"1326", "Finish & Field"}};
+                {"661", "Turn 2 (chamber, pillar, arches)"}, {"834", "Dive & Pull-up"}, {"915", "Needle"}, {"995", "S-Canyon"},
+                {"1154", "Turn 3 (chamber, pillar, arches)"}, {"1326", "Finish & Field"}};
         String r = seg[0][1];
         for (String[] x : seg) if (s >= Double.parseDouble(x[0])) r = x[1];
         return r;

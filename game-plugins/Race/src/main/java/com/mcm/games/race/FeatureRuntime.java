@@ -303,7 +303,7 @@ final class FeatureRuntime {
         for (MapFeatures.Arrow a : f.arrows) {
             ArrowVis av = new ArrowVis(a);
             BlockData bd = placer.data(arrowBlock(a.style()));
-            Location at = new Location(w, ox + a.x(), oy + 1.03, oz + a.z(), 0f, 0f);
+            Location at = new Location(w, ox + a.x(), oy + a.baseY(), oz + a.z(), 0f, 0f);      // per-arrow height (lanes on several levels)
             for (int k = 0; k < CHEV; k++)
                 for (int arm = 0; arm < 2; arm++) {
                     BlockDisplay d = w.spawn(at, BlockDisplay.class, e -> {
@@ -322,7 +322,7 @@ final class FeatureRuntime {
                     entities.add(d);
                 }
             if (a.label() != null && !a.label().isEmpty()) {
-                av.label = w.spawn(new Location(w, ox + a.x(), oy + 3.4, oz + a.z()), TextDisplay.class, e -> {
+                av.label = w.spawn(new Location(w, ox + a.x(), oy + a.baseY() + 2.37, oz + a.z()), TextDisplay.class, e -> {
                     e.addScoreboardTag(RaceGame.ENT_TAG);
                     e.setPersistent(false);
                     e.setText(arrowText(a.style()) + a.label());
@@ -386,7 +386,7 @@ final class FeatureRuntime {
         if (arrowVis.isEmpty()) return;
         for (ArrowVis av : arrowVis) {
             MapFeatures.Arrow a = av.a;
-            Location c = new Location(w, ox + a.x(), oy + 1, oz + a.z());
+            Location c = new Location(w, ox + a.x(), oy + a.baseY(), oz + a.z());
             boolean any = false;
             for (Location p : near) if (p.getWorld() == w && p.distanceSquared(c) < 120 * 120) { any = true; break; }
             if (!any) continue;
@@ -465,8 +465,11 @@ final class FeatureRuntime {
     /** Build the glowing arch of every checkpoint and the lap line; all hidden by default (shown per player). */
     private void buildMarkers() {
         if (f.course == null || !f.course.mandatory()) return;
-        for (MapFeatures.Checkpoint c : sortedCp) markers.add(c.gate() == null ? List.of() : markerFor(c.gate(), Color.fromRGB(255, 200, 0), "minecraft:glowstone", "minecraft:yellow_stained_glass"));
-        if (f.course.lapLine() != null) markers.add(markerFor(f.course.lapLine(), Color.fromRGB(80, 255, 120), "minecraft:sea_lantern", "minecraft:lime_stained_glass"));
+        // ring markers (MapFeatures.markerRings): no displays, the rim is drawn with per-player particles (markerParticles)
+        for (MapFeatures.Checkpoint c : sortedCp) markers.add(c.gate() == null || f.markerRings.containsKey(c.order()) ? List.of()
+                : markerFor(c.gate(), Color.fromRGB(255, 200, 0), "minecraft:glowstone", "minecraft:yellow_stained_glass"));
+        if (f.course.lapLine() != null) markers.add(f.markerRings.containsKey(0) ? List.of()
+                : markerFor(f.course.lapLine(), Color.fromRGB(80, 255, 120), "minecraft:sea_lantern", "minecraft:lime_stained_glass"));
     }
 
     private List<Display> markerFor(Gate g, Color glow, String post, String beam) {
@@ -529,6 +532,8 @@ final class FeatureRuntime {
     /** Particles on the top beam of the shown gates, for this player only. */
     void markerParticles(Player p) {
         for (int idx : markerShown.getOrDefault(p.getUniqueId(), java.util.Set.of())) {
+            double[] ring = f.markerRings.get(idx < sortedCp.size() ? sortedCp.get(idx).order() : 0);
+            if (ring != null) { ringParticles(p, ring, idx >= sortedCp.size()); continue; }
             Gate g = idx < sortedCp.size() ? sortedCp.get(idx).gate() : (f.course == null ? null : f.course.lapLine());
             if (g == null) continue;
             double lx = -g.dirZ(), lz = g.dirX();
@@ -540,6 +545,33 @@ final class FeatureRuntime {
                 p.spawnParticle(Particle.DUST, ox + g.cx() + lx * off, oy + g.y0() + 7.7, oz + g.cz() + lz * off, 1, 0, 0, 0, 0, dust);
             }
         }
+    }
+
+    /**
+     * Next-ring highlight for one player: end-rod sparks around the rim of the ring {cx, cy, cz, nx, ny, nz, r} (map-local) and a faint
+     * guide line of dust every 6 blocks from 8 to 40 blocks ahead of the player towards the ring centre.
+     */
+    private void ringParticles(Player p, double[] ring, boolean lap) {
+        double cx = ring[0], cy = ring[1], cz = ring[2], r = ring[6] + 0.7;
+        double nx = ring[3], ny = ring[4], nz = ring[5], nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (nl < 1e-6) { nx = 0; ny = 0; nz = 1; nl = 1; }
+        nx /= nl; ny /= nl; nz /= nl;
+        double ax = Math.abs(ny) < 0.9 ? 0 : 1, ay = Math.abs(ny) < 0.9 ? 1 : 0;          // u = n x a, v = n x u
+        double ux = ny * 0 - nz * ay, uy = nz * ax - nx * 0, uz = nx * ay - ny * ax, ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
+        ux /= ul; uy /= ul; uz /= ul;
+        double vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
+        int n = Math.max(24, (int) (r * 3));
+        double phase = (t % 40) / 40.0 * 2 * Math.PI / n;
+        for (int k = 0; k < n; k++) {
+            double a = phase + k * 2 * Math.PI / n, c = Math.cos(a) * r, sn = Math.sin(a) * r;
+            p.spawnParticle(lap ? Particle.HAPPY_VILLAGER : Particle.END_ROD, ox + cx + c * ux + sn * vx, oy + cy + c * uy + sn * vy, oz + cz + c * uz + sn * vz, 1, 0, 0, 0, 0);
+        }
+        Location e = p.getEyeLocation();
+        double dx = ox + cx - e.getX(), dy = oy + cy - e.getY(), dz = oz + cz - e.getZ(), d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d < 14) return;
+        Particle.DustOptions dust = new Particle.DustOptions(lap ? Color.fromRGB(80, 255, 120) : Color.fromRGB(120, 230, 255), 1.3f);
+        for (double s = 8; s <= Math.min(40, d - 4); s += 6)
+            p.spawnParticle(Particle.DUST, e.getX() + dx / d * s, e.getY() + dy / d * s, e.getZ() + dz / d * s, 1, 0, 0, 0, 0, dust);
     }
 
     void clearMarkerViewer(UUID id) { markerShown.remove(id); }

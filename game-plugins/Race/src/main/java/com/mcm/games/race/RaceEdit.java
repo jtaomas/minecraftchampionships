@@ -36,20 +36,23 @@ final class RaceEdit implements McmMapEditable {
         List<String> out = new ArrayList<>();
         MapRegistry r = plugin.registry();
         if (r != null) for (MapRegistry.Entry e : r.all()) if (!e.stub) out.add(e.map.id());
+        if (TsfView.present()) out.add(TsfView.ID);   // view-only: the downloaded Terra Swoop Force world (server-root folder tsf_view)
         return out;
     }
 
     @Override
     public String editableMapName(String id) {
+        if (TsfView.ID.equals(id)) return "Terra Swoop Force (view only) - Noxcrew";
         MapRegistry.Entry e = plugin.registry().byId(id);
         return e == null ? id : e.map.displayName();
     }
 
     @Override
-    public Material editableMapIcon(String id) { return Material.FEATHER; }
+    public Material editableMapIcon(String id) { return TsfView.ID.equals(id) ? Material.ELYTRA : Material.FEATHER; }
 
     @Override
     public String editBlockedReason(String id) {
+        if (TsfView.ID.equals(id)) return TsfView.blockedReason();
         if (!plugin.registry().ready()) return "the maps are still being generated, try again in a moment";
         MapRegistry.Entry e = plugin.registry().byId(id);
         if (e == null) return "unknown map";
@@ -60,13 +63,16 @@ final class RaceEdit implements McmMapEditable {
 
     @Override
     public void buildForEdit(String mapId, Consumer<McmEditSpace> done) {
+        if (TsfView.ID.equals(mapId)) { TsfView.open(plugin, done); return; }
         MapRegistry.Entry e = plugin.registry().byId(mapId);
         World w = plugin.world();
         if (e == null || w == null) { done.accept(null); return; }
         Settings s = Settings.load(plugin.getConfig());
         plugin.placer().baseY = s.baseY;
         plugin.placer().spacing = s.spacing;
-        final int slot = EDIT_SLOT_BASE + (editCounter++);
+        int half = (Math.max(1, e.map.slotSpan()) - 1) / 2;              // a wide map keeps its side slots free here too
+        final int slot = EDIT_SLOT_BASE + editCounter + half;
+        editCounter += 2 * half + 1;
         plugin.worker().execute(() -> {
             TgMapData d;
             try { d = e.map.build(e.fixedSeed()); }
@@ -117,6 +123,7 @@ final class RaceEdit implements McmMapEditable {
 
     @Override
     public void overlayChanged(String mapId) {
+        if (TsfView.ID.equals(mapId)) return;
         MapRegistry.Entry e = plugin.registry().byId(mapId);
         if (e == null) return;
         plugin.worker().execute(() -> {
@@ -133,6 +140,7 @@ final class RaceEdit implements McmMapEditable {
 
     @Override
     public void editClosed(String mapId, McmEditSpace space) {
+        if (TsfView.ID.equals(mapId)) { TsfView.closed(plugin, space); return; }
         if (space != null && space.token instanceof Integer slot) plugin.paster().forgetSlot(slot);
     }
 }

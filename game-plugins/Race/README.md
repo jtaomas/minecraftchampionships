@@ -9,7 +9,7 @@ plugins do not depend on each other.
 ## Rules (defaults, not researched - all in `config.yml`)
 - `rounds: 4` rounds, each a different map (Kite Festival = elytra, Frozen Canal = boat, plus any imported elytra / boat maps; dropper maps belong to the core Multi-Stage Dropper), random order, no repeats while there are enough maps. Round length 300 s (`round-seconds`); time skip to 20 s once half the racers have finished (`time-skip.finished-fraction: 0.5`).
 - Pre-round 15 s in the start strip with the kit in hand, 3-2-1 / GO; at GO the barrier (and on elytra maps the gantry floor, after `elytra.floor-drop-delay-seconds`) goes.
-- **Finish = crossing the finish line / gate**: the map's goal region (`TgMapData.pen`, grown by one block each way) finishes a racer the moment their feet enter it (`race.finish: line`; `chickens` = the old TGTTOS chicken goal, code kept). Kite Festival and Frozen Canal still build the TGTTOS finish arch (chequered board, FINISH sign, hay strip): running into the hay strip under the arch finishes you; no chickens spawn. Imported maps that declare a chicken row / pen: the same region becomes the finish volume, no conversion step needed.
+- **Finish = crossing the finish line / gate**: the map's goal region (`TgMapData.pen`, grown by one block each way) finishes a racer the moment their feet enter it (`race.finish: line`; `chickens` = the old TGTTOS chicken goal, code kept). Frozen Canal still builds the TGTTOS finish arch (chequered board, FINISH sign, hay strip); Kite Festival has its own full-canyon finish arch (the whole cross-section is the finish volume). No chickens spawn. Imported maps that declare a chicken row / pen: the same region becomes the finish volume, no conversion step needed.
 - Coins (OURS - Race is not an MCC game; it uses the MCC TGTTOSAWAF coins, `coins.*`, see `../COINS.md`): 40 for 1st, 1 less per place, top-10 bonus 80 ... 35, team pools 100 / 75 / 50 / 25; line bonus (bonus gates, best tier per section, medium 5 / hard 15, cap 75), checkpoints, refills, boat depots - see the map features below.
 - No snowballs (`race.snowballs: false`), no punching (`race.punching: false`). Elytra crash rule on (`elytra.crash-kills`: a wall slam or nose-dive sends you back to the last checkpoint; floor touch = death is `elytra.floor-kills`, off).
 - No damage; void / out of the play box / hazard = back to the last checkpoint (or the start) with a fresh kit.
@@ -29,15 +29,21 @@ plugins do not depend on each other.
 ## Not verified in game
 Nothing in this plugin has run on a server yet: the line-finish trigger at elytra / boat speeds (a racer moving more than ~3 blocks per tick could in principle skip a 3-deep volume between two position checks), the HUD texts that still say "whack" in places, imported maps from the new folder.
 
-## Kite Festival (rebuild after playtest 1)
-Elytra map (`maps/b/KiteFestival.java` + `KiteCourse.java`, same class name / slot / start-strip / pen conventions). The old map took about 10 s and had no contact. Now it is a long folded canyon: 4 straight legs joined by 3 hairpins (radius 55, interior 37 wide), about **1,430 blocks of centre line**. The safe line flies about 1,540 blocks and the fast line about 1,330. You start on a gantry at y 173 and descend to a landing meadow at y -45. Kite-banner walls (striped canvas, bunting, lights) carry the gates. Colour code: **lime = safe 9-11**, **orange = fast 5-7**, **red = needle 4x4 / 5x5**. Every opening has a black frame and a froglight (or sea-lantern) ring.
+## Kite Festival (v3, KITE_VS_TSF_AUDIT.md)
+Elytra map (`maps/b/KiteFestival.java` + `KiteCourse.java`, same class name / slot / start-strip / pen conventions). A long folded **rock canyon**: 4 straight legs joined by 3 hairpin **chambers** (centre-line radius 55; interior 37 wide on the legs, 52 wide inside the hairpins, cosine ramp over 25 blocks), about **1,430 blocks of centre line**. You start on a gantry at y 173 (the floor drops at GO, `elytra.floor-drop-delay-seconds: 0`) and descend to a landing meadow at y -45. Walls are quiet horizontal rock strata (sandstone, stone, terracotta, deepslate per section) with vine curtains; the only colour is in the openings. Colour code: **lime = safe 15x15** (13-wide mast slots), **orange = fast 9x9 directly above the lime**, **red = hard 3x3 beside the lime** (1-wide mast slits); no letters or flags, the colour is the sign (the start signboard explains it). Lime frames are solid froglight so the openings read as lit cave mouths.
+- **Chambers**: each hairpin has a split rock pillar (safe line outside, fast line inside; lime-glow face outside, orange-glow face inside) and two rock arches (6 deep, underside 9 above the higher line, vines + dripstone).
+- **Hazard lid**: an invisible hazard box from crest + 4 upward over the whole canyon; the crest is 12 above the highest line. Leaving the canyon or climbing over a gate = back to the last checkpoint.
+- **Boost rings** (engine E1, Clouds 2 feel: speed 2.0 b/t, look weight 0.5, cap 2.2, cooldown 40 ticks, gliding only): the lime openings of slalom 1, tunnel exit, lift 2, ring stack, low arch, needle 2, swing 2, plus three freestanding froglight frames just after each hairpin (centred ~5 above the safe line).
+- **11 air checkpoints** (engine E2/E3): slalom 1, the first arch of each hairpin, each hairpin-exit ring, tunnel exit, masts 1, needle 1, swing 2. The respawn is in the air 6 blocks past the plane on the safe line, gliding at 1.2 b/t, and you are topped up to 2 rockets (`minRockets`). Max gap 162 blocks.
+- **Finish**: a full-canyon arch at leg D z 124 (quartz pillars, FINISH lintel, chequered wool band, sea lanterns); the finish volume is the whole cross-section, 5 deep. The canyon floor is a crash (`floorKills`, engine E4); the meadow after the finish line is safe.
+- Validator and renders: `sh tools/b/kite_render.sh` (report `tools/b/out/kite_validation.txt`, previews `previews/kite_festival_*.png`, rider's-eye after images `previews/kite_vs_tsf/after_pov_*.png`).
 
 **Segments:**
-1. Launch Gantry (the floor drops 3 s after GO)
-2. Drop Gate Run (three 11s; the third adds a fast 7)
+1. Launch Gantry (the floor drops at GO)
+2. Drop Gate Run (one three-line gate; the two letterbox walls are gone)
 3. Canyon Slalom
 4. Turn 1
-5. Tunnel Split (11x11 tube vs 5x5 tube with bends)
+5. Tunnel Split (15x15 tube vs 7x7 tube)
 6. Lift Hill (the fast 6s climb, the safe 9s weave below)
 7. Ring Stack (low 11 / mid 7 / high 5)
 8. Tether Forest (mast rows with full-height slots)
@@ -115,7 +121,7 @@ At the researched expert pace (~30 b/s average on packed ice) the fast line is ~
 - All features stop and restore their blocks at round end. `/tg info` shows feature status.
 
 ### Kite Festival features
-Glider's Challenge (MIT) letterbox sequence on drops 1-2, red / brutal holes added to the existing screens, fire-ring frames on the ring stack, six movers (wrecking ball, turn 1 / turn 2 pendulums, lift fan, windmill, needle shutter; all clear of the lime line at every phase, open >= 50% of the time for the orange / red lines - `tools/b/KiteV`), 5 ledge checkpoints, 8 gold refill openings (+2 rockets), 6 rockets up front, 33 bonus openings in 5 groups.
+Red 3x3 holes beside the lime on every gate (1-wide brutal slots on the mast rows), fire-ring frames on the ring stack, 18 movers (wrecking balls at the hairpin apexes, portcullises, gate pendulums, a windmill; the easy portcullises rise out of the floor because the orange opening sits right above the lime; all clear of the lime line at every phase, open >= 50% of the time for the orange / red lines - `tools/b/KiteV`), 11 air checkpoints, 10 boost rings, 11 gold refill openings (+2 rockets), 6 rockets up front, 42 bonus openings in 5 groups.
 
 ### Frozen Canal features
 Blue Mile pendulum (edges always clear), causeway lock gate (iron bars, 3 s open / 1.5 s shut, lintel goes red 1 s before), Blue Mile slush strip (blue ice -> snow 2 s every 7 s, wall lamps warn), 5 checkpoints, 2 boat depots, bonus regions on the hairpin inside kerbs, the lock gate and the blue stripe (`tools/b/CanalV`).
