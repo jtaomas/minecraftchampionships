@@ -354,8 +354,6 @@ function raceRounds(R,M,D,gid){
     var whole=[];r.ps.forEach(function(p){if(/whole team/.test(p.reason)&&p.team&&whole.indexOf(p.team)<0)whole.push(p.team)});
     if(fin.length){c.appendChild(el("div","lab","Finish order ("+fin.length+" finished)"));var ol=el("div","chips");fin.forEach(function(f){ol.appendChild(pchip(M.nm[f.p.uuid],f.p.team,ord(f.n)))});c.appendChild(ol)}
     if(whole.length){c.appendChild(el("div","lab","Whole team finished"));var wl=el("div","chips");whole.forEach(function(t){wl.appendChild(tchip(t))});c.appendChild(wl)}
-    var ex=r.ps.filter(function(p){return /Line bonus|checkpoint|Checkpoint/.test(p.reason)});
-    if(ex.length){c.appendChild(el("div","lab","Bonuses"));var ul=el("ul","ev");ex.forEach(function(p){var li=el("li");li.appendChild(el("b","",M.nm[p.uuid]));li.appendChild(document.createTextNode(" · "+p.reason+" · +"+p.coins));ul.appendChild(li)});c.appendChild(ul)}
     b.appendChild(c)});return b}
 function bbRounds(R,M,D){
   var b=sec("Round by round",R.length+" rounds · who played who"+(D.rounds?"":" · rebuilt from eliminations and round wins"));
