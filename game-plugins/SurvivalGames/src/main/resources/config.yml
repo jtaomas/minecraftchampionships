@@ -24,11 +24,11 @@ timings:
 border:
   initial-radius: 124
   last-stand-radius: 20                # MCC 25+: larger Last Stand arena (not 1 block)
-  # Staged border scaled for ~8-minute rounds (stages total 385s -> Last Stand at ~6:25 active / ~6:57 total).
+  # Staged border scaled for ~8-minute rounds: reaches 256x256 (radius 128) at 5:00 (300s active), Last Stand at ~7:10.
   stages:
-    - { wait: 165, shrink: 45, radius-percent: 58 }
-    - { wait: 60, shrink: 40, radius-percent: 30 }
-    - { wait: 40, shrink: 35, radius-percent: 0 }
+    - { wait: 180, shrink: 120, size: 256 }
+    - { wait: 35, shrink: 40, size: 120 }
+    - { wait: 20, shrink: 35, radius-percent: 0 }
 
 combat:
   mace-max-damage: 11.0                # Nerfed cap on 1.21 Mace raw hit damage (5.5 hearts pre-armor)

@@ -24,9 +24,9 @@ border:
   initial-radius: 124
   last-stand-radius: 20
   stages:
-    - { wait: 165, shrink: 45, radius-percent: 58 }
-    - { wait: 60, shrink: 40, radius-percent: 30 }
-    - { wait: 40, shrink: 35, radius-percent: 0 }
+    - { wait: 180, shrink: 120, size: 256 }
+    - { wait: 35, shrink: 40, size: 120 }
+    - { wait: 20, shrink: 35, radius-percent: 0 }
 
 combat:
   mace-max-damage: 11.0

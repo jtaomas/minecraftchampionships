@@ -822,17 +822,19 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             int wait = toInt(m.get("wait"), 60);
             int shrink = toInt(m.get("shrink"), 30);
             int pct = toInt(m.get("radius-percent"), 50);
-            parsed.add(new int[]{Math.max(1, wait), Math.max(1, shrink), pct});
+            int fixedR = m.containsKey("size") ? Math.max(4, toInt(m.get("size"), 0) / 2)
+                    : (m.containsKey("radius") ? Math.max(2, toInt(m.get("radius"), 0)) : -1);
+            parsed.add(new int[]{Math.max(1, wait), Math.max(1, shrink), pct, fixedR});
         }
         if (parsed.isEmpty()) {
-            parsed.add(new int[]{165, 45, 58});
-            parsed.add(new int[]{60, 40, 30});
-            parsed.add(new int[]{40, 35, 0});
+            parsed.add(new int[]{180, 120, 62, 128});
+            parsed.add(new int[]{35, 40, 30, 60});
+            parsed.add(new int[]{20, 35, 0, -1});
         }
         double prev = start;
         int elapsed = 0;
         if (activeImported != null) {
-            // per-map schedule first (e.g. Balrog: big start border that closes to 256 across within 7 min)
+            // per-map schedule first (if configured in map.yml)
             for (int[] sc : activeImported.borderSchedule()) {
                 double r = Math.max(borderLastStandRadius + 4.0, Math.min(prev - 1.0, sc[2] / 2.0));
                 stages.add(new BorderStage(sc[0], sc[1], r));
@@ -844,8 +846,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         for (int i = 0; i < parsed.size(); i++) {
             int[] st = parsed.get(i);
             boolean last = i == parsed.size() - 1;
+            double desired = st[3] > 0 ? st[3] : (start * st[2] / 100.0);
             double radius = last ? Math.min(prev, borderLastStandRadius)
-                    : Math.max(borderLastStandRadius + 2.0, Math.min(prev - 1.0, start * st[2] / 100.0));
+                    : Math.max(borderLastStandRadius + 2.0, Math.min(prev - 1.0, desired));
             stages.add(new BorderStage(st[0], st[1], radius));
             prev = radius;
             elapsed += st[0] + st[1];
