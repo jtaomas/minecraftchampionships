@@ -13,6 +13,7 @@ hidden-games: # Installed games kept out of the menus, map picker and championsh
   - decisiondome
   - sandsoftime
   - gridrunners
+  - gridrunners15
   - dodgebolt
 default-lobby: mcc # Where players spawn: mcc = the Block Showdown MCC hub (when built), mm = the Minecraft Monday lobby. The other one is reached from the compass.
 admin-tools-item: true # Give ops the Admin Tools feather (hotbar slot 9 + inventory slot 18) that opens /mcm tools.
