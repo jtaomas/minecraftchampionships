@@ -794,6 +794,15 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     /** Teams cannot change while a championship runs; ops use /mcm team set. */
     private boolean teamsLocked() { return championshipMode; }
 
+    /** During a championship the wool/team picker stays open for players who have not played yet: no team, or no
+     *  coins this event and the lobby is up (e.g. a late joiner the core auto-placed). Nobody can leave a team. */
+    private boolean canPickTeamNow(Player p) {
+        if (!championshipMode) return true;
+        if (isStaff(p)) return false;
+        if (scoring.getTeam(p.getUniqueId()) == null) return true;
+        return scoring.getPlayerPoints(p.getUniqueId()) == 0 && currentGame == GameType.LOBBY;
+    }
+
     private void tellTeamsLocked(CommandSender s) {
         s.sendMessage(ChatColor.RED + "Teams are locked during the championship." + (s.isOp() ? ChatColor.GRAY + " Ops: /mcm team set <player> <team|none>." : ""));
     }
@@ -1127,7 +1136,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     private final java.util.Set<UUID> lastMenuClickRight = new java.util.HashSet<>(), lastMenuClickShift = new java.util.HashSet<>();
 
     private void openTeamGui(Player p) {
-        if (teamsLocked()) {
+        if (teamsLocked() && !canPickTeamNow(p)) {
             String mine = scoring.getTeam(p.getUniqueId());
             p.sendMessage(ChatColor.RED + "Teams are locked during the championship."
                     + (mine != null ? ChatColor.GRAY + " You are on " + scoring.teamColor(mine) + mine + " Team" + ChatColor.GRAY + "." : ChatColor.GRAY + " Ask an admin to put you on a team."));
@@ -1203,7 +1212,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
         if (title.equals(TEAM_GUI_TITLE)) {
             int slot = e.getRawSlot();
-            if (teamsLocked()) { p.closeInventory(); tellTeamsLocked(p); return; }
+            if (teamsLocked() && (slot == 22 || !canPickTeamNow(p))) { p.closeInventory(); tellTeamsLocked(p); return; }
             if (slot == 22) {
                 scoring.setTeam(p.getUniqueId(), null);
                 p.sendMessage(ChatColor.YELLOW + "You left your team (now Solo).");
@@ -4958,7 +4967,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             p.sendMessage(ChatColor.YELLOW + "You're already on " + scoring.teamColor(tName) + tName + " Team!");
             return true;
         }
-        if (teamsLocked()) {
+        if (teamsLocked() && !canPickTeamNow(p)) {
             tellTeamsLocked(p);
             return false;
         }
