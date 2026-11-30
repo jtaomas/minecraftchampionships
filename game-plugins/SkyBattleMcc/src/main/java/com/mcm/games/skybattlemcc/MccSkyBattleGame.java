@@ -598,6 +598,8 @@ public final class MccSkyBattleGame implements McmGame {
     void updateSidebar() {
         if (ctx == null || settings == null) return;
         List<String> lines = new ArrayList<>();
+        MapModel mm = map == null ? null : map.model();
+        if (mm != null && mm.notes.containsKey("map.name")) lines.add(ChatColor.WHITE + "Map: " + ChatColor.AQUA + mm.notes.get("map.name"));
         lines.add(ChatColor.WHITE + "Rounds: " + ChatColor.YELLOW + Math.max(1, round) + ChatColor.GRAY + "/" + settings.rounds);
         lines.add(ChatColor.WHITE + "Players Remaining: " + ChatColor.YELLOW + alive.size() + ChatColor.GRAY + "/" + totalPlayers);
         lines.add(ChatColor.WHITE + "Teams Alive: " + ChatColor.YELLOW + aliveSides().size() + ChatColor.GRAY + "/" + totalSides);

@@ -44,6 +44,7 @@ skymart:
   diamonds-per-kill: 1
 
 map:
+  layout: islands             # islands = procedural island generator; blizzard = MCC Blizzard recreation (10 pods, map by Noxcrew / MCC)
   seed: 0                     # 0 = new random seed every game (same map for all 3 rounds)
   base-y: 100
   min-wedges: 2

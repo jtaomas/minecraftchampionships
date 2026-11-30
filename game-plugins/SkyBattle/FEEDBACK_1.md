@@ -48,3 +48,15 @@ Status key: [x] done, [ ] to do (island-by-island redesign order: ore crag -> mi
 - [x] Clay Mesa: terracotta halved and chance-based, 16-48 of each colour (average 32).
 - [ ] Next: improve every island build for gameplay fantasy before game design. Lore idea: the mid castle belongs to an unnamed mage whose curse stops players digging into the mid island (mid blocks unbreakable at runtime), so fights can't be dodged by tunnelling.
 - [ ] Mid: owner will import their own version of the mid castle and make the mid island a lot larger. Do NOT change the mid build (MidKeep is a placeholder until the import arrives).
+
+## Permission and credit
+
+**Noxcrew (Minecraft Championship) publicly allowed the recreation of this Blizzard Sky Battle map.**
+The Blizzard map is an official MCC Sky Battle map (built by Noxcrew for the Minecraft Championship). Noxcrew's
+public statement allows existing recreations of it, and this project is exactly that: an existing recreation of
+the Blizzard Sky Battle map, built from the reference material in this research pack.
+
+- Credit the map to **Noxcrew / Minecraft Championship** wherever the map is shown, named or shipped.
+- Keep this note with the files, the research pack and the built plugin (`game-plugins/SkyBattleMcc`,
+  `game-plugins/SkyBattle`), so the permission travels with the work.
+- The reference images and frames in this pack remain third-party material from MCC broadcasts and the MCC wiki.

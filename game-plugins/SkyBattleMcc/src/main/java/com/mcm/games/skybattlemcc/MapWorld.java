@@ -119,7 +119,7 @@ final class MapWorld {
     /** Generate a Sky Battle map (pure Java, safe off the main thread). Bounds are re-measured. */
     MapModel generate(int wedges, long seed, java.util.logging.Logger log) {
         long t0 = System.nanoTime();
-        MapModel m = SbMap.generate(wedges, seed);
+        MapModel m = SbMap.generate(wedges, seed, plugin.getConfig().getString("map.layout", "islands"));
         measure(m, log);
         generateMs = (System.nanoTime() - t0) / 1_000_000L;
         return m;
