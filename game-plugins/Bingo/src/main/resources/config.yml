@@ -54,7 +54,9 @@ world:
   daylight-cycle: true
   # Time of day at the start of each game (0 = sunrise, 1000 = morning, 13000 = night)
   start-time: 0
-  # Place a village, temples, a ruined portal, a shipwreck and buried treasure in each game area
+  # Place every overworld structure in each game area (2 villages, pillager outpost, desert/jungle temple, witch hut, igloo, ocean
+  # monument, shipwreck, ocean ruin, ruined portal, buried treasure, mineshafts, stronghold, trial chambers, woodland mansion,
+  # ancient city, trail ruins; the ones whose biome or water is missing are skipped) with the vanilla /place command
   place-structures: true
   # Cave systems (a big cavern, 2-4 long wide tunnels, ramps up to the surface), dug as chunks generate.
   # Chance per chunk that a system starts there (0.06 = one per 17 chunks), average surface entrances per system
@@ -63,5 +65,15 @@ world:
   cave-systems-per-chunk: 0   # 0 = vanilla caves (owner)
   cave-entrances-per-system: 1.4
   cave-ore-scale: 1.0
+  # Generate the chunks of the NEXT game's structures in the background (while the lobby or the previous game runs) and hold them
+  # until that game starts, so starting a game does not wait for world generation. Costs some memory (about 1000 chunks).
+  warm-next-area: true
+  # Bigger, more frequent vanilla caves (cheese caverns, spaghetti and noodle tunnels) from the bingo_caves datapack, installed
+  # into <main world>/datapacks/ at plugin start (restart once after the first install; copy the zip there before the first restart to skip
+  # that). BINGO WORLD ONLY: the pack adds its own noise settings and re-points the unused "large biomes" world preset at them; the plugin
+  # creates mcc_bingo with that world type. Every other world keeps the vanilla generator. Ores are untouched.
+  cave-datapack: true
+  # Delete isolated stray rock/ore blocks (all 6 sides air) that bigger caves leave behind; this prevents floating ore.
+  clean-floating-blocks: true
 
 debug-timing: false

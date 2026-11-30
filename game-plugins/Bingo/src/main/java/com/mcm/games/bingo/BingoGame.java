@@ -62,7 +62,6 @@ public final class BingoGame implements McmGame, Listener {
     private static final int BINGO_SECONDS = 600;
     private static final int LOCKOUT_SECONDS = 720;
     private static final int COUNTDOWN_SECONDS = 5;
-    private static final int START_CHUNK_RADIUS = 3;
 
     private enum Phase { IDLE, PREPARING, COUNTDOWN, PLAYING }
 
@@ -108,6 +107,8 @@ public final class BingoGame implements McmGame, Listener {
     /** Bumped by every start and cleanup so stale async chunk callbacks do nothing. */
     private int prepGen;
     private BukkitTask prepTimeout, ticketRelease;
+    /** Chunks this game holds a plugin ticket for (only these are released; the next area's warm-up tickets stay). */
+    private final Set<Long> myTickets = new HashSet<>();
     private SpectatorGuard guard;
 
     public BingoGame(BingoPlugin plugin, BingoWorld worldMgr, boolean lockout) {
@@ -145,6 +146,7 @@ public final class BingoGame implements McmGame, Listener {
         layout = worldMgr.nextArea();
         world = layout == null ? null : worldMgr.get();
         if (world == null) {
+            worldMgr.donePreparing();
             McmGameContext c = this.ctx;
             this.ctx = null;
             c.broadcast("§c[" + displayName() + "] Could not prepare the world, skipping.");
@@ -186,11 +188,7 @@ public final class BingoGame implements McmGame, Listener {
     // ================================================================ preparing
 
     /** Chunk keys around a block position. */
-    private static Set<Long> chunksAround(int x, int z, int r) {
-        Set<Long> out = new LinkedHashSet<>();
-        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) out.add(chunkKey((x >> 4) + dx, (z >> 4) + dz));
-        return out;
-    }
+    static Set<Long> chunksAround(int x, int z, int r) { return AreaLayout.chunksAround(x, z, r); }
 
     /**
      * Loads (generating as needed) the chunks around the shared start and around every structure site,
@@ -200,8 +198,7 @@ public final class BingoGame implements McmGame, Listener {
     private void preloadArea(int gen) {
         final World w = world;
         final long t0 = System.nanoTime();
-        Set<Long> keys = new LinkedHashSet<>(chunksAround(layout.cx, layout.cz, START_CHUNK_RADIUS));
-        for (AreaLayout.Site s : layout.sites) keys.addAll(chunksAround(s.x(), s.z(), s.chunkRadius()));
+        Set<Long> keys = BingoWorld.preloadKeys(layout);
         final int[] pending = {keys.size()};
         final boolean[] fired = {false};
         final Runnable fire = () -> {
@@ -216,39 +213,74 @@ public final class BingoGame implements McmGame, Listener {
             final int cx = (int) (k >> 32), cz = (int) k;
             w.getChunkAtAsync(cx, cz, true).whenComplete((chunk, err) -> {
                 // Paper completes chunk futures on the main thread.
-                if (chunk != null && gen == prepGen && phase == Phase.PREPARING) w.addPluginChunkTicket(cx, cz, plugin);
+                if (chunk != null && gen == prepGen && phase == Phase.PREPARING) { w.addPluginChunkTicket(cx, cz, plugin); myTickets.add(k); }
                 if (--pending[0] <= 0) fire.run();
             });
         }
         if (keys.isEmpty()) fire.run();
-        else if (!fired[0]) prepTimeout = Bukkit.getScheduler().runTaskLater(plugin, fire, 1200L);
+        else if (!fired[0]) prepTimeout = Bukkit.getScheduler().runTaskLater(plugin, fire, 2400L);
     }
 
-    /** Places the planned structures with the vanilla /place command, one per tick, only where all chunks are loaded. */
+    /** A site waiting to be placed; {@code waits} counts ticks spent waiting for its chunks. */
+    private record Job(AreaLayout.Site site, int waits) {}
+
+    /** Result of trying to place one site: where it ended up, or whether vanilla said a chunk of its footprint was not loaded. */
+    private record Outcome(AreaLayout.Site placed, boolean unloaded) {}
+
+    /** Largest chunk radius the placement will grow to when vanilla reports that part of a structure's footprint is unloaded. */
+    private static final int MAX_SITE_RADIUS = 10;
+
+    /**
+     * Places the planned structures with the vanilla /place command, one per tick, only where all chunks are loaded.
+     * The command needs every chunk of the structure's bounding box; the planned radius covers the usual size, and if vanilla
+     * still says "unloaded" (big structures, e.g. a mansion, can reach 8 chunks) the radius grows by 2 and the site is retried.
+     */
     private void placeStructures(int gen) {
         if (gen != prepGen || phase != Phase.PREPARING || world == null) return;
-        Deque<AreaLayout.Site> queue = new ArrayDeque<>(layout.sites);
+        Deque<Job> queue = new ArrayDeque<>();
+        for (AreaLayout.Site s : layout.sites) queue.add(new Job(s, 0));
         placeTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (gen != prepGen || phase != Phase.PREPARING || world == null) {
                 if (placeTask != null) { placeTask.cancel(); placeTask = null; }
                 return;
             }
-            AreaLayout.Site s = queue.poll();
-            if (s == null) {
+            Job job = queue.poll();
+            if (job == null) {
                 if (placeTask != null) { placeTask.cancel(); placeTask = null; }
                 beginAfterPreload(gen);
                 return;
             }
+            AreaLayout.Site s = job.site();
             if (!allLoaded(s)) {
-                plugin.getLogger().warning("Bingo: skipped " + s.kind() + " (chunks not loaded in time)");
+                if (job.waits() < 1200) queue.add(new Job(s, job.waits() + 1));   // still generating: look again in a moment
+                else plugin.getLogger().warning("Bingo: skipped " + s.kind() + " (chunks not loaded in time)");
                 return;
             }
             long t0 = System.nanoTime();
-            boolean ok = placeOne(s);
-            if (ok) placed.add(s);
-            plugin.getLogger().info(String.format("Bingo: %s %s at %d,%d (%s, %.0f ms)", ok ? "placed" : "could not place",
-                    s.id(), s.x(), s.z(), s.kind(), (System.nanoTime() - t0) / 1e6));
+            Outcome o = placeOne(s);
+            if (o.placed() == null && o.unloaded() && s.chunkRadius() + 2 <= MAX_SITE_RADIUS) {
+                AreaLayout.Site bigger = new AreaLayout.Site(s.kind(), s.id(), s.x(), s.z(), s.chunkRadius() + 2);
+                plugin.getLogger().info("Bingo: " + s.id() + " is bigger than " + s.chunkRadius() + " chunks, loading " + bigger.chunkRadius());
+                loadMore(bigger);
+                queue.add(new Job(bigger, 0));
+                return;
+            }
+            if (o.placed() != null) placed.add(o.placed());
+            plugin.getLogger().info(String.format("Bingo: %s %s at %d,%d (%s, %.0f ms)", o.placed() != null ? "placed" : "could not place",
+                    s.id(), o.placed() != null ? o.placed().x() : s.x(), o.placed() != null ? o.placed().z() : s.z(), s.kind(), (System.nanoTime() - t0) / 1e6));
         }, 1L, 1L);
+    }
+
+    /** Loads (and holds) the chunks of a site whose radius grew. */
+    private void loadMore(AreaLayout.Site s) {
+        final int gen = prepGen;
+        final World w = world;
+        for (long k : chunksAround(s.x(), s.z(), s.chunkRadius())) {
+            final int cx = (int) (k >> 32), cz = (int) k;
+            w.getChunkAtAsync(cx, cz, true).thenAccept(chunk -> {
+                if (chunk != null && gen == prepGen && phase == Phase.PREPARING) { w.addPluginChunkTicket(cx, cz, plugin); myTickets.add(k); }
+            });
+        }
     }
 
     private boolean allLoaded(AreaLayout.Site s) {
@@ -256,7 +288,24 @@ public final class BingoGame implements McmGame, Listener {
         return true;
     }
 
-    private boolean placeOne(AreaLayout.Site s) {
+    /** Spots tried in turn (block offsets from the planned site): vanilla refuses some positions (e.g. a desert temple on a slope). */
+    private static final int[][] NUDGES = {{0, 0}, {16, 0}, {-16, 0}, {0, 16}, {0, -16}, {32, 0}, {-32, 0}, {0, 32}, {0, -32}};
+
+    /** Places the site, nudging it by whole chunks if vanilla refuses. */
+    private Outcome placeOne(AreaLayout.Site s) {
+        boolean unloaded = false;
+        for (int[] n : NUDGES) {
+            AreaLayout.Site t = n[0] == 0 && n[1] == 0 ? s : new AreaLayout.Site(s.kind(), s.id(), s.x() + n[0], s.z() + n[1], s.chunkRadius());
+            if (!allLoaded(t)) continue;
+            int r = placeAt(t);
+            if (r == 1) return new Outcome(t, false);
+            if (r == 2) unloaded = true;
+        }
+        return new Outcome(null, unloaded);
+    }
+
+    /** 1 = placed, 0 = refused, 2 = part of the structure's footprint is not loaded. */
+    private int placeAt(AreaLayout.Site s) {
         String cmd = "execute in " + world.getKey().asString() + " run place structure " + s.id() + " " + s.x() + " 64 " + s.z();
         List<String> keys = new ArrayList<>();
         try {
@@ -264,19 +313,20 @@ public final class BingoGame implements McmGame, Listener {
             Bukkit.dispatchCommand(snd, cmd);
         } catch (Throwable t) {
             plugin.getLogger().warning("Bingo: /place failed: " + t);
-            return false;
+            return 0;
         }
-        boolean success = false, failure = false;
+        boolean success = false, failure = false, unloaded = false;
         for (String k : keys) {
             if (k.startsWith("commands.place.structure.success")) success = true;
+            else if (k.startsWith("argument.pos.unloaded")) { unloaded = true; failure = true; }
             else if (k.startsWith("commands.") || k.startsWith("argument") || k.contains("failed") || k.contains("invalid")) failure = true;
         }
         if (!success && !failure && keys.isEmpty()) {
             plugin.getLogger().warning("Bingo: /place gave no feedback for " + s.id() + "; assuming it worked.");
-            return true;
+            return 1;
         }
-        if (!success) plugin.getLogger().warning("Bingo: /place feedback for " + s.id() + ": " + keys);
-        return success;
+        if (!success) plugin.getLogger().fine("Bingo: /place feedback for " + s.id() + " at " + s.x() + "," + s.z() + ": " + keys);
+        return success ? 1 : unloaded ? 2 : 0;
     }
 
     private static void collectKeys(Component c, List<String> out) {
@@ -287,12 +337,16 @@ public final class BingoGame implements McmGame, Listener {
         for (Component ch : c.children()) collectKeys(ch, out);
     }
 
-    private static long chunkKey(int cx, int cz) { return ((long) cx << 32) | (cz & 0xFFFFFFFFL); }
+    static long chunkKey(int cx, int cz) { return AreaLayout.chunkKey(cx, cz); }
 
     private void releaseTickets() {
         if (ticketRelease != null) { ticketRelease.cancel(); ticketRelease = null; }
         World w = Bukkit.getWorld(BingoWorld.NAME);
-        if (w != null) w.removePluginChunkTickets(plugin);
+        if (w != null) {
+            for (long k : myTickets) w.removePluginChunkTicket((int) (k >> 32), (int) k, plugin);
+            if (layout != null) worldMgr.releaseWarm(layout.index);   // the warm-up tickets of this game's own area
+        }
+        myTickets.clear();
     }
 
     /** The shared start point (surface), for respawns, the card teleport and late joiners. */
@@ -310,6 +364,7 @@ public final class BingoGame implements McmGame, Listener {
 
     private void beginAfterPreload(int gen) {
         if (gen != prepGen || phase != Phase.PREPARING || ctx == null || world == null) return;
+        worldMgr.donePreparing();
         McmGameContext ctx = this.ctx;
         long t0 = System.nanoTime();
         computeStart();
@@ -490,6 +545,7 @@ public final class BingoGame implements McmGame, Listener {
         if (prepTimeout != null) { prepTimeout.cancel(); prepTimeout = null; }
         if (placeTask != null) { placeTask.cancel(); placeTask = null; }
         releaseTickets();
+        worldMgr.donePreparing();
         if (task != null) { task.cancel(); task = null; }
         phase = Phase.IDLE;
         McmGameContext c = ctx;
@@ -1042,6 +1098,7 @@ public final class BingoGame implements McmGame, Listener {
         final UUID viewer;
         final Map<Integer, UUID> tpTargets = new HashMap<>();
         Inventory inv;
+        int page;
 
         CardMenu(BingoGame game, UUID viewer) { this.game = game; this.viewer = viewer; }
 
@@ -1094,24 +1151,49 @@ public final class BingoGame implements McmGame, Listener {
         return a[(int) Math.round((rel + 360) % 360 / 45) % 8];
     }
 
-    private static String structureName(String kind) {
-        return switch (kind) {
-            case "village" -> "Village";
-            case "desert_pyramid" -> "Desert Pyramid";
+    static String structureName(AreaLayout.Site s) {
+        return switch (s.kind()) {
+            case "village" -> "Village" + (s.id().contains("desert") ? " (desert)" : s.id().contains("savanna") ? " (savanna)"
+                    : s.id().contains("taiga") ? " (taiga)" : s.id().contains("snowy") ? " (snowy)" : " (plains)");
+            case "pillager_outpost" -> "Pillager Outpost";
+            case "desert_pyramid" -> "Desert Temple";
             case "jungle_pyramid" -> "Jungle Temple";
-            case "ruined_portal" -> "Ruined Portal";
+            case "swamp_hut" -> "Witch Hut";
+            case "igloo" -> "Igloo";
+            case "ocean_monument" -> "Ocean Monument";
             case "shipwreck" -> "Shipwreck";
-            default -> BingoItem.pretty(kind);
+            case "ocean_ruin" -> "Ocean Ruins";
+            case "ruined_portal" -> "Ruined Portal";
+            case "buried_treasure" -> "Buried Treasure";
+            case "mineshaft" -> "Mineshaft";
+            case "mineshaft_mesa" -> "Badlands Mineshaft";
+            case "stronghold" -> "Stronghold";
+            case "trial_chambers" -> "Trial Chambers";
+            case "woodland_mansion" -> "Woodland Mansion";
+            case "ancient_city" -> "Ancient City";
+            case "trail_ruins" -> "Trail Ruins";
+            default -> BingoItem.pretty(s.kind());
         };
     }
 
-    private static Material structureIcon(String kind) {
+    static Material structureIcon(String kind) {
         return switch (kind) {
             case "village" -> Material.BELL;
+            case "pillager_outpost" -> Material.CROSSBOW;
             case "desert_pyramid" -> Material.CHISELED_SANDSTONE;
             case "jungle_pyramid" -> Material.MOSSY_COBBLESTONE;
-            case "ruined_portal" -> Material.CRYING_OBSIDIAN;
+            case "swamp_hut" -> Material.CAULDRON;
+            case "igloo" -> Material.SNOW_BLOCK;
+            case "ocean_monument" -> Material.PRISMARINE_BRICKS;
             case "shipwreck" -> Material.OAK_BOAT;
+            case "ocean_ruin" -> Material.NAUTILUS_SHELL;
+            case "ruined_portal" -> Material.CRYING_OBSIDIAN;
+            case "mineshaft", "mineshaft_mesa" -> Material.RAIL;
+            case "stronghold" -> Material.END_PORTAL_FRAME;
+            case "trial_chambers" -> Material.TRIAL_KEY;
+            case "woodland_mansion" -> Material.TOTEM_OF_UNDYING;
+            case "ancient_city" -> Material.SCULK;
+            case "trail_ruins" -> Material.BRUSH;
             default -> Material.COMPASS;
         };
     }
@@ -1149,25 +1231,32 @@ public final class BingoGame implements McmGame, Listener {
         }
         scoring.add("§7Items count while in your inventory.");
         inv.setItem(9, simple(Material.OAK_HANGING_SIGN, "§eScoring", scoring));
-        // Structures: one entry each in the far right column (slots 8, 17, 26, 35, 44), away from the card, nearest first.
-        // Buried treasure is never listed (finding it is the point).
+        // Structures: the two right-hand columns (slots 7/8, 16/17, ...), 10 per page, nearest first; click the map (slot 18) for the
+        // next page. Mineshafts are underground everywhere.
         Location here = viewer.getLocation();
         List<AreaLayout.Site> shown = new ArrayList<>();
-        for (AreaLayout.Site s : placed) if (!s.kind().equals("buried_treasure")) shown.add(s);
+        for (AreaLayout.Site s : placed) {
+            // the buried treasure chest is at block 9,9 of its chunk, under the sand or gravel (the Heart of the Sea square needs it)
+            shown.add(s.kind().equals("buried_treasure") ? new AreaLayout.Site(s.kind(), s.id(), ((s.x() >> 4) << 4) + 9, ((s.z() >> 4) << 4) + 9, s.chunkRadius()) : s);
+        }
         shown.sort(Comparator.comparingDouble(s -> Math.hypot(s.x() + 0.5 - here.getX(), s.z() + 0.5 - here.getZ())));
-        int[] structSlots = {8, 17, 26, 35, 44};
-        for (int i = 0; i < shown.size() && i < structSlots.length; i++) {
-            AreaLayout.Site s = shown.get(i);
+        int[] structSlots = {8, 7, 17, 16, 26, 25, 35, 34, 44, 43};
+        int pages = Math.max(1, (shown.size() + structSlots.length - 1) / structSlots.length);
+        if (m.page >= pages) m.page = 0;
+        for (int i = 0; i < structSlots.length && m.page * structSlots.length + i < shown.size(); i++) {
+            AreaLayout.Site s = shown.get(m.page * structSlots.length + i);
             double dx = s.x() + 0.5 - here.getX(), dz = s.z() + 0.5 - here.getZ();
             long dist = Math.round(Math.hypot(dx, dz));
             Vector d = new Vector(dx, 0, dz);
             String dir = dist < 8 ? "§aYou are here" : "§f" + arrow(here.getYaw(), dx, dz) + " " + CaveFinder.compass(d) + "§7  ·  §f" + dist + " blocks";
-            inv.setItem(structSlots[i], simple(structureIcon(s.kind()), "§e§l" + structureName(s.kind()), List.of(
+            boolean deep = AreaLayout.UNDERGROUND.contains(s.kind());
+            inv.setItem(structSlots[i], simple(structureIcon(s.kind()), "§e§l" + structureName(s), List.of(
                     dir,
-                    "§8x " + s.x() + ",  z " + s.z())));
+                    "§8x " + s.x() + ",  z " + s.z() + (deep ? "  §7(underground)" : s.kind().equals("buried_treasure") ? "  §7(dig down here)" : ""))));
         }
         List<String> sHead = new ArrayList<>();
-        sHead.add(shown.isEmpty() ? "§7None placed in this area." : "§7Listed on the far right, nearest first.");
+        sHead.add(shown.isEmpty() ? "§7None placed in this area." : "§7" + shown.size() + " in this area, nearest first, on the far right.");
+        if (pages > 1) sHead.add("§eClick for the next page §7(" + (m.page + 1) + "/" + pages + ")");
         sHead.add("§7Arrows: from the way you faced");
         sHead.add("§7when you opened this menu.");
         sHead.add("§7Mineshafts: underground everywhere.");
@@ -1327,6 +1416,11 @@ public final class BingoGame implements McmGame, Listener {
      * and teleporting during InventoryClickEvent is unreliable), and every refusal tells the player why.
      */
     private void handleMenuClick(Player p, CardMenu m, int slot) {
+        if (slot == 18) {   // the structures map: next page
+            m.page++;
+            if (p.getOpenInventory().getTopInventory().getHolder() == m) render(m, p);
+            return;
+        }
         boolean isStart = slot == 45;
         UUID mateId = m.tpTargets.get(slot);
         if (!isStart && mateId == null) return; // not a button

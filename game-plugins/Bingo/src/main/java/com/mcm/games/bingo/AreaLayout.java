@@ -247,7 +247,7 @@ public final class AreaLayout {
                 } else if (v == BEACH || v == SNOWY_BEACH) {
                     beaches.add(new int[]{x, z});
                 } else if (v != RIVER && v != FROZEN_RIVER && v != STONY_SHORE) {
-                    oceans.add(new int[]{x, z});
+                    oceans.add(new int[]{x, z, isDeep(v) ? 1 : 0, (v == WARM_OCEAN || v == LUKEWARM_OCEAN || v == DEEP_LUKEWARM_OCEAN) ? 1 : 0});
                 }
             }
         }
@@ -258,70 +258,197 @@ public final class AreaLayout {
         for (Map.Entry<Biome, Integer> e : nearCounts.entrySet()) if (e.getValue() >= NEAR_MIN_SAMPLES && present.contains(e.getKey())) near.add(e.getKey());
         for (Cell c : cells) if (c.inner && c.under != null && present.contains(c.under)) near.add(c.under);
 
-        // --- structure sites
+        // --- structure sites: every overworld structure type once (villages up to twice), see placeAll
         List<Site> sites = new ArrayList<>();
-        if (placeStructures) {
-            int siteLim = half - 120; // room for the village's chunk radius inside the border
-            List<int[]> used = new ArrayList<>();
-            used.add(new int[]{cx, cz});
-            // village: in a village-capable cell, outer preferred
-            List<Cell> vCells = new ArrayList<>();
-            for (Cell c : cells) if (villageFor(c.surface) != null && landPerCell.getOrDefault(c, 0) >= 30) vCells.add(c);
-            vCells.sort(Comparator.comparing((Cell c) -> c.inner));
-            for (Cell c : vCells) {
-                int[] p = bestSample(landSamples.get(c), c, cx, cz, 170, 470, siteLim, used, 200);
-                if (p != null) { sites.add(new Site("village", villageFor(c.surface), p[0], p[1], 6)); used.add(p); break; }
-            }
-            for (Cell c : cells) {
-                if (c.surface == DESERT && sites.stream().noneMatch(s -> s.kind.equals("desert_pyramid"))) {
-                    int[] p = bestSample(landSamples.get(c), c, cx, cz, 120, 520, half - 40, used, 110);
-                    if (p != null) { sites.add(new Site("desert_pyramid", "minecraft:desert_pyramid", p[0], p[1], 2)); used.add(p); }
-                }
-                if ((c.surface == JUNGLE || c.surface == BAMBOO_JUNGLE || c.surface == SPARSE_JUNGLE)
-                        && sites.stream().noneMatch(s -> s.kind.equals("jungle_pyramid"))) {
-                    int[] p = bestSample(landSamples.get(c), c, cx, cz, 120, 520, half - 40, used, 110);
-                    if (p != null) { sites.add(new Site("jungle_pyramid", "minecraft:jungle_pyramid", p[0], p[1], 2)); used.add(p); }
-                }
-            }
-            // ruined portal: on land 80-220 blocks from the start
-            List<int[]> allLand = new ArrayList<>();
-            for (List<int[]> l : landSamples.values()) allLand.addAll(l);
-            allLand.sort(Comparator.comparingLong(p -> (long) p[0] * 73856093L ^ (long) p[1] * 19349663L)); // stable, seed-free order
-            Collections.shuffle(allLand, rnd);
-            for (int[] p : allLand) {
-                double d = Math.hypot(p[0] - cx, p[1] - cz);
-                if (d < 80 || d > 220 || far(p, used, 90)) continue;
-                sites.add(new Site("ruined_portal", portalFor(pre.cellAt(p[0], p[1]).surface), p[0], p[1], 2));
-                used.add(p);
-                break;
-            }
-            // shipwreck + buried treasure
-            Collections.shuffle(beaches, rnd);
-            Collections.shuffle(oceans, rnd);
-            int[] wreck = null;
-            for (int[] p : beaches) {
+        if (placeStructures) placeAll(sites, pre, cells, landPerCell, landSamples, beaches, oceans, cx, cz, half, rnd, vanilla);
+        return new AreaLayout(index, cx, cz, half, pre.cells, List.copyOf(sites), Collections.unmodifiableSet(present), Collections.unmodifiableSet(near), pre.warpSeed);
+    }
+
+    // ================================================================ structure sites
+
+    /**
+     * Chunks (each way) that must be loaded around a site for the vanilla /place command, which needs every chunk of the
+     * structure's bounding box. Values are the largest extent measured on a scratch server (6 placements each) rounded up; the game grows a
+     * site's radius by 2 and retries if vanilla still reports an unloaded chunk (a mansion occasionally reaches 8).
+     */
+    static final Map<String, Integer> RADIUS = Map.ofEntries(
+            Map.entry("village", 6), Map.entry("pillager_outpost", 3), Map.entry("desert_pyramid", 2), Map.entry("jungle_pyramid", 2),
+            Map.entry("swamp_hut", 2), Map.entry("igloo", 2), Map.entry("ocean_monument", 4), Map.entry("shipwreck", 2),
+            Map.entry("ocean_ruin", 3), Map.entry("ruined_portal", 2), Map.entry("buried_treasure", 1), Map.entry("mineshaft", 6),
+            Map.entry("mineshaft_mesa", 6), Map.entry("stronghold", 8), Map.entry("trial_chambers", 6), Map.entry("woodland_mansion", 5),
+            Map.entry("ancient_city", 8), Map.entry("trail_ruins", 3));
+    /** Structure kinds that live underground (their separation only counts against each other). */
+    static final Set<String> UNDERGROUND = Set.of("stronghold", "trial_chambers", "ancient_city", "mineshaft", "mineshaft_mesa");
+
+    private static boolean snowy(Biome b) { return b == SNOWY_PLAINS || b == SNOWY_TAIGA || b == ICE_SPIKES || b == GROVE || b == SNOWY_SLOPES; }
+    private static boolean jungle(Biome b) { return b == JUNGLE || b == BAMBOO_JUNGLE || b == SPARSE_JUNGLE; }
+    private static boolean badlands(Biome b) { return b == BADLANDS || b == ERODED_BADLANDS || b == WOODED_BADLANDS; }
+
+    private static void placeAll(List<Site> sites, AreaLayout pre, List<Cell> cells, Map<Cell, Integer> landPerCell, Map<Cell, List<int[]>> landSamples,
+                                 List<int[]> beaches, List<int[]> oceans, int cx, int cz, int half, Random rnd, Sampler vanilla) {
+        List<int[]> used = new ArrayList<>();       // surface structures (and the start)
+        List<int[]> usedDeep = new ArrayList<>();   // underground structures
+        used.add(new int[]{cx, cz});
+        List<int[]> allLand = new ArrayList<>();
+        for (Cell c : cells) { List<int[]> l = landSamples.get(c); if (l != null) allLand.addAll(l); }
+        allLand.sort(Comparator.comparingLong(p -> (long) p[0] * 73856093L ^ (long) p[1] * 19349663L)); // stable, seed-free order
+        Collections.shuffle(allLand, rnd);
+        Collections.shuffle(beaches, rnd);
+        Collections.shuffle(oceans, rnd);
+        List<int[]> deepOceans = new ArrayList<>();
+        for (int[] o : oceans) if (o[2] == 1) deepOceans.add(o);
+
+        // villages: up to two, of different variants, outer cells preferred; the first within reach of the start
+        List<Cell> vCells = new ArrayList<>();
+        for (Cell c : cells) if (villageFor(c.surface) != null && landPerCell.getOrDefault(c, 0) >= 30) vCells.add(c);
+        vCells.sort(Comparator.comparing((Cell c) -> c.inner));
+        Set<String> variants = new HashSet<>();
+        for (Cell c : vCells) {
+            if (variants.size() >= 2) break;
+            String id = villageFor(c.surface);
+            if (variants.contains(id)) continue;
+            int[] p = bestSample(landSamples.get(c), c, cx, cz, variants.isEmpty() ? 170 : 150, 470, half - 16 * 6 - 8, used, 220);
+            if (p != null) { sites.add(new Site("village", id, p[0], p[1], 6)); used.add(p); variants.add(id); }
+        }
+        // surface structures: preferred biome cells first, any land as the fallback
+        place(sites, "pillager_outpost", "minecraft:pillager_outpost",
+                land(cells, landSamples, b -> b == DESERT || b == PLAINS || b == SAVANNA || b == TAIGA || b == SNOWY_PLAINS || b == SUNFLOWER_PLAINS),
+                allLand, cx, cz, half, 130, 460, 150, used, usedDeep);
+        place(sites, "desert_pyramid", "minecraft:desert_pyramid", land(cells, landSamples, b -> b == DESERT), allLand, cx, cz, half, 110, 520, 110, used, usedDeep);
+        place(sites, "jungle_pyramid", "minecraft:jungle_pyramid", land(cells, landSamples, AreaLayout::jungle), allLand, cx, cz, half, 110, 520, 110, used, usedDeep);
+        place(sites, "swamp_hut", "minecraft:swamp_hut", land(cells, landSamples, b -> b == SWAMP || b == MANGROVE_SWAMP), allLand, cx, cz, half, 90, 520, 90, used, usedDeep);
+        place(sites, "igloo", "minecraft:igloo", land(cells, landSamples, AreaLayout::snowy), allLand, cx, cz, half, 90, 520, 90, used, usedDeep);
+        place(sites, "woodland_mansion", "minecraft:mansion", land(cells, landSamples, b -> b == DARK_FOREST), allLand, cx, cz, half, 150, 520, 120, used, usedDeep);
+        place(sites, "trail_ruins", "minecraft:trail_ruins",
+                land(cells, landSamples, b -> b == TAIGA || b == OLD_GROWTH_SPRUCE_TAIGA || b == SNOWY_TAIGA || jungle(b) || b == BIRCH_FOREST),
+                allLand, cx, cz, half, 90, 520, 100, used, usedDeep);
+        // ruined portal: on land 80-220 blocks from the start, variant by biome
+        for (int[] p : allLand) {
+            double d = Math.hypot(p[0] - cx, p[1] - cz);
+            if (d < 80 || d > 220 || far(p, used, 90) || outside(p, cx, cz, half - 40)) continue;
+            sites.add(new Site("ruined_portal", portalFor(pre.cellAt(p[0], p[1]).surface), p[0], p[1], 2));
+            used.add(p);
+            break;
+        }
+        // water: shipwreck (beached on a beach, else at sea), ocean monument, ocean ruin, buried treasure
+        boolean wrecked = false;
+        for (int[] p : beaches) {
+            if (Math.hypot(p[0] - cx, p[1] - cz) < 90 || outside(p, cx, cz, half - 40) || far(p, used, 90)) continue;
+            sites.add(new Site("shipwreck", "minecraft:shipwreck_beached", p[0], p[1], 2));
+            used.add(p);
+            wrecked = true;
+            break;
+        }
+        if (!wrecked) {
+            for (int[] p : oceans) {
                 if (Math.hypot(p[0] - cx, p[1] - cz) < 90 || outside(p, cx, cz, half - 40) || far(p, used, 90)) continue;
-                wreck = p;
-                sites.add(new Site("shipwreck", "minecraft:shipwreck_beached", p[0], p[1], 2));
-                used.add(p);
-                break;
-            }
-            if (wreck == null) {
-                for (int[] p : oceans) {
-                    if (Math.hypot(p[0] - cx, p[1] - cz) < 90 || outside(p, cx, cz, half - 40) || far(p, used, 90)) continue;
-                    sites.add(new Site("shipwreck", "minecraft:shipwreck", p[0], p[1], 2));
-                    used.add(p);
-                    break;
-                }
-            }
-            for (int[] p : beaches) {
-                if (Math.hypot(p[0] - cx, p[1] - cz) < 60 || outside(p, cx, cz, half - 24) || far(p, used, 40)) continue;
-                sites.add(new Site("buried_treasure", "minecraft:buried_treasure", p[0], p[1], 1));
+                sites.add(new Site("shipwreck", "minecraft:shipwreck", p[0], p[1], 2));
                 used.add(p);
                 break;
             }
         }
-        return new AreaLayout(index, cx, cz, half, pre.cells, List.copyOf(sites), Collections.unmodifiableSet(present), Collections.unmodifiableSet(near), pre.warpSeed);
+        // the monument only generates where every biome within 29 blocks is ocean or river (vanilla rule), so check a grid around each candidate
+        List<int[]> monumentSpots = new ArrayList<>(deepOceans);
+        monumentSpots.addAll(oceans);
+        for (int[] p : monumentSpots) {
+            if (Math.hypot(p[0] - cx, p[1] - cz) < 120 || outside(p, cx, cz, half - 16 * 4 - 8) || far(p, used, 130) || !openWater(vanilla, p[0], p[1], 36)) continue;
+            sites.add(new Site("ocean_monument", "minecraft:monument", p[0], p[1], 4));
+            used.add(p);
+            break;
+        }
+        for (int[] p : oceans) {
+            if (Math.hypot(p[0] - cx, p[1] - cz) < 80 || outside(p, cx, cz, half - 16 * 3 - 8) || far(p, used, 90)) continue;
+            sites.add(new Site("ocean_ruin", p[3] == 1 ? "minecraft:ocean_ruin_warm" : "minecraft:ocean_ruin_cold", p[0], p[1], 3));
+            used.add(p);
+            break;
+        }
+        for (int[] p : beaches) {
+            if (Math.hypot(p[0] - cx, p[1] - cz) < 60 || outside(p, cx, cz, half - 24) || far(p, used, 40)) continue;
+            sites.add(new Site("buried_treasure", "minecraft:buried_treasure", p[0], p[1], 1));
+            used.add(p);
+            break;
+        }
+        // underground: stronghold, trial chambers, ancient city and the mineshaft sit UNDER big surface structures (their chunks are
+        // loaded anyway, which halves the world generation a game needs); each falls back to a spot of its own if it has no host
+        underground(sites, "mineshaft", "minecraft:mineshaft", "ruined_portal", 0, 0, allLand, cx, cz, half, 70, 260, used, usedDeep);
+        place(sites, "mineshaft_mesa", "minecraft:mineshaft_mesa", land(cells, landSamples, AreaLayout::badlands), List.of(), cx, cz, half, 70, 520, 120, used, usedDeep);
+        underground(sites, "stronghold", "minecraft:stronghold", "village", 0, 0, allLand, cx, cz, half, 140, 480, used, usedDeep);
+        underground(sites, "trial_chambers", "minecraft:trial_chambers", "woodland_mansion", 0, 0, allLand, cx, cz, half, 120, 420, used, usedDeep);
+        underground(sites, "ancient_city", "minecraft:ancient_city", "village", 1, 0, allLand, cx, cz, half, 160, 520, used, usedDeep);
+    }
+
+    /**
+     * An underground structure at the spot of the {@code nth} site of kind {@code host} (so the loaded chunks are shared), if that
+     * is far enough from the start; otherwise on a spot of its own.
+     */
+    private static void underground(List<Site> sites, String kind, String id, String host, int nth, int unused, List<int[]> fallback,
+                                    int cx, int cz, int half, double minD, double maxD, List<int[]> used, List<int[]> usedDeep) {
+        int seen = 0;
+        int r = RADIUS.get(kind);
+        for (Site h : new ArrayList<>(sites)) {
+            if (!h.kind.equals(host) || seen++ != nth) continue;
+            double d = Math.hypot(h.x - cx, h.z - cz);
+            if (d < minD || d > maxD || outside(new int[]{h.x, h.z}, cx, cz, half - 16 * r - 8) || far(new int[]{h.x, h.z}, usedDeep, 100)) continue;
+            sites.add(new Site(kind, id, h.x, h.z, r));
+            usedDeep.add(new int[]{h.x, h.z});
+            return;
+        }
+        place(sites, kind, id, fallback, fallback, cx, cz, half, minD, maxD, 180, used, usedDeep);
+    }
+
+    static final int START_CHUNK_RADIUS = 3;
+
+    static long chunkKey(int cx, int cz) { return ((long) cx << 32) | (cz & 0xFFFFFFFFL); }
+
+    /** Chunk keys around a block position. */
+    static Set<Long> chunksAround(int x, int z, int r) {
+        Set<Long> out = new LinkedHashSet<>();
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) out.add(chunkKey((x >> 4) + dx, (z >> 4) + dz));
+        return out;
+    }
+
+    /** Chunks a game needs loaded before it can start: around the start and around every structure site. */
+    static Set<Long> preloadKeys(AreaLayout l) {
+        Set<Long> keys = new LinkedHashSet<>(chunksAround(l.cx, l.cz, START_CHUNK_RADIUS));
+        for (Site s : l.sites) keys.addAll(chunksAround(s.x(), s.z(), s.chunkRadius()));
+        return keys;
+    }
+
+    /** True if every sample within {@code r} blocks of (x, z) is ocean or river water (no beach, shore or land). */
+    private static boolean openWater(Sampler v, int x, int z, int r) {
+        for (int dx = -r; dx <= r; dx += 9) for (int dz = -r; dz <= r; dz += 9) {
+            Biome b = v.biome(x + dx, 64, z + dz);
+            if (b == null || !isWater(b) || b == BEACH || b == SNOWY_BEACH || b == STONY_SHORE) return false;
+        }
+        return true;
+    }
+
+    /** Land samples of every cell whose surface biome matches. */
+    private static List<int[]> land(List<Cell> cells, Map<Cell, List<int[]>> landSamples, java.util.function.Predicate<Biome> match) {
+        List<int[]> out = new ArrayList<>();
+        for (Cell c : cells) if (match.test(c.surface)) { List<int[]> l = landSamples.get(c); if (l != null) out.addAll(l); }
+        return out;
+    }
+
+    /**
+     * Places one structure of {@code kind} on the first sample of {@code preferred} (else of {@code fallback}) that is
+     * between {@code minD} and {@code maxD} from the start, keeps its whole footprint inside the border and at least
+     * {@code sep} from the others of its layer (surface or underground). Does nothing if there is no such sample.
+     */
+    private static void place(List<Site> sites, String kind, String id, List<int[]> preferred, List<int[]> fallback, int cx, int cz, int half,
+                              double minD, double maxD, double sep, List<int[]> used, List<int[]> usedDeep) {
+        int r = RADIUS.get(kind);
+        int lim = half - 16 * r - 8;
+        List<int[]> layer = UNDERGROUND.contains(kind) ? usedDeep : used;
+        for (List<int[]> pool : List.of(preferred, fallback)) {
+            for (int[] p : pool) {
+                double d = Math.hypot(p[0] - cx, p[1] - cz);
+                if (d < minD || d > maxD || outside(p, cx, cz, lim) || far(p, layer, sep)) continue;
+                sites.add(new Site(kind, id, p[0], p[1], r));
+                layer.add(p);
+                return;
+            }
+        }
     }
 
     /** True if p is NOT within {@code lim} of the centre on both axes (i.e. outside the allowed square). */
@@ -372,7 +499,7 @@ public final class AreaLayout {
      * those, prefer one with water (ocean or river) within 450 blocks so water items exist.
      */
     static int[] findCenter(Sampler v, int bx, int bz) {
-        int[] firstLand = null, fallback = null;
+        int[] firstLand = null, fallback = null, anyWater = null;
         for (int ring = 0; ring <= 5; ring++) {
             for (int dx = -ring; dx <= ring; dx++)
                 for (int dz = -ring; dz <= ring; dz++) {
@@ -387,15 +514,29 @@ public final class AreaLayout {
                     }
                     if (!ok) continue;
                     if (firstLand == null) firstLand = new int[]{x, z};
+                    boolean water = false;
                     for (int a = 0; a < 16; a++) {
                         double ang = Math.PI * a / 8;
                         for (int r : new int[]{200, 330, 450}) {
                             Biome b = v.biome(x + (int) Math.round(Math.cos(ang) * r), 64, z + (int) Math.round(Math.sin(ang) * r));
-                            if (b != null && b != BEACH && b != STONY_SHORE && isWater(b)) return new int[]{x, z};
+                            if (b != null && b != BEACH && b != STONY_SHORE && isWater(b)) water = true;
+                        }
+                    }
+                    if (!water) continue;
+                    if (anyWater == null) anyWater = new int[]{x, z};
+                    // better still: open sea (an ocean monument needs a patch of ocean about 70 blocks across) inside the border
+                    for (int a = 0; a < 16; a++) {
+                        double ang = Math.PI * a / 8;
+                        for (int r : new int[]{150, 250, 350}) {
+                            int px = x + (int) Math.round(Math.cos(ang) * r), pz = z + (int) Math.round(Math.sin(ang) * r);
+                            Biome b = v.biome(px, 64, pz);
+                            if (b != null && isWater(b) && b != BEACH && b != SNOWY_BEACH && b != STONY_SHORE && b != RIVER && b != FROZEN_RIVER
+                                    && openWater(v, px, pz, 36)) return new int[]{x, z};
                         }
                     }
                 }
         }
+        if (anyWater != null) return anyWater;
         if (firstLand != null) return firstLand;
         return fallback != null ? fallback : new int[]{bx, bz};
     }

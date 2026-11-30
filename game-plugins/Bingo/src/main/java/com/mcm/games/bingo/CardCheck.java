@@ -75,6 +75,7 @@ public final class CardCheck {
         double nearSum = 0;
         Est normal = new Est(), top = new Est(), perfect = new Est();
         int bingoCards = 0;
+        long preSum = 0, sitesSum = 0; int preMax = 0, structSquares = 0;
         for (int a = 0; a < areas; a++) {
             long seed = master.nextLong();
             AreaLayout.Sampler fake = fakeTerrain(seed, master.nextInt(4));
@@ -97,6 +98,8 @@ public final class CardCheck {
                 }
             }
             Env env = new Env(l.biomes, structures, l.nearBiomes);
+            int pre = AreaLayout.preloadKeys(l).size();
+            preSum += pre; preMax = Math.max(preMax, pre); sitesSum += l.sites.size();
             for (int k = 0; k < 4; k++) {
                 boolean lock = (k & 1) == 1;
                 int[] mix = lock ? cfg.lockoutMix : cfg.bingoMix;
@@ -107,6 +110,7 @@ public final class CardCheck {
                 int pts = 0;
                 int[] tc = new int[5];
                 for (BingoItem it : card) {
+                    for (Set<String> nd : it.needs) if (nd.stream().anyMatch(t -> t.startsWith("s:"))) { structSquares++; break; }
                     pts += lock ? cfg.lockoutTierPoints[it.tier] : cfg.bingoTierPoints[it.tier];
                     mixSeen[it.tier]++;
                     tc[it.tier]++;
@@ -127,6 +131,8 @@ public final class CardCheck {
         System.out.printf("Areas %d, cards %d, failures %d%n", areas, cards, failures);
         System.out.printf("Surface biomes present per area: %s; near biomes per area %.1f%n", biomeCountHist, nearSum / Math.max(1, nearAreas));
         System.out.printf("Structure sites planned: %s (of %d areas)%n", siteHist, areas);
+        System.out.printf("Squares that need a structure: %.1f per card%n", structSquares / (double) cards);
+        System.out.printf("Sites per area %.1f; chunks a game must load before it starts: mean %.0f, max %d%n", sitesSum / (double) areas, preSum / (double) areas, preMax);
         System.out.printf("Average full-card value: Bingo %.1f (all first finds), Lockout %.1f (all claims)%n",
                 bingoPts / (double) half, lockPts / (double) half);
         System.out.printf("Tier mix over all cards (resolved for the area): easy %d, medium %d, hard %d, very hard %d%n", mixSeen[1], mixSeen[2], mixSeen[3], mixSeen[4]);

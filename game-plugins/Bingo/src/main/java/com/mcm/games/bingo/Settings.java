@@ -34,6 +34,9 @@ final class Settings {
     double caveSystems = 0;       // owner: vanilla caves (the extra-cave populator left floating ores)
     double caveEntrances = 1.4;
     double caveOre = 1.0;
+    boolean cavePack = true;       // install the bingo_caves datapack (bigger vanilla caves) into world/datapacks
+    boolean cleanFloaters = true;  // delete isolated stray blocks/ores with air on all sides
+    boolean warmNextArea = true;   // generate the next area's structure/start chunks in the background
 
     boolean debugTiming = false;
 
@@ -65,6 +68,9 @@ final class Settings {
         s.caveSystems = c.getDouble("world.cave-systems-per-chunk", s.caveSystems);
         s.caveEntrances = c.getDouble("world.cave-entrances-per-system", s.caveEntrances);
         s.caveOre = c.getDouble("world.cave-ore-scale", s.caveOre);
+        s.cavePack = c.getBoolean("world.cave-datapack", s.cavePack);
+        s.warmNextArea = c.getBoolean("world.warm-next-area", s.warmNextArea);
+        s.cleanFloaters = c.getBoolean("world.clean-floating-blocks", s.cleanFloaters);
         s.debugTiming = c.getBoolean("debug-timing", false);
         return s;
     }

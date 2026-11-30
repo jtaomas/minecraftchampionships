@@ -208,10 +208,20 @@ public final class BingoItem {
     static final Req VILLAGE = structure("village", "Village");
     static final Req EMERALD_SRC = VILLAGE.or(biomes("mountain biome", WINDSWEPT_HILLS, WINDSWEPT_GRAVELLY_HILLS,
             WINDSWEPT_FOREST, MEADOW, GROVE, CHERRY_GROVE, SNOWY_SLOPES, JAGGED_PEAKS, FROZEN_PEAKS, STONY_PEAKS));
-    static final Req PYRAMID = structure("desert_pyramid", "Desert Pyramid");
+    static final Req PYRAMID = structure("desert_pyramid", "Desert Temple");
     static final Req PORTAL = structure("ruined_portal", "Ruined Portal");
     static final Req TREASURE = structure("buried_treasure", "Buried Treasure");
     static final Req MINESHAFT = structure("mineshaft", "Mineshaft");
+    static final Req OUTPOST = structure("pillager_outpost", "Pillager Outpost");
+    static final Req JUNGLE_T = structure("jungle_pyramid", "Jungle Temple");
+    static final Req HUT = structure("swamp_hut", "Witch Hut");
+    static final Req IGLOO = structure("igloo", "Igloo");
+    static final Req MONUMENT = structure("ocean_monument", "Ocean Monument");
+    static final Req STRONGHOLD = structure("stronghold", "Stronghold");
+    static final Req TRIAL = structure("trial_chambers", "Trial Chambers");
+    static final Req MANSION = structure("woodland_mansion", "Woodland Mansion");
+    static final Req CITY = structure("ancient_city", "Ancient City");
+    static final Req TRAIL = structure("trail_ruins", "Trail Ruins");
 
     // ------------------------------------------------------------------ pool
 
@@ -382,6 +392,10 @@ public final class BingoItem {
         add(2, BEETROOT).g("village").need(VILLAGE);
         add(2, BREAD).g("village").need(VILLAGE);
         add(2, BELL).g("village").need(VILLAGE);
+        add(2, DARK_OAK_LOG).g("outpost").need(OUTPOST.or(DARK_OAK).or(MANSION));
+        add(2, BLUE_TERRACOTTA).g("temple").need(PYRAMID);
+        add(2, WHITE_CARPET).g("wool").need(IGLOO.or(SHEEP));
+        add(2, OAK_FENCE).g("fence").wood().need(MINESHAFT);
         add(2, NETHERRACK).g("ruined_portal").need(PORTAL);
         add(2, NETHER_BRICK).g("ruined_portal").n("Nether Brick (item)").need(PORTAL);
         add(2, MOSS_BLOCK).g("lush_cave").need(LUSH).dyn();
@@ -420,6 +434,13 @@ public final class BingoItem {
         add(3, CARROT_ON_A_STICK).g("village", "spider").need(VILLAGE);
         add(3, HAY_BLOCK).g("village").need(VILLAGE);
         add(3, COBWEB).g("mineshaft", "shearable").need(MINESHAFT);
+        add(3, MOSSY_COBBLESTONE_STAIRS).g("moss").need(JUNGLE_T);
+        add(3, PRISMARINE_BRICKS).g("monument").need(MONUMENT);
+        add(3, DARK_PRISMARINE).g("monument").need(MONUMENT);
+        add(3, COPPER_BULB).g("trial").alt(WAXED_COPPER_BULB, EXPOSED_COPPER_BULB, WAXED_EXPOSED_COPPER_BULB, WEATHERED_COPPER_BULB,
+                WAXED_WEATHERED_COPPER_BULB, OXIDIZED_COPPER_BULB, WAXED_OXIDIZED_COPPER_BULB).need(TRIAL);
+        add(3, RED_CARPET).g("mansion").need(MANSION);
+        add(3, MUD_BRICKS).g("trail").alt(MUD_BRICK_SLAB, MUD_BRICK_STAIRS, MUD_BRICK_WALL).need(TRAIL);
         add(3, POWDER_SNOW_BUCKET).g("snowy_biomes", "iron_c").need(POWDER);
         add(3, TROPICAL_FISH_BUCKET).g("fish", "iron_c").need(TROPICAL);
         add(3, PUFFERFISH_BUCKET).g("fish", "iron_c").need(PUFFER);
@@ -434,7 +455,7 @@ public final class BingoItem {
         add(3, CRACKED_DEEPSLATE_BRICKS).g("deepslate");
         add(3, TUFF_BRICKS).g("deepslate");
         add(3, MOSSY_COBBLESTONE).g("moss").need(VINES.or(LUSH));
-        add(3, MOSSY_STONE_BRICKS).g("moss").need(VINES.or(LUSH));
+        add(3, MOSSY_STONE_BRICKS).g("moss").need(VINES.or(LUSH).or(STRONGHOLD));
         add(3, FLOWER_POT).g("clay").need(CLAY);
         add(3, DECORATED_POT).g("clay").need(CLAY);
         add(3, SPORE_BLOSSOM).g("lush_cave").need(LUSH);
@@ -449,6 +470,9 @@ public final class BingoItem {
         add(4, GOLDEN_HELMET).g("gold");
         add(4, POWERED_RAIL).g("gold_redstone", "rail");
         add(4, ANVIL).g("iron_a");
+        add(4, TOTEM_OF_UNDYING).g("mansion").need(MANSION);
+        add(4, SOUL_LANTERN).g("city").need(CITY);
+        add(4, HEART_OF_THE_SEA).g("treasure").need(TREASURE);
     }
 
     /** Points per tier, index 1..4 (filled from config by the game). */

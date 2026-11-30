@@ -1,7 +1,7 @@
 # Bingo item pool
 
 Generated from the code by `CardCheck md=<file>` (source: `src/main/java/com/mcm/games/bingo/BingoItem.java`).
-209 items in 4 tiers (76 easy, 77 medium, 48 hard, 8 very hard as listed). A card only uses items whose "needs" exist in that
+222 items in 4 tiers (76 easy, 81 medium, 54 hard, 11 very hard as listed). A card only uses items whose "needs" exist in that
 game's area (biomes / placed structures).
 
 ## What the tiers mean now
@@ -69,6 +69,21 @@ minutes spent perfectly: the 4 hard squares and the very hard one alone cost abo
 The model is optimistic: with the old card and a cave trip that costs 14 minutes (the owner could not find iron) the same model
 gives 13 squares, and the owner saw about 10. So read it as "normal about 15, top 20 to 22, 25 out of reach". Lines are counted
 for the cheapest squares, not for lines on purpose, so teams that play for lines get a few more.
+
+## Structures (every overworld structure is in every area)
+
+Each game area gets one of every overworld structure the vanilla `/place structure` command can put there: 2 villages (two variants), pillager
+outpost, desert temple, jungle temple, witch hut, igloo, woodland mansion, trail ruins, ruined portal, shipwreck, ocean monument, ocean ruins,
+buried treasure, mineshaft (plus a badlands one), stronghold, trial chambers and ancient city. Ones that need water (monument, ruins, shipwreck,
+buried treasure) are skipped when the area has none; the rest sit in a matching biome cell when there is one, else on any land. The card book lists
+all of them (10 per page, click the map to flip pages). Squares that need a structure: about 4 per card (500 areas, 0 unobtainable cards).
+
+New structure squares: Dark Oak Log (outpost, mansion or dark forest), Blue Terracotta (desert temple), White Carpet (igloo or sheep), Oak Fence
+(mineshaft), Mossy Cobblestone Stairs (jungle temple), Prismarine Bricks and Dark Prismarine (ocean monument), Copper Bulb and its waxed or
+weathered variants (trial chambers), Red Carpet (mansion), Mud Bricks (trail ruins), Totem of Undying (mansion, evoker), Soul Lantern (ancient
+city), Heart of the Sea (buried treasure, listed with its chest column). Mossy Stone Bricks also come from the stronghold.
+Shipwreck, ocean ruins and the ruined portal variants have no square of their own (the portal already has Netherrack and Nether Brick).
+
 
 ## Easy (76 items)
 
@@ -151,7 +166,7 @@ for the cheapest squares, not for lines on purpose, so teams that play for lines
 | Stripped Cherry Log | Cherry Grove | near: easy, else +1 tier, wood only |
 | Stripped Acacia Log | Savanna | near: easy, else +1 tier, wood only |
 
-## Medium (77 items)
+## Medium (81 items)
 
 | Item | Needs | Notes |
 |---|---|---|
@@ -225,6 +240,10 @@ for the cheapest squares, not for lines on purpose, so teams that play for lines
 | Beetroot | Village | village |
 | Bread | Village | village |
 | Bell | Village | village |
+| Dark Oak Log | Pillager Outpost or Dark Forest or Woodland Mansion |  |
+| Blue Terracotta | Desert Temple |  |
+| White Carpet | Igloo or Cows, sheep, pigs, chickens or meadow |  |
+| Oak Fence | Mineshaft | wood only |
 | Netherrack | Ruined Portal |  |
 | Nether Brick (item) | Ruined Portal |  |
 | Moss Block | Lush Caves | near: easy, else +1 tier |
@@ -233,7 +252,7 @@ for the cheapest squares, not for lines on purpose, so teams that play for lines
 | Rooted Dirt | Lush Caves | near: easy, else +1 tier |
 | Glow Berries | Lush Caves | near: easy, else +1 tier |
 
-## Hard (48 items)
+## Hard (54 items)
 
 | Item | Needs | Notes |
 |---|---|---|
@@ -266,13 +285,19 @@ for the cheapest squares, not for lines on purpose, so teams that play for lines
 | Carrot on a Stick | Village | cave, village |
 | Hay Block | Village | village |
 | Cobweb | Mineshaft | cave |
+| Mossy Cobblestone Stairs | Jungle Temple |  |
+| Prismarine Bricks | Ocean Monument |  |
+| Dark Prismarine | Ocean Monument |  |
+| Copper Bulb | Trial Chambers |  |
+| Red Carpet | Woodland Mansion |  |
+| Mud Bricks | Trail Ruins |  |
 | Powder Snow Bucket | Grove (powder snow) | cave |
 | Tropical Fish Bucket | Warm ocean or mangrove | cave |
 | Pufferfish Bucket | Warm ocean | cave |
 | Cod Bucket | Ocean (cod) | cave |
 | Salmon Bucket | River or cold ocean | cave |
 | Sea Pickle | Warm Ocean |  |
-| Tnt | Sand (desert, beach, river) or Desert Pyramid | cave |
+| Tnt | Sand (desert, beach, river) or Desert Temple | cave |
 | Bone Block | anywhere | cave |
 | Crossbow | anywhere | cave |
 | Pointed Dripstone | Dripstone Caves |  |
@@ -280,13 +305,13 @@ for the cheapest squares, not for lines on purpose, so teams that play for lines
 | Cracked Deepslate Bricks | anywhere | deep ore |
 | Tuff Bricks | anywhere | deep ore |
 | Mossy Cobblestone | Jungle or swamp or Lush Caves |  |
-| Mossy Stone Bricks | Jungle or swamp or Lush Caves |  |
+| Mossy Stone Bricks | Jungle or swamp or Lush Caves or Stronghold |  |
 | Flower Pot | Ocean or River or swamp/beach water or lush caves |  |
 | Decorated Pot | Ocean or River or swamp/beach water or lush caves |  |
 | Spore Blossom | Lush Caves |  |
 | Hanging Roots | Lush Caves |  |
 
-## Very hard (8 items)
+## Very hard (11 items)
 
 | Item | Needs | Notes |
 |---|---|---|
@@ -298,4 +323,7 @@ for the cheapest squares, not for lines on purpose, so teams that play for lines
 | Golden Helmet | anywhere | deep ore |
 | Powered Rail | anywhere | deep ore |
 | Anvil | anywhere | cave |
+| Totem of Undying | Woodland Mansion |  |
+| Soul Lantern | Ancient City |  |
+| Heart of the Sea | Buried Treasure |  |
 

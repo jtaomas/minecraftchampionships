@@ -72,7 +72,61 @@ public final class BingoWorld {
         final boolean place = settings.placeStructures;
         final org.bukkit.generator.WorldInfo info = w;
         pendingIndex = index;
-        pending = java.util.concurrent.CompletableFuture.supplyAsync(() -> plan(info, vanilla, seed, index, place));
+        java.util.concurrent.CompletableFuture<AreaLayout> f = java.util.concurrent.CompletableFuture.supplyAsync(() -> plan(info, vanilla, seed, index, place));
+        pending = f;
+        f.thenAccept(l -> {
+            if (l == null || !plugin.isEnabled()) return;
+            try {
+                Bukkit.getScheduler().runTask(plugin, () -> warm(w, l));
+            } catch (Throwable ignored) { /* plugin disabling */ }
+        });
+    }
+
+    /** Chunks a game needs loaded before it can start: around the start and around every structure site. */
+    static java.util.Set<Long> preloadKeys(AreaLayout l) { return AreaLayout.preloadKeys(l); }
+
+    // ---- warm-up: the structure and start chunks of the NEXT area are generated while the lobby / previous game is running,
+    // so a game does not wait for a minute of world generation when it starts. Held by plugin tickets until that game releases them.
+    private final java.util.Map<Integer, java.util.Set<Long>> warm = new java.util.HashMap<>();
+
+    /** True while a game is loading its own area: the next area's warm-up waits so it does not slow that game's start down. */
+    private boolean preparing;
+    private AreaLayout deferred;
+
+    /** A game has finished loading its area (or was cancelled): start any warm-up that was waiting. */
+    void donePreparing() {
+        preparing = false;
+        AreaLayout l = deferred;
+        deferred = null;
+        World w = get();
+        if (l != null && w != null) warm(w, l);
+    }
+
+    private void warm(World w, AreaLayout l) {
+        try {
+            if (preparing) { deferred = l; return; }
+            if (!settings.warmNextArea || !plugin.isEnabled() || Bukkit.getWorld(NAME) != w || warm.containsKey(l.index)) return;
+            biomes.register(l);   // the biomes of that area must be known before any of its chunks generate
+            java.util.Set<Long> keys = preloadKeys(l);
+            warm.put(l.index, keys);
+            log.info("Warming " + keys.size() + " chunks of the next Bingo area (" + l.index + ") in the background.");
+            for (long k : keys) {
+                final int cx = (int) (k >> 32), cz = (int) k;
+                w.getChunkAtAsync(cx, cz, true).thenAccept(c -> {
+                    if (c != null && warm.containsKey(l.index)) w.addPluginChunkTicket(cx, cz, plugin);
+                });
+            }
+        } catch (Throwable t) {
+            log.warning("Warm-up of the next area failed (the game will generate it when it starts): " + t);
+        }
+    }
+
+    /** Releases the warm-up tickets of area {@code index} (its game is over the preparation phase). */
+    void releaseWarm(int index) {
+        java.util.Set<Long> keys = warm.remove(index);
+        World w = Bukkit.getWorld(NAME);
+        if (keys == null || w == null) return;
+        for (long k : keys) w.removePluginChunkTicket((int) (k >> 32), (int) k, plugin);
     }
 
     private static AreaLayout plan(org.bukkit.generator.WorldInfo info, org.bukkit.generator.BiomeProvider vanilla,
@@ -95,6 +149,7 @@ public final class BingoWorld {
             nextArea = 1;
         }
         configure(w);
+        preparing = true;   // released by BingoGame (donePreparing) once the chunks of this game are loaded
         int index = nextArea++;
         AreaLayout layout = null;
         long t0 = System.nanoTime();
@@ -147,6 +202,7 @@ public final class BingoWorld {
             return null;
         }
         biomes.attachVanilla(w.vanillaBiomeProvider());
+        if (settings.cleanFloaters) w.getPopulators().add(new FloatCleaner());   // removes stray rock/ore with air on all 6 sides
         if (settings.caveSystems > 0)   // 0 = vanilla caves only (default)
             w.getPopulators().add(new ExtraCaves(settings.caveSystems, settings.caveEntrances, settings.caveOre));
         log.info("Generated " + NAME + " with seed " + seed);
