@@ -1,3 +1,5 @@
+> **Superseded by [KITE_VS_TSF_AUDIT.md](KITE_VS_TSF_AUDIT.md)** wherever the two differ (see its section 4).
+
 # Kite Festival: fix plan (plan only, nothing changed in code, config, plugins/ or the server)
 
 Inputs read: `ELYTRA_AUDIT.md` (K1-K9), `AUDIT.md` 5.4, `README.md`, `maps/b/KiteCourse.java`, `maps/b/KiteFestival.java`, `FeatureRuntime`/`RaceGame` checkpoint / refill / crash code, `config.yml` `elytra:` block, the audit renders, and Ace Race `RaceGame.checkRing/applyPad/respawn` (the Clouds 2 mechanics). Nothing was flown in game; flight numbers come from the repo validator (`tools/b/out/kite_validation.txt`). Sketches: `previews/kite_fixplan/` (`gate_before_after.png`, `finish_before_after.png`, `canyon_before_after.png`, `ring_flow_respawn.png`). They are schematic PIL drawings, not block renders (re-running `kite_render.sh` rewrites `previews/` and `tools/b/out/`, which this task forbids).

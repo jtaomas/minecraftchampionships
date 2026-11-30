@@ -53,3 +53,8 @@ plugins/MinecraftMondayCore/feedback/live-next-id.txt
 # Championship results: mcc<N>.json + index.html are committed on purpose; scratch files are not
 plugins/MinecraftMondayCore/results/in_progress.json
 plugins/MinecraftMondayCore/results/*.tmp
+
+# private converted worlds (never commit)
+tsf_view/
+mcc15_*/
+mcc_pw28/

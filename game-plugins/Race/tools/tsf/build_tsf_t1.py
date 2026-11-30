@@ -1,0 +1,236 @@
+"""Terra Swoop Force, Tunnel 1 as a Race elytra course (map id tsf_tunnel1). Reads the UPGRADED + command-block-free world
+copy (repo root tsf_view/region, made by Paper --forceUpgrade), writes map.yml + blocks.mcmi.gz. DATA ONLY: nothing from the
+map is executed.  Map by Noxcrew (Terra Swoop Force 1.1.5), see the licence note in the generated map.yml.
+
+python -E -P build_tsf_t1.py <tsf_view/region> <out_dir> [t1_path.json]
+t1_path.json = ridge path (x y z clearance per z) written by route.py (same folder).
+"""
+import sys, os, re, math, json, time, collections
+sys.path.append(os.path.expanduser(r"~\AppData\Roaming\Python\Python313\site-packages"))
+MYDIR = os.path.dirname(os.path.abspath(__file__)); HERE = MYDIR
+sys.path.insert(0, os.path.join(MYDIR, "..", "hylur"))
+from hylur_common import *   # Blocks, ring_cells, ring_cells_ang, disc_cells, box_of, seg_dist, yl, mca2tg, np, NONSOLID
+RD, OUT = sys.argv[1], sys.argv[2]
+PATHJ = sys.argv[3] if len(sys.argv) > 3 else os.path.join(MYDIR, "t1_path.json")
+O = (300, 20, 660)                      # local = world - O  (cave world y 2..250 -> local -18..230)
+T0 = time.time()
+def log(*a): print("[%5.1fs]" % (time.time() - T0), *a, flush=True)
+X0, X1, Y0, Y1, Z0, Z1 = 230, 430, 0, 252, 660, 2100
+
+GP = ["minecraft:air"]; GI = {"minecraft:air": 0}
+G = np.zeros((X1 - X0 + 1, Y1 - Y0 + 1, Z1 - Z0 + 1), np.int16)
+for tz in range(Z0, Z1 + 1, 240):
+    ez = min(Z1, tz + 239)
+    g, pal, st = mca2tg.read_box(RD, X0, Y0, tz, X1, Y1, ez)
+    lut = np.zeros(len(pal), np.int16)
+    for i, p in enumerate(pal):
+        if i == 0: continue
+        if p not in GI: GI[p] = len(GP); GP.append(p)
+        lut[i] = GI[p]
+    G[:, :, tz - Z0:ez - Z0 + 1] = lut[g]
+    log("read z", tz, ez)
+log("grid", G.shape, "palette", len(GP))
+NS = np.array([False] + [bool(re.search(NONSOLID.pattern, n.split("[")[0].split(":")[-1])) for n in GP[1:]])
+SOL = (G != 0) & ~NS[G]              # solid for collision / pad checks
+AIR = (G == 0)
+def interior():
+    s = ~AIR
+    l = np.maximum.accumulate(s, axis=0); r = np.maximum.accumulate(s[::-1], axis=0)[::-1]
+    d = np.maximum.accumulate(s, axis=1); u = np.maximum.accumulate(s[:, ::-1], axis=1)[:, ::-1]
+    return AIR & l & r & d & u
+INT = interior()
+log("interior cells", int(INT.sum()))
+
+P = np.array(json.load(open(PATHJ)), float)      # x y z clearance, one per z
+Z_START, Z_END = 700, 2015
+P = P[(P[:, 2] >= Z_START - 40) & (P[:, 2] <= Z_END + 40)]
+def smooth(a, k=41):
+    pad = np.pad(a, (k // 2, k // 2), mode="edge"); return np.convolve(pad, np.ones(k) / k, mode="valid")
+PS = P.copy(); PS[:, 0] = smooth(P[:, 0]); PS[:, 1] = smooth(P[:, 1])
+def at_z(z):
+    i = int(np.clip(round(z - P[0, 2]), 0, len(P) - 1)); return PS[i, :3]
+def inside(x, y, z): return bool(INT[int(x) - X0, int(y) - Y0, int(z) - Z0])
+
+def component_bbox(px, py, z):
+    sl = INT[:, :, z - Z0]
+    sx, sy = int(round(px)) - X0, int(round(py)) - Y0
+    if not sl[sx, sy]:
+        near = [(abs(i) + abs(j), sx + i, sy + j) for i in range(-6, 7) for j in range(-6, 7)
+                if 0 <= sx + i < sl.shape[0] and 0 <= sy + j < sl.shape[1] and sl[sx + i, sy + j]]
+        if not near: return None
+        _, sx, sy = min(near)
+    seen = {(sx, sy)}; q = collections.deque([(sx, sy)])
+    while q:
+        a, b = q.popleft()
+        for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (a + da, b + db)
+            if n not in seen and 0 <= n[0] < sl.shape[0] and 0 <= n[1] < sl.shape[1] and sl[n]:
+                seen.add(n); q.append(n)
+    xs = [s[0] for s in seen]; ys = [s[1] for s in seen]
+    return min(xs) + X0, max(xs) + X0, min(ys) + Y0, max(ys) + Y0
+
+def clearance_at(px, py, z):
+    sl = INT[:, :, z - Z0]; sx, sy = int(round(px)) - X0, int(round(py)) - Y0
+    for r in range(1, 30):
+        sub = sl[max(0, sx - r):sx + r + 1, max(0, sy - r):sy + r + 1]
+        if not sub.all(): return r - 1
+    return 29
+
+def snap(c, z):
+    """Move the smoothed path point to the best-clearance cell within 10 (smoothing can push it into a wall)."""
+    sl = INT[:, :, z - Z0]; C = np.zeros(sl.shape, np.int16); cur = sl.copy()
+    for k in range(1, 24):
+        C[cur] = k; pp = np.pad(cur, 1)
+        cur = cur & pp[:-2, 1:-1] & pp[2:, 1:-1] & pp[1:-1, :-2] & pp[1:-1, 2:] & pp[:-2, :-2] & pp[2:, 2:] & pp[:-2, 2:] & pp[2:, :-2]
+        if not cur.any(): break
+    px, py = int(round(c[0])) - X0, int(round(c[1])) - Y0
+    ii, jj = np.nonzero(C[max(0, px - 10):px + 11, max(0, py - 10):py + 11] > 0)
+    if len(ii) == 0: return c
+    ii = ii + max(0, px - 10); jj = jj + max(0, py - 10)
+    sc = C[ii, jj] * 3 - np.hypot(ii - px, jj - py) * 0.5
+    k = int(np.argmax(sc)); return np.array([ii[k] + X0, jj[k] + Y0, z], float)
+
+GATE_STEP = 45
+gates = []
+for z in range(Z_START + 60, Z_END, GATE_STEP):
+    c = snap(at_z(z), z); r = clearance_at(c[0], c[1], z)
+    bb = [b for b in (component_bbox(c[0], c[1], zz) for zz in (z, z + 1, z + 2)) if b]
+    xa = min(b[0] for b in bb); xb = max(b[1] for b in bb); ya = min(b[2] for b in bb); yb = max(b[3] for b in bb)
+    t = at_z(z + 25) - at_z(z - 25); t = t / np.linalg.norm(t)
+    gates.append(dict(z=z, c=c, r=r, box=(xa, xb, ya, yb), n=t))
+FIN_Z = Z_END
+fc = snap(at_z(FIN_Z), FIN_Z); fr = clearance_at(fc[0], fc[1], FIN_Z); fb = component_bbox(fc[0], fc[1], FIN_Z)
+log("gates", len(gates), "radius min/median", min(g["r"] for g in gates), int(np.median([g["r"] for g in gates])), "finish r", fr, fb)
+
+def free_box(cx, cy, cz, hx=7, hy0=2, hy1=7, hz=6):
+    return not SOL[cx - hx - X0:cx + hx + 1 - X0, cy - hy0 - Y0:cy + hy1 + 1 - Y0, cz - hz - Z0:cz + hz + 1 - Z0].any()
+gantry = None
+for z in range(Z_START - 30, Z_START + 120, 2):
+    c = at_z(z)
+    for dx in (0, -3, 3, -6, 6, -9, 9):
+        for dy in (-2, 0, -4, 2, -6):
+            cx, cy = int(round(c[0])) + dx, int(round(c[1])) + dy
+            if free_box(cx, cy, z) and inside(cx, cy + 2, z):
+                gantry = (cx, cy, z); break
+        if gantry: break
+    if gantry: break
+log("gantry (world)", gantry)
+if gantry is None: raise SystemExit("no room for the start platform")
+gx, gy, gz0 = gantry
+gates = [g for g in gates if g["z"] > gz0 + 25]
+
+# ---- block set (local coords): box of 48 around every path cell, hollowed
+D = 48
+KEEPY = np.zeros(G.shape, bool)
+for row in P:
+    x, y, z = int(row[0]) - X0, int(row[1]) - Y0, int(row[2]) - Z0
+    KEEPY[max(0, x - D):x + D + 1, max(0, y - D):y + D + 1, z] = True
+Gc = np.where(KEEPY, G, 0).astype(np.int16)
+opq = np.array([False] + [not re.search(mca2tg.NOT_OPAQUE.pattern, n.split("[")[0].split(":")[-1]) for n in GP[1:]])
+op = opq[Gc]; inner = op.copy()
+inner[0] = inner[-1] = False; inner[:, 0] = inner[:, -1] = False; inner[:, :, 0] = inner[:, :, -1] = False
+for ax in range(3):
+    for s in (1, -1): inner &= np.roll(op, s, axis=ax)
+Gc[inner] = 0
+xs, ys, zs = np.nonzero(Gc)
+pts = np.stack([xs + X0 - O[0], ys + Y0 - O[1], zs + Z0 - O[2], Gc[xs, ys, zs]], 1).astype(np.int32)
+log("blocks after cut+hollow", len(pts), "(hollowed", int(inner.sum()), ")")
+B = Blocks(pts, GP); del pts, Gc, op, inner
+
+def L(p): return np.array([p[0] - O[0], p[1] - O[1], p[2] - O[2]], float)
+def clear(x, y, z): return not B.solid(x, y, z)
+
+refills = []; REFILL_EVERY = 3
+for i, g in enumerate(gates):
+    g["ringr"] = max(0, min(g["r"] - 2, 7))
+    if g["ringr"] >= 3:
+        refill = i % REFILL_EVERY == REFILL_EVERY - 1
+        mat = "minecraft:verdant_froglight" if refill else "minecraft:ochre_froglight"
+        for rad in (g["ringr"] + 0.9, g["ringr"] + 1.8):
+            for q in ring_cells(L(g["c"]) + 0.5, g["n"], rad):
+                if clear(*q): B.put(*q, mat)
+    if i % REFILL_EVERY == REFILL_EVERY - 1:
+        rr = max(2.0, min(g["ringr"] - 1, 4.5))
+        refills.append({"name": "gate %d" % (i + 1), "box": box_of(disc_cells(L(g["c"]) + 0.5, g["n"], rr)), "rockets": 2})
+fn = at_z(FIN_Z + 25) - at_z(FIN_Z - 25); fn /= np.linalg.norm(fn)
+FR = max(4, min(fr - 2, 9))
+for rad in (FR + 0.9, FR + 1.8, FR + 2.7):
+    for q, t in ring_cells_ang(L(fc) + 0.5, fn, rad).items():
+        if clear(*q): B.put(*q, "minecraft:white_concrete" if int(t / (2 * math.pi) * 16) % 2 == 0 else "minecraft:black_concrete")
+log("rings placed; refills", len(refills), "finish ring radius", FR)
+
+legpts = [np.array([gx + .5, gy + 1, gz0 + .5])] + [g["c"] + 0.5 for g in gates] + [fc + 0.5]
+def far_from_legs(p, d): return all(seg_dist(p, a, b) > d for a, b in zip(legpts, legpts[1:]))
+
+cps = []; nopad = []
+for i, g in enumerate(gates):
+    c = g["c"]; xa, xb, ya, yb = g["box"]
+    nxt = gates[i + 1]["c"] if i + 1 < len(gates) else fc
+    pad = None
+    for fwd in (8, 12, 5, 16):
+        for lat in (7, 10, 13, 16, 4):
+            for sg in (1, -1):
+                for dy in (-2, 0, 2, -5, 4):
+                    px, py, pz = int(round(c[0] + sg * lat)), int(round(c[1] + dy)), int(round(c[2] + fwd))
+                    try:
+                        okc = all(INT[x - X0, y - Y0, z - Z0] for x in range(px - 1, px + 2) for y in range(py, py + 4) for z in range(pz - 1, pz + 2))
+                    except IndexError: okc = False
+                    if not okc: continue
+                    if not far_from_legs(np.array([px + .5, py + 1.5, pz + .5]), 5.0): continue
+                    pad = (px, py, pz); break
+                if pad: break
+            if pad: break
+        if pad: break
+    if pad is None:
+        pad = (int(round(c[0])), int(round(c[1])), int(round(c[2] + 6))); nopad.append(i + 1)
+    px, py, pz = pad
+    for x in range(px - 1, px + 2):
+        for z in range(pz - 1, pz + 2): B.put(x - O[0], py - 1 - O[1], z - O[2], "minecraft:barrier")
+    syaw = math.degrees(math.atan2(-(nxt[0] - (px + .5)), nxt[2] - (pz + .5)))
+    gate = {"at": [round((xa + xb) / 2 + 0.5 - O[0], 2), round(c[2] + 1.5 - O[2], 2)], "dir": [0.0, 1.0],
+            "width": float(xb - xa + 3), "depth": 3.0, "y": [round(ya - 1.0 - O[1], 1), round(yb + 2.0 - O[1], 1)]}
+    cps.append({"order": i + 1, "name": "gate %d" % (i + 1),
+                "gates": [{"gate": gate, "spawn": [px - O[0], py - O[1], pz - O[2], round(syaw)], "name": "gate %d" % (i + 1)}]})
+log("checkpoints", len(cps), "pads on the line (no free pocket) at", nopad)
+
+sx0, sx1, sz0, sz1 = gx - 5 - O[0], gx + 5 - O[0], gz0 - 4 - O[2], gz0 + 4 - O[2]
+ly = gy - O[1]
+for x in range(sx0, sx1 + 1):
+    for z in range(sz0, sz1 + 1): B.put(x, ly - 1, z, "minecraft:glass")
+strip = [sx0, ly, sz0, sx1, ly + 1, sz1]
+floor = [[sx0, ly - 1, sz0, sx1, ly - 1, sz1]]
+barrier = [[x, ly, z, x, ly + 2, z] for x in range(sx0 - 1, sx1 + 2) for z in range(sz0 - 1, sz1 + 2)
+           if not (sx0 <= x <= sx1 and sz0 <= z <= sz1)]
+
+os.makedirs(OUT, exist_ok=True)
+PT = B.pts(); mn = PT[:, :3].min(0); mx = PT[:, :3].max(0)
+mca2tg.write_mcmi(os.path.join(OUT, "blocks.mcmi.gz"), PT, B.names)
+pb = [int(mn[0]) - 40, int(mn[1]) - 20, int(mn[2]) - 40, int(mx[0]) + 40, int(mx[1]) + 40, int(mx[2]) + 40]
+fl = L(fc) + 0.5
+lap = {"at": [round(fl[0], 2), round(fl[2], 2)], "dir": [0.0, 1.0], "width": float((fb[1] - fb[0]) + 3), "depth": 3.0,
+       "y": [round(fb[2] - 1.0 - O[1], 1), round(fb[3] + 2.0 - O[1], 1)]}
+total = float(np.linalg.norm(np.diff(np.array(legpts), axis=0), axis=1).sum())
+Y = ["# Terra Swoop Force, Tunnel 1 (cave glide) as a Race elytra course. Generated by game-plugins/Race/tools/tsf/build_tsf_t1.py.",
+     "# Map by Noxcrew (free download, Terra Swoop Force 1.1.5). Read Me: credit Noxcrew + https://noxcrew.com/tsf when streamed / recorded;",
+     "# no other licence text ships with the map. Command blocks, entities and the datapack were removed.",
+     "id: tsf_tunnel1", 'name: "Terra Swoop Force: Tunnel 1"', "type: elytra", 'credit: "Noxcrew"',
+     'source: %s' % yl("Terra Swoop Force v1.1.5 (Noxcrew), Tunnel 1 cave glide; world x %d..%d z %d..%d, origin %s" % (X0, X1, Z0, Z1, list(O))),
+     'licence: "free map by Noxcrew; Read Me asks for credit (Noxcrew, https://noxcrew.com/tsf) in videos and streams; no redistribution terms stated"',
+     "blocks: blocks.mcmi.gz", "rotation: true", "laps: 1", "round-seconds: 300",
+     "void-y: %d" % (int(mn[1]) - 12), "play-bounds: %s" % yl(pb),
+     'extra-items: ["minecraft:firework_rocket:6"]',
+     "overview: %s" % yl([sx0 + 5.5, ly + 8, sz0 + 4.5, 0, 25]),
+     "start:", "  strip: %s" % yl(strip), "  yaw: 0", "  spawn-step: 1.0",
+     "  barrier-block: minecraft:glass", "  barrier: %s" % yl(barrier),
+     "  drop-floor-block: minecraft:glass", "  drop-floor: %s" % yl(floor),
+     "course:", "  mandatory: true", '  missed-title: "MISSED GATE"', "  lap-line: %s" % yl(lap),
+     "checkpoints:"] + ["  - %s" % yl(c) for c in cps] + [
+     "refills: %s" % yl(refills),
+     "notes:",
+     '  route: "%d gates + finish, about %.0f blocks of cave from platform to finish, descent %d blocks"' % (len(gates), total, gy - fc[1]),
+     '  guard: "the cave is a sealed shell in void: leaving it or dropping below void-y sends you back to the last gate"']
+open(os.path.join(OUT, "map.yml"), "w", encoding="utf-8").write("\n".join(Y) + "\n")
+json.dump({"gantry_world": [gx, gy, gz0], "gates_world": [[round(float(v), 1) for v in g["c"]] for g in gates], "finish_world": fc.round(1).tolist(),
+           "radius": [g["r"] for g in gates], "blocks": int(len(PT)), "local_min": mn.tolist(), "local_max": mx.tolist(), "length": total,
+           "pads_on_line": nopad, "origin": O}, open(os.path.join(MYDIR, "tsf_t1_build.json"), "w"), indent=1)
+log("wrote", OUT, len(PT), "blocks,", len(B.names), "names, local", mn.tolist(), mx.tolist(), "route %.0f" % total)
