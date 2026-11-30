@@ -7,19 +7,19 @@
 <title>MCC Results</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600;700&family=Rubik:wght@800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700;800&family=Lexend:wght@700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:rgb(15,16,22);--box:rgb(36,37,42);--list:rgb(27,28,32);--head:rgb(25,26,29);--txt:rgb(249,249,249);--mut:rgb(139,140,143);--nm:rgb(146,146,149);--acc:rgb(255,219,41);--num:"Rubik","Lexend","Arial Black",sans-serif}
+:root{--bg:rgb(15,16,22);--box:rgb(36,37,42);--list:rgb(27,28,32);--head:rgb(25,26,29);--txt:rgb(249,249,249);--mut:rgb(139,140,143);--nm:rgb(146,146,149);--acc:rgb(255,219,41);--num:"Lexend","Montserrat","Arial Black",sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--txt);font:600 13px/1.4 "Open Sans",system-ui,sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .top{height:72px;background:var(--bg);padding:17.5px 0}
-.top .in{width:838px;max-width:100%;margin:0 auto;height:37px;display:flex;align-items:center;gap:10px}
-.logo{font:800 20px/1 var(--num);letter-spacing:.02em;color:var(--txt)}
+.top .in{width:1040px;max-width:100%;margin:0 auto;height:37px;display:flex;align-items:center;gap:10px}
+.logo{font:800 20px/1 "Montserrat",sans-serif;letter-spacing:.02em;color:var(--txt)}
 .logo b{color:var(--acc);font-weight:800}
 .demo{font:700 11px "Montserrat",sans-serif;background:#b3261e;color:#fff;padding:3px 8px;border-radius:4px;letter-spacing:.06em}
-.container{width:838px;max-width:100%;margin:0 auto;padding-bottom:48px}
+.container{width:1040px;max-width:100%;margin:0 auto;padding-bottom:48px}
 .row1{display:flex;gap:8px;height:72px;align-items:stretch}
 .picker{position:relative;flex:none}
 .pbtn{width:145px;height:72px;background:var(--box);border-radius:6px;padding:24px 4px 24px 16px;display:flex;align-items:center;justify-content:space-between;font:700 13px "Open Sans",sans-serif;color:var(--txt);transition:background .2s}
@@ -32,8 +32,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .menu button.on{color:var(--acc)}
 .games{flex:1;min-width:0;display:flex;background:var(--box);border-radius:6px;height:72px;overflow:visible}
 .games::-webkit-scrollbar{display:none}
-.gb{flex:1 1 0;min-width:0;max-width:72px;height:72px;border-radius:6px;display:flex;align-items:center;justify-content:center;position:relative;transition:background .2s,transform .2s}
-.gb .ic{width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;image-rendering:pixelated;opacity:.85;transition:opacity .2s,transform .2s}
+.gb{flex:1 1 0;min-width:0;max-width:80px;height:72px;border-radius:6px;display:flex;align-items:center;justify-content:center;position:relative;transition:background .2s,transform .2s}
+.gb .ic{width:44px;height:44px;display:block;object-fit:contain;opacity:.8;transition:opacity .2s,transform .2s}
 .gb:hover{background:rgb(50,51,57)}
 .gb:hover .ic{opacity:1;transform:scale(1.1)}
 .gb.on{background:rgb(50,51,57);box-shadow:inset 0 0 0 2px var(--acc)}
@@ -41,29 +41,29 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .gb::after{content:"";position:absolute;left:30%;right:30%;bottom:6px;height:3px;border-radius:2px;background:var(--acc);opacity:0;transform:scaleX(.3);transition:opacity .2s,transform .2s}
 .gb.on::after{opacity:1;transform:none}
 .cols{display:flex;gap:18px;margin-top:16px;align-items:flex-start}
-.lb{width:420px;flex:none}
+.lb{width:612px;flex:none}
 .lbh{height:72px;background:var(--box);color:var(--txt);font:700 13px "Open Sans",sans-serif;padding:27px;border-radius:6px 9px 0 0}
 .lbh small{color:var(--mut);font-weight:600;margin-left:8px}
 .lbl{background:linear-gradient(var(--list),var(--box));border-radius:0 0 6px 6px}
-.trow{width:420px;height:70px;display:flex;align-items:center;padding-right:6px;transition:background .2s}
+.trow{width:612px;height:80px;display:flex;align-items:center;padding-right:6px;transition:background .2s}
 .trow:hover{background:#ffffff08}
 .rk{font:800 16px/1 var(--num);color:var(--mut);width:48px;padding-left:24px;flex:none;font-variant-numeric:tabular-nums}
-.ticon{position:relative;width:32px;height:32px;flex:none;border-radius:4px;background:var(--tc);box-shadow:inset 0 -4px #0003,inset 0 3px #fff3}
-.crown{position:absolute;left:50%;top:-13px;width:18px;height:12px;transform:translateX(-50%);fill:var(--acc)}
+.ticon{position:relative;width:40px;height:40px;flex:none;background:var(--ti) center/contain no-repeat}
+.crown{position:absolute;left:50%;top:-15px;width:22px;height:22px;transform:translateX(-50%);display:block}
 .nb{flex:1;min-width:0;padding-left:14px;position:relative}
 .tn{font:600 13px/1.2 "Open Sans",sans-serif;color:var(--nm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sc{display:flex;align-items:center;gap:5px;padding-top:2px;font:800 16px/20px var(--num);color:var(--txt);font-variant-numeric:tabular-nums}
 .coin{width:16px;height:16px;flex:none;display:inline-block}
 .diff{position:absolute;left:14px;top:-4px;font:800 14px var(--num);color:var(--acc);pointer-events:none;animation:fadeOutUp 1.6s ease-out forwards}
 @keyframes fadeOutUp{from{opacity:1;transform:translate3d(0,0,0)}to{opacity:0;transform:translate3d(0,-100%,0)}}
-.mem{display:flex;padding-right:28px;gap:8px;flex:none}
-.hd{position:relative;width:32px;height:32px;border-radius:50%;background:var(--head);flex:none;cursor:default}
+.mem{display:flex;padding-right:20px;gap:14px;flex:none}
+.hd{position:relative;width:62px;height:62px;border-radius:50%;background:var(--head);flex:none;cursor:default}
 .hd img{width:100%;height:100%;border-radius:50%;display:block;image-rendering:pixelated;object-fit:cover;transition:opacity .3s}
 .mem:hover .hd img{opacity:.55}.mem .hd:hover img{opacity:1}
 .hd .tt,.tt{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);background:#fff;color:rgb(34,34,34);font:400 13px/1.4 "Open Sans",sans-serif;padding:8px 21px;border-radius:3px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s ease-in-out;z-index:30}
 .hd .tt::after,.tt::after{content:"";position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:#fff}
 .hd:hover .tt{opacity:1}
-.rc{width:388px;flex:none;display:flex;flex-direction:column;gap:16px}
+.rc{width:410px;flex:none;display:flex;flex-direction:column;gap:16px}
 .card{background:var(--box);border-radius:6px;padding:24px}
 .card .k{font:700 13px "Open Sans",sans-serif;color:var(--txt);margin-bottom:12px}
 .card .w{display:flex;align-items:center;gap:14px}
@@ -71,10 +71,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .card .ws{color:var(--nm);font-size:13px;margin-top:3px}
 .statsBox{background:var(--box);border-radius:6px;padding-bottom:12px}
 .statsBox h3{margin:0;padding:24px 22px 24px 24px;font:700 13px "Open Sans",sans-serif;color:var(--txt)}
-.prow{height:40px;display:flex;align-items:center;padding:0 22px 0 24px;transition:background .2s}
+.prow{height:44px;display:flex;align-items:center;padding:0 22px 0 24px;transition:background .2s}
 .prow:hover{background:#ffffff08}
 .prow .rk{font-size:13px;width:34px;padding-left:0}
-.prow .av{width:24px;height:24px;flex:none;background:var(--tc,#555);image-rendering:pixelated;display:block;object-fit:cover}
+.prow .av{width:28px;height:28px;flex:none;background:var(--tc,#555);image-rendering:pixelated;display:block;object-fit:cover}
 .prow .pn{flex:1;min-width:0;padding-left:12px;font:600 13px "Open Sans",sans-serif;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .prow .pv{display:flex;align-items:center;gap:5px;font:700 13px "Open Sans",sans-serif;color:var(--txt);font-variant-numeric:tabular-nums;position:relative}
 .prow .pv .diff{left:auto;right:21px;top:-6px;font-size:12px}
@@ -83,18 +83,18 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .db{margin-top:16px;display:flex;flex-direction:column;gap:16px}
 .db .vs{background:var(--box);border-radius:6px;padding:28px 24px 22px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px}
 .db .sd{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;min-width:0}
-.db .sd .ticon{width:44px;height:44px;border-radius:6px}
-.db .sd .crown{top:-16px;width:22px;height:15px}
+.db .sd .ticon{width:56px;height:56px}
+.db .sd .crown{top:-20px;width:28px;height:28px}
 .db .sd .nm{font:800 18px/1.1 var(--num);color:var(--txt)}
 .db .sd .nm.lost{color:var(--nm)}
-.db .sd .mem{padding:0;gap:6px;flex-wrap:wrap;justify-content:center}
+.db .sd .mem{padding:0;gap:10px;flex-wrap:wrap;justify-content:center}
 .db .mid{text-align:center}
 .db .big{font:800 44px/1 var(--num);color:var(--txt);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .db .big i{font-style:normal;color:var(--mut);padding:0 10px}
 .db .sub{color:var(--nm);font-size:12px;margin-top:8px}
 .db .pips{display:flex;gap:5px;justify-content:center;margin-top:2px}
-.db .pip{width:10px;height:10px;border-radius:50%;background:#ffffff14}
-.db .pip.on{background:var(--acc)}
+.db .pip{width:22px;height:22px;background:url(icons/dodgebolt_score_empty.png) center/contain no-repeat}
+.db .pip.on{background-image:url(icons/dodgebolt_score.png)}
 .db .box{background:var(--box);border-radius:6px;padding-bottom:10px}
 .db .box h3{margin:0;padding:22px 24px 14px;font:700 13px "Open Sans",sans-serif;color:var(--txt)}
 .db .note{padding:0 24px 14px;color:var(--mut);font-size:13px}
@@ -116,7 +116,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .db td:first-child{border-left:3px solid var(--tc,#555);white-space:nowrap}
 .db td img{width:22px;height:22px;image-rendering:pixelated;vertical-align:middle;margin-right:10px}
 @media(max-width:860px){.db .vs{grid-template-columns:1fr;gap:14px}.db .big{font-size:36px}.db table{font-size:12px}.db th,.db td{padding:6px 5px}}
-@media(max-width:860px){.container{padding:0 12px 40px}.top .in{padding:0 12px}.cols{flex-direction:column}.lb,.rc,.trow{width:100%}.mem{gap:4px}.row1{flex-wrap:wrap;height:auto}.games{flex-basis:100%;overflow-x:auto;scrollbar-width:none}.gb{flex:none;width:48px}}
+@media(max-width:860px){.container{padding:0 12px 40px}.top .in{padding:0 12px}.cols{flex-direction:column}.lb,.rc,.trow{width:100%}.mem{gap:4px;padding-right:8px}.hd{width:34px;height:34px}.lbl .trow{height:64px}.rk{width:34px;padding-left:12px}.ticon{width:32px;height:32px}.nb{padding-left:10px}.sc{font-size:14px}.row1{flex-wrap:wrap;height:auto}.games{flex-basis:100%;overflow-x:auto;scrollbar-width:none}.gb{flex:none;width:48px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -130,7 +130,8 @@ var DATA = /*MCC_DATA*/[];
 /* Optional photo overrides: window.MCC_PHOTOS = {"username":"https://.../photo.png"}. Order tried: that map, then photos/<username>.png next to this page, then the Minecraft skin head, then a plain coloured square. */
 var PHOTOS = window.MCC_PHOTOS || {};
 var COL = {Red:"#e53935",Orange:"#fb8c00",Yellow:"#f9c80e",Lime:"#8ed32a",Green:"#2e8b3d",Cyan:"#0e9aa7",Aqua:"#52d6e8",Blue:"#2f62e0",Purple:"#8e3bb5",Pink:"#f06fb4"};
-var ICON = {battlebox:"⚔️",tgttos:"🏃",hitw:"🧱",parkourwarrior:"🧗",rocketspleef:"🚀",skyblockle:"🧩",acerace:"🏁",bingo:"🎲",dodgebolt:"🏹",skybattle:"☁️",sg:"🏹",buildmart:"🔨"};
+var ICON = {battlebox:"battle_box",tgttos:"tgttosawaf",hitw:"hole_in_the_wall",parkourwarrior:"parkour_warrior",parkourtag:"parkour_tag",rocketspleef:"rocket_spleef",skyblockle:"sky_blockle",acerace:"ace_race",bingo:"bingo_but_fast",dodgebolt:"dodge_bolt",skybattle:"sky_battle",sg:"survival_games",hungergames:"survival_games",survivalgames:"survival_games",buildmart:"big_sales_at_build_mart",gridrunners:"grid_runners",meltdown:"meltdown",railroadrush:"railroad_rush",sandsoftime:"sands_of_time"};
+var ANIMAL = {Red:"Rabbits",Orange:"Ocelots",Yellow:"Yaks",Lime:"Llamas",Green:"Geckos",Cyan:"Coyotes",Aqua:"Axolotls",Blue:"Bats",Purple:"Pandas",Pink:"Parrots"};
 var sel=null, game=null, prev={}, prevKey=null;
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function tc(t){return COL[t]||"#888"}
@@ -138,11 +139,12 @@ function fmt(n){return Math.round(n).toLocaleString("en-US")}
 function sorted(){return DATA.slice().sort(function(a,b){return a.number-b.number})}
 function cur(){var s=sorted(),d=null;if(sel!=null)d=s.filter(function(x){return x.number===sel})[0];if(d)return d;var c=s.filter(function(x){return x.complete});return (c.length?c[c.length-1]:s[s.length-1])||null}
 function title(d){var t=d.title||("MCC"+d.number);return t.replace(/^([A-Za-z]+)(\d+)$/,"$1 $2")}
-function icon(g){return ICON[g.id]||"🎮"}
+function icon(g){var i=el("img","ic");i.alt="";i.src="icons/game_"+(ICON[g.id]||"hidden")+".png";return i}
+function tname(t){return ANIMAL[t]?t+" "+ANIMAL[t]:(t||"")}
+function ticon(t){var e=el("div","ticon");e.style.setProperty("--tc",tc(t));if(ANIMAL[t])e.style.setProperty("--ti","url(icons/team_"+t.toLowerCase()+".png)");else e.style.background=tc(t);return e}
 var NS="http://www.w3.org/2000/svg";
-function coin(){var s=document.createElementNS(NS,"svg");s.setAttribute("viewBox","0 0 16 16");s.setAttribute("class","coin");
-  s.innerHTML='<circle cx="8" cy="8" r="7.5" fill="#ffdb29"/><circle cx="8" cy="8" r="7.5" fill="none" stroke="#c99a00" stroke-width="1"/><circle cx="8" cy="8" r="5" fill="none" stroke="#c99a00" stroke-width="1.2"/><path d="M8 4.6v6.8M6.2 6.4h3.1a1 1 0 010 2H6.9a1 1 0 000 2h3" fill="none" stroke="#c99a00" stroke-width="1.1" stroke-linecap="round"/>';return s}
-function crown(){var s=document.createElementNS(NS,"svg");s.setAttribute("viewBox","0 0 18 12");s.setAttribute("class","crown");s.innerHTML='<path d="M1 11L0 2l4.5 4L9 0l4.5 6L18 2l-1 9z"/>';return s}
+function coin(){var i=el("img","coin");i.alt="";i.src="icons/coin.png";return i}
+function crown(){var i=el("img","crown");i.alt="";i.src="icons/winnerCrown.png";return i}
 function head(name,team,sz,skin){
   var i=el("img");i.alt="";i.loading="lazy";i.width=i.height=sz||32;
   var srcs=[];if(!skin&&PHOTOS[name])srcs.push(PHOTOS[name]);
@@ -179,16 +181,16 @@ function dodge(d,G){
   /* matchup */
   var vs=el("div","vs");
   function side(i){var s=sides[i],w=el("div","sd");if(!s){w.appendChild(el("div","nm","?"));return w}
-    var ic=el("div","ticon");ic.style.setProperty("--tc",tc(s.team));if(champ&&champ===s.team)ic.appendChild(crown());w.appendChild(ic);
-    w.appendChild(el("div","nm"+(champ&&champ!==s.team?" lost":""),s.team?s.team+" Team":s.name));
-    var me=el("div","mem");s.players.forEach(function(p){var h=el("div","hd");h.appendChild(head(p.name,s.team,32));h.appendChild(el("span","tt",p.name));me.appendChild(h)});w.appendChild(me);
+    var ic=ticon(s.team);if(champ&&champ===s.team)ic.appendChild(crown());w.appendChild(ic);
+    w.appendChild(el("div","nm"+(champ&&champ!==s.team?" lost":""),s.team?tname(s.team):s.name));
+    var me=el("div","mem");s.players.forEach(function(p){var h=el("div","hd");h.appendChild(head(p.name,s.team,56));h.appendChild(el("span","tt",p.name));me.appendChild(h)});w.appendChild(me);
     if(s.won!=null){var pp=el("div","pips");for(var k=0;k<toWin;k++)pp.appendChild(el("span","pip"+(k<s.won?" on":"")));w.appendChild(pp)}
     return w}
   vs.appendChild(side(0));
   var mid=el("div","mid");
   if(D){var bg=el("div","big");bg.appendChild(document.createTextNode(score[0]));bg.appendChild(el("i","","–"));bg.appendChild(document.createTextNode(score[1]));mid.appendChild(bg)}
   else mid.appendChild(el("div","big","VS"));
-  mid.appendChild(el("div","sub",(champ?champ+" Team take the crown":"Final duel")+" · first to "+toWin));
+  mid.appendChild(el("div","sub",(champ?"The "+tname(champ)+" take the crown":"Final duel")+" · first to "+toWin));
   vs.appendChild(mid);vs.appendChild(side(1));box.appendChild(vs);
   /* round log */
   var rl=el("div","box");rl.appendChild(el("h3","","Round by round"));
@@ -196,7 +198,7 @@ function dodge(d,G){
   rounds.forEach(function(r){
     var wt=r.winner?bare(r.winner):null,c=el("div","rd");if(wt)c.style.setProperty("--tc",tc(wt));
     var h=el("div","rh");h.appendChild(el("span","rn","Round "+r.round));
-    var w=el("span","rw",r.skipped?"Skipped":(wt?wt+" Team win":"Draw"));if(wt)w.style.setProperty("--tc",tc(wt));h.appendChild(w);
+    var w=el("span","rw",r.skipped?"Skipped":(wt?tname(wt)+" win":"Draw"));if(wt)w.style.setProperty("--tc",tc(wt));h.appendChild(w);
     if(r.flawless)h.appendChild(el("span","tag","FLAWLESS"));
     if(r.score)h.appendChild(el("span","rs",r.score[0]+" – "+r.score[1]));c.appendChild(h);
     var meta=[];if(r.seconds!=null)meta.push(mmss(r.seconds)+" long");
@@ -240,7 +242,7 @@ function render(){
   var gs=el("div","games");
   d.games.forEach(function(g,i){if(g.id==="lobby")return;
     var b=el("button","gb"+(game===i?" on":""));b.title="";b.setAttribute("aria-label",g.name);
-    var ic=el("span","ic",icon(g));b.appendChild(ic);
+    b.appendChild(icon(g));
     var tt=el("span","tt",g.name);tt.style.bottom="auto";tt.style.top="calc(100% + 8px)";tt.style.left="50%";b.appendChild(tt);
     tt.style.display="none";
     b.onmouseenter=function(){tt.style.display="block";requestAnimationFrame(function(){tt.style.opacity=1})};
@@ -257,27 +259,27 @@ function render(){
   md.tm.forEach(function(t,i){
     var r=el("div","trow");r.style.setProperty("--tc",tc(t.name));
     r.appendChild(el("div","rk",i+1));
-    var ti=el("div","ticon");if(i===0&&t.v>0)ti.appendChild(crown());r.appendChild(ti);
-    var nb=el("div","nb");nb.appendChild(el("div","tn",t.name));
+    var ti=ticon(t.name);if(i===0&&t.v>0)ti.appendChild(crown());r.appendChild(ti);
+    var nb=el("div","nb");nb.appendChild(el("div","tn",tname(t.name)));
     var sc=el("div","sc");sc.appendChild(el("span","",fmt(t.v)));sc.appendChild(coin());nb.appendChild(sc);
     var o=pv["t:"+t.name];if(o!=null&&t.v>o)diff(nb,t.v-o);np["t:"+t.name]=t.v;
     r.appendChild(nb);
     var me=el("div","mem");
-    t.mem.forEach(function(p){var h=el("div","hd");h.appendChild(head(p.name,t.name,32));h.appendChild(el("span","tt",p.name));me.appendChild(h)});
+    t.mem.forEach(function(p){var h=el("div","hd");h.appendChild(head(p.name,t.name,62));h.appendChild(el("span","tt",p.name));me.appendChild(h)});
     r.appendChild(me);lst.appendChild(r)});
   lb.appendChild(lst);cols.appendChild(lb);
   var rc=el("div","rc");
   if(!G){var c=el("div","card");c.appendChild(el("div","k",d.complete?"Final standings":"Live standings"));
-    var w=el("div","w"),top=md.tm[0],ti2=el("div","ticon");ti2.style.setProperty("--tc",tc(top.name));w.appendChild(ti2);
+    var w=el("div","w"),top=md.tm[0],ti2=ticon((d.winner&&d.winner.team)||top.name);w.appendChild(ti2);
     var wt=el("div"),wn=(d.winner&&d.winner.team)||top.name;
-    wt.appendChild(el("div","wn",wn+" Team"));
+    wt.appendChild(el("div","wn",tname(wn)));
     var dt="";try{dt=new Date(d.startTime).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"})}catch(e){}
     wt.appendChild(el("div","ws",(d.complete?(d.winner&&d.winner.tie?"Champions (tie on coins)":"Champions"):"Leading")+" · "+d.games.filter(function(g){return g.id!=="lobby"}).length+" games"+(dt?" · "+dt:"")));
     w.appendChild(wt);c.appendChild(w);rc.appendChild(c)}
   var sb=el("div","statsBox");sb.appendChild(el("h3","","Individual coin count"));
   md.pl.forEach(function(p,i){
     var r=el("div","prow");r.style.setProperty("--tc",tc(p.team));
-    r.appendChild(el("div","rk",i+1));var av=head(p.name,p.team,24,true);av.className="av";r.appendChild(av);
+    r.appendChild(el("div","rk",i+1));var av=head(p.name,p.team,28,true);av.className="av";r.appendChild(av);
     r.appendChild(el("div","pn",p.name));
     var v=el("div","pv");v.appendChild(el("span","",fmt(p.v)));v.appendChild(coin());
     var o=pv["p:"+p.uuid];if(o!=null&&p.v>o)diff(v,p.v-o);np["p:"+p.uuid]=p.v;

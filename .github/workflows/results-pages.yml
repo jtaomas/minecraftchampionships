@@ -5,7 +5,7 @@ name: Results page
 on:
   push:
     branches: [main]
-    paths: ['plugins/MinecraftMondayCore/results/**']
+    paths: ['plugins/MinecraftMondayCore/results/**', '.github/workflows/results-pages.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -21,6 +21,7 @@ jobs:
           cp plugins/MinecraftMondayCore/results/index.html site/
           cp plugins/MinecraftMondayCore/results/*.json site/ 2>/dev/null || true
           [ -d plugins/MinecraftMondayCore/results/photos ] && cp -r plugins/MinecraftMondayCore/results/photos site/ || true
+          [ -d plugins/MinecraftMondayCore/results/icons ] && cp -r plugins/MinecraftMondayCore/results/icons site/ || true
           rm -f site/in_progress.json
           touch site/.nojekyll
       - uses: peaceiris/actions-gh-pages@v4
@@ -29,3 +30,4 @@ jobs:
           publish_dir: ./site
           publish_branch: gh-pages
           force_orphan: true
+          cname: glenaven.com
