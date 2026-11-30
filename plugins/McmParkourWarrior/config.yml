@@ -14,7 +14,7 @@ map:
   # every map found); '/pw map <id>' forces the next games' map ('/pw map random' undoes it).
   maps-folder: maps
   # mcc6_full = the MCC 6 replica imported 1:1 (one line of 24 sections, checkpoints done by the plugin); see tools/mcc6_import.py
-  pool: [mcc6_full]   # owner 2026-11-30: MCC6 only (mcc10 removed; replicas/mixed dropped)
+  pool: [mcc6_full, mcc28_full]   # owner 2026-11-30: MCC6 + PW28 (mcc10 removed)
 
 game:
   countdown-seconds: 10            # default
