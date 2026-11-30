@@ -439,8 +439,10 @@ public final class HubStandings implements Listener {
             boolean top = k == 0;
             List<Row> mem = roster.get(i);
             boolean figs = statues != null && !mem.isEmpty();
-            double ly = c.getY() + h + 0.5 + (figs ? TEAM_FIG * 1.8 + (top ? 0.75 : 0.3) : (top ? 2.2 : 0.35));
-            if (statues != null) placeTeamFigures(i, mem, c.getX() + 1.5, c.getY() + h + 0.5, c.getZ() + 1.5);
+            // 1st place: the figures stand ON the crown band (scale 3: band 0.6 thick from h + 0.58), not inside it
+            double feet = c.getY() + h + 0.5 + (top ? 0.7 : 0.0);
+            double ly = feet + (figs ? TEAM_FIG * 1.8 + (top ? 0.6 : 0.3) : (top ? 1.5 : 0.35));
+            if (statues != null) placeTeamFigures(i, mem, c.getX() + 1.5, feet, c.getZ() + 1.5);
             Location lab = new Location(world, c.getX() + 1.5, ly, c.getZ() + 1.5);
             t.label.setTeleportDuration(GLIDE);
             t.label.teleport(lab);
@@ -462,7 +464,7 @@ public final class HubStandings implements Listener {
     }
 
     /** Size of the member statues standing on top of a team pillar. */
-    private static final double TEAM_FIG = 0.75;
+    private static final double TEAM_FIG = 1.1;   // ~2 blocks tall (owner/anemioa 2026-11-30: 0.75 was too small)
 
     /** Up to five member statues side by side on the pillar top, facing the plaza centre. */
     private void placeTeamFigures(int team, List<Row> mem, double cx, double y, double cz) {
@@ -471,7 +473,7 @@ public final class HubStandings implements Listener {
         if (len < 1e-6) { fx = 0; fz = 1; len = 1; }
         fx /= len; fz /= len;
         float yaw = (float) -Math.toDegrees(Math.atan2(fx, fz));
-        double sx = -fz, sz = fx, gap = Math.min(0.65, 2.6 / Math.max(1, m));
+        double sx = -fz, sz = fx, gap = Math.min(0.75, 3.0 / Math.max(1, m));
         for (int j = 0; j < 5; j++) {
             String key = "t" + team + "_" + j;
             if (j >= m) { statues.remove(key); continue; }
