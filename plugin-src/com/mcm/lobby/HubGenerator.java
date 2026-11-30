@@ -24,7 +24,7 @@ public final class HubGenerator {
      *     joined by a paved ring with two low tiers; the red-carpet corridor runs from the tunnel onto its terrace.
      * v7: Minecraft Championships branding across plaza, 10 framed team booths, flush guide runners, wayfinding signs.
      */
-    public static final int VERSION = 10;   // v10: podium trim wraps the whole top edge (#48), metal by place (#50)
+    public static final int VERSION = 11;   // v11: no bushes in the plaza planters (#56); v10: podium trim (#48, #50)
     static final int SEA = HubLayout.SEA;
     static final int OCEAN = 330;      // ocean half-extent
     static final int ISLAND_R = 172;   // nominal coast radius

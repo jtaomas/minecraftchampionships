@@ -87,9 +87,9 @@ final class HubPlaza {
             for (int x = cx - 1; x <= cx + 1; x++) for (int z = cz - 1; z <= cz + 1; z++) {
                 boolean rim = x != cx || z != cz;
                 d.set(x, Y + 1, z, rim ? "stone_brick_wall" : "moss_block");
-                if (!rim) {
-                    d.set(x, Y + 1, z, "rooted_dirt");
-                    Trees.bush(d, x, Y + 2, z, 0.5, x * 3 + z);
+                if (!rim) {   // no bush in the planters (pfb #56: bushes ruined the plaza circle)
+                    d.set(x, Y + 1, z, "moss_block");
+                    d.set(x, Y + 2, z, "pink_tulip");
                 }
             }
             String[] fl = {"red_tulip", "orange_tulip", "allium", "cornflower"};
