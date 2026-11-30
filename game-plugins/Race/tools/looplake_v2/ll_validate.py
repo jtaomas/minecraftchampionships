@@ -58,10 +58,33 @@ def main(map_dir):
         out["hard"] = {"no_ice": len(bi), "blocked": len(bc), "width_min": int(w.min())}
         print("   hard samples blocked above (chicane islands, expected):", len(bc), "no-ice samples at", bi[:10])
     import ll_holes
-    hc = ll_holes.analyse(g, rep["lanes"])
+    keep = [tuple(p) for p in rep.get("pits", [])]
+    hc = ll_holes.analyse(g, rep["lanes"], keep)
     out["holes"] = hc
-    print("void / cave patrol (hollow under the lanes, open pits, cave mouths):", hc)
+    print("void / cave patrol (rev 3: void columns + open hollows within lane radius + %d, any hollow within lane radius + %d):" % (ll_holes.WIDE, ll_holes.NARROW), hc)
     if any(hc.values()): print("   FAIL: holes remain"); out["holes_fail"] = True
+    # designed pits (F4): every pit column has a solid floor 3 deep and nothing but air above it, and an invisible kill zone covers it
+    bad_pit = [p for p in keep if not (g.get(p[0], -3, p[1]) and all(g.get(p[0], yy, p[1]) is None for yy in (0, -1, -2)))]
+    print("designed pits: %d columns, %d without a solid floor / open air" % (len(keep), len(bad_pit)))
+    out["pits"] = {"columns": len(keep), "bad": len(bad_pit)}
+    if bad_pit: out["holes_fail"] = True
+    # whole-map proof along the loop: every sample of every lane, 60 blocks either side, has ground at y -1..0 (or water at the lake level)
+    solid_, water_ = ll_holes._masks(g)
+    occ = (solid_ | water_)
+    bad = 0; tot = 0
+    kp = set(keep)
+    for name, l in rep["lanes"].items():
+        for (px, pz) in l["pts"][::6]:
+            for dx in range(-60, 61, 6):
+                for dz in range(-60, 61, 6):
+                    if dx * dx + dz * dz > 3600: continue
+                    x, z = int(round(px)) + dx, int(round(pz)) + dz
+                    if (x, z) in kp or not g.inb(x, 0, z): continue
+                    tot += 1
+                    if not any(g.inb(x, yy, z) and occ[x - g.mn[0], yy - g.mn[1], z - g.mn[2]] for yy in (0, -1, -2)): bad += 1
+    print("ground check: %d sample columns within 60 blocks of a lane, %d without ground or water at y -2..0" % (tot, bad))
+    out["ground_check"] = {"samples": tot, "bad": bad}
+    if bad: out["holes_fail"] = True
     json.dump(out, open(os.path.join(map_dir, "validation.json"), "w"), indent=1)
 
     # every checkpoint spawn sits on ice with free air above; every mover pivot lies on / next to the lane

@@ -93,13 +93,13 @@ class Parts:
             self.g.set(x, 11, z, C("black")); self.g.set(x, 12, z, C("black"))
 
     # ---- islands (chicanes) ------------------------------------------------------------------------------------------
-    def island(self, i, side, radius=2.0, lane=7.0):
+    def island(self, i, side, radius=2.0, lane=7.0, flip=True):
         """Slalom island on `side`, in a lane widened to radius `lane` (inner edge 2.4 from the centre line, outer edge at the bank)."""
         P = self.HLc[i]; T = self.T[i]; R = right(T)
         def clear_of_easy(sd):
             c_ = P + R * sd * (lane - 2.6)
             return min(float(np.hypot(*(np.array(e) - c_).T).min()) for e in (np.array(f["easy"], float) for f in self.forks))
-        if clear_of_easy(-side) > clear_of_easy(side) and clear_of_easy(side) < radius + 3.0: side = -side    # keep the island off the easy lanes' centre lines
+        if flip and clear_of_easy(-side) > clear_of_easy(side) and clear_of_easy(side) < radius + 3.0: side = -side    # keep the island off the easy lanes' centre lines
         c = P + R * side * (lane - 2.6)
         r = radius
         for x in range(int(c[0] - r - 1), int(c[0] + r + 2)):
@@ -111,6 +111,38 @@ class Parts:
                         else: b = "minecraft:snow_block"
                         self.g.set(x, y, z, b)
         return (float(c[0]), float(c[1]))
+
+    # ---- pits (rev 3, F4) ---------------------------------------------------------------------------------------------------
+    def add_pit(self, tag, i, rad, side, length=4.0, corridor=4.4, depth=3):
+        """V: a real gap in the ice that covers one side of the (widened) lane and leaves a free corridor of `corridor` blocks on the other side.
+        The pit is `depth` deep with a solid blackstone floor (never a void view); an invisible KILL zone fills it, so a boat that drops in goes back
+        to its checkpoint at once (the lane guard would do it after 1.5 s anyway: the floor is not ice). Returns the (x, z) columns of the pit."""
+        P = self.HLc[i]; T = self.T[i]
+        Rr = right(T)
+
+        def clearance(sd):                           # distance from the pit's far corner (lane edge) to the nearest easy lane centre line
+            c_ = P + Rr * sd * (rad - 0.1)
+            return min(float(np.hypot(*(np.array(f["easy"], float) - c_).T).min()) for f in self.forks)
+        if clearance(side) < 14.0 and clearance(-side) > clearance(side): side = -side      # keep the gap off the easy lanes that run close beside the hard lane
+        lo, hi = ((corridor - rad), rad - 0.1) if side > 0 else (-(rad - 0.1), -(corridor - rad))
+        cells = set()
+        du = -length / 2.0 + 0.25
+        while du < length / 2.0:
+            v = lo + 0.25
+            while v < hi:
+                cells.add(self.plane(P, T, du, v)); v += 0.5
+            du += 0.5
+        for (x, z) in cells:
+            for y in range(0, -depth, -1): self.g.set(x, y, z, None)
+            self.g.set(x, -depth, z, "minecraft:blackstone")
+        d = self.mover_base("%s pit" % tag, P, T)
+        d["motion"] = "slider"; d["slide"] = [0, 0, 0]
+        d["open"] = 1000000; d["move"] = 1; d["closed"] = 1; d["phase"] = 0
+        d["boxes"] = [self.box(-length / 2.0 + 0.4, -depth + 0.4, lo + 0.45, length / 2.0 - 0.4, 0.9, hi + 0.4)]
+        d["parts"] = []
+        self.hitkeys(d, "kill", warn=0)
+        self.items.append(d)
+        return cells
 
     # ---- movers (map.yml entries) ------------------------------------------------------------------------------------
     def mover_base(self, name, P, T):
@@ -203,9 +235,12 @@ class Parts:
         d["motion"] = "rotor"; d["axis"] = "y"; d["amplitude"] = 0.0
         d["period"] = 120; d["phase"] = phase % 120
         L = 2 * hw + 1.5
-        d["boxes"] = [self.box(0.0, 0.6, -0.3, L, 2.1, 0.3), self.box(-0.6, 0.0, -0.6, 0.6, 2.4, 0.6)]
-        d["parts"] = [self.part("minecraft:white_terracotta", 7406, (L * 0.25, 1.35, 0), (L / 2.0, 0.5, 0.5), 0),
-                      self.part("minecraft:white_terracotta", 7406, (L * 0.75, 1.35, 0), (L / 2.0, 0.5, 0.5), 0),
+        # rev 3 (owner: the boat is too short for it, it only hit about half of the time): the arm used to sweep at 1.6..3.1 above the ice, over a boat
+        # (hull top 0.56) and clipping only the rider's chest. Now it sweeps at 0.35..1.35 above the ice, i.e. through the hull top and the rider's body;
+        # the visual arm is the same height as the hazard box. (The engine also tests boat riders with a boat-wide sphere: RaceGame.featureStep.)
+        d["boxes"] = [self.box(0.0, 0.35, -0.35, L, 1.35, 0.35), self.box(-0.6, 0.0, -0.6, 0.6, 2.4, 0.6)]
+        d["parts"] = [self.part("minecraft:white_terracotta", 7406, (L * 0.25, 0.85, 0), (L / 2.0, 1.0, 0.7), 0),
+                      self.part("minecraft:white_terracotta", 7406, (L * 0.75, 0.85, 0), (L / 2.0, 1.0, 0.7), 0),
                       self.part("minecraft:red_terracotta", 7407, (0, 1.125, 0), (1.5, 2.25, 1.5), 0)]
         d["blades"] = 1; d["bite-angle"] = 0
         self.hitkeys(d, "shove", warn=20, warn_sound="entity.player.attack.sweep")

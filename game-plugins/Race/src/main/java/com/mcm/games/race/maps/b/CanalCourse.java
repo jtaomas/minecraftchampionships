@@ -122,19 +122,19 @@ public final class CanalCourse {
 
     // ------------------------------------------------------------------ the course
 
-    public static final int MAIN = 0, CUT = 1;
-    /** Cellar Steps: first drop this far after the hairpin, then every STEP_GAP. */
+    public static final int MAIN = 0, CUT = 1, CUT2 = 2;
+    /** Weavers' Cellar run: the cellar straight is flat now (the canal is a closed loop raced over two laps: boats cannot climb, so no step-downs). */
     public static final double STEP0 = 10, STEP_GAP = 12;
-    /** The ring drops 1 this far after the split, once it has fully separated from the causeway (no pockets). */
-    public static final double RING_STEP = 18;
-    public final Path main, cut;
+    public final Path main, cut, cut2;
     public final List<Path> paths = new ArrayList<>();
-    /** Arc positions on main where the causeway (cut) leaves and rejoins. */
-    public final double cutFrom, cutTo;
+    /** Arc positions on main where the causeway (cut) leaves and rejoins (Fish Market), and the Quay split (cut2). */
+    public final double cutFrom, cutTo, cut2From, cut2To;
     /** Named segments in race order: name -> {s0, s1} on main. */
     public final Map<String, double[]> segments = new LinkedHashMap<>();
-    /** Final level of the main lane at the dock. */
-    public final int dockLevel;
+    /** Arc position on main of the lap line (grid straight, z = LAP_Z). */
+    public final double lapS;
+    /** Local z of the lap line across the grid straight: the start lock is behind it, the return leg joins the straight in front of it. */
+    public static final double LAP_Z = 62;
 
     public CanalCourse() {
         Path m = new Path("main", 0.0, 9, 0, 0);
@@ -155,51 +155,61 @@ public final class CanalCourse {
                 .straight(10).arc(70, 40).straight(12).arc(-40, 40).straight(10).arc(60, 30).mark("sweepEnd")
                 .straight(14).mark("lastBend")
                 .arc(90, 22).mark("basin")
-                .straight(56).mark("finish")
-                .straight(20).mark("dock");
+                .straight(56).mark("finish")                 // Barge Basin (the old finish line: now just the end of the basin)
+                .straight(6).mark("split2")
+                .arc(55, 28).arc(-110, 28).arc(55, 28).mark("merge2");   // Quay ring (long way round the Lantern Quarter)
+        // the return leg closes the loop: a right-hand sweeper that ends exactly on the grid straight (x 0, heading +Z), in front of the lap line
+        double rr = m.x;                                      // the arc's centre is (x, z + rr): it ends at (0, z + rr)
+        m.arc(90, rr).mark("return");
         double sMill = m.mark0("mill"), sCas = m.mark0("cascade"), sSplit = m.mark0("split"), sMerge = m.mark0("merge");
         double sBlue = m.mark0("blue"), sBrake = m.mark0("brake"), sSweep = m.mark0("sweeper"), sBasin = m.mark0("basin");
-        double sLast = m.mark0("lastBend"), sFin = m.mark0("finish"), sDock = m.mark0("dock");
+        double sLast = m.mark0("lastBend"), sFin = m.mark0("finish"), sS2 = m.mark0("split2"), sM2 = m.mark0("merge2"), sRet = m.mark0("return");
         m.width(0, 21).width(24, 7.5).width(m.mark0("funnel"), 7.5).width(sMill, 5.5)
                 .width(m.mark0("chicane"), 5.5).width(m.mark0("chicane") + 30, 6).width(m.mark0("chicaneEnd"), 6)
                 .width(m.mark0("cellar"), 5.5).width(sCas, 5.5).width(sCas + 14, 6.5).width(sSplit - 6, 6.5).width(sSplit + 6, 5.5)
                 .width(sMerge, 5.5).width(sMerge + 8, 6.5).width(sBlue, 6.5).width(sBrake - 10, 6.5).width(sBrake, 5.5)
                 .width(sSweep, 5.5).width(sSweep + 12, 6.5).width(sLast, 6.5).width(sBasin, 6.5).width(sBasin + 8, 8.5)
-                .width(sFin - 4, 8.5).width(sFin + 6, 7.5).width(sDock, 7.5);
-        // Cellar Steps: four 1-block step-downs 18 apart (0 -> -4); the ring drops once more right after the split,
-        // the causeway stays up (raised) and drops at its end; the last 1-block drop under the finish arch
-        for (int k = 0; k < 4; k++) m.step(sCas + STEP0 + STEP_GAP * k, -1);
-        m.step(sSplit + RING_STEP, -1);
-        m.step(sFin + 2, -1);
+                .width(sFin - 4, 8.5).width(sFin + 6, 6.5)
+                .width(sS2 - 4, 6.5).width(sS2 + 8, 5.5).width(sM2 - 8, 5.5).width(sM2 + 4, 6.5).width(sRet - 20, 7.5).width(sRet, 7.5);
         main = m;
-        // the causeway: straight chord from the split to the merge, blue ice, 5 wide, raised 1 over the ring
+        lapS = LAP_Z - 9;
+        // the Fish Market causeway: straight chord from the split to the merge, blue ice, 5 wide, its own walled channel
         cutFrom = sSplit + 2;
         cutTo = sMerge - 2;
-        double[] a = m.at(cutFrom), b = m.at(cutTo);
-        double dx = b[0] - a[0], dz = b[1] - a[1];
-        double len = Math.hypot(dx, dz);
-        double hd = Math.toDegrees(Math.atan2(dx, dz));
-        Path c = new Path("cut", a[0], a[1], hd, m.level(cutFrom));
-        c.straight(len);
-        c.width(0, 2.5).width(len, 2.5);
-        c.step(len - 3, -1);
-        cut = c;
+        cut = chord(m, cutFrom, cutTo);
+        cut2From = sS2 + 2;
+        cut2To = sM2 - 2;
+        cut2 = chord(m, cut2From, cut2To);
         paths.add(main);
         paths.add(cut);
-        dockLevel = m.level(sDock);
+        paths.add(cut2);
 
         seg("Grid Straight", 0, m.mark0("funnel"));
         seg("Mill Hairpin", m.mark0("funnel"), m.mark0("chicane"));
         seg("Weavers' Chicane", m.mark0("chicane"), m.mark0("chicaneEnd"));
         seg("Cellar Hairpin", m.mark0("chicaneEnd"), sCas);
-        seg("Cellar Steps", sCas, sSplit);
+        seg("Cellar Run", sCas, sSplit);
         seg("Fish Market split", sSplit, sMerge);
         seg("Brewery Bend", sMerge, sBlue);
         seg("Blue Mile", sBlue, sBrake);
         seg("Bell Switchbacks", sBrake, sSweep);
         seg("Tannery Sweeper", sSweep, sLast);
         seg("Lantern Bend", sLast, sBasin);
-        seg("Barge Basin + finish straight", sBasin, sDock);
+        seg("Barge Basin", sBasin, sFin);
+        seg("Quay split", sFin, sM2);
+        seg("Home Sweeper", sM2, sRet);
+    }
+
+    /** A straight chord of main between two arc positions as its own 5-wide path (the shortcut of a split). */
+    private static Path chord(Path m, double from, double to) {
+        double[] a = m.at(from), b = m.at(to);
+        double dx = b[0] - a[0], dz = b[1] - a[1];
+        double len = Math.hypot(dx, dz);
+        double hd = Math.toDegrees(Math.atan2(dx, dz));
+        Path c = new Path("cut", a[0], a[1], hd, m.level(from));
+        c.straight(len);
+        c.width(0, 2.5).width(len, 2.5);
+        return c;
     }
 
     private void seg(String n, double a, double b) { segments.put(n, new double[]{a, b}); }
@@ -269,7 +279,7 @@ public final class CanalCourse {
                 // past the open ends of a path: square end (start / dock wall)
                 if (pa[i] > 0) mg = Math.max(mg, pa[i]);
                 // the raised causeway owns every cell of its own lane (it runs inside the ring's lane at both ends)
-                boolean own = pi == CUT && mg <= 0;
+                boolean own = pi >= CUT && mg <= 0;
                 if (mg < margin[i] || own) { margin[i] = (float) Math.min(mg, margin[i]); path[i] = pi; sArr[i] = ps[i]; dArr[i] = pd[i]; }
             }
         }
@@ -279,21 +289,6 @@ public final class CanalCourse {
             level[i] = p.level(sArr[i]);
             kind[i] = margin[i] <= 0 ? LANE : margin[i] <= WALL_W ? WALL : NONE;
         }
-        // slush flat inside the Fish Market ring: between the ring and the causeway, at the lower level
-        List<double[]> poly = new ArrayList<>();
-        for (double[] q : main.pts) if (q[3] >= cutFrom && q[3] <= cutTo) poly.add(new double[]{q[0], q[1]});
-        int flatLevel = main.level(cutTo);
-        double px1 = 1e9, px2 = -1e9, pz1 = 1e9, pz2 = -1e9;
-        for (double[] q : poly) { px1 = Math.min(px1, q[0]); px2 = Math.max(px2, q[0]); pz1 = Math.min(pz1, q[1]); pz2 = Math.max(pz2, q[1]); }
-        for (int x = (int) Math.floor(px1) - 1; x <= (int) Math.ceil(px2) + 1; x++)
-            for (int z = (int) Math.floor(pz1) - 1; z <= (int) Math.ceil(pz2) + 1; z++) {
-                int i = idx(x, z);
-                if (kind[i] == LANE) continue;
-                if (!inPoly(poly, x + 0.5, z + 0.5)) continue;
-                kind[i] = FLAT;
-                level[i] = flatLevel;
-                minLevel[i] = Math.min(minLevel[i], flatLevel);
-            }
         // walls are at least 2 thick everywhere round the lanes (tapers and path ends can leave gaps otherwise)
         for (int x = x1 + 2; x <= x2 - 2; x++)
             for (int z = z1 + 2; z <= z2 - 2; z++) {
@@ -354,7 +349,7 @@ public final class CanalCourse {
     public static void main(String[] a) {
         CanalCourse c = new CanalCourse().raster();
         System.out.println(c.ascii(Integer.parseInt(a.length > 0 ? a[0] : "2")));
-        System.out.printf("main length %.0f, cut %.0f, bbox x %d..%d z %d..%d, dock level %d%n", c.main.length(), c.cut.length(), c.x1, c.x2, c.z1, c.z2, c.dockLevel);
+        System.out.printf("main length %.0f, cut %.0f, cut2 %.0f, bbox x %d..%d z %d..%d%n", c.main.length(), c.cut.length(), c.cut2.length(), c.x1, c.x2, c.z1, c.z2);
         for (Map.Entry<String, Double> e : c.main.marks.entrySet()) {
             double[] p = c.main.at(e.getValue());
             System.out.printf("  %-11s s=%6.1f  at (%.1f, %.1f) heading %.0f level %d%n", e.getKey(), e.getValue(), p[0], p[1], p[2], c.main.level(e.getValue()));

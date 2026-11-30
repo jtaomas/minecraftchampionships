@@ -1,35 +1,49 @@
-"""Loop Lake: void / cave patrol. Along the whole course (every lane centre line, widened by the lane radius + MARGIN) the ground must be
-solid from the floor row (y -8) up to the lane surface (y 0): no hollow under the ice / water / banks, no open pit with the bottom of the
-world in view, no cave mouth next to open sky or water. A boat or player that sinks / is shoved / leaves the lane then lands on something
-instead of falling into the void (void-y -11) and the stone floor row is never visible.
+"""Loop Lake: void / cave patrol (rev 3). Nowhere on or near the course may a boat or a player on foot see or fall into the void or a cave.
 
-  analyse(g, lanes)  -> counts (what is wrong now)
-  fix(g, lanes)      -> counts of what was filled (g is modified), then analyse() must report 0 everywhere
+Why rev 2 still showed caves in game: it only looked at a corridor of (lane radius + 2) for hollows and (lane radius + 6) for pits. The original
+island is a thin shell: most of the ground beside the lanes is hollow (grass on top, air below) and ringed by open void with the stone floor row
+visible, so a few blocks off the ice (a shoved boat, a racer on foot) the player stood on a roof over a cave or at the edge of the void.
+The validator measured the same narrow corridor, so it reported 0.
 
-lanes: build_report["lanes"] ({name: {"pts": [[x, z], ...], "rad": [...]}}). Used by ll_run.py (fix before writing) and ll_validate.py (analyse).
+Rev 3 works on two radii around EVERY lane centre line (hard line, the four easy lanes):
+
+  NARROW = lane radius + 2     everything hollow under the surface is filled, sealed or not
+  WIDE   = lane radius + 60    (a) void / pit columns (no ground above y -2, not water) are filled up to a grass top at y -1
+                               (b) every hollow that is open to the outside (a neighbouring open-air cell, water, the map edge or a hole in
+                                   the floor row), plus everything connected to it, is filled solid
+
+After the fill, inside WIDE there is no void column, no open hollow, and inside NARROW no hollow at all. Sealed pockets beyond NARROW that
+no one can reach or see are left alone (they would only add blocks). Designed pits (ll_run "V" items, kill zones with a solid floor 3 deep)
+are passed in `keep` ((x, z) columns) and are exempt.
+
+  analyse(g, lanes, keep) -> counts (what is still wrong; all must be 0)
+  fix(g, lanes, keep)     -> {"before": counts, "filled": {...}, "after": counts}
+lanes: build_report["lanes"] ({name: {"pts": [[x, z], ...], "rad": [...]}}).
 """
 import numpy as np
 
-MARGIN = 6            # zone = lane radius + this (pits)
-HOLLOW_MARGIN = 2     # hollow under the lane surface: lane radius + this
+NARROW = 2            # hollow (sealed or not) is filled within lane radius + this
+WIDE = 60             # open hollows and void columns are filled within lane radius + this
 FLOOR = -8            # the stone floor row of the imported map
-LOW = -7              # lowest cell that gets filled
-SURF = 0              # lane surface layer (ice) and bank top layer for pits
+LOW = -7              # lowest hollow cell that is filled
+SURF = 0              # lane surface layer (ice)
+BANK = -1             # grass top of filled void columns
 
 
-def _zone(g, lanes, extra=0):
+def _zone(g, lanes, radius_extra):
     W, H = g.sz[0], g.sz[2]
     z = np.zeros((W, H), bool)
     for l in lanes.values():
         P = np.asarray(l["pts"], float); R = np.asarray(l["rad"], float)
         if len(R) != len(P): R = np.interp(np.linspace(0, 1, len(P)), np.linspace(0, 1, len(R)), R)
         for (x, zz), r in zip(P[::2], R[::2]):
-            rr = int(r + MARGIN + extra + 2)
+            rr_ = r + radius_extra
+            rr = int(rr_ + 2)
             cx, cz = int(round(x)) - g.mn[0], int(round(zz)) - g.mn[2]
             xs = np.arange(max(0, cx - rr), min(W, cx + rr + 1)); zs = np.arange(max(0, cz - rr), min(H, cz + rr + 1))
             if len(xs) == 0 or len(zs) == 0: continue
             d2 = (xs[:, None] - cx) ** 2 + (zs[None, :] - cz) ** 2
-            z[np.ix_(xs, zs)] |= d2 <= (r + MARGIN + extra) ** 2
+            z[np.ix_(xs, zs)] |= d2 <= rr_ ** 2
     return z
 
 
@@ -55,66 +69,78 @@ def _surface(g, solid, water, ylim):
     return top, wtop
 
 
-def _find(g, lanes):
+def _dil6(a):
+    r = a.copy()
+    r[1:] |= a[:-1]; r[:-1] |= a[1:]
+    r[:, 1:] |= a[:, :-1]; r[:, :-1] |= a[:, 1:]
+    r[:, :, 1:] |= a[:, :, :-1]; r[:, :, :-1] |= a[:, :, 1:]
+    return r
+
+
+def _keep_mask(g, keep):
+    k = np.zeros((g.sz[0], g.sz[2]), bool)
+    for (x, z) in (keep or ()):
+        ix, iz = x - g.mn[0], z - g.mn[2]
+        if 0 <= ix < k.shape[0] and 0 <= iz < k.shape[1]: k[ix, iz] = True
+    return k
+
+
+def _find(g, lanes, keep=None):
     solid, water = _masks(g)
-    zone = _zone(g, lanes)
     top, wtop = _surface(g, solid, water, SURF)
-    yy = (np.arange(g.sz[1]) + g.mn[1])[None, :, None]
-    air = ~(solid | water)
-    # (1) hollow: air at LOW..surface-1 under the column's surface block
-    hz = _zone(g, lanes, HOLLOW_MARGIN - MARGIN)          # hollows only matter under / right beside the lanes
-    hollow = air & (yy >= LOW) & (yy < (top + g.mn[1])[:, None, :]) & (top >= 0)[:, None, :] & hz[:, None, :]
-    # (2) pit: no ground and no water up to the bank layer: the top block is deeper than SURF-2 and is not water
+    y0 = -g.mn[1]
     ytop = top + g.mn[1]
-    pit_col = zone & ~wtop & ((top < 0) | (ytop <= SURF - 2))
-    pit = air & (yy >= LOW) & (yy <= SURF - 1) & (yy > np.where(top < 0, FLOOR, ytop)[:, None, :]) & pit_col[:, None, :]
-    # (3) cave mouths: hollow cells just outside the fill zone, touching open (sky) air or water at y < 0 (checked in zone + 6)
-    zone2 = _zone(g, lanes, 6)
-    top2, wtop2 = _surface(g, solid, water, SURF)
-    roof = np.flip(np.cumsum(np.flip(solid, 1), 1), 1) - solid > 0
-    below = (yy < SURF)
-    sky = air & ~roof & below
-    exposed = sky | (water & below)
-    nb = np.zeros_like(air)
-    for ax in (0, 2):
-        for k in (1, -1): nb |= np.roll(exposed, k, ax)
-    cav = air & roof & below & (yy >= LOW)
-    mouth = cav & nb & zone2[:, None, :]
-    return dict(solid=solid, water=water, zone=zone, hollow=hollow, pit=pit, mouth=mouth, top=top, ytop=ytop, wtop=wtop)
+    zn = _zone(g, lanes, NARROW)
+    zw = _zone(g, lanes, WIDE)
+    km = _keep_mask(g, keep)
+    # (1) void / pit columns inside WIDE: nothing but the floor (or a deep dip) under the surface level, and no water
+    void = zw & ~km & ~wtop & ((top < 0) | (ytop <= BANK - 1))
+    # (2) hollow cells: air at LOW .. top-1 under the column's surface block
+    air = ~(solid | water)
+    yy = (np.arange(g.sz[1]) + g.mn[1])[None, :, None]
+    hollow = air & (yy >= LOW) & (yy < ytop[:, None, :]) & (top >= 0)[:, None, :] & ~km[:, None, :]
+    # exposure: a hollow cell touching open air (air that is not hollow), water, the map edge, or a hole in the floor row; then everything connected
+    lo, hi = FLOOR - g.mn[1], SURF - g.mn[1] + 1
+    hs = hollow[:, lo:hi, :]
+    opn = np.pad((air[:, lo:hi, :] & ~hs) | water[:, lo:hi, :], 1, constant_values=True)
+    seed = hs & _dil6(opn)[1:-1, 1:-1, 1:-1]
+    exp = seed.copy()
+    while True:
+        n = (_dil6(exp) & hs) | exp
+        if n.sum() == exp.sum(): break
+        exp = n
+    exposed = np.zeros_like(hollow); exposed[:, lo:hi, :] = exp
+    return dict(solid=solid, water=water, zn=zn, zw=zw, void=void, hollow=hollow, exposed=exposed, top=top, ytop=ytop, wtop=wtop, y0=y0)
 
 
 def _counts(f):
-    return {"hollow_cols": int(f["hollow"].any(1).sum()), "hollow_cells": int(f["hollow"].sum()),
-            "pit_cols": int(f["pit"].any(1).sum()), "pit_cells": int(f["pit"].sum()),
-            "mouth_cells": int(f["mouth"].sum())}
+    ex_w = f["exposed"] & f["zw"][:, None, :]
+    hol_n = f["hollow"] & f["zn"][:, None, :]
+    return {"void_cols": int(f["void"].sum()),
+            "exposed_hollow_cells": int(ex_w.sum()), "exposed_hollow_cols": int(ex_w.any(1).sum()),
+            "hollow_cells_narrow": int(hol_n.sum()), "hollow_cols_narrow": int(hol_n.any(1).sum())}
 
 
-def analyse(g, lanes):
-    return _counts(_find(g, lanes))
+def analyse(g, lanes, keep=None):
+    return _counts(_find(g, lanes, keep))
 
 
-def fix(g, lanes):
-    """Fill hollows (stone under water, dirt elsewhere), pits (dirt, grass_block on the top layer) and plug cave mouths (radius 3). Returns
-    {"before": counts, "filled": {...}, "after": counts}."""
-    f = _find(g, lanes); before = _counts(f)
-    stone, dirt, grass = g.pid("minecraft:stone"), g.pid("minecraft:dirt"), g.pid("minecraft:grass_block[snowy=false]")
+def fix(g, lanes, keep=None):
+    """Fill void columns (dirt, grass top), then every open hollow inside WIDE and every hollow inside NARROW. g is modified."""
+    f0 = _find(g, lanes, keep); before = _counts(f0)
+    dirt, grass, stone = g.pid("minecraft:dirt"), g.pid("minecraft:grass_block[snowy=false]"), g.pid("minecraft:stone")
     yy = (np.arange(g.sz[1]) + g.mn[1])[None, :, None]
-    # a plug is a hollow cell within 3 (chebyshev) of a mouth cell: dilate the mouth set
-    m = f["mouth"].copy(); plug = m.copy()
-    for ax in (0, 1, 2):
-        for k in (1, 2, 3): plug |= np.roll(m, k, ax) | np.roll(m, -k, ax)
-    solid, water = f["solid"], f["water"]
-    air = ~(solid | water)
-    roof = np.flip(np.cumsum(np.flip(solid, 1), 1), 1) - solid > 0
-    plug &= air & roof & (yy < SURF) & (yy >= LOW)
-    under_water = f["wtop"][:, None, :] & np.ones_like(f["hollow"])
-    fill_h = f["hollow"] | plug
-    g.a[fill_h & under_water] = stone
-    g.a[fill_h & ~under_water] = dirt
-    pit = f["pit"]
-    g.a[pit] = dirt
-    topl = pit & (yy == SURF - 1)
-    g.a[topl] = grass
-    filled = {"hollow_cells": int(f["hollow"].sum()), "plug_cells": int((plug & ~f["hollow"]).sum()), "pit_cells": int(pit.sum())}
-    after = analyse(g, lanes)
+    # (a) void columns: every empty cell from the floor row up to y -1 becomes dirt, the top layer grass
+    v = f0["void"][:, None, :] & (yy >= FLOOR) & (yy <= BANK) & ~(f0["solid"] | f0["water"])
+    g.a[v] = dirt
+    g.a[v & (yy == BANK)] = grass
+    n_void = int(v.sum())
+    # (b) hollows (recomputed on the filled grid: filling the void changes what is open)
+    f1 = _find(g, lanes, keep)
+    fill = (f1["exposed"] & f1["zw"][:, None, :]) | (f1["hollow"] & f1["zn"][:, None, :])
+    under_water = f1["wtop"][:, None, :] & np.ones_like(fill)
+    g.a[fill & under_water] = stone
+    g.a[fill & ~under_water] = dirt
+    filled = {"void_cells": n_void, "hollow_cells": int(fill.sum())}
+    after = analyse(g, lanes, keep)
     return {"before": before, "filled": filled, "after": after}

@@ -24,15 +24,23 @@
   "width_median": 19.0
  },
  "hard": {
-  "no_ice": 10,
+  "no_ice": 16,
   "blocked": 2,
   "width_min": 1
  },
  "holes": {
-  "hollow_cols": 0,
-  "hollow_cells": 0,
-  "pit_cols": 0,
-  "pit_cells": 0,
-  "mouth_cells": 0
+  "void_cols": 0,
+  "exposed_hollow_cells": 0,
+  "exposed_hollow_cols": 0,
+  "hollow_cells_narrow": 0,
+  "hollow_cols_narrow": 0
+ },
+ "pits": {
+  "columns": 111,
+  "bad": 0
+ },
+ "ground_check": {
+  "samples": 132267,
+  "bad": 0
  }
 }

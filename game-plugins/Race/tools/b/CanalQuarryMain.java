@@ -101,9 +101,11 @@ public final class CanalQuarryMain {
         Check.stairs(g, r);
         r.check(d.chickenSpawns.size() >= 8 && d.chickenSpawns.stream().allMatch(c -> d.pen.contains(c.x(), c.y(), c.z())),
                 d.chickenSpawns.size() + " goal chicken spawns inside the pen " + (d.pen.maxX() - d.pen.minX() + 1) + " x " + (d.pen.maxZ() - d.pen.minZ() + 1));
-        // Frozen Canal finishes in the boats under the Barge Basin arch (owner, 29 Nov): the pen is the gate volume across the lane
-        { int lane = 0; for (int z = d.pen.minZ(); z <= d.pen.maxZ(); z++) { String fl = d.blocks.get(d.pen.minX(), d.pen.minY() - 1, z); if (fl != null && fl.contains("ice")) lane++; }
-          r.check(lane >= 5 && d.pen.maxY() - d.pen.minY() >= 2, "finish gate spans the ice lane (" + lane + " ice cells under it, " + (d.pen.maxZ() - d.pen.minZ() + 1) + " wide)"); }
+        // Frozen Canal v3 is a 2-lap loop: the pen is the lap-line gate volume across the lane (grid straight, arch at z 62)
+        { int lane = 0;
+          for (int x = d.pen.minX(); x <= d.pen.maxX(); x++) { String fl = d.blocks.get(x, d.pen.minY() - 1, d.pen.minZ()); if (fl != null && fl.contains("ice")) lane++; }
+          for (int z = d.pen.minZ(); z <= d.pen.maxZ(); z++) { String fl = d.blocks.get(d.pen.minX(), d.pen.minY() - 1, z); if (fl != null && fl.contains("ice")) lane++; }
+          r.check(lane >= 5 && d.pen.maxY() - d.pen.minY() >= 2, "lap-line gate spans the ice lane (" + lane + " ice cells under it, " + (d.pen.maxX() - d.pen.minX() + 1) + " x " + (d.pen.maxZ() - d.pen.minZ() + 1) + ")"); }
         // decoys: inside play bounds, never inside the real pen, standing on a block with headroom
         int in = 0, inPen = 0, standing = 0;
         for (int[] p : decoys) {

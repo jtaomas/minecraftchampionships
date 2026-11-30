@@ -12,9 +12,9 @@ SEL = {
     "F4": dict(name="Top arc", where="top edge", easy=("rev2_search/F4_easy.json", 0), med=None),
 }
 # traps on the hard cut, in driving order (kind letter, see TRAPS in ll_balance.py). One kill trap (T) or more per cut.
-TRAPS_HARD = {"F1": "S L C T P B L T".split(), "F2": "S P T C".split(), "F3": "L T B".split(), "F4": "S L C T P B L T".split()}
+TRAPS_HARD = {"F1": "S L C T P B L T".split(), "F2": "S P T C".split(), "F3": "L T B".split(), "F4": "V K V S V".split()}
 TRAPS_MED = {}
-CHICANES = {"F1": 0, "F2": 3, "F3": 1, "F4": 3}      # built chicanes (island pairs, +-5 block slalom, radius about 12) added to the hard cut where the existing track is a gentle curve
+CHICANES = {"F1": 0, "F2": 3, "F3": 1, "F4": 1}      # built chicanes (island pairs, +-5 block slalom, radius about 12) added to the hard cut where the existing track is a gentle curve
 
 def load(fn, idx, which=None):
     if "%s" in fn:

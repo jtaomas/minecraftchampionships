@@ -25,7 +25,8 @@ CHIC_T = 0.7      # clean seconds lost per built chicane (slalom of +-5 blocks, 
 
 # trap table: letter -> (name, hit mode, weight = how likely a given player is to be caught)
 TRAP = {"S": ("shutter chicane", "slow", 0.8), "L": ("rolling log", "shove", 0.9), "T": ("falling timber", "kill", 1.0), "C": ("crusher pair", "shove", 1.2),
-        "B": ("sweeping boom", "shove", 0.9), "P": ("paddle wheel", "shove", 1.3), "G": ("drifting barge", "slow", 0.7)}
+        "B": ("sweeping boom", "shove", 0.9), "P": ("paddle wheel", "shove", 1.3), "G": ("drifting barge", "slow", 0.7),
+        "V": ("pit (steer round)", "slow", 0.35), "K": ("pinch gate", "slow", 0.2)}   # rev 3 F4: pits / pinch are driving, not traps
 
 
 def sim_hit(kind, v0=1.15, sf=0.90, sn=50):
