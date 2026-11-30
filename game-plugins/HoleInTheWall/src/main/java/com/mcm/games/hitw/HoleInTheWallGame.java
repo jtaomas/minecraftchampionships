@@ -181,6 +181,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         }
         rounds = Math.max(1, Math.min(10, plugin.getConfig().getInt("rounds", 3)));
         round = 1;
+        resultRounds.clear();
         pickUnlockOrder();
         if (guard == null) guard = new SpectatorGuard(plugin, this::spectatorZone);
 
@@ -313,6 +314,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             if (--countdownTicks <= 0) {
                 state = State.PLAYING;
                 elapsedTicks = 0;
+                roundWalls = 0;
+                curResultRound = recordRound(null);
                 waveCooldown = 20;
                 for (Player p : audience()) p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
                 soundAll(Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.4f);
@@ -449,6 +452,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             }
             Wall wall = new Wall(d[0] == 1, d[1], types, interval, overdrive, rollTier(made == 0 ? lvl : Math.max(1, lvl - 2)), platformHalf, delay, wave, rnd);
             walls.add(wall);
+            roundWalls++;
             wave.remaining++;
             made++;
             logWall(wall);
@@ -456,6 +460,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
                 Wall other = new Wall(partner[0] == 1, partner[1], EnumSet.copyOf(types), interval, overdrive,
                         wall.tier, platformHalf, delay, wave, rnd);
                 walls.add(other);
+                roundWalls++;
                 wave.remaining++;
                 made++;
                 logWall(other);
@@ -953,6 +958,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private void endGame(String reason) {
         if (state == State.IDLE || state == State.ENDING || ctx == null) return;
         state = State.ENDING;
+        if (curResultRound != null) { curResultRound.put("text", new ArrayList<>(List.of("Walls: " + roundWalls))); publishResultDetail(); }
         if (loopTask != null) { loopTask.cancel(); loopTask = null; }
         walls.clear();
         renderWalls();
@@ -1297,5 +1303,30 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     @EventHandler
     public void onInteract(PlayerInteractEvent e) {
         if (active() && inWorld(e.getPlayer()) && e.getAction() == org.bukkit.event.block.Action.PHYSICAL) e.setCancelled(true);
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private int roundWalls;
+    private java.util.Map<String, Object> curResultRound;
+    private final java.util.List<java.util.Map<String, Object>> resultRounds = new java.util.ArrayList<>();
+    private java.util.Map<String, Object> resultBadge;
+
+    /** Records a round that just started (players released); returns its map so callers can add fields. */
+    private java.util.Map<String, Object> recordRound(String map) {
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        if (map != null && !map.isEmpty()) r.put("map", map);
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void publishResultDetail() {
+        try {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("rounds", new java.util.ArrayList<>(resultRounds));
+            if (resultBadge != null) d.put("badge", resultBadge);
+            com.mcm.api.McmApi.putResultDetail("hitw", d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
     }
 }

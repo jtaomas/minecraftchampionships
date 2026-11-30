@@ -585,6 +585,39 @@ public final class BingoGame implements McmGame, Listener {
                     + linesDone.getOrDefault(s, Set.of()).size() + " lines");
         }
 
+        try {
+            java.util.List<Object> rows = new ArrayList<>();
+            for (String s : ranking) {
+                String nm = s.startsWith("TEAM:") ? s.substring(5) : org.bukkit.ChatColor.stripColor(c.sideLabel(s));
+                rows.add(new ArrayList<Object>(List.of(nm, count(s), linesDone.getOrDefault(s, Set.of()).size())));
+            }
+            java.util.Map<String, Object> sec = new java.util.LinkedHashMap<>();
+            sec.put("title", "Card");
+            sec.put("sub", "items collected and lines completed");
+            sec.put("cols", new ArrayList<Object>(List.of("Team", "Items", "Lines")));
+            sec.put("rows", rows);
+            resultSections = new ArrayList<>(List.of(sec));
+            java.util.Map<String, Object> ex = new java.util.LinkedHashMap<>();
+            List<Object> board = new ArrayList<>();
+            for (BingoItem it : card) board.add(it.name);
+            ex.put("board", board);
+            java.util.Map<String, Object> gotM = new java.util.LinkedHashMap<>();
+            java.util.Map<String, Object> linesM = new java.util.LinkedHashMap<>();
+            for (String s : ranking) {
+                String nm = s.startsWith("TEAM:") ? s.substring(5) : org.bukkit.ChatColor.stripColor(c.sideLabel(s));
+                List<Object> gi = new ArrayList<>();
+                boolean[] g = got.get(s);
+                if (g != null) for (int i = 0; i < g.length && i < card.size(); i++) if (g[i]) gi.add(card.get(i).name);
+                gotM.put(nm, gi);
+                List<Object> ln = new ArrayList<>();
+                for (int li : new java.util.TreeSet<>(linesDone.getOrDefault(s, Set.of()))) ln.add(BingoItem.lineName(li));
+                linesM.put(nm, ln);
+            }
+            ex.put("got", gotM);
+            ex.put("lines", linesM);
+            resultExtra = ex;
+            publishResultDetail();
+        } catch (RuntimeException ignored) { }
         for (Player p : new ArrayList<>(c.participants())) resetPlayer(p);
         releaseTickets();
         ctx = null;
@@ -692,6 +725,8 @@ public final class BingoGame implements McmGame, Listener {
                 countdown--;
             } else {
                 phase = Phase.PLAYING;
+                resultRounds.clear(); resultSections = null; resultExtra = null;
+                recordRound(null);
                 for (Player p : ctx.participants()) {
                     p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
                     McmFx.actionBar(p, txt("§7Click your card to see it"));
@@ -1638,5 +1673,32 @@ public final class BingoGame implements McmGame, Listener {
             fixed.setPitch(to.getPitch());
             e.setTo(fixed);
         }
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private final java.util.List<java.util.Map<String, Object>> resultRounds = new java.util.ArrayList<>();
+    private java.util.Map<String, Object> resultBadge;
+    private java.util.List<Object> resultSections;
+    private java.util.Map<String, Object> resultExtra;
+
+    /** Records a round that just started (players released); returns its map so callers can add fields. */
+    private java.util.Map<String, Object> recordRound(String map) {
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        if (map != null && !map.isEmpty()) r.put("map", map);
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void publishResultDetail() {
+        try {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("rounds", new java.util.ArrayList<>(resultRounds));
+            if (resultBadge != null) d.put("badge", resultBadge);
+            if (resultSections != null) d.put("sections", resultSections);
+            if (resultExtra != null) d.putAll(resultExtra);
+            com.mcm.api.McmApi.putResultDetail(id(), d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
     }
 }

@@ -274,6 +274,8 @@ public final class ParkourTagGame implements McmGame, Listener {
     }
 
     private void resetState() {
+        resultRounds.clear();
+        curResultRound = null;
         phase = Phase.IDLE;
         phaseTicks = 0;
         tickCount = 0;
@@ -1068,6 +1070,7 @@ public final class ParkourTagGame implements McmGame, Listener {
 
     private void goLive() {
         phase = Phase.LIVE;
+        curResultRound = recordRound(map == null ? null : map.displayName());
         liveElapsed = 0;
         hunterReleaseTick = tickCount + HUNTER_DELAY_SECONDS * 20L;
         for (Match m : matches) {
@@ -1192,6 +1195,7 @@ public final class ParkourTagGame implements McmGame, Listener {
         huntedShown.clear();
         unpairAll();   // all round-end pools above are paid
         ctx.setTimer(INTERMISSION_SECONDS, INTERMISSION_SECONDS, McmGameContext.NEXT_ROUND_IN);
+        fillRoundResult();
     }
 
     // head-to-head pairing (core API 3.8.0; an older core lacks it and the bonus just stays per team)
@@ -1755,5 +1759,83 @@ public final class ParkourTagGame implements McmGame, Listener {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (running && phase == Phase.LIVE && allMatchesDone()) endRound(false);
         });
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private final java.util.List<java.util.Map<String, Object>> resultRounds = new java.util.ArrayList<>();
+    private java.util.Map<String, Object> resultBadge;
+
+    /** Records a round that just started (players released); returns its map so callers can add fields. */
+    private java.util.Map<String, Object> recordRound(String map) {
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        if (map != null && !map.isEmpty()) r.put("map", map);
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void publishResultDetail() {
+        try {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("rounds", new java.util.ArrayList<>(resultRounds));
+            if (resultBadge != null) d.put("badge", resultBadge);
+            com.mcm.api.McmApi.putResultDetail("parkourtag", d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
+    }
+
+    // ---- championship results: each hunt (hunter team vs runner team) of every round
+    private java.util.Map<String, Object> curResultRound;
+
+    /** Bare team name as the core uses it ("Red"); squads keep their label. */
+    private static String resultTeamName(Side s) {
+        if (s.key != null && s.key.startsWith("TEAM:")) {
+            String t = s.key.substring(5);
+            int h = t.indexOf('#');
+            return h >= 0 ? t.substring(0, h) : t;
+        }
+        return stripColor(s.label);
+    }
+
+    private void fillRoundResult() {
+        try {
+            if (curResultRound == null) return;
+            List<Object> ms = new ArrayList<>();
+            List<Object> notes = new ArrayList<>();
+            for (Match m : matches) {
+                if (m.side[0] == null || m.side[1] == null) continue;     // practice
+                for (int i = 0; i < 2; i++) {                              // i = the hunted (runner) side
+                    if (!m.hunted[i] || m.hunter[1 - i] == null) continue;
+                    Side hs = m.side[1 - i], rs = m.side[i];
+                    String ht = resultTeamName(hs), rt = resultTeamName(rs);
+                    List<Object> survivors = new ArrayList<>();
+                    for (UUID u : m.alive.get(i)) survivors.add(nameOf(u));
+                    String hunterName = nameOf(m.hunter[1 - i]);
+                    if (ht.equals(rt)) {
+                        notes.add(stripColor(hs.label) + " hunter " + hunterName + " vs " + stripColor(rs.label) + " runners (split team): "
+                                + survivors.size() + "/" + m.runners.get(i).size() + " survived");
+                        continue;
+                    }
+                    Map<String, Object> e = new java.util.LinkedHashMap<>();
+                    e.put("teams", new ArrayList<Object>(List.of(ht, rt)));
+                    Map<String, Object> roles = new java.util.LinkedHashMap<>();
+                    roles.put(ht, "hunter");
+                    roles.put(rt, "runners");
+                    e.put("roles", roles);
+                    e.put("winner", survivors.isEmpty() ? ht : rt);
+                    Map<String, Object> alive = new java.util.LinkedHashMap<>();
+                    alive.put(ht, new ArrayList<Object>(List.of(hunterName)));
+                    alive.put(rt, survivors);
+                    e.put("alive", alive);
+                    ms.add(e);
+                }
+            }
+            List<Object> by = new ArrayList<>();
+            for (Side s : byeSides) { String n = resultTeamName(s); if (!by.contains(n)) by.add(n); }
+            curResultRound.put("matches", ms);
+            curResultRound.put("byes", by);
+            if (!notes.isEmpty()) curResultRound.put("text", notes);
+            publishResultDetail();
+        } catch (RuntimeException ignored) { }
     }
 }

@@ -209,6 +209,12 @@ public final class RaceGame implements McmGame {
         raceTick = 0;
         timeLeft = data.timeLimitSeconds();
         raceStartMillis = System.currentTimeMillis();
+        resultRounds.clear();
+        {
+            String mn = mapId;
+            try { com.mcm.games.acerace.map.RaceMap rm = registry.map(mapId); if (rm != null && rm.displayName() != null) mn = rm.displayName(); } catch (RuntimeException ignored) { }
+            recordRound(mn);
+        }
         clearBarrier();
         for (Racer r : racers.values()) {
             Player p = Bukkit.getPlayer(r.id);
@@ -730,5 +736,28 @@ public final class RaceGame implements McmGame {
             this.id = id;
             this.grid = grid;
         }
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private final java.util.List<java.util.Map<String, Object>> resultRounds = new java.util.ArrayList<>();
+    private java.util.Map<String, Object> resultBadge;
+
+    /** Records a round that just started (players released); returns its map so callers can add fields. */
+    private java.util.Map<String, Object> recordRound(String map) {
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        if (map != null && !map.isEmpty()) r.put("map", map);
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void publishResultDetail() {
+        try {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("rounds", new java.util.ArrayList<>(resultRounds));
+            if (resultBadge != null) d.put("badge", resultBadge);
+            com.mcm.api.McmApi.putResultDetail("acerace", d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
     }
 }

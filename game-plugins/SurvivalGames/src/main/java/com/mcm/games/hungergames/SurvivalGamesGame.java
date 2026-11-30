@@ -343,6 +343,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         this.roundMaps.clear();
         this.roundMaps.addAll(selectRoundMaps());
         this.roundIndex = 0;
+        this.resultRounds.clear();
         if (roundMaps.isEmpty()) {
             plugin.getLogger().severe("No Survival Games map is installed (plugins/McmSurvivalGames/worlds/<id>/map.yml).");
             endGame("No Survival Games map is installed.");
@@ -935,6 +936,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     }
 
     private void startGraceOrActive() {
+        recordRound(activeMapDisplayName());
         int grace = Waits.seconds(plugin.getConfig().getInt("timings.grace-seconds", 25));
         if (grace <= 0) {
             startActivePhase();
@@ -2428,5 +2430,28 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (isUnsafeLegacyEntity(entity)) {
             entity.remove();
         }
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private final java.util.List<java.util.Map<String, Object>> resultRounds = new java.util.ArrayList<>();
+    private java.util.Map<String, Object> resultBadge;
+
+    /** Records a round that just started (players released); returns its map so callers can add fields. */
+    private java.util.Map<String, Object> recordRound(String map) {
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        if (map != null && !map.isEmpty()) r.put("map", map);
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void publishResultDetail() {
+        try {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("rounds", new java.util.ArrayList<>(resultRounds));
+            if (resultBadge != null) d.put("badge", resultBadge);
+            com.mcm.api.McmApi.putResultDetail("hungergames", d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
     }
 }

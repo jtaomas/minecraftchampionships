@@ -187,6 +187,7 @@ public final class ParkourWarriorGame implements McmGame {
         goTick = -1;
         tick = 0;
         runs.clear();
+        resultRounds.clear(); resultBadge = null;
         sideEndings.clear();
         phase = Phase.PREPARING;
         final int mySession = ++session;
@@ -247,6 +248,7 @@ public final class ParkourWarriorGame implements McmGame {
         phase = Phase.RUNNING;
         goTick = tick;
         elapsed = 0;
+        recordRound(mapTitle(course.mapId()));
         for (Run r : runs.values()) {
             r.cpSinceTick = tick;
             Player p = Bukkit.getPlayer(r.id);
@@ -1143,6 +1145,7 @@ public final class ParkourWarriorGame implements McmGame {
         if (!inPlay() && phase != Phase.COUNTDOWN) return;
         phase = Phase.ENDING;
         finishReason = reason;
+        updateStageBadge();
         if (countdownTask != null) { countdownTask.cancel(); countdownTask = null; }
         announceResults();
         List<Player> online = new ArrayList<>();
@@ -1171,6 +1174,7 @@ public final class ParkourWarriorGame implements McmGame {
         if (finished) return;
         finished = true;
         McmGameContext c = ctx;
+        updateStageBadge();
         cleanup();
         try { c.finish(reason); } catch (Throwable t) { plugin.getLogger().log(Level.SEVERE, "Parkour Warrior: finish failed", t); }
     }
@@ -1277,5 +1281,48 @@ public final class ParkourWarriorGame implements McmGame {
         if (inPlay()) b.append(" left=").append(secondsLeft()).append("s scrollRemoved=").append(scrollRemoved).append(" switchLocked=").append(switchLocked);
         b.append(" runs=").append(runs.size()).append(" ghost=").append(ghost() ? "on" : "off");
         return b.toString();
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private final java.util.List<java.util.Map<String, Object>> resultRounds = new java.util.ArrayList<>();
+    private java.util.Map<String, Object> resultBadge;
+
+    /** Records a round that just started (players released); returns its map so callers can add fields. */
+    private java.util.Map<String, Object> recordRound(String map) {
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        if (map != null && !map.isEmpty()) r.put("map", map);
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void publishResultDetail() {
+        try {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("rounds", new java.util.ArrayList<>(resultRounds));
+            if (resultBadge != null) d.put("badge", resultBadge);
+            com.mcm.api.McmApi.putResultDetail("parkourwarrior", d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
+    }
+
+    /** Each runner's highest stage (linear course: checkpoints reached; hub course: highest main stage cleared) for the results page. */
+    private void updateStageBadge() {
+        try {
+            CourseModel m = course.model();
+            if (m == null || runs.isEmpty()) return;
+            java.util.Map<String, Object> vals = new java.util.LinkedHashMap<>();
+            for (Run r : runs.values()) {
+                int st = 0;
+                if (m.linear != null) st = r.cp;
+                else for (Obstacle o : m.obstacles) if (o.kind() == Kind.MAIN && r.completed.contains(o.id())) st = Math.max(st, o.stage());
+                vals.put(r.id.toString(), "Stage " + st);
+            }
+            java.util.Map<String, Object> b = new java.util.LinkedHashMap<>();
+            b.put("label", "Stage");
+            b.put("values", vals);
+            resultBadge = b;
+            publishResultDetail();
+        } catch (RuntimeException ignored) { }
     }
 }

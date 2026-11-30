@@ -244,6 +244,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             if (ensureWorld() == null) throw new IllegalStateException("world " + WORLD + " unavailable");
             if (builds.size() < 4) throw new IllegalStateException("only " + builds.size() + " builds loaded");
             tick = 0;
+            resultRounds.clear();
             secondsLeft = fast ? Math.min(gameSeconds, 240) : gameSeconds;
             pregameLeft = fast ? 3 : pregameSeconds;
             for (long k : map.chunks(MallMap.ROOMS)) {
@@ -612,6 +613,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             }
             if (pregameLeft <= 0) {
                 playing = true;
+                recordRound("Classic Mall");
                 galleryRestockTick = tick + galleryRestockSeconds * 20L;
                 goldNextTick = tick + goldFirst() * 20L;
                 goldCountdownFrom = tick;
@@ -1889,5 +1891,28 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     private void say(CommandSender s, String msg) {
         s.sendMessage(lc("§6[BM] §f" + msg));
         if (!(s instanceof org.bukkit.command.ConsoleCommandSender)) plugin.getLogger().info("[bm] " + msg.replaceAll("§.", ""));
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private final java.util.List<java.util.Map<String, Object>> resultRounds = new java.util.ArrayList<>();
+    private java.util.Map<String, Object> resultBadge;
+
+    /** Records a round that just started (players released); returns its map so callers can add fields. */
+    private java.util.Map<String, Object> recordRound(String map) {
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        if (map != null && !map.isEmpty()) r.put("map", map);
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void publishResultDetail() {
+        try {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("rounds", new java.util.ArrayList<>(resultRounds));
+            if (resultBadge != null) d.put("badge", resultBadge);
+            com.mcm.api.McmApi.putResultDetail("buildmart", d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
     }
 }

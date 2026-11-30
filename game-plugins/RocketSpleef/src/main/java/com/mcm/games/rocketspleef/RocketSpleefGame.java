@@ -169,6 +169,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
         this.ctx = ctx;
         finished = false;
         round = 0;
+        resultRounds.clear();
         tickCounter = 0;
         startNextRound();
         mainTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
@@ -436,6 +437,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
         switch (phase) {
             case COUNTDOWN -> {
                 phase = Phase.ACTIVE;
+                recordRound(map != null ? map.gen.displayName() : null);
                 phaseTicksLeft = cfg.tntTimeAtSeconds * 20 - roundTick;
                 removeDropRoom();   // the floor opens: everyone drops onto the map
                 for (UUID id : alive) {
@@ -878,5 +880,28 @@ public final class RocketSpleefGame implements McmGame, Listener {
         return "phase=" + phase + " round=" + round + " roundTick=" + roundTick + " alive=" + alive.size()
                 + " map=" + currentMap() + " rockets=" + rocketsFired + " blasted=" + blocksBlasted + " tnt=" + tntSpawned
                 + " jumpV=" + String.format("%.3f", cfg.rocketJumpVelocity) + " time=" + (world == null ? -1 : world.getTime());
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private final java.util.List<java.util.Map<String, Object>> resultRounds = new java.util.ArrayList<>();
+    private java.util.Map<String, Object> resultBadge;
+
+    /** Records a round that just started (players released); returns its map so callers can add fields. */
+    private java.util.Map<String, Object> recordRound(String map) {
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        if (map != null && !map.isEmpty()) r.put("map", map);
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void publishResultDetail() {
+        try {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("rounds", new java.util.ArrayList<>(resultRounds));
+            if (resultBadge != null) d.put("badge", resultBadge);
+            com.mcm.api.McmApi.putResultDetail("rocketspleef", d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
     }
 }

@@ -293,6 +293,7 @@ public final class SkyBlockleGame implements McmGame {
     private void go() {
         state = State.LIVE;
         elapsed = 0;
+        recordRound(currentMapTitle());
         for (UUID u : alive) {
             Player p = Bukkit.getPlayer(u);
             if (p == null) continue;
@@ -339,6 +340,7 @@ public final class SkyBlockleGame implements McmGame {
     }
 
     private void resetData() {
+        resultRounds.clear();
         graves.clear();
         sidePlace.clear(); earned.clear();
         sideOf.clear(); sideMembers.clear(); sideWedge.clear(); sideColour.clear();
@@ -1043,5 +1045,28 @@ public final class SkyBlockleGame implements McmGame {
             a.sendMessage(ChatColor.GREEN + "Built map from " + used[0] + ": " + m.blocks.size() + " blocks, chests " + map.chestCounts()
                     + ", brewing stands " + map.brewingStands() + ", spawns " + m.spawns.size() + ". /sbl tp to visit, /sbl clear to wipe.");
         });
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private final java.util.List<java.util.Map<String, Object>> resultRounds = new java.util.ArrayList<>();
+    private java.util.Map<String, Object> resultBadge;
+
+    /** Records a round that just started (players released); returns its map so callers can add fields. */
+    private java.util.Map<String, Object> recordRound(String map) {
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        if (map != null && !map.isEmpty()) r.put("map", map);
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void publishResultDetail() {
+        try {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("rounds", new java.util.ArrayList<>(resultRounds));
+            if (resultBadge != null) d.put("badge", resultBadge);
+            com.mcm.api.McmApi.putResultDetail("skyblockle", d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
     }
 }

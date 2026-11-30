@@ -196,6 +196,7 @@ final class RaceGame implements McmGame {
         phase = Phase.LOADING;
         racers.clear(); sideMembers.clear(); placed.clear(); spawned.clear(); chickens.clear(); decoys.clear(); decoyHome.clear();
         round = 0;
+        resultRounds.clear();
         watchers.clear();
         prebuilt = null; job = null;
         plugin.applyDebug();
@@ -513,6 +514,7 @@ final class RaceGame implements McmGame {
         timeLeft = roundSecs();
         goMillis = System.currentTimeMillis();
         goTick = tick;
+        recordRound(cur.map.displayName());
         int ox = plugin.placer().ox(cur.slot), oy = plugin.placer().oy(), oz = plugin.placer().oz(cur.slot);
         for (TgMapData.Pos p : data.startBarrier) world.getBlockAt(ox + p.x(), oy + p.y(), oz + p.z()).setType(Material.AIR, false);
         // elytra maps: the gantry floor stays a few seconds after GO so racers can punch each other off it
@@ -2593,4 +2595,27 @@ final class RaceGame implements McmGame {
     }
 
     Collection<Racer> racers() { return racers.values(); }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private final java.util.List<java.util.Map<String, Object>> resultRounds = new java.util.ArrayList<>();
+    private java.util.Map<String, Object> resultBadge;
+
+    /** Records a round that just started (players released); returns its map so callers can add fields. */
+    private java.util.Map<String, Object> recordRound(String map) {
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        if (map != null && !map.isEmpty()) r.put("map", map);
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void publishResultDetail() {
+        try {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("rounds", new java.util.ArrayList<>(resultRounds));
+            if (resultBadge != null) d.put("badge", resultBadge);
+            com.mcm.api.McmApi.putResultDetail("race", d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
+    }
 }

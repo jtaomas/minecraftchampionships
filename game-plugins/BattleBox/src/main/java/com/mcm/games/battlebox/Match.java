@@ -23,6 +23,8 @@ final class Match {
     boolean done;
     Side winner;      // null with done = draw / no result
     String result = "";
+    /** Names of the players still alive on each side when the match was decided (results page). */
+    java.util.List<String> endAliveA, endAliveB;
 
     Match(int arena, Side a, Side b) {
         this.arena = arena;

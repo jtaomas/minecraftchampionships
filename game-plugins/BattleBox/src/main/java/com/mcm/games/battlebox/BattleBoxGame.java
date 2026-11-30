@@ -171,6 +171,8 @@ public final class BattleBoxGame implements McmGame {
         this.finished = false;
         this.gameToken++;
         clearState();
+        resultRounds.clear();
+        curResultRound = null;
         readConfig();
 
         world = ensureWorld();
@@ -232,6 +234,7 @@ public final class BattleBoxGame implements McmGame {
         if (finished || ctx == null) return;
         finished = true;
         McmGameContext c = ctx;
+        publishResultDetail();
         List<Map.Entry<UUID, Integer>> top = new ArrayList<>(kills.entrySet());
         top.sort((x, y) -> y.getValue() - x.getValue());
         c.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Battle Box" + ChatColor.YELLOW + " is over! Top fighters:");
@@ -476,6 +479,7 @@ public final class BattleBoxGame implements McmGame {
             }
             ctx.broadcast(ChatColor.GRAY + "Round " + (round + 1) + " was skipped by an admin (no points).");
             phase = Phase.END;
+            fillRoundResult();
         }
         secondsLeft = 1;
         secondTick();   // the normal END -> next round / finish path
@@ -795,6 +799,7 @@ public final class BattleBoxGame implements McmGame {
 
     private void startFight() {
         phase = Phase.FIGHT;
+        curResultRound = recordRound(theme == null ? null : theme.displayName());
         fightElapsed = 0;
         secondsLeft = phaseTotal = fightSeconds;
         if (fightSeconds > 0) ctx.setTimer(secondsLeft, phaseTotal, barLabel());
@@ -952,6 +957,7 @@ public final class BattleBoxGame implements McmGame {
                     + ChatColor.DARK_GRAY + " (" + m.result + ")");
         }
         for (Side s : byes) ctx.broadcast(ChatColor.GRAY + " " + s.label + ChatColor.GRAY + " had a bye.");
+        fillRoundResult();
         updateHud();
     }
 
@@ -1017,6 +1023,7 @@ public final class BattleBoxGame implements McmGame {
         m.done = true;
         m.winner = winner;
         m.result = reason;
+        snapshotAlive(m);
         Set<UUID> online = onlineIds();
         Set<UUID> active = activeIds();   // coins only for players who actually played this match
         if (m.b.dummy) {
@@ -1660,5 +1667,91 @@ public final class BattleBoxGame implements McmGame {
         for (PotionEffect e : new ArrayList<>(p.getActivePotionEffects())) p.removePotionEffect(e.getType());
         p.setFireTicks(0);
         if (p.getGameMode() == GameMode.SPECTATOR) p.setGameMode(GameMode.SURVIVAL);
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private final java.util.List<java.util.Map<String, Object>> resultRounds = new java.util.ArrayList<>();
+    private java.util.Map<String, Object> resultBadge;
+
+    /** Records a round that just started (players released); returns its map so callers can add fields. */
+    private java.util.Map<String, Object> recordRound(String map) {
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        if (map != null && !map.isEmpty()) r.put("map", map);
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void publishResultDetail() {
+        try {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("rounds", new java.util.ArrayList<>(resultRounds));
+            if (resultBadge != null) d.put("badge", resultBadge);
+            com.mcm.api.McmApi.putResultDetail("battlebox", d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
+    }
+
+    // ---- championship results: matches, winners and survivors of each round
+    private java.util.Map<String, Object> curResultRound;
+
+    /** Bare team name as the core uses it ("Red"), or the squad label for ad-hoc squads. */
+    private static String resultTeamName(Side s) {
+        if (s.teamKey != null && s.teamKey.startsWith("TEAM:")) return s.teamKey.substring(5);
+        return ChatColor.stripColor(s.label);
+    }
+
+    private String resultPlayerName(UUID u) {
+        String n = names.get(u);
+        if (n == null) { Player p = Bukkit.getPlayer(u); if (p != null) n = p.getName(); }
+        if (n == null) n = Bukkit.getOfflinePlayer(u).getName();
+        return n == null ? u.toString().substring(0, 8) : n;
+    }
+
+    /** Who was still alive on each side the moment the match was decided. */
+    private void snapshotAlive(Match m) {
+        try {
+            m.endAliveA = new ArrayList<>();
+            m.endAliveB = new ArrayList<>();
+            for (UUID u : m.alive) {
+                if (m.a.members.contains(u)) m.endAliveA.add(resultPlayerName(u));
+                else if (m.b.members.contains(u)) m.endAliveB.add(resultPlayerName(u));
+            }
+        } catch (RuntimeException ignored) { }
+    }
+
+    /** Writes this round's matches and byes into the round entry and republishes the cumulative record. */
+    private void fillRoundResult() {
+        try {
+            if (curResultRound == null) return;
+            List<Object> ms = new ArrayList<>();
+            List<Object> notes = new ArrayList<>();
+            for (Match m : matches) {
+                if (m.b.dummy || m.a.dummy) continue;              // practice match
+                if ("skipped by admin".equals(m.result)) continue;
+                String ta = resultTeamName(m.a), tb = resultTeamName(m.b);
+                List<String> aa = m.endAliveA != null ? m.endAliveA : new ArrayList<>();
+                List<String> ab = m.endAliveB != null ? m.endAliveB : new ArrayList<>();
+                if (ta.equals(tb) || (m.a.teamKey != null && m.a.teamKey.equals(m.b.teamKey))) {
+                    notes.add(ChatColor.stripColor(m.a.label) + " vs " + ChatColor.stripColor(m.b.label) + " (split team): "
+                            + (m.winner == null ? "draw" : ChatColor.stripColor(m.winner.label) + " won"));
+                    continue;
+                }
+                Map<String, Object> e = new java.util.LinkedHashMap<>();
+                e.put("teams", new ArrayList<Object>(List.of(ta, tb)));
+                e.put("winner", m.winner == null ? null : resultTeamName(m.winner));
+                Map<String, Object> alive = new java.util.LinkedHashMap<>();
+                alive.put(ta, new ArrayList<Object>(aa));
+                alive.put(tb, new ArrayList<Object>(ab));
+                e.put("alive", alive);
+                ms.add(e);
+            }
+            List<Object> by = new ArrayList<>();
+            for (Side s : byes) if (!s.dummy) by.add(resultTeamName(s));
+            curResultRound.put("matches", ms);
+            curResultRound.put("byes", by);
+            if (!notes.isEmpty()) curResultRound.put("text", notes);
+            publishResultDetail();
+        } catch (RuntimeException ignored) { }
     }
 }
