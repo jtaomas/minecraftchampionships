@@ -17,13 +17,13 @@ public final class GridRunnersPlugin extends JavaPlugin {
         if (Mcc15Game.installed() && game15.ensureWorld() == null) getLogger().severe("Could not load world " + Mcc15Course.WORLD);
         if (!Mcc15Game.installed()) getLogger().warning("World folder " + Mcc15Course.WORLD + " is missing: '" + Mcc15Game.ID + "' will refuse to start.");
         getServer().getPluginManager().registerEvents(new Mcc15Listener(game15), this);
-        McmApi.registerGame(this, game15);
         // build the annex rooms of all lanes in the background (once); a game start waits for it if it is still running
         if (Mcc15Game.installed()) getServer().getScheduler().runTaskLater(this, () -> { try { game15.prewarm(); } catch (Throwable t) { getLogger().warning("annex pre-warm: " + t); } }, 200L);
         // MCC Grid Runners replica (gridrunnersmcc): its own void world and course, built by code (MrBuild) in the background
         gameMcc = new MrGame(this);
         getServer().getPluginManager().registerEvents(new MrListener(gameMcc), this);
-        McmApi.registerGame(this, gameMcc);
+        // owner 2026-12-01: one "Grid Runners" game (id gridrunners) with two maps: MCC replica and 15th Anniversary
+        McmApi.registerGame(this, new GrMapsGame(gameMcc, game15));
         getServer().getScheduler().runTaskLater(this, () -> { try { gameMcc.prewarm(); } catch (Throwable t) { getLogger().warning("replica pre-build: " + t); } }, 400L);
     }
 

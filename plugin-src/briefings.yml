@@ -38,6 +38,11 @@ findthebutton:
   - "If your whole team finds it, everyone gets a bonus."
   - "Once you find it, you spectate until the round ends."
 
+gridrunners:   # owner 2026-12-01: one game, maps MCC replica (gridrunnersmcc) and 15th Anniversary (gridrunners15)
+  - "Clear eight rooms in order, then sprint to the finish. You have 12 minutes."
+  - "Your team has its own lane: doors open when YOUR team clears a room."
+  - "Rooms need the whole team, and every cleared room pays team coins straight away (faster = more)."
+
 gridrunners15:
   - "Clear 8 rooms in order, then sprint to the finish. You have 12 minutes."
   - "Your team has its own lane: doors open when YOUR team clears a room."

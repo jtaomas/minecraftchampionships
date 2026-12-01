@@ -1041,6 +1041,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             case 2 -> new int[]{3, 5};
             case 3 -> new int[]{2, 4, 6};
             case 4 -> new int[]{1, 3, 5, 7};
+            case 5 -> new int[]{0, 2, 4, 6, 8};
             default -> java.util.Arrays.copyOf(new int[]{1, 2, 3, 4, 5, 6, 7}, Math.min(k, 7));
         };
     }
@@ -1050,7 +1051,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      * indexed by column, null = filler). Everything else is a dark pane, so the games read as a clean grid.
      */
     private void openMenu(Player p, String title, MenuEntry header, List<MenuEntry> games, MenuEntry[] controls) {
-        int perRow = games.size() > 16 ? 7 : 4;
+        // owner 2026-12-01: keep a gap between games (rows of 4; 5 per row, still spaced, only past 16 games)
+        int perRow = games.size() > 16 ? 5 : 4;
         int rows = Math.max(1, (games.size() + perRow - 1) / perRow);
         if (rows > 4) { rows = 4; games = games.subList(0, 4 * perRow); }
         int size = 9 * (rows + 2);
