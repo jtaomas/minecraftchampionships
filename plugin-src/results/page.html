@@ -124,8 +124,18 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .pchip em{font-style:normal;color:var(--acc);font-weight:700}
 .item{background:#ffffff0d;border-radius:4px;padding:3px 8px;font-size:12px;color:var(--nm)}
 .bars{display:flex;flex-direction:column;gap:5px}
-.trow,.bar.ck{cursor:pointer}
-.trow .chev,.bar.ck .chev{width:14px;height:14px;flex:none;margin-right:10px;fill:none;stroke:var(--txt);stroke-width:2.2;opacity:.45;transition:transform .25s,opacity .2s}
+.trow,.bar.ck,.prow{cursor:pointer}
+.prow .chev{margin:0 0 0 8px}.prow:hover .chev{opacity:.9}.prow.open .chev{transform:rotate(180deg);opacity:.9}.prow.open{background:#ffffff0a}
+.pdl{padding:4px 22px 10px 24px;border-left:3px solid var(--tc);background:#00000018}
+.pdr{display:flex;align-items:center;gap:10px;height:34px;font:600 13px "Open Sans",sans-serif;color:var(--txt)}
+.pdr .ic{width:22px;height:22px;flex:none;image-rendering:pixelated}
+.pdr .gnm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pdr .grk{flex:none;min-width:58px;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}.pdr .grk b{color:var(--txt)}
+.pdr .grk.g1 b{color:#ffdb29}.pdr .grk.g2 b{color:#d7dde4}.pdr .grk.g3 b{color:#e39b5a}
+.pdr .gpv{flex:none;min-width:70px;display:flex;align-items:center;justify-content:flex-end;gap:5px;font-weight:700;font-variant-numeric:tabular-nums}
+.pdr.cur{background:#ffffff0d;margin:0 -8px;padding:0 8px;border-radius:6px}
+.pdr.tot{border-top:1px solid #ffffff14;margin-top:4px;padding-top:2px}
+.chev{width:14px;height:14px;flex:none;margin-right:10px;fill:none;stroke:var(--txt);stroke-width:2.2;opacity:.45;transition:transform .25s,opacity .2s}
 .trow:hover .chev,.bar.ck:hover .chev{opacity:.9}.trow.open .chev,.bar.ck.open .chev{transform:rotate(180deg);opacity:.9}
 .trow.open{background:#ffffff0a}
 .tdrop{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}.tdrop.open{grid-template-rows:1fr}
@@ -399,6 +409,19 @@ function tdrop(team,rows,key){var w=el("div","tdrop"+(openT[key]?" open":"")),in
     var v=el("span","pv",fmt(r.v));v.appendChild(coin());x.appendChild(v);l.appendChild(x)});
   if(!rows.length)l.appendChild(el("div","tdr","No coins"));inn.appendChild(l);w.appendChild(inn);return w}
 function toggler(row,drop,key){if(openT[key])row.classList.add("open");row.onclick=function(){openT[key]=!openT[key];row.classList.toggle("open",!!openT[key]);drop.classList.toggle("open",!!openT[key])}}
+/* a player's rank and coins in every game of the event (rank among everyone who played that game, ties share a rank) */
+function pdrop(d,p,key){var w=el("div","tdrop"+(openT[key]?" open":"")),inn=el("div"),l=el("div","pdl");l.style.setProperty("--tc",tc(p.team));
+  d.games.forEach(function(g,gi){if(g.id==="lobby")return;var pc=g.playerCoins||{};var vals=Object.keys(pc).map(function(k){return pc[k]});
+    if(!(p.uuid in pc))return;var v=pc[p.uuid],tot=vals.reduce(function(a,b){return a+b},0);
+    var r=el("div","pdr"+(game===gi?" cur":""));r.appendChild(icon(g));r.appendChild(el("span","gnm",g.name));
+    var rk=1+vals.filter(function(x){return x>v}).length,k=el("span","grk"+(tot>0&&rk<=3?" g"+rk:""));
+    if(tot>0){var b=el("b","","#"+rk);k.appendChild(b);k.appendChild(document.createTextNode("/"+vals.length))}else k.textContent="—";
+    r.appendChild(k);var c=el("span","gpv",fmt(v));c.appendChild(coin());r.appendChild(c);l.appendChild(r)});
+  var all=d.players.map(function(x){return x.total}),me=(d.players.filter(function(x){return x.uuid===p.uuid})[0]||{}).total||0;
+  var t=el("div","pdr tot");t.appendChild(el("span","gnm","Event total"));var k2=el("span","grk");var rk2=1+all.filter(function(x){return x>me}).length;
+  k2.className="grk"+(rk2<=3?" g"+rk2:"");var b2=el("b","","#"+rk2);k2.appendChild(b2);k2.appendChild(document.createTextNode("/"+all.length));t.appendChild(k2);
+  var c2=el("span","gpv",fmt(me));c2.appendChild(coin());t.appendChild(c2);l.appendChild(t);
+  inn.appendChild(l);w.appendChild(inn);return w}
 function teamBars(host,coins,ps,M,kk){var arr=Object.keys(coins).map(function(k){return [k,coins[k]]}).filter(function(x){return x[1]>0}).sort(function(a,b){return b[1]-a[1]});
   if(!arr.length)return;var mx=arr[0][1],w=el("div","bars");
   arr.forEach(function(x){var r=el("div","bar"+(ps?" ck":""));r.style.setProperty("--tc",tc(x[0]));r.appendChild(tchip(x[0]));var tr=el("div","trk"),f=el("div","fill");f.style.width=Math.max(3,100*x[1]/mx)+"%";tr.appendChild(f);r.appendChild(tr);
@@ -708,7 +731,8 @@ function render(){
     var pn=el("div","pn",p.name);if(BG[p.uuid])pn.appendChild(el("span","badge","("+BG[p.uuid]+")"));r.appendChild(pn);
     var v=el("div","pv");v.appendChild(el("span","",fmt(p.v)));v.appendChild(coin());
     var o=pv["p:"+p.uuid];if(o!=null&&p.v>o)diff(v,p.v-o);np["p:"+p.uuid]=p.v;
-    r.appendChild(v);sb.appendChild(r)});
+    r.appendChild(v);r.appendChild(chev());sb.appendChild(r);
+    var key="p:"+d.number+":"+p.uuid,dr=pdrop(d,p,key);sb.appendChild(dr);toggler(r,dr,key)});
   rc.appendChild(sb);cols.appendChild(rc);app.appendChild(cols);
   if(!same){animate(app);countUp(app)}
   prev=np;prevKey=key;

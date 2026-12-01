@@ -221,6 +221,7 @@ public final class BingoWorld {
         w.setGameRule(GameRule.DO_MOB_SPAWNING, s.mobSpawning);
         // server.properties has spawn-animals/spawn-monsters=false; Bukkit applies that to every world as spawn flags.
         w.setSpawnFlags(s.mobSpawning, s.mobSpawning);
+        MobBoost.apply(w, s);
         w.setGameRule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
         w.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
         w.setGameRule(GameRule.SPAWN_RADIUS, 0);

@@ -49,6 +49,18 @@ world:
   # Natural mob spawning (animals and hostile mobs). The server's spawn-animals/spawn-monsters=false would
   # otherwise switch them off in this world too, so the plugin sets this world's spawn flags itself.
   mob-spawning: true
+  # Owner 2026-12-01: more animals and hostiles so mob drops are gettable. Caps are per world (vanilla 70 / 10);
+  # animal-spawn-ticks: how often animals try to spawn (vanilla 400 = every 20 s). Top-up: every top-up-seconds, around each
+  # player with fewer than animals-near-player animals (48 blocks) a farm animal is spawned on lit grass 20-40 blocks away,
+  # and with fewer than hostiles-near-player hostiles a zombie/skeleton/spider/creeper in a dark cave spot.
+  mobs:
+    monster-cap: 140
+    animal-cap: 40
+    animal-spawn-ticks: 40
+    top-up: true
+    top-up-seconds: 5
+    animals-near-player: 12
+    hostiles-near-player: 8
   # Let time run during a game (day-night cycle). Off = time stays at start-time.
   daylight-cycle: true
   # Time of day at the start of each game (0 = sunrise, 1000 = morning, 13000 = night)

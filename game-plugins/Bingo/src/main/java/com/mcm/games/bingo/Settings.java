@@ -27,6 +27,9 @@ final class Settings {
     int beef = 64;
 
     boolean mobSpawning = true;
+    int monsterCap = 140, animalCap = 40, animalSpawnTicks = 40;   // vanilla 70 / 10 / 400
+    boolean topUp = true;
+    int topUpSeconds = 5, animalsNearPlayer = 12, hostilesNearPlayer = 8;
     boolean daylightCycle = true;
     long startTime = 0;
 
@@ -63,6 +66,13 @@ final class Settings {
         s.teleportCooldown = Math.max(0, c.getInt("card.teleport-cooldown-seconds", s.teleportCooldown));
         s.beef = Math.max(0, Math.min(64, c.getInt("kit.cooked-beef", s.beef)));
         s.mobSpawning = c.getBoolean("world.mob-spawning", s.mobSpawning);
+        s.monsterCap = Math.max(0, c.getInt("world.mobs.monster-cap", s.monsterCap));
+        s.animalCap = Math.max(0, c.getInt("world.mobs.animal-cap", s.animalCap));
+        s.animalSpawnTicks = Math.max(1, c.getInt("world.mobs.animal-spawn-ticks", s.animalSpawnTicks));
+        s.topUp = c.getBoolean("world.mobs.top-up", s.topUp);
+        s.topUpSeconds = Math.max(1, c.getInt("world.mobs.top-up-seconds", s.topUpSeconds));
+        s.animalsNearPlayer = Math.max(0, c.getInt("world.mobs.animals-near-player", s.animalsNearPlayer));
+        s.hostilesNearPlayer = Math.max(0, c.getInt("world.mobs.hostiles-near-player", s.hostilesNearPlayer));
         s.daylightCycle = c.getBoolean("world.daylight-cycle", s.daylightCycle);
         s.startTime = Math.floorMod(c.getLong("world.start-time", s.startTime), 24000L);
         s.placeStructures = c.getBoolean("world.place-structures", s.placeStructures);

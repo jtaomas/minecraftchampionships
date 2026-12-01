@@ -78,6 +78,7 @@ public final class BingoGame implements McmGame, Listener {
     private Settings cfg = new Settings();
     private Phase phase = Phase.IDLE;
     private BukkitTask task, placeTask;
+    private MobBoost mobBoost;
     private boolean halfSecond;
     private int countdown;
     private int secondsLeft;
@@ -391,6 +392,8 @@ public final class BingoGame implements McmGame, Listener {
         world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, cfg.daylightCycle);
         world.setGameRule(GameRule.DO_MOB_SPAWNING, cfg.mobSpawning);
         world.setSpawnFlags(cfg.mobSpawning, cfg.mobSpawning);
+        MobBoost.apply(world, cfg);
+        mobBoost = new MobBoost(cfg);
         for (Player p : new ArrayList<>(ctx.participants())) {
             preparePlayer(p);
             p.teleport(nextStartSpot());
@@ -715,6 +718,7 @@ public final class BingoGame implements McmGame, Listener {
 
         halfSecond = !halfSecond;
         if (halfSecond) return; // the rest runs once per second
+        if (phase == Phase.PLAYING && mobBoost != null) mobBoost.second(world, ctx.participants());
 
         if (phase == Phase.COUNTDOWN) {
             if (countdown > 0) {
