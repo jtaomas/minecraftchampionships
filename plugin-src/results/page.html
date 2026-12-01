@@ -254,6 +254,14 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .rb,.gb{transition:background .2s,box-shadow .25s,transform .15s}
 .gb.on .ic{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{0%{transform:scale(.8)}100%{transform:scale(1)}}
+.bt th.sk{cursor:pointer;user-select:none;white-space:nowrap;transition:color .15s}.bt th.sk:hover{color:var(--txt)}
+.bt th.sk.on{color:var(--acc)}.bt th .ar{display:inline-block;width:10px;margin-left:4px;font-size:9px;opacity:.9}
+.bt th .hi{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
+.bt th .coin{width:16px;height:16px}
+.swords{position:relative;display:inline-block;width:18px;height:18px;flex:none}
+.swords img{position:absolute;inset:0;width:18px;height:18px;image-rendering:pixelated}.swords img+img{transform:scaleX(-1)}
+.soft{animation:softIn .18s ease both}
+@keyframes softIn{from{opacity:.35}to{opacity:1}}
 .bt tr{transition:background .2s}.bt tr:hover td{background:#ffffff06}
 @media(max-width:860px){.vt{font-size:12px;padding:10px 4px}.bimg{width:26px;height:26px}.bboard .bc{aspect-ratio:1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -428,8 +436,32 @@ function teamBars(host,coins,ps,M,kk){var arr=Object.keys(coins).map(function(k)
     var v=el("span","bv",fmt(x[1]));v.appendChild(coin());if(ps)v.appendChild(chev());r.appendChild(v);w.appendChild(r);
     if(ps){var pc={};ps.forEach(function(p){if(p.team!==x[0])return;var n=M.nm[p.uuid];if(n)pc[n]=(pc[n]||0)+p.coins});
       var key="b:"+(kk||"")+":"+x[0],dr=tdrop(x[0],Object.keys(pc).map(function(n){return {name:n,v:pc[n]}}),key);w.appendChild(dr);toggler(r,dr,key)}});host.appendChild(w)}
-function table(host,cols,rows){var tb=el("table","bt"),hr=el("tr");cols.forEach(function(c){hr.appendChild(el("th","",c))});tb.appendChild(hr);
-  rows.forEach(function(r){var tr=el("tr");r.forEach(function(c){var td=el("td");if(c&&c.nodeType)td.appendChild(c);else td.textContent=c==null?"–":c;tr.appendChild(td)});tb.appendChild(tr)});host.appendChild(tb);return tb}
+var SWORD="https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.1/assets/minecraft/textures/item/iron_sword.png";
+function swords(){var w=el("span","swords");for(var i=0;i<2;i++){var im=el("img");im.alt="";im.src=SWORD;w.appendChild(im)}return w}
+/* header label with an icon: crossed swords for kills, the coin for coins */
+function hlabel(c){var t=String(c),s=el("span","hi");if(/^kills$/i.test(t))s.appendChild(swords());else if(/^coins$/i.test(t))s.appendChild(coin());s.appendChild(document.createTextNode(t));return s}
+/* sort value of a cell: numbers (1,234 / 8.5 / 5th / 1/2 / 3:05 / +12) as numbers, blanks last, else text */
+function sval(td){var t=(td.textContent||"").trim().replace(/,/g,"");if(!t||t==="–"||t==="—"||t==="-")return null;var m;
+  if((m=t.match(/^(\d+):(\d\d)$/)))return +m[1]*60+ +m[2];
+  if((m=t.match(/^(\d+)\/(\d+)$/)))return +m[1];
+  if((m=t.match(/^[+-]?\d+(\.\d+)?/)))return parseFloat(m[0]);
+  return t.toLowerCase()}
+function table(host,cols,rows){var tb=el("table","bt"),hr=el("tr"),st={c:-1,dir:0};
+  var ths=cols.map(function(c,ci){var th=el("th");th.appendChild(hlabel(c));var ar=el("span","ar","");th.appendChild(ar);
+    if(ci>0||String(c)!=="#"){th.className="sk";th.title="Sort";th.onclick=function(){
+      /* first click: high to low (A-Z for text); second: low to high; third: back to the original order */
+      if(st.c!==ci){st.c=ci;st.dir=1}else st.dir=st.dir===1?-1:(st.dir===-1?0:1);
+      ths.forEach(function(h,hi){h.classList.toggle("on",hi===st.c&&st.dir!==0);h.querySelector(".ar").textContent=(hi===st.c&&st.dir!==0)?(st.dir===1?"\u25BC":"\u25B2"):""});
+      var trs=[].slice.call(tb.querySelectorAll("tr")).slice(1);
+      trs.sort(function(a,b){if(st.dir===0)return a._i-b._i;var x=sval(a.children[ci]),y=sval(b.children[ci]);
+        if(x===null&&y===null)return a._i-b._i;if(x===null)return 1;if(y===null)return -1;
+        var r=(typeof x==="number"&&typeof y==="number")?y-x:String(x).localeCompare(String(y))*-1;
+        if(typeof x!=="number"||typeof y!=="number")r=-r; /* text: first click A-Z */
+        return (st.dir===1?r:-r)||a._i-b._i});
+      trs.forEach(function(r){tb.appendChild(r)});tb.classList.remove("soft");void tb.offsetWidth;tb.classList.add("soft")}}
+    hr.appendChild(th);return th});
+  tb.appendChild(hr);
+  rows.forEach(function(r,ri){var tr=el("tr");tr._i=ri;r.forEach(function(c){var td=el("td");if(c&&c.nodeType)td.appendChild(c);else td.textContent=c==null?"–":c;tr.appendChild(td)});tb.appendChild(tr)});host.appendChild(tb);return tb}
 function avg(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:0}
 function f1(x){return Math.round(x*10)/10}
 function members(M,t){return Object.keys(M.tm).filter(function(u){return M.tm[u]===t}).map(function(u){return M.nm[u]}).filter(function(n){return M.act[n]})}
@@ -468,15 +500,20 @@ function breakdown(d,G){
   else V=vGeneric(R,M,D,gid,ps);
   var tabs=[];if(V.board)tabs.push(["board",V.boardName||"Board"]);if(V.rounds&&V.rounds.length)tabs.push(["rounds",V.rounds.length>1?"Rounds":"Round"]);if(V.players)tabs.push(["players","Player stats"]);if(V.teams)tabs.push(["teams","Team stats"]);
   if(!tabs.some(function(t){return t[0]===btab}))btab=tabs.length?tabs[0][0]:null;
-  if(tabs.length>1){var tb=el("div","vtabs");tabs.forEach(function(t){var b=el("button","vt"+(t[0]===btab?" on":""),t[1]);b.onclick=function(){btab=t[0];render()};tb.appendChild(b)});box.appendChild(tb)}
-  var body=el("div","vbody");box.appendChild(body);
+  var body=el("div","vbody");
+  if(tabs.length>1){var tb=el("div","vtabs");tabs.forEach(function(t){var b=el("button","vt"+(t[0]===btab?" on":""),t[1]);
+    b.onclick=function(){if(btab===t[0])return;btab=t[0];[].forEach.call(tb.children,function(x){x.classList.toggle("on",x===b)});fill();body.classList.remove("soft");void body.offsetWidth;body.classList.add("soft")};tb.appendChild(b)});box.appendChild(tb)}
+  box.appendChild(body);
+  function fill(){body.textContent="";
   if(btab==="board")body.appendChild(V.board);
   if(btab==="players")body.appendChild(V.players);
   if(btab==="teams")body.appendChild(V.teams);
   if(btab==="rounds"){var cards=V.rounds;if(rsel==null||rsel>=cards.length)rsel=0;
     if(cards.length>1){var bar=el("div","rbar");cards.forEach(function(c,i){var b=el("button","rb"+(i===rsel?" on":""));b.appendChild(el("span","rbn",rname(D,i,gid)));if(gid!=="hitw"&&D.rounds&&D.rounds[i]&&D.rounds[i].map)b.appendChild(el("span","rbs","Round "+(i+1)));
-        b.onclick=function(){rsel=i;[].forEach.call(bar.children,function(x,j){x.classList.toggle("on",j===i)});slot.textContent="";slot.appendChild(cards[i]);animate(slot)};bar.appendChild(b)});body.appendChild(bar)}
+        b.onclick=function(){rsel=i;[].forEach.call(bar.children,function(x,j){x.classList.toggle("on",j===i)});slot.textContent="";slot.appendChild(cards[i]);slot.classList.remove("soft");void slot.offsetWidth;slot.classList.add("soft")};bar.appendChild(b)});body.appendChild(bar)}
     var slot=el("div","rslot");slot.appendChild(cards[rsel]);body.appendChild(slot)}
+  }
+  fill();
   return box}
 
 function vGeneric(R,M,D,gid,ps){var rounds=R.map(function(r,i){var c=rcard(i,R,D,gid);teamBars(c,sumBy(r.ps,function(p){return p.team}),r.ps,M,gid+":r"+i);var x=D.rounds&&D.rounds[i];if(x&&x.text)x.text.forEach(function(t){c.appendChild(el("div","lab2",t))});return c});
@@ -690,7 +727,7 @@ function render(){
     b.onmouseleave=function(){tt.style.opacity=0;setTimeout(function(){tt.style.display="none"},300)};
     b.onclick=function(){rsel=0;game=(game===i)?null:i;if(game==null||d.games[i].id==="dodgebolt")view=null;render()};gs.appendChild(b)});
   r1.appendChild(gs);app.appendChild(r1);
-  if(G&&view==="bd"){app.appendChild(breakdown(d,G));prev={};prevKey=null;animate(app);return}
+  if(G&&view==="bd"){var bk="bd:"+d.number+":"+game;app.appendChild(breakdown(d,G));prev={};if(prevKey!==bk)animate(app);prevKey=bk;return}
   if(G&&G.id==="dodgebolt"){app.appendChild(dodge(d,G));if(prevKey!==key)animate(app);prev={};prevKey=key;return}
   /* columns */
   var cols=el("div","cols"),lb=el("div","lb"),hdr=el("div","lbh");
