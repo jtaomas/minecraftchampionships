@@ -3766,6 +3766,24 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         if (a != null && a.equals(v)) e.setCancelled(true);
     }
 
+    /**
+     * owner 2026-12-01: no player-vs-player damage in the hub or the Decision Dome. Players can only hurt each other once a
+     * game has teleported them into its own world.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onVenuePvp(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player)) return;
+        World w = e.getEntity().getWorld();
+        if (!((hub != null && hub.isHubWorld(w)) || "mcc_dome".equals(w.getName()))) return;
+        Entity d = e.getDamager();
+        if (d instanceof Player
+                || (d instanceof Projectile pr && pr.getShooter() instanceof Player)
+                || (d instanceof TNTPrimed tnt && tnt.getSource() instanceof Player)
+                || (d instanceof AreaEffectCloud c && c.getSource() instanceof Player)) {
+            e.setCancelled(true);
+        }
+    }
+
     /** Players a game put in survival while they were still in the hub/dome: they get survival back once they leave it. */
     private final Set<UUID> venueSurvivalPending = new HashSet<>();
 
