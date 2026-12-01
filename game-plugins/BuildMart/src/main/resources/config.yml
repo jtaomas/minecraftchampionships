@@ -9,7 +9,7 @@ regrow-seconds: 3            # [default] a mined shelf block grows back after th
 # with and 2 less every time any team completes it; at the very end each player gets the % of the team's unfinished
 # builds that is filled in, times their current value. See game-plugins/COINS.md.
 coins:
-  per-star: 20               # [MCC] 20 coins per star to every player for a completed build (was OWNER 15); same for every
+  per-star: 16               # [owner balance 2026-12-01] MCC 20 trimmed: Build Mart paid ~1.4x the median game. Coins per star to every player for a completed build (was OWNER 15); same for every
                              # team and every order (no first-completion bonus, no decay); a Golden Build = gold.stars (7) x this = 140.
                              # 0 = the old MCC 3-13 values below (per-build minus decay-per-completion, plus gold-bonus).
   per-build: 50              # MCC: coins per player for a build nobody has completed yet

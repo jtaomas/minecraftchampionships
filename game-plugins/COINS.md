@@ -62,20 +62,24 @@ API (core 3.3 additions, all default methods so older games still load):
 | Draw | 60 team pool to both teams (15 each). The MCC 21 remix paid 80. | W; R |
 | Bye round | **OURS** 80 team pool = half a round win (the expected win of an even match). Only with an odd team count; MCC has 10 teams in a round robin, so it never has byes. | OURS |
 
-### Bingo (`bingo`, Bingo but Fast): current, **[MCC]** scoring (2026-12-01; was OURS tiers 65/85/115/140, 100..60%, lines 120/50 capped at 6)
+### Bingo (`bingo`, Bingo but Fast): **[MCC]** scoring shape, **owner-balanced values** (2026-12-01; was OURS tiers 65/85/115/140, 100..60%, lines 120/50 capped at 6)
+
+**Owner balance 2026-12-01:** at MCC's values Bingo paid about 140 base coins per player against a median game of about 241 (0.58x; MCC 1 re-score). Squares are doubled (50 -> 100) and lines are x1.25 (200/100 -> 250/125), which brings it to about 241. Placement percentages are MCC's.
 | Action | Coins | Source |
 |---|---|---|
-| Square obtained | Team pool by how many teams got it before: 1st 50, 2nd 40, 3rd 30, 4th 20, 5th 10, 6th-10th 5. The same for every square, whatever its difficulty (`bingo-tier: [50, 50, 50, 50]`, `bingo-placement-percent: [100, 80, 60, 40, 20, 10]`). | W [Bingo_but_Fast](https://mcchampionship.fandom.com/wiki/Bingo_but_Fast); R |
-| Line (row, column, diagonal) | First 4 lines of a team: 200 each; the rest: 100 each, all 12 paid (team pools) | W; R |
+| Square obtained | Team pool by how many teams got it before: 1st 100, 2nd 80, 3rd 60, 4th 40, 5th 20, 6th-10th 10 (MCC: 50/40/30/20/10/5). The same for every square, whatever its difficulty (`bingo-tier: [100, 100, 100, 100]`, `bingo-placement-percent: [100, 80, 60, 40, 20, 10]`). | W [Bingo_but_Fast](https://mcchampionship.fandom.com/wiki/Bingo_but_Fast); R |
+| Line (row, column, diagonal) | First 4 lines of a team: 250 each; the rest: 125 each, all 12 paid (team pools; MCC 200/100) | W; R; owner balance |
 | Full card | **OURS** 0 (off) | OURS |
 | PvP kill | **OURS** 0 (off) | OURS |
 | Lockout Bingo (`lockout`, disabled) | **OURS**: claim 100, line 200. MCC 7-P23 lockout paid 45/30/20/10/5 per person for the 1st-5th team. | W "Past Scorings" |
 
-### Build Mart (`buildmart`): old Build Mart (MCC 3-13) with the P25 Blueprint Gallery and Gold Builds; **[MCC]** current coins (2026-12-01)
+### Build Mart (`buildmart`): old Build Mart (MCC 3-13) with the P25 Blueprint Gallery and Gold Builds; **[MCC]** coins, per-star **owner-balanced** (2026-12-01)
+
+**Owner balance 2026-12-01:** at MCC's 20 per star Build Mart paid about 337 base coins per player against a median game of about 241 (1.40x; MCC 1 re-score). `per-star` is 16, which brings it to about 275 (1.14x); partial credit scales with it. Employee of the Month stays MCC's.
 | Action | Coins | Source |
 |---|---|---|
-| Complete a build | stars x `coins.per-star` (**20**, was 15) **to each player**, the same for every team and order (no decay). `per-star: 0` = the old MCC 3-13 rule: 30 minus 2 for every earlier completion | R |
-| Complete a Golden Build | 7 stars x 20 = **140** (was 105) | R |
+| Complete a build | stars x `coins.per-star` (**16**; MCC 20, was 15) **to each player**, the same for every team and order (no decay). `per-star: 0` = the old MCC 3-13 rule: 30 minus 2 for every earlier completion | R |
+| Complete a Golden Build | 7 stars x 16 = **112** (MCC 140, was 105) | R |
 | Game end | Each player gets the **full** % of right blocks of each unfinished build x its value (`partial-share: 1.0`, was 0.8). Gold builds are excluded. | R; W History (MCC BG) |
 | Employee of the Month (game end) | **New:** the top 3 teams in each category get 100 / 50 / 25 team pools: most stars (Entrepreneur), most builds (Line Cook), highest average stars per completed build (Quality Assurance). Only teams with a completed build rank; tied teams split the sum of their places. `coins.employee-of-the-month` | R |
 | Gallery, gold timing | No coin effect of their own | A bm-3 (BUILDS.md) |
