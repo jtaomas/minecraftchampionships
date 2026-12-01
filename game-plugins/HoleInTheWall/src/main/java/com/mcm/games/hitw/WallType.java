@@ -3,45 +3,59 @@ package com.mcm.games.hitw;
 import org.bukkit.Material;
 
 /**
- * Wall behaviours after the MCC event wall types (wiki: 11 types) plus four from MCC Island.
- * Every wall body is slime like in MCC; a special type colours the piston caps on top so it can be read.
- * {@code stage}: 0 = can be one of the first types of a game, 1 = from the third unlock, 2 = from the fifth.
+ * Wall behaviours: the 11 MCC event wall types (MCC wiki, Hole in the Wall "Wall Types") plus four MCC Island types.
+ * Every type can be switched off in config ({@code wall-types.<key>}). {@code event} = part of MCC event HITW (on by
+ * default except Waltz and Sike, which the owner turned off); the Island types are off by default.
+ * In MCC every wall looks the same; {@code capMaterial} is only used with config {@code visuals.type-caps: true}.
  */
 enum WallType {
-    // MCC event types
-    STANDARD("Standard", "§a", null, 0),
-    SIKE("Standard", "§a", null, 0),                            // fake: vanishes right before the platform (looks standard on purpose)
-    FROZEN("Frozen", "§b", Material.LIGHT_BLUE_CONCRETE, 0),    // randomly stops mid-track, then resumes
-    WALTZ("Waltz", "§d", Material.MAGENTA_CONCRETE, 0),         // two blocks at a time, 3/4 rhythm
-    SPRINT("Sprint", "§6", Material.ORANGE_CONCRETE, 0),        // alternates strolling and sprinting
-    MORPH("Morph", "§d", Material.PINK_CONCRETE, 0),            // changes its holes just before the platform
-    ENDER("Ender", "§5", Material.PURPLE_CONCRETE, 1),          // teleports to the opposite side
-    RETURNING("Returning", "§e", Material.YELLOW_CONCRETE, 1),  // turns around at the end and comes back
-    WARP("Warp", "§3", Material.CYAN_CONCRETE, 1),              // warps forward to the platform edge
-    TRICK("Trick", "§c", Material.RED_CONCRETE, 1),             // rushes the platform, then breaks above it
-    SIDESWIPE("Sideswipe", "§9", Material.BLUE_CONCRETE, 1),    // swings round a quarter turn to come in from another side
-    // MCC Island types
-    RUSH("Rush", "§c", Material.RED_TERRACOTTA, 0),             // fast approach, slows down over the platform
-    SANDWICH("Sandwich", "§2", Material.GREEN_CONCRETE, 0),     // a pair from opposite sides that meet in the middle
-    DANCE("Dance", "§d", Material.PURPLE_TERRACOTTA, 2),        // steps forward, then back over the platform, 2-3 times
-    VENGEFUL("Vengeful", "§4", Material.BLACK_CONCRETE, 2);     // narrower, follows a player left/right until it arrives
+    // MCC event types (description = the MCC wiki / in-game chat line)
+    STANDARD("standard", "Standard", "§a", null, true, "Regular wall."),
+    SIKE("sike", "Sike", "§a", null, true, "Fake wall that tries to confuse you."),
+    ENDER("ender", "Ender", "§5", Material.PURPLE_CONCRETE, true, "The wall can teleport to the other side of the platform."),
+    FROZEN("frozen", "Frozen", "§b", Material.LIGHT_BLUE_CONCRETE, true, "The wall occasionally freezes up instead of moving."),
+    MORPH("morph", "Morph", "§d", Material.PINK_CONCRETE, true, "The wall changes shapes before reaching the platform."),
+    RETURNING("returning", "Returning", "§e", Material.YELLOW_CONCRETE, true, "Turns around instead of disappearing."),
+    SPRINT("sprint", "Sprint", "§6", Material.ORANGE_CONCRETE, true, "The wall alternates between strolling and sprinting."),
+    SIDESWIPE("sideswipe", "Sideswipe", "§9", Material.BLUE_CONCRETE, true, "The wall rotates around to catch players off guard."),
+    TRICK("trick", "Trick", "§c", Material.RED_CONCRETE, true, "The wall suddenly rushes the platform before breaking."),
+    WALTZ("waltz", "Waltz", "§d", Material.MAGENTA_CONCRETE, true, "Moves by two blocks at a time."),
+    WARP("warp", "Warp", "§3", Material.CYAN_CONCRETE, true, "The wall warps forward to get to the platform faster."),
+    // MCC Island types (not in the event)
+    RUSH("rush", "Rush", "§c", Material.RED_TERRACOTTA, false, "Rushes in, then slows down over the platform."),
+    SANDWICH("sandwich", "Sandwich", "§2", Material.GREEN_CONCRETE, false, "Two walls from opposite sides meet in the middle."),
+    DANCE("dance", "Dance", "§d", Material.PURPLE_TERRACOTTA, false, "Steps forward, then back over the platform."),
+    VENGEFUL("vengeful", "Vengeful", "§4", Material.BLACK_CONCRETE, false, "A narrow wall that follows a player.");
 
+    final String key;
     final String label;
     final String color;
-    /** Piston-cap colour; null = real pistons (Standard / Sike). */
+    /** Piston-cap colour with visuals.type-caps on; null = real pistons. */
     final Material capMaterial;
-    final int stage;
+    final boolean event;
+    final String description;
 
-    WallType(String label, String color, Material capMaterial, int stage) {
+    WallType(String key, String label, String color, Material capMaterial, boolean event, String description) {
+        this.key = key;
         this.label = label;
         this.color = color;
         this.capMaterial = capMaterial;
-        this.stage = stage;
+        this.event = event;
+        this.description = description;
     }
 
-    /** The types a game can unlock (everything except Standard and Sike, which are always on). Returning is off (playtest: aFein); Waltz and Sike are off (owner 2026-12-01). */
-    static WallType[] specials() {
-        return new WallType[]{FROZEN, SPRINT, MORPH, ENDER, WARP, TRICK, SIDESWIPE,
-                RUSH, SANDWICH, DANCE, VENGEFUL};
+    /** Default of {@code wall-types.<key>}: MCC event types on, except Waltz and Sike (owner 2026-12-01); Island types off. */
+    boolean defaultOn() {
+        return event && this != WALTZ && this != SIKE;
+    }
+
+    /** Types that join during a round ("New Wall Type appearing"); Standard and Sike are there from the start. */
+    boolean unlockable() {
+        return this != STANDARD && this != SIKE;
+    }
+
+    /** Movement modifiers that can ride on another type (MCC wiki: "a wall can be both Frozen and Waltz"). */
+    boolean stackable() {
+        return this == FROZEN || this == SPRINT || this == WALTZ || this == MORPH;
     }
 }

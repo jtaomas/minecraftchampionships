@@ -29,8 +29,10 @@ Everything here comes from the MCC reference pack in
   X6; Highrise M2, M5, D2, D3, X5). For those the empty bottom row is taken as below the floor (shifted one
   row down), which turns their raised holes into jump slots. Highrise X2 has no usable lane either way and is
   left out. Duplicates on the wiki (Fishbowl D5 = Classic X3, Fishbowl D6 = Classic M3) are kept once.
-- Our platform is 17 wide, the diagrams 14: the pattern is centred with a random 1 or 2 lane shift, the edge
-  column repeated outward, and it is mirrored half of the time.
+- **2026-12-01 (MCC pass):** the platform is MCC's 12-wide Classic deck and the walls are 14 lanes wide (the deck plus
+  one lane each side, like MCC), so a diagram is laid **1:1** (mirrored half of the time = seen from the other side).
+  Only the Classic set is used by default (`wall-sets`). Classic D7's only gaps are in the two edge lanes, outside the
+  deck, so it is always re-rolled (never played) unless every other wall fails.
 - Every wall is checked against the current (possibly shrunken) platform: if no lane on it can be passed,
   another wall of the same set is rolled (a 2-high doorway is cut only if 16 tries fail).
 - Highrise's 1x1 peep holes are half-block details in the diagrams and are not reproduced (they cannot be
@@ -45,51 +47,47 @@ blocks; 1x1 peep holes are dropped.
 
 ## Ramp over a round
 
-Wall level goes up every 30 s of the difficulty clock (unchanged, with the 60 s head start). The level picks
-both the speed (unchanged) and now the **set** each wall is drawn from:
+MCC event ladder, one wall set at a time (config `schedule.steps`; see `PLAN_MCC_HITW.md` for which points are from
+MCC footage and which are estimates):
 
-| Level (difficulty name, MCC Island table) | Easy | Medium | Difficult | Extreme |
+| Round time | Difficulty | Wall set | Speed (ticks/block) | Chat |
 |---|---|---|---|---|
-| 1-2 Very Easy, Easy | 100% | | | |
-| 3 Normal (game start with the head start) | 70% | 30% | | |
-| 4 Moderate | 40% | 50% | 10% | |
-| 5 Challenging | 20% | 50% | 30% | |
-| 6 Difficult | | 40% | 50% | 10% |
-| 7 Very Difficult | | 25% | 50% | 25% |
-| 8 Extreme | | 10% | 50% | 40% |
-| 9-10 Crazy Extreme | | | 40% | 60% |
-| OVERDRIVE (5:00) | | | 30% | 70% |
-
-Chat cues as in MCC: `New Wall Type appearing: X`, `Wall speed increased!`, `Wall difficulty increased!`,
-and the existing `The platform is shrinking!`. The sidebar shows MCC's difficulty name.
+| 0:00 | Very Easy | Easy | 6 | |
+| 0:15 | Easy | Easy | 6 | |
+| 0:30 | Normal | Medium | 6 | Wall difficulty increased! / Platform shrinking! / New Wall Type! |
+| 0:45 | Moderate | Medium | 6 | |
+| 1:00 | Challenging | Difficult | 5 | Wall difficulty increased! / Wall speed increased! / Platform shrinking! |
+| 1:20 | Difficult | Difficult | 5 | |
+| 1:40 | Very Difficult | Difficult | 4 | Wall speed increased! / New Wall Type! |
+| 2:00 | Extreme | Extreme | 3 | Wall difficulty increased! / Wall speed increased! |
+| 2:20 | | | | New Wall Type! |
+| 2:30 | Crazy Extreme | Extreme | 2 | Wall speed increased! |
+| 3:00 | round over | | | |
 
 ## Wall types (behaviours)
 
-MCC rule (wiki): Standard + Sike are always on, one more type at the start, and new types join during the
-round. Ours: at difficulty seconds 0, 30, 100, 140, 190, 240, 290 one new type joins, in a random order per
-game (stage 0 types first, stage 1 from the third, stage 2 from the fifth). Types can stack (Frozen, Waltz,
-Sprint, Morph combine).
+MCC event rule (wiki): Standard and Sike from the start of every round, a new type at 0:30, 1:40 and 2:20. Ours: the
+same, picked at random per round from the types switched on in `wall-types` (Waltz and Sike are off by default, the
+MCC Island types too). The new type's first wall comes straight after "Wall Type appearing:". Frozen, Sprint, Waltz
+and Morph can ride on another type. All walls look the same (slime + pistons) unless `visuals.type-caps: true`.
 
-| Type | Source | Behaviour | Stage |
+| Type | Source | Behaviour | Default |
 |---|---|---|---|
 | Standard | MCC event | glides straight across | always |
-| Sike | MCC event | looks Standard, vanishes just before the platform | always |
-| Frozen | MCC event | stops at random points on its way, then goes on | 0 |
-| Waltz | MCC event | two blocks at a time in a 3/4 rhythm (two beats, rest) | 0 |
-| Sprint | MCC event | alternates strolling and sprinting | 0 |
-| Morph | MCC event | swaps to a different wall of the same set just before the platform | 0 |
-| Rush | MCC Island | races in, then crawls over the platform | 0 |
-| Sandwich | MCC Island | **walls from both sides**: a pair from opposite sides that meet in the middle | 0 |
-| Ender | MCC event | teleports to the opposite side on arrival and comes from there | 1 |
-| Returning | MCC event | turns round at the far end and comes back | 1 |
-| Warp | MCC event | warps forward to the platform edge | 1 |
-| Trick | MCC event | rushes the platform, then breaks apart over the first two rows (changed: it used to creep, pause and rush across) | 1 |
-| Sideswipe | MCC event | swings a quarter turn just before the platform and comes in from a neighbouring side (new; was missing) | 1 |
-| Dance | MCC Island | over the platform: two steps forward, one step back, 2-3 times (the back step pushes early runners) | 2 |
-| Vengeful | MCC Island | a narrower (9-lane) wall that slides sideways to follow one player until just before it arrives | 2 |
-
-Not built: Hidden, Ghost, Bulldoze, Possessed, Jumpscare, Party, Weeping, Dash (MCC Island specials or
-near-duplicates of the above), and MCC Island traps (not in the event).
+| Sike | MCC event | stops just short of the platform, then either vanishes or waits until no other wall is on the platform and carries on across | **off** |
+| Ender | MCC event | teleports to the opposite side on arrival and comes from there | on |
+| Frozen | MCC event | stops 1-3 times anywhere on its way, then goes on | on |
+| Morph | MCC event | swaps to a different wall of the same set just before the platform | on |
+| Returning | MCC event | turns round at the far end and comes back | on |
+| Sprint | MCC event | alternates strolling and sprinting | on |
+| Sideswipe | MCC event | swings a quarter turn just before the platform and comes in from a neighbouring side | on |
+| Trick | MCC event | rushes the platform, then breaks apart over the first rows | on |
+| Waltz | MCC event | moves two blocks at a time (same average speed) | **off** |
+| Warp | MCC event | warps forward to the platform edge | on |
+| Rush | MCC Island | races in, then crawls over the platform | off |
+| Sandwich | MCC Island | a pair from opposite sides that meet in the middle | off |
+| Dance | MCC Island | over the platform: two steps forward, one step back, 2-3 times | off |
+| Vengeful | MCC Island | a narrower (8-lane) wall that slides sideways to follow one player | off |
 
 ## The walls
 

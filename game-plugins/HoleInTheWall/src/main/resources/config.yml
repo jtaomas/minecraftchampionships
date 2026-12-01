@@ -1,60 +1,86 @@
-# Hole in the Wall settings (defaults, not researched).
+# Hole in the Wall settings, after MCC event Hole in the Wall (game-plugins/HoleInTheWall/PLAN_MCC_HITW.md).
+# Re-read at the start of every game. "MCC" = seen in MCC footage / the MCC wiki; "estimate" = MCC does not publish it.
 
-# Number of rounds played per game (owner: 3 rounds per game).
+# MCC: 3 rounds of 3:00.
 rounds: 3
-
-# The wall difficulty ramp (wall level / speed, spacing between waves, hole count, wall-type unlocks)
-# starts as if this many seconds had already been played. 0 = the original ramp.
-# The game clock, platform shrinks, OVERDRIVE, game length, scoring and countdown use real time.
-difficulty-head-start-seconds: 70
+round-seconds: 0                   # owner 2026-12-01: no time limit, a round ends when one team is left (MCC: 180)
+# MCC: "GAME STARTING IN: 00:10" / "Starting in 10" on the platform.
+countdown-seconds: 10
+# MCC: after "Round Over!" the top bar shows NEXT ROUND IN (~30 s in total = this + the countdown).
+between-rounds-seconds: 20
 
 # Log every wall's pattern and types to the console.
 debug-walls: false
 
-# Round schedule (re-read at the start of every game). Real seconds since the walls start unless noted.
-# MCC 1 feedback: everybody died within ~75 s of the first double walls. The old ramp stepped speed, wall count,
-# hole tier, wall types and a platform shrink all at 2:00. Now each step lands at a different time:
-#   difficulty level = 1 + (real seconds + head start) / level-seconds   (levels 1..10)
-#   real time of each level with head start 40 / level 35: L2 0:00, L3 0:30, L4 1:05, L5 1:40, L6 2:15,
-#   L7 2:50, L8 3:25, L9 4:00, L10 4:35 (after OVERDRIVE starts at 4:30). Speed steps at L3 / L6 / L8 / L10 only.
+# MCC uses each map's own wall diagrams. Our platform is MCC's Classic platform, so the Classic set.
+# Add Fishbowl and/or Highrise for more variety (70 diagrams in total, see WALLS.md).
+wall-sets: [Classic]
+
+# Wall types. The 11 MCC event types; Standard is always on.
+# Waltz and Sike are real MCC types but are OFF here (owner 2026-12-01): set them to true to play them like MCC.
+wall-types:
+  sike: false        # MCC: stops at the platform edge, then vanishes or waits for the platform to clear and goes on
+  ender: true        # MCC: teleports to the other side of the platform
+  frozen: true       # MCC: occasionally freezes instead of moving
+  morph: true        # MCC: changes shape before reaching the platform
+  returning: true    # MCC: turns around instead of disappearing
+  sprint: true       # MCC: alternates strolling and sprinting
+  sideswipe: true    # MCC: swings round to come in from another side
+  trick: true        # MCC: rushes the platform, then breaks
+  waltz: false       # MCC: moves by two blocks at a time
+  warp: true         # MCC: warps forward to reach the platform sooner
+  # MCC Island only (not in the event):
+  rush: false
+  sandwich: false
+  dance: false
+  vengeful: false
+
+# How walls pick a type (estimate; MCC does not publish it). A type that has just been announced
+# ("Wall Type appearing") is always the next wall.
+wall-mix:
+  special-chance: 0.5   # a wall is one of the round's unlocked types instead of Standard
+  sike-chance: 0.2      # a wall is a Sike (only with wall-types.sike: true)
+  stack-chance: 0.15    # a special wall also gets Frozen / Sprint / Waltz / Morph on top (MCC: "both Frozen and Waltz")
+
 schedule:
-  main-seconds: 270          # normal round length; then OVERDRIVE for overdrive-seconds, then the round ends
-  overdrive-seconds: 60
-  single-wall-seconds: 90    # strictly one wall at a time (no doubles, no Sandwich) before this second
-  level-seconds: 35          # difficulty seconds per wall level
-  # Owner 2026-12-01 (2nd pass): no Easy at all, walls start at Normal and ramp faster. With 35 s levels:
-  # L3 Normal 0:00, L4 0:22, L5 0:45, L6 1:36, L7 2:40, L8 3:40, L9-10 in OVERDRIVE. Wall-type unlocks use the same clock.
-  # Remove this list to go back to the linear ramp (real time + difficulty-head-start-seconds).
-  difficulty-curve:
-    - [0, 70]
-    - [45, 140]
-    - [100, 178]
-    - [160, 210]
-    - [220, 245]
-    - [270, 265]
-    - [330, 340]
-  shrink-seconds:            # platform ring shrinks (the warning comes 5 s earlier); kept away from the double-wall start
-    first: 125
-    second: 190
-  # ticks per cell for levels 1..10 (smaller = faster walls; 20 ticks = 1 s)
-  interval-by-level: [6, 6, 5, 5, 5, 4, 4, 3, 3, 2]
-  # chance per wave of 2+ walls, levels 1..10 (doubles only begin at level 5, after single-wall-seconds)
-  double-chance-by-level: [0, 0, 0, 0, 0.20, 0.40, 0.60, 0.80, 1.0, 1.0]
-  # chance that a multi-wall wave has 3 walls, levels 1..10
-  triple-chance-by-level: [0, 0, 0, 0, 0, 0, 0, 0.10, 0.25, 0.45]
-  # delay of the 2nd/3rd wall of a wave as a fraction of the wall's travel time: starts wide (the first doubles
-  # are two separate singles), tightens to "end" by level 10. The extra walls of a wave also use hole shapes
-  # two levels easier than the lead wall.
-  double-spacing:
-    start: 0.55
-    end: 0.20
-  # difficulty-clock second at which each of the 7 special wall types joins (owner 2026-12-01: none at the start,
-  # fewer special walls overall; Sideswipe is always the 3rd or 4th; Waltz and Sike are gone)
-  unlock-seconds: [100, 150, 190, 225, 260, 300, 340]
+  # MCC: one new wall type at 0:30, 1:40 and 2:20 of every round (random from the enabled types, new pick per round).
+  new-wall-type-seconds: [30, 100, 140]
+  # MCC: "Platform shrinking!" at 0:30 and ~1:00; the floor turns red, then goes (Classic: from the inside out).
+  shrink-seconds: [30, 60]
+  shrink-warning-seconds: 3   # estimate
+  # Difficulty ladder (seconds into the round). MCC-confirmed: Very Easy at the start, Normal by 0:30,
+  # Very Difficult by 1:40, Extreme by 2:05, "Wall difficulty increased!" at 0:30 and 1:00, "Wall speed increased!"
+  # at 1:00, 1:40 and ~2:00. Everything else (the in-between names' times, speeds, gaps, double/triple chances) is an
+  # estimate. "Wall difficulty increased!" is said when 'walls' steps up, "Wall speed increased!" when 'speed' drops.
+  #   walls:  MCC diagram set: Easy / Medium / Difficult / Extreme
+  #   speed:  ticks per block (20 = 1 block a second; smaller = faster)
+  #   gap:    seconds between wall launches
+  #   double: chance that a launch is two walls from two sides; triple: chance that such a launch is three
+  steps:
+    # owner 2026-12-01: no Very Easy; a round opens with the last 10 s of Easy, then a slower climb that still reaches
+    # Extreme at 2:00 (MCC: Very Easy 0:00, Easy 0:15, Normal 0:30, then a step every ~20 s to Extreme at 2:00).
+    - {at: 0,   name: Easy,           walls: Easy,      speed: 6, gap: 6.0, double: 0.0,  triple: 0.0}
+    - {at: 10,  name: Normal,         walls: Medium,    speed: 6, gap: 5.5, double: 0.25, triple: 0.0}
+    - {at: 32,  name: Moderate,       walls: Medium,    speed: 6, gap: 5.0, double: 0.30, triple: 0.0}
+    - {at: 54,  name: Challenging,    walls: Difficult, speed: 5, gap: 4.5, double: 0.40, triple: 0.0}
+    - {at: 76,  name: Difficult,      walls: Difficult, speed: 5, gap: 4.5, double: 0.45, triple: 0.10}
+    - {at: 98,  name: Very Difficult, walls: Difficult, speed: 4, gap: 4.0, double: 0.50, triple: 0.15}
+    - {at: 120, name: Extreme,        walls: Extreme,   speed: 3, gap: 3.5, double: 0.55, triple: 0.20}
+    - {at: 150, name: Crazy Extreme,  walls: Extreme,   speed: 2, gap: 3.0, double: 0.60, triple: 0.30}
+
+# Things MCC does not show; switch on if wanted.
+visuals:
+  type-caps: false          # colour a special wall's piston caps by type (MCC: all walls look the same)
+  announce-incoming: false  # action bar "Standard from the North" for every wall
+  sideswipe-hint: true      # owner 2026-12-01 title "SIDESWIPE -> your LEFT" when a Sideswipe swings round (MCC has none)
+
+players:
+  glow: true      # MCC: living players have a glowing outline (collision is already off server-wide)
+  ghosts: false   # old look: living players invisible / see-through to each other
 
 # MCC coins (base x1.0; the core applies the event multiplier). Source: MCC wiki, Hole in the Wall "Coin Rewards",
 # current scoring since MCC FS (https://mcchampionship.fandom.com/wiki/Hole_in_the_Wall). See game-plugins/COINS.md.
 coins:
   outlive: 2               # MCC: every time another player falls while you are still standing
-  wall: 2                  # [MCC] per wall survived (was 3)
-  placement: [100, 70, 30] # MCC: 1st / 2nd / 3rd; players tied for places split the sum of those places
+  wall: 2                  # MCC: per wall survived (paid in one line when you fall or the round ends)
+  placement: [100, 70, 30] # MCC: 1st / 2nd / 3rd of each round; players tied for places split the sum of those places

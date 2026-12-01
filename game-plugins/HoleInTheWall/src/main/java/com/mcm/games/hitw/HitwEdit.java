@@ -38,10 +38,10 @@ final class HitwEdit implements McmMapEditable {
         if (w == null) { done.accept(null); return; }
         arena.clear();
         arena.build();
-        Location spawn = new Location(w, 0.5, Arena.FLOOR_Y + 4, 0.5, 0f, 30f);
+        Location spawn = new Location(w, 0.5, Arena.FLOOR_Y + 4, Arena.PLAT_MIN + 1.5, 0f, 30f);
         McmEditSpace sp = new McmEditSpace(w, 0, 0, 0, -R, Y0, -R, R, Y1, R, spawn);
-        sp.marker("centre spawn", 0, Arena.FLOOR_Y + 1, 0, McmEditSpace.Kind.STAND);
-        sp.note("Edited in place at the arena (world origin). The walls, pads and shrinking rings are the game's own and are not shown.");
+        sp.marker("north deck", 0, Arena.FLOOR_Y + 1, Arena.PLAT_MIN + 1, McmEditSpace.Kind.STAND);
+        sp.note("Edited in place at the arena (world origin). The walls and the inside-out shrink steps are the game's own and are not shown (the game repaints the platform floor when it shrinks).");
         sp.note("Edits are tracked inside x/z -" + R + ".." + R + ", y " + Y0 + ".." + Y1 + " (the area the game clears after every round).");
         done.accept(sp);
     }

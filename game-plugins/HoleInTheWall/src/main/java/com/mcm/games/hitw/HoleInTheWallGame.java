@@ -12,7 +12,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Directional;
-import org.bukkit.enchantments.Enchantment;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -20,7 +20,6 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
@@ -28,7 +27,6 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.BoundingBox;
@@ -37,27 +35,49 @@ import org.bukkit.util.Vector;
 import java.time.Duration;
 import java.util.*;
 
+/**
+ * Hole in the Wall after MCC event HITW (plan: PLAN_MCC_HITW.md): 3 rounds x 3:00 on MCC's Classic platform. Each round
+ * ramps from Very Easy to Crazy Extreme on a fixed difficulty table, new wall types join at 0:30 / 1:40 / 2:20, the
+ * platform shrinks from the inside at 0:30 and 1:00. A round ends at 3:00 or as soon as one team is left.
+ */
 public final class HoleInTheWallGame implements McmGame, Listener {
-    private enum State { IDLE, COUNTDOWN, PLAYING, ENDING }
+    private enum State { IDLE, COUNTDOWN, PLAYING, BREAK, ENDING }
 
-    // Round schedule: all of these are read from config.yml (see "schedule:") at the start of every game.
-    private int MAIN_SECONDS = 270;           // normal round length, then OVERDRIVE
-    private int OVERDRIVE_SECONDS = 60;       // extremely fast walls, then hard end
-    private int SINGLE_WALL_SECONDS = 100;    // one wall at a time (no doubles, no sandwiches) until this real second
-    private int LEVEL_SECONDS = 35;           // difficulty seconds per wall level
-    /** Config schedule.difficulty-curve: [real second, difficulty second] points; null = linear with the head start. */
-    private int[][] CURVE = null;
-    private int SHRINK_1_SECONDS = 125, SHRINK_2_SECONDS = 190; // platform ring shrinks (warning is 5 s before)
-    private int[] UNLOCK_SECONDS = {0, 45, 95, 150, 205, 255, 310}; // difficulty clock, one wall type each
-    private double[] DOUBLE_CHANCE = {0, 0, 0, 0, 0.20, 0.40, 0.60, 0.80, 1.0, 1.0};  // P(2+ walls in a wave), levels 1..10
-    private double[] TRIPLE_CHANCE = {0, 0, 0, 0, 0, 0, 0, 0.10, 0.25, 0.45};          // P(3 | 2+ walls)
-    private double SPACING_START = 0.55, SPACING_END = 0.20; // later walls of a wave trail the first by this fraction of travel time
-    private static final int COUNTDOWN_SECONDS = 5;
-    private int[] INTERVAL_BY_LEVEL = {6, 6, 5, 5, 5, 4, 4, 3, 3, 2}; // ticks per cell, levels 1..10 (config)
+    /**
+     * One difficulty step (config schedule.steps). From {@code at} seconds into the round: the MCC difficulty name,
+     * the wall set (0 Easy, 1 Medium, 2 Difficult, 3 Extreme), wall speed in ticks per cell, seconds between wall
+     * launches, and the chance that a launch is two walls (and, of those, three).
+     */
+    record Step(int at, String name, int tier, int interval, double gap, double dbl, double triple) {}
+
+    /** MCC event ladder, owner 2026-12-01: no Very Easy, the last 10 s of Easy, then a slower climb to Extreme at 2:00. */
+    private static final List<Step> DEFAULT_STEPS = List.of(
+            new Step(0, "Easy", 0, 6, 6.0, 0.0, 0.0),
+            new Step(10, "Normal", 1, 6, 5.5, 0.25, 0.0),
+            new Step(32, "Moderate", 1, 6, 5.0, 0.30, 0.0),
+            new Step(54, "Challenging", 2, 5, 4.5, 0.40, 0.0),
+            new Step(76, "Difficult", 2, 5, 4.5, 0.45, 0.10),
+            new Step(98, "Very Difficult", 2, 4, 4.0, 0.50, 0.15),
+            new Step(120, "Extreme", 3, 3, 3.5, 0.55, 0.20),
+            new Step(150, "Crazy Extreme", 3, 2, 3.0, 0.60, 0.30));
+
+    // ---- config (re-read at every game start)
+    private int rounds = 3;
+    private int roundSeconds = 180;
+    private int countdownSeconds = 10;
+    private int breakSeconds = 20;
+    private List<Step> steps = DEFAULT_STEPS;
+    private int[] unlockSeconds = {30, 100, 140};
+    private int[] shrinkSeconds = {30, 60};
+    private int shrinkWarnSeconds = 3;
+    private final EnumSet<WallType> enabledTypes = EnumSet.noneOf(WallType.class);
+    private double specialChance = 0.5, sikeChance = 0.2, stackChance = 0.15;
+    private final Set<String> wallSets = new HashSet<>();
+    private boolean typeCaps, announceIncoming, sideswipeHint, ghostPlayers, glowPlayers = true, debugWalls;
     // MCC coins (base x1.0, config coins.*; the core applies the event multiplier). See game-plugins/COINS.md.
-    private int[] PLACEMENT_BONUS = {100, 70, 30};   // MCC: top 3 (tied players split the sum of the tied places)
+    private int[] placementBonus = {100, 70, 30};   // MCC: top 3 per round (tied players split the sum of the tied places)
     private int wallCoins = 2;                       // MCC: per wall survived
-    private static final int PVP_GRACE_TICKS = 100;
+    private int perElimPoints = 2;                   // MCC: each time a player falls while you stand
 
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
 
@@ -74,100 +94,118 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private final Set<UUID> alive = new LinkedHashSet<>();
     private final Map<UUID, String> names = new HashMap<>();
     private final Map<UUID, Location> spawns = new HashMap<>();
-    /** Elimination order: each entry is {uuid, tick}. */
+    /** Elimination order of this round: each entry is {uuid, tick}. */
     private final List<Map.Entry<UUID, Integer>> eliminations = new ArrayList<>();
-    private final Map<UUID, Integer> lastHit = new HashMap<>();
+    /** Walls dodged this round (paid in one line when the player falls or the round ends, like MCC). */
+    private final Map<UUID, Integer> dodged = new HashMap<>();
 
     private final List<Wall> walls = new ArrayList<>();
     private Map<Long, BlockData> rendered = new HashMap<>();
 
     private int initialCount;
-    private int perElimPoints;
+    private int teamsAtStart;
     private int countdownTicks;
+    private int breakLeft;
     private int elapsedTicks;
-    private int waveCooldown;
-    private int wavesCleared;
-    private int sidesNow = 1;
-    private int platformHalf = Arena.HALF;
-    /** Owner: 3 rounds per game. */
-    private int rounds = 3, round = 1, roundWinsCleared;
-    private boolean overdrive;
+    private int launchCooldown;
+    private int round = 1;
     private boolean finished;
-    /** Config {@code difficulty-head-start-seconds}: the wall ramp starts as if this much time had passed. */
-    private int headStartSec = 40;
     private SpectatorGuard guard;
-    /**
-     * MCC: Standard + Sike are always on and the other types join one at a time ("New Wall Type appearing").
-     * This game's order, picked at start; type i joins at UNLOCK_SECONDS[i] on the difficulty clock.
-     */
+    /** This round's new wall types, one per unlockSeconds entry. */
     private final List<WallType> unlockOrder = new ArrayList<>();
     private int announcedUnlocks;
-    private int lastLevel;
-    private int lastTierBand;
-    /** Config {@code debug-walls} (default off): log every wall's pattern and types to the console. */
-    private boolean debugWalls;
+    /** A type that has just been announced: the next wall launched is that type. */
+    private WallType pendingNew;
+    private int stepIdx;
 
     HoleInTheWallGame(HoleInTheWallPlugin plugin) {
         this.plugin = plugin;
     }
 
-    /** Read config {@code schedule.*}; every value is clamped, a missing/wrong-size list keeps the built-in default. */
-    private void loadSchedule() {
-        var c = plugin.getConfig();
-        MAIN_SECONDS = Math.max(60, Math.min(900, c.getInt("schedule.main-seconds", 270)));
-        OVERDRIVE_SECONDS = Math.max(10, Math.min(300, c.getInt("schedule.overdrive-seconds", 60)));
-        SINGLE_WALL_SECONDS = Math.max(0, Math.min(MAIN_SECONDS, c.getInt("schedule.single-wall-seconds", 100)));
-        LEVEL_SECONDS = Math.max(10, Math.min(120, c.getInt("schedule.level-seconds", 35)));
-        SHRINK_1_SECONDS = Math.max(10, c.getInt("schedule.shrink-seconds.first", 125));
-        SHRINK_2_SECONDS = Math.max(SHRINK_1_SECONDS + 10, c.getInt("schedule.shrink-seconds.second", 190));
-        headStartSec = Math.max(0, Math.min(MAIN_SECONDS, c.getInt("difficulty-head-start-seconds", 40)));
-        CURVE = null;
-        List<?> cv = c.getList("schedule.difficulty-curve");
-        if (cv != null && cv.size() >= 2) {
-            int[][] pts = new int[cv.size()][];
+    // ------------------------------------------------------------------ config
+
+    private void loadConfig() {
+        FileConfiguration c = plugin.getConfig();
+        rounds = clamp(c.getInt("rounds", 3), 1, 10);
+        int rs = c.getInt("round-seconds", 0);   // owner 2026-12-01: 0 = no time limit, the round runs until one team is left
+        roundSeconds = rs <= 0 ? 0 : clamp(rs, 30, 900);
+        countdownSeconds = clamp(c.getInt("countdown-seconds", 10), 1, 60);
+        breakSeconds = clamp(c.getInt("between-rounds-seconds", 20), 0, 120);
+        debugWalls = c.getBoolean("debug-walls", false);
+
+        steps = DEFAULT_STEPS;
+        List<Map<?, ?>> raw = c.getMapList("schedule.steps");
+        if (!raw.isEmpty()) {
+            List<Step> list = new ArrayList<>();
             boolean ok = true;
-            for (int i = 0; i < cv.size() && ok; i++) {
-                if (cv.get(i) instanceof List<?> l && l.size() == 2 && l.get(0) instanceof Number a && l.get(1) instanceof Number b) {
-                    pts[i] = new int[]{a.intValue(), b.intValue()};
-                    if (i > 0 && (pts[i][0] <= pts[i - 1][0] || pts[i][1] < pts[i - 1][1])) ok = false;
-                } else ok = false;
+            for (Map<?, ?> m : raw) {
+                try {
+                    int at = ((Number) m.get("at")).intValue();
+                    String name = String.valueOf(m.get("name"));
+                    int tier = tierOf(String.valueOf(m.get("walls")));
+                    int iv = clamp(((Number) m.get("speed")).intValue(), 1, 20);
+                    double gap = Math.max(0.5, ((Number) m.get("gap")).doubleValue());
+                    double dbl = m.get("double") instanceof Number n ? clampD(n.doubleValue()) : 0;
+                    double tri = m.get("triple") instanceof Number n ? clampD(n.doubleValue()) : 0;
+                    if (!list.isEmpty() && at <= list.get(list.size() - 1).at()) ok = false;
+                    list.add(new Step(at, name, tier, iv, gap, dbl, tri));
+                } catch (RuntimeException e) {
+                    ok = false;
+                }
             }
-            if (ok) CURVE = pts;
-            else plugin.getLogger().warning("schedule.difficulty-curve ignored: needs [real, difficulty] pairs, both increasing");
+            if (ok && !list.isEmpty() && list.get(0).at() == 0) steps = list;
+            else plugin.getLogger().warning("schedule.steps ignored (needs at/name/walls/speed/gap, the first at 0, increasing) - using the MCC default");
         }
-        SPACING_START = Math.max(0.05, Math.min(1.5, c.getDouble("schedule.double-spacing.start", 0.55)));
-        SPACING_END = Math.max(0.05, Math.min(SPACING_START, c.getDouble("schedule.double-spacing.end", 0.20)));
-        int[] iv = intList("schedule.interval-by-level", 10, 1, 12);
-        if (iv != null) INTERVAL_BY_LEVEL = iv;
-        int[] un = intList("schedule.unlock-seconds", 7, 0, 3600);
-        if (un != null) UNLOCK_SECONDS = un;
-        double[] dc = doubleList("schedule.double-chance-by-level", 10);
-        if (dc != null) DOUBLE_CHANCE = dc;
-        double[] tc = doubleList("schedule.triple-chance-by-level", 10);
-        if (tc != null) TRIPLE_CHANCE = tc;
+        int[] un = intList(c, "schedule.new-wall-type-seconds");
+        unlockSeconds = un != null ? un : new int[]{30, 100, 140};
+        int[] sh = intList(c, "schedule.shrink-seconds");
+        shrinkSeconds = sh != null ? sh : new int[]{30, 60};
+        shrinkWarnSeconds = clamp(c.getInt("schedule.shrink-warning-seconds", 3), 0, 20);
+
+        enabledTypes.clear();
+        for (WallType t : WallType.values()) {
+            if (t == WallType.STANDARD || c.getBoolean("wall-types." + t.key, t.defaultOn())) enabledTypes.add(t);
+        }
+        specialChance = clampD(c.getDouble("wall-mix.special-chance", 0.5));
+        sikeChance = clampD(c.getDouble("wall-mix.sike-chance", 0.2));
+        stackChance = clampD(c.getDouble("wall-mix.stack-chance", 0.15));
+
+        wallSets.clear();
+        for (String s : c.getStringList("wall-sets")) wallSets.add(s.toLowerCase(Locale.ROOT));
+        if (!c.contains("wall-sets")) wallSets.add("classic");
+
+        typeCaps = c.getBoolean("visuals.type-caps", false);
+        announceIncoming = c.getBoolean("visuals.announce-incoming", false);
+        sideswipeHint = c.getBoolean("visuals.sideswipe-hint", false);
+        ghostPlayers = c.getBoolean("players.ghosts", false);
+        glowPlayers = c.getBoolean("players.glow", true);
+
+        perElimPoints = Math.max(0, c.getInt("coins.outlive", 2));
+        wallCoins = Math.max(0, c.getInt("coins.wall", 2));
+        List<Integer> pb = c.getIntegerList("coins.placement");
+        placementBonus = pb.isEmpty() ? new int[]{100, 70, 30} : pb.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    private int[] intList(String path, int size, int min, int max) {
-        List<Integer> l = plugin.getConfig().getIntegerList(path);
-        if (l.size() != size) {
-            if (!l.isEmpty()) plugin.getLogger().warning("config " + path + " needs exactly " + size + " entries - using the default");
-            return null;
-        }
-        int[] a = new int[size];
-        for (int i = 0; i < size; i++) a[i] = Math.max(min, Math.min(max, l.get(i)));
+    private static int tierOf(String s) {
+        String k = s.toLowerCase(Locale.ROOT);
+        if (k.startsWith("e") && !k.startsWith("ext")) return 0;
+        if (k.startsWith("m")) return 1;
+        if (k.startsWith("d")) return 2;
+        if (k.startsWith("x") || k.startsWith("ext")) return 3;
+        throw new IllegalArgumentException("walls: " + s);
+    }
+
+    private int[] intList(FileConfiguration c, String path) {
+        if (!c.contains(path)) return null;
+        List<Integer> l = c.getIntegerList(path);
+        int[] a = new int[l.size()];
+        for (int i = 0; i < a.length; i++) a[i] = Math.max(0, l.get(i));
+        Arrays.sort(a);
         return a;
     }
 
-    private double[] doubleList(String path, int size) {
-        List<Double> l = plugin.getConfig().getDoubleList(path);
-        if (l.size() != size) {
-            if (!l.isEmpty()) plugin.getLogger().warning("config " + path + " needs exactly " + size + " entries - using the default");
-            return null;
-        }
-        double[] a = new double[size];
-        for (int i = 0; i < size; i++) a[i] = Math.max(0, Math.min(1, l.get(i)));
-        return a;
-    }
+    private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
+    private static double clampD(double v) { return Math.max(0, Math.min(1, v)); }
 
     // ------------------------------------------------------------------ McmGame
 
@@ -188,17 +226,13 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         resetFields();
         try {
             plugin.reloadConfig();
-            loadSchedule();
-            debugWalls = plugin.getConfig().getBoolean("debug-walls", false);
+            loadConfig();
         } catch (Throwable t) {
-            plugin.getLogger().warning("Hole in the Wall: bad schedule config, using defaults: " + t);
-            headStartSec = 40;
-            debugWalls = false;
+            plugin.getLogger().warning("Hole in the Wall: bad config, using the MCC defaults: " + t);
+            steps = DEFAULT_STEPS;
         }
-        rounds = Math.max(1, Math.min(10, plugin.getConfig().getInt("rounds", 3)));
         round = 1;
         resultRounds.clear();
-        pickUnlockOrder();
         if (guard == null) guard = new SpectatorGuard(plugin, this::spectatorZone);
 
         World w = arena.ensureWorld();
@@ -211,44 +245,25 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         arena.build();
         HitwEdit.applyOverlay(plugin, w);   // saved Map Edit overlay (core /mcm mapedit)
 
-        // spawn positions: one spot per side around the centre, team-coloured pads
+        // spawn spots: MCC has no team pads, everyone stands on the deck; teams are grouped around the ring
         Map<String, List<Player>> sides = context.sides();
-        List<String> sideKeys = new ArrayList<>();
-        for (Map.Entry<String, List<Player>> e : sides.entrySet()) {
-            if (e.getValue() != null && !e.getValue().isEmpty()) sideKeys.add(e.getKey());
-        }
-        int m = sideKeys.size();
-        double radius = m <= 1 ? 0 : (m <= 10 ? 5 : 5.5);
+        List<List<Player>> groups = new ArrayList<>();
         Set<UUID> placed = new HashSet<>();
-        for (int i = 0; i < m; i++) {
-            String key = sideKeys.get(i);
-            double ang = 2 * Math.PI * i / Math.max(1, m);
-            double cx = 0.5 + radius * Math.cos(ang), cz = 0.5 + radius * Math.sin(ang);
-            int bx = (int) Math.floor(cx), bz = (int) Math.floor(cz);
-            Material pad = padMaterial(key, sides.get(key));
-            w.getBlockAt(bx, Arena.FLOOR_Y, bz).setType(pad, false);
-            if (m <= 10) {
-                w.getBlockAt(bx + 1, Arena.FLOOR_Y, bz).setType(pad, false);
-                w.getBlockAt(bx - 1, Arena.FLOOR_Y, bz).setType(pad, false);
-                w.getBlockAt(bx, Arena.FLOOR_Y, bz + 1).setType(pad, false);
-                w.getBlockAt(bx, Arena.FLOOR_Y, bz - 1).setType(pad, false);
-            }
-            List<Player> members = sides.get(key);
-            for (int j = 0; j < members.size(); j++) {
-                Player p = members.get(j);
-                if (p == null || !p.isOnline() || !placed.add(p.getUniqueId())) continue;
-                double off = members.size() == 1 ? 0 : 0.9;
-                double a2 = 2 * Math.PI * j / members.size();
-                double px = clampIn(bx + 0.5 + off * Math.cos(a2)), pz = clampIn(bz + 0.5 + off * Math.sin(a2));
-                Location loc = new Location(w, px, Arena.FLOOR_Y + 1, pz);
-                loc.setDirection(new Vector(0.5 - px, 0, 0.5 - pz).lengthSquared() < 0.01 ? new Vector(0, 0, 1) : new Vector(0.5 - px, 0, 0.5 - pz));
-                spawns.put(p.getUniqueId(), loc);
-            }
+        for (Map.Entry<String, List<Player>> e : sides.entrySet()) {
+            List<Player> g = new ArrayList<>();
+            if (e.getValue() != null) for (Player p : e.getValue()) if (p != null && p.isOnline() && placed.add(p.getUniqueId())) g.add(p);
+            if (!g.isEmpty()) groups.add(g);
         }
-        // anyone not covered by sides()
-        for (Player p : new ArrayList<>(context.participants())) {
-            if (placed.add(p.getUniqueId())) {
-                spawns.put(p.getUniqueId(), new Location(w, 0.5 + rnd.nextDouble() * 4 - 2, Arena.FLOOR_Y + 1, 0.5 + rnd.nextDouble() * 4 - 2));
+        for (Player p : new ArrayList<>(context.participants())) if (placed.add(p.getUniqueId())) groups.add(List.of(p));
+        List<int[]> cells = arena.spawnCells();
+        int total = 0;
+        for (List<Player> g : groups) total += g.size();
+        int k = 0;
+        for (List<Player> g : groups) {
+            for (Player p : g) {
+                int[] cell = cells.get((int) ((long) k * cells.size() / Math.max(1, total)) % cells.size());
+                k++;
+                spawns.put(p.getUniqueId(), spawnAt(w, cell, k));
             }
         }
 
@@ -256,31 +271,73 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             Location loc = spawns.get(p.getUniqueId());
             if (loc == null) continue;
             participants.add(p.getUniqueId());
-            alive.add(p.getUniqueId());
             names.put(p.getUniqueId(), coloredName(p));
+        }
+
+        context.broadcast("§a§lHole in the Wall §7- " + rounds + " rounds" + (roundSeconds > 0 ? " of " + fmt(roundSeconds) : ", last team standing wins each") + ". Slip through the holes in the walls (some need a jump!) or get pushed off the platform.");
+        StringBuilder top = new StringBuilder();
+        for (int i = 0; i < placementBonus.length; i++) top.append(i == 0 ? "" : "/").append(placementBonus[i]);
+        context.broadcast("§7Coins: §6+" + perElimPoints + "§7 every time a player falls while you stand, §6+" + wallCoins
+                + "§7 per wall survived. Each round's top " + placementBonus.length + ": §6" + top + "§7.");
+        StringBuilder typeList = new StringBuilder();
+        for (WallType t : enabledTypes) {
+            if (!t.unlockable()) continue;
+            if (typeList.length() > 0) typeList.append("§7, ");
+            typeList.append(t.color).append(t.label);
+        }
+        context.broadcast("§7Wall types this game: §aStandard" + (enabledTypes.contains(WallType.SIKE) ? "§7, §aSike" : "")
+                + (typeList.length() > 0 ? "§7, then new types join during each round: " + typeList : "") + "§7.");
+
+        startRoundSetup(true);
+        loopTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+    }
+
+    private static String fmt(int sec) {
+        return sec % 60 == 0 ? (sec / 60) + ":00" : String.format(Locale.ROOT, "%d:%02d", sec / 60, sec % 60);
+    }
+
+    private Location spawnAt(World w, int[] cell, int salt) {
+        double px = cell[0] + 0.3 + 0.4 * ((salt * 37 % 10) / 10.0), pz = cell[1] + 0.3 + 0.4 * ((salt * 53 % 10) / 10.0);
+        Location loc = new Location(w, px, Arena.FLOOR_Y + 1, pz);
+        Vector look = new Vector(-px, 0, -pz);
+        loc.setDirection(look.lengthSquared() < 0.01 ? new Vector(0, 0, 1) : look);
+        return loc;
+    }
+
+    /** Everyone who has a spawn spot and is online back on the full platform, countdown running. */
+    private void startRoundSetup(boolean firstRound) {
+        walls.clear();
+        renderWalls();
+        clearGhosts();
+        eliminations.clear();
+        dodged.clear();
+        vengefulTargets.clear();
+        alive.clear();
+        elapsedTicks = 0;
+        stepIdx = 0;
+        pendingNew = null;
+        if (!firstRound) {
+            arena.clear();
+            arena.build();
+            HitwEdit.applyOverlay(plugin, arena.world());
+        }
+        for (UUID id : spawns.keySet()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || !p.isOnline() || ctx == null || !ctx.participants().contains(p)) continue;
+            alive.add(id);
             preparePlayer(p);
-            p.teleport(loc);
+            p.teleport(spawns.get(id));
+            p.setFallDistance(0);
         }
         initialCount = alive.size();
-        syncGhosts();
-        perElimPoints = initialCount >= 2 ? Math.max(0, plugin.getConfig().getInt("coins.outlive", 2)) : 0;   // MCC: 2 per player death while alive
-        wallCoins = Math.max(0, plugin.getConfig().getInt("coins.wall", 2));
-        java.util.List<Integer> pb = plugin.getConfig().getIntegerList("coins.placement");
-        PLACEMENT_BONUS = pb.size() >= 1 ? pb.stream().mapToInt(Integer::intValue).toArray() : new int[]{100, 70, 30};
-
-        context.broadcast("§a§lHole in the Wall §7— walls with holes sweep across the platform.");
-        context.broadcast("§7Slip through the holes (some need a jump!) or get pushed into the void.");
-        StringBuilder top = new StringBuilder();
-        for (int k = 0; k < PLACEMENT_BONUS.length; k++) top.append(k == 0 ? "" : "/").append(PLACEMENT_BONUS[k]);
-        context.broadcast("§7Coins: §6+" + perElimPoints + "§7 every time a player falls while you stand, §6+" + wallCoins
-                + "§7 per wall survived. Top " + PLACEMENT_BONUS.length + ": §6" + top + "§7.");
-        context.broadcast("§7Walls speed up; after 5 min: §cOVERDRIVE§7.");
-
+        teamsAtStart = aliveTeams();
+        syncPlayerLooks();
+        pickUnlockOrder();
         state = State.COUNTDOWN;
-        countdownTicks = FastTest.secs(COUNTDOWN_SECONDS) * 20;
-        context.setTimer(FastTest.secs(COUNTDOWN_SECONDS), FastTest.secs(COUNTDOWN_SECONDS), McmGameContext.GAME_STARTING_IN);
+        countdownTicks = FastTest.secs(countdownSeconds) * 20;
+        ctx.setTimer(FastTest.secs(countdownSeconds), FastTest.secs(countdownSeconds) + (firstRound ? 0 : FastTest.secs(breakSeconds)),
+                firstRound ? McmGameContext.GAME_STARTING_IN : McmGameContext.NEXT_ROUND_IN);
         updateSidebar();
-        loopTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
     @Override
@@ -293,6 +350,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             renderWalls();
             clearItems();
             clearGhosts();
+            clearGlow();
             arena.clear();
         }
         rendered.clear();
@@ -302,12 +360,12 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     // ------------------------------------------------------------------ main loop
 
     private void tick() {
-        if (ctx == null || state == State.IDLE || state == State.ENDING) return;
+        if (ctx == null || state == State.IDLE || state == State.ENDING || state == State.BREAK) return;
         World w = arena.world();
-        if (w == null) { endGame("Arena world unloaded"); return; }
+        if (w == null) { endRound("Arena world unloaded"); return; }
 
         refreshAlive();
-        if (Bukkit.getCurrentTick() % 5 == 0) syncGhosts();
+        if (Bukkit.getCurrentTick() % 5 == 0) syncPlayerLooks();
 
         if (state == State.COUNTDOWN) {
             // keep people on the platform while counting down
@@ -321,29 +379,14 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             if (countdownTicks % 20 == 0) {
                 int sec = countdownTicks / 20;
                 if (sec > 0) {
-                    ctx.setTimer(sec, FastTest.secs(COUNTDOWN_SECONDS), round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN);
-                    McmFx.countdownTitle(audience(), "Starting in", sec);   // MCC countdown style
+                    ctx.setTimer(sec, FastTest.secs(countdownSeconds) + (round <= 1 ? 0 : FastTest.secs(breakSeconds)),
+                            round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.NEXT_ROUND_IN);
+                    McmFx.countdownTitle(audience(), "Starting in", sec);   // MCC: "Starting in 10"
                     soundAll(Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f);
                 }
             }
-            if (alive.isEmpty()) { endGame("Everyone left"); return; }
-            if (--countdownTicks <= 0) {
-                state = State.PLAYING;
-                elapsedTicks = 0;
-                roundWalls = 0;
-                curResultRound = recordRound(null);
-                waveCooldown = 20;
-                for (Player p : audience()) p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
-                soundAll(Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.4f);
-                List<String> already = new ArrayList<>();
-                for (WallType t : unlockedTypes()) already.add(t.color + t.label);
-                announcedUnlocks = unlockedTypes().size();
-                lastLevel = level();
-                lastTierBand = tierBand(lastLevel);
-                ctx.broadcast("§7Walls start at §e" + difficultyName() + "§7"
-                        + (headStartSec > 0 ? " (a " + headStartSec + " s head start)" : "")
-                        + ". Wall types: §aStandard§7" + (already.isEmpty() ? "" : ", " + String.join("§7, ", already)) + "§7.");
-            }
+            if (alive.isEmpty()) { endRound("Everyone left"); return; }
+            if (--countdownTicks <= 0) beginPlay();
             return;
         }
 
@@ -358,229 +401,214 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         }
         if (checkEnd()) return;
 
-        // scheduled events
         int sec = elapsedTicks / 20;
         boolean onSecond = elapsedTicks % 20 == 0;
         if (onSecond) {
-            if (sec == SHRINK_1_SECONDS - 5) warnShrink(0);
-            else if (sec == SHRINK_1_SECONDS) shrink(0);
-            else if (sec == SHRINK_2_SECONDS - 5) warnShrink(1);
-            else if (sec == SHRINK_2_SECONDS) shrink(1);
-            else if (sec == MAIN_SECONDS) startOverdrive();
-            if (sec == SINGLE_WALL_SECONDS - 30 || sec == SINGLE_WALL_SECONDS - 10) warnDoubleWalls(SINGLE_WALL_SECONDS - sec);
-            else if (sec >= SINGLE_WALL_SECONDS - 5 && sec < SINGLE_WALL_SECONDS) warnDoubleWalls(SINGLE_WALL_SECONDS - sec);
-            else if (sec == SINGLE_WALL_SECONDS) {
-                titleAll("§c§lDOUBLE WALLS", "§7Two walls can now come at once!", 5, 50, 10);
-                soundAll(Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.2f);
-            }
-            else if (sec >= MAIN_SECONDS + OVERDRIVE_SECONDS) { endGame("Time is up"); return; }
-            // wall-type unlocks follow the difficulty clock (head start included), announced when they really happen
-            if (!overdrive && sec > 0) announceProgress();
+            if (roundSeconds > 0 && sec >= roundSeconds) { endRound("Time is up"); return; }
+            scheduledEvents(sec);
         }
 
-        // waves
-        if (waveCooldown > 0) waveCooldown--;
-        // owner: never two walls on the field at once before 2:00 of real play time
-        if (waveCooldown <= 0 && walls.size() < 6 && (sec >= SINGLE_WALL_SECONDS || walls.isEmpty())) spawnWave();
-        if (sec < SINGLE_WALL_SECONDS && !overdrive && walls.size() > 1 && onSecond) {
-            StringBuilder b = new StringBuilder();
-            for (Wall x : walls) b.append(x.label()).append(x.removed ? "(gone) " : " ");
-            plugin.getLogger().warning("[walls] " + walls.size() + " walls before double walls at " + sec + " s: " + b);
+        // launches
+        if (--launchCooldown <= 0 && walls.size() < 8) {
+            spawnWave();
+            Step st = step();
+            launchCooldown = Math.max(10, (int) Math.round(st.gap() * 20 * (0.9 + 0.2 * rnd.nextDouble())));
         }
 
         // walls
         for (Wall wall : new ArrayList<>(walls)) {
             wall.tick(this);
-            if (state != State.PLAYING) return; // game ended inside a callback
+            if (state != State.PLAYING) return; // round ended inside a callback
         }
         Iterator<Wall> it = walls.iterator();
         while (it.hasNext()) {
             Wall wall = it.next();
-            if (wall.removed) {
-                it.remove();
-                Wall.Wave wave = wall.wave;
-                if (--wave.remaining <= 0 && wave.crossed && !alive.isEmpty()) {
-                    wavesCleared++;
-                    for (UUID id : new ArrayList<>(alive)) {
-                        if (Bukkit.getPlayer(id) != null && wallCoins > 0) ctx.addPoints(id, wallCoins, "Survived a wall");
-                    }
-                }
+            if (!wall.removed) continue;
+            it.remove();
+            if (wall.reached && !wall.counted) {
+                wall.counted = true;
+                for (UUID id : alive) dodged.merge(id, 1, Integer::sum);   // MCC: 2 coins per wall survived
             }
         }
         renderWalls();
 
         if (onSecond) {
-            int left = overdrive ? (MAIN_SECONDS + OVERDRIVE_SECONDS - sec) : (MAIN_SECONDS - sec);
-            ctx.setTimer(Math.max(0, left), overdrive ? OVERDRIVE_SECONDS : MAIN_SECONDS, overdrive ? "OVERDRIVE" : McmGameContext.TIME_LEFT);
+            showRoundTimer(sec);
             updateSidebar();
         }
     }
 
-    /**
-     * Seconds used for the difficulty ramp (wall level / speed / spawn spacing / hole count / wall-type unlocks):
-     * real play time plus the configured head start. The game clock, shrinks, overdrive and scoring use real time.
-     */
-    private int difficultySec() {
-        int real = elapsedTicks / 20;
-        if (CURVE != null) {
-            // owner 2026-12-01: fast through the boring first 2 minutes, then a plateau where players start falling
-            if (real <= CURVE[0][0]) return CURVE[0][1];
-            for (int i = 1; i < CURVE.length; i++) {
-                if (real <= CURVE[i][0]) {
-                    double k = (real - CURVE[i - 1][0]) / (double) Math.max(1, CURVE[i][0] - CURVE[i - 1][0]);
-                    return (int) Math.round(CURVE[i - 1][1] + k * (CURVE[i][1] - CURVE[i - 1][1]));
-                }
-            }
-            int[] last = CURVE[CURVE.length - 1];
-            return last[1] + (real - last[0]);
+    private void beginPlay() {
+        state = State.PLAYING;
+        elapsedTicks = 0;
+        roundWalls = 0;
+        curResultRound = recordRound(null);
+        launchCooldown = 20;
+        stepIdx = 0;
+        announcedUnlocks = 0;
+        for (Player p : audience()) p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
+        soundAll(Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.4f);
+        showRoundTimer(0);
+        updateSidebar();
+    }
+
+    /** Top bar: TIME LEFT with a round limit; with none (owner 2026-12-01) the current difficulty instead of a clock. */
+    private void showRoundTimer(int sec) {
+        if (roundSeconds > 0) { ctx.setTimer(Math.max(0, roundSeconds - sec), roundSeconds, McmGameContext.TIME_LEFT); return; }
+        ctx.setTimer(1, 1);
+        ctx.setTimerLabel("DIFFICULTY: " + step().name().toUpperCase(java.util.Locale.ROOT), false);
+    }
+
+    /** Current difficulty step for this second of the round. */
+    private Step step() { return steps.get(Math.min(stepIdx, steps.size() - 1)); }
+
+    /** MCC's timed events: difficulty steps (with their chat lines), new wall types, platform shrinks. */
+    private void scheduledEvents(int sec) {
+        // difficulty step
+        while (stepIdx + 1 < steps.size() && sec >= steps.get(stepIdx + 1).at()) {
+            Step old = steps.get(stepIdx);
+            stepIdx++;
+            Step now = steps.get(stepIdx);
+            if (now.tier() > old.tier()) alert("Wall difficulty increased!");
+            if (now.interval() < old.interval()) alert("Wall speed increased!");
+            if (debugWalls) plugin.getLogger().info("[walls] " + fmt(sec) + " difficulty " + now.name());
         }
-        return real + headStartSec;
+        // platform shrink: MCC turns the floor red with "Platform shrinking!", then it goes
+        for (int s : shrinkSeconds) {
+            if (sec == s && arena.stage() < arena.maxStage()) {
+                alert("Platform shrinking!");
+                arena.warnShrink();
+                soundAll(Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
+                if (shrinkWarnSeconds == 0) doShrink();
+            } else if (shrinkWarnSeconds > 0 && sec == s + shrinkWarnSeconds) {
+                doShrink();
+            }
+        }
+        // new wall type
+        while (announcedUnlocks < unlockOrder.size() && announcedUnlocks < unlockSeconds.length && sec >= unlockSeconds[announcedUnlocks]) {
+            WallType t = unlockOrder.get(announcedUnlocks++);
+            pendingNew = t;
+            // MCC: big aqua "Wall Type appearing:" with the type name under it; chat "New Wall Type!" + its description
+            titleAll("§b" + "Wall Type appearing:", "§f" + t.label, 5, 50, 10);
+            ctx.broadcast("§a[▣] New Wall Type!");
+            ctx.broadcast("§7  ↳ §f" + t.label + "§7: " + t.description);
+            soundAll(Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.6f);
+        }
     }
 
-    private int level() {
-        return Math.min(INTERVAL_BY_LEVEL.length, 1 + difficultySec() / LEVEL_SECONDS);
+    private void doShrink() {
+        if (arena.stage() >= arena.maxStage()) return;
+        arena.shrink();
+        soundAll(Sound.BLOCK_GLASS_BREAK, 1f, 0.6f);
     }
 
-    private int currentInterval() {
-        return overdrive ? 1 : INTERVAL_BY_LEVEL[level() - 1];
+    /** MCC's red warning line (chat "⚠ Wall speed increased!" etc. and the banner at the top). */
+    private void alert(String text) {
+        ctx.broadcast("§c⚠ " + text);
+        actionBarAll("§c⚠ " + text.toUpperCase(Locale.ROOT));
+        soundAll(Sound.BLOCK_NOTE_BLOCK_BIT, 0.8f, 0.7f);
     }
 
-    int platformHalf() { return platformHalf; }
+    int platformStage() { return arena.stage(); }
+
+    boolean[] floorLanes(boolean axisX) { return arena.floorLanes(axisX); }
+
+    /** Sike: is a real wall on the platform right now? */
+    boolean otherWallOnPlatform(Wall me) {
+        for (Wall x : walls) if (x != me && !x.removed && x.onPlatform()) return true;
+        return false;
+    }
 
     // ------------------------------------------------------------------ waves & walls
 
     private void spawnWave() {
-        int lvl = level();
-        int count;
-        if (overdrive) count = 3 + rnd.nextInt(2);
-        else if (rnd.nextDouble() >= DOUBLE_CHANCE[Math.max(1, Math.min(10, lvl)) - 1]) count = 1;
-        else count = rnd.nextDouble() < TRIPLE_CHANCE[Math.max(1, Math.min(10, lvl)) - 1] ? 3 : 2;
-        boolean singleOnly = !overdrive && elapsedTicks / 20 < SINGLE_WALL_SECONDS;
-        if (singleOnly) count = 1;
-        count = Math.min(count, 6 - walls.size());
+        Step st = step();
+        int count = 1;
+        if (rnd.nextDouble() < st.dbl()) count = rnd.nextDouble() < st.triple() ? 3 : 2;
+        count = Math.min(count, 8 - walls.size());
         if (count <= 0) return;
-
-        int interval = currentInterval();
 
         // free sides: {axisX ? 1 : 0, dir}; a Sandwich takes both ends of one axis
         List<int[]> dirs = new ArrayList<>(List.of(new int[]{1, 1}, new int[]{1, -1}, new int[]{0, 1}, new int[]{0, -1}));
         Collections.shuffle(dirs, rnd);
         Wall.Wave wave = new Wall.Wave();
         StringBuilder announce = new StringBuilder();
+        List<WallPatterns.Pattern> pool = WallPatterns.tier(st.tier(), wallSets);
         int made = 0;
         for (int i = 0; i < count && !dirs.isEmpty(); i++) {
             int[] d = dirs.remove(0);
-            EnumSet<WallType> types = overdrive ? EnumSet.of(WallType.STANDARD) : rollTypes();
-            // later walls of a wave trail the first by a fraction of the travel time: wide at first (the first
-            // doubles are really two separate single walls), tighter as the level rises
-            double lv = Math.max(0, Math.min(1, (lvl - 4) / 6.0));
-            double frac = SPACING_START + (SPACING_END - SPACING_START) * lv;
-            int delay = made == 0 ? 0
-                    : overdrive ? rnd.nextInt(Math.max(1, interval * 6)) + interval * 2
-                    : (int) (interval * Wall.TOTAL * frac * made * (0.85 + 0.3 * rnd.nextDouble()));
+            EnumSet<WallType> types = rollTypes(count > 1);
+            // extra walls of a wave come close behind the first (0 - 4 cells later)
+            int delay = made == 0 ? 0 : rnd.nextInt(st.interval() * 4 + 1);
             int[] partner = null;
             if (types.contains(WallType.SANDWICH)) {
                 for (int[] o : dirs) if (o[0] == d[0] && o[1] == -d[1]) { partner = o; break; }
-                if (singleOnly || partner == null || walls.size() + made + 2 > 6) types = EnumSet.of(WallType.STANDARD);
+                if (partner == null || walls.size() + made + 2 > 8) types = EnumSet.of(WallType.STANDARD);
                 else dirs.remove(partner);
             }
-            Wall wall = new Wall(d[0] == 1, d[1], types, interval, overdrive, rollTier(made == 0 ? lvl : Math.max(1, lvl - 2)), platformHalf, delay, wave, rnd);
-            walls.add(wall);
-            roundWalls++;
-            wave.remaining++;
+            Wall wall = new Wall(d[0] == 1, d[1], types, st.interval(), st.tier(), pool, arena.floorLanes(d[0] == 1), delay, wave, rnd);
+            addWall(wall);
             made++;
-            logWall(wall);
             if (partner != null) {
-                Wall other = new Wall(partner[0] == 1, partner[1], EnumSet.copyOf(types), interval, overdrive,
-                        wall.tier, platformHalf, delay, wave, rnd);
-                walls.add(other);
-                roundWalls++;
-                wave.remaining++;
+                Wall other = new Wall(partner[0] == 1, partner[1], EnumSet.copyOf(types), st.interval(), st.tier(), pool,
+                        arena.floorLanes(partner[0] == 1), delay, wave, rnd);
+                addWall(other);
                 made++;
-                logWall(other);
             }
             if (announce.length() > 0) announce.append("§7, ");
             announce.append(wall.label()).append(" §7from the §f").append(partner != null ? "both sides" : wall.fromName());
         }
-        sidesNow = made;
-        actionBarAll("§e⚠ " + announce);
+        if (announceIncoming) actionBarAll("§e⚠ " + announce);
         soundAll(Sound.BLOCK_PISTON_EXTEND, 0.8f, 0.7f);
-
-        int travel = overdrive ? Wall.TOTAL / 2 : interval * Wall.TOTAL;
-        double factor = overdrive ? 0.6 : Math.max(0.5, 0.9 - 0.04 * (lvl - 1));
-        waveCooldown = Math.max(overdrive ? 14 : 30, (int) (travel * factor));
-        if (!overdrive && made > 1) waveCooldown += (int) (travel * SPACING_END * 0.5 * (made - 1));
     }
 
-    private EnumSet<WallType> rollTypes() {
-        // owner 2026-12-01: no Sike, no Waltz, and far fewer special walls (65% of walls are plain Standard)
-        List<WallType> pool = new ArrayList<>(unlockedTypes());
-        if (!overdrive && elapsedTicks / 20 < SINGLE_WALL_SECONDS) pool.remove(WallType.SANDWICH); // a pair: not before doubles
-        if (pool.isEmpty() || rnd.nextDouble() < 0.65) return EnumSet.of(WallType.STANDARD);
-        // the newest type shows up a bit more often, like MCC's "New Wall Type appearing"
-        WallType first = rnd.nextDouble() < 0.3 ? pool.get(pool.size() - 1) : pool.get(rnd.nextInt(pool.size()));
+    private void addWall(Wall wall) {
+        walls.add(wall);
+        roundWalls++;
+        wall.wave.remaining++;
+        logWall(wall);
+    }
+
+    /**
+     * Types of one wall. A type that was just announced comes first (MCC shows the new type straight away); otherwise
+     * plain Standard, a Sike (if on), or one of this round's unlocked types, sometimes with a movement type stacked on.
+     */
+    private EnumSet<WallType> rollTypes(boolean partOfMulti) {
+        List<WallType> pool = new ArrayList<>();
+        for (int i = 0; i < announcedUnlocks && i < unlockOrder.size(); i++) pool.add(unlockOrder.get(i));
+        if (partOfMulti) pool.remove(WallType.SANDWICH);
+        WallType first = null;
+        if (pendingNew != null && (!partOfMulti || pendingNew != WallType.SANDWICH)) {
+            first = pendingNew;
+            pendingNew = null;
+        } else if (enabledTypes.contains(WallType.SIKE) && rnd.nextDouble() < sikeChance) {
+            return EnumSet.of(WallType.SIKE);
+        } else if (!pool.isEmpty() && rnd.nextDouble() < specialChance) {
+            first = pool.get(rnd.nextInt(pool.size()));
+        }
+        if (first == null) return EnumSet.of(WallType.STANDARD);
         EnumSet<WallType> set = EnumSet.of(first);
-        Set<WallType> combinable = EnumSet.of(WallType.FROZEN, WallType.SPRINT, WallType.MORPH);
-        if (combinable.contains(first) && rnd.nextDouble() < 0.1) {
+        if (rnd.nextDouble() < stackChance) {
             List<WallType> second = new ArrayList<>();
-            for (WallType t : pool) if (t != first && combinable.contains(t)) second.add(t);
+            for (WallType t : pool) if (t != first && t.stackable()) second.add(t);
             if (!second.isEmpty()) set.add(second.get(rnd.nextInt(second.size())));
         }
         return set;
     }
 
-    /** This game's unlock order: early types first, the nastiest ones (Dance, Vengeful) not before the fifth. */
+    /** This round's new wall types: a random pick of the enabled types, one per {@code schedule.new-wall-type-seconds}. */
     private void pickUnlockOrder() {
         unlockOrder.clear();
         announcedUnlocks = 0;
-        List<WallType> left = new ArrayList<>(List.of(WallType.specials()));
-        for (int i = 0; i < UNLOCK_SECONDS.length && !left.isEmpty(); i++) {
-            int maxStage = i < 2 ? 0 : i < 4 ? 1 : 2;
-            List<WallType> ok = new ArrayList<>();
-            for (WallType t : left) if (t.stage <= maxStage) ok.add(t);
-            if (ok.isEmpty()) ok = left;
-            // owner 2026-12-01: Sideswipe always shows up, as the 3rd or 4th type
-            WallType pick = (i == 2 || i == 3) && left.contains(WallType.SIDESWIPE) && (i == 3 || rnd.nextBoolean())
-                    ? WallType.SIDESWIPE : ok.get(rnd.nextInt(ok.size()));
-            unlockOrder.add(pick);
-            left.remove(pick);
-        }
+        List<WallType> left = new ArrayList<>();
+        for (WallType t : enabledTypes) if (t.unlockable()) left.add(t);
+        Collections.shuffle(left, rnd);
+        for (int i = 0; i < unlockSeconds.length && i < left.size(); i++) unlockOrder.add(left.get(i));
     }
 
-    private List<WallType> unlockedTypes() {
-        int sec = difficultySec();
-        List<WallType> out = new ArrayList<>();
-        for (int i = 0; i < unlockOrder.size() && i < UNLOCK_SECONDS.length; i++)
-            if (sec >= UNLOCK_SECONDS[i]) out.add(unlockOrder.get(i));
-        return out;
-    }
-
-    /**
-     * Pattern tier (MCC diagram sets E / M / D / X) by wall level: easy walls first, extreme walls at the end.
-     * Weights per level 1..10 for {Easy, Medium, Difficult, Extreme}.
-     */
-    private static final int[][] TIER_WEIGHTS = {
-            {100, 0, 0, 0}, {85, 15, 0, 0}, {65, 35, 0, 0}, {40, 50, 10, 0}, {25, 55, 20, 0},
-            {10, 50, 35, 5}, {0, 40, 45, 15}, {0, 25, 50, 25}, {0, 15, 50, 35}, {0, 5, 45, 50}};
-
-    private int rollTier(int lvl) {
-        int[] w = overdrive ? new int[]{0, 0, 30, 70} : TIER_WEIGHTS[Math.max(1, Math.min(10, lvl)) - 1];
-        int r = rnd.nextInt(100);
-        for (int t = 0; t < 4; t++) { r -= w[t]; if (r < 0) return t; }
-        return 3;
-    }
-
-    /** Which tier mix a level uses (for "Wall difficulty increased!"). */
-    private static int tierBand(int lvl) {
-        return lvl <= 2 ? 0 : lvl <= 3 ? 1 : lvl <= 5 ? 2 : lvl <= 8 ? 3 : 4;
-    }
-
-    /** MCC's difficulty names (MCC Island table), one per wall level. */
-    private static final String[] DIFFICULTY_NAMES = {"Very Easy", "Easy", "Normal", "Moderate", "Challenging",
-            "Difficult", "Very Difficult", "Extreme", "Crazy Extreme", "Crazy Extreme"};
-
+    /** MCC's difficulty name of the current step. */
     private String difficultyName() {
-        return overdrive ? "Overdrive" : DIFFICULTY_NAMES[level() - 1];
+        return step().name();
     }
 
     private void logWall(Wall wall) {
@@ -588,10 +616,10 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         StringBuilder t = new StringBuilder();
         for (WallType x : wall.types) { if (t.length() > 0) t.append('+'); t.append(x.name()); }
         plugin.getLogger().info("[walls] " + wall.patternName + " (" + WallPatterns.TIER_NAMES[wall.tier] + ") " + t
-                + " from " + wall.fromName() + " axisX=" + wall.axisX + " dir=" + wall.dir + " level=" + level());
+                + " from " + wall.fromName() + " speed=" + wall.baseInterval + " step=" + difficultyName());
     }
 
-    /** Vengeful walls follow one living player: the one nearest the wall's middle when it first looks. */
+    /** Vengeful walls follow one living player: picked at random when it first looks. */
     private final Map<Wall, UUID> vengefulTargets = new IdentityHashMap<>();
 
     double vengefulTarget(Wall wall) {
@@ -612,9 +640,9 @@ public final class HoleInTheWallGame implements McmGame, Listener {
 
     /** Called by a wall after each single-cell step: push anyone it runs into. */
     void onWallStep(Wall wall, int moveDir) {
+        if (moveDir == wall.dir && wall.progress == Wall.EXIT) wall.wave.crossed = true;
+        if (wall.progress < Wall.ENTRY - 2 || wall.progress > Wall.EXIT + 1) return;
         int pos = wall.pos();
-        if (moveDir == wall.dir && wall.dir * pos == Arena.HALF + 1) wall.wave.crossed = true;
-        if (Math.abs(pos) > Arena.HALF + 1) return;
         World w = arena.world();
         if (w == null) return;
         final double eps = 0.08;
@@ -635,7 +663,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             rMax = Math.min(Arena.WALL_H - 1, rMax);
             boolean hit = false;
             for (int la = laMin; la <= laMax && !hit; la++) {
-                int idx = la + Arena.HALF;
+                int idx = la + Arena.LANE_OFF;
                 if (idx < 0 || idx >= Wall.LANES) continue;
                 for (int r = rMin; r <= rMax; r++) if (wall.solid(idx, r)) { hit = true; break; }
             }
@@ -656,46 +684,46 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         p.playSound(p.getLocation(), Sound.ENTITY_SLIME_SQUISH, 0.7f, 0.8f);
     }
 
-    /** Sound / particle cues for special walls. */
+    /** Sound / particle cues for special walls (MCC shows no text for these; only the optional hints below). */
     void wallEvent(Wall wall, String what) {
         World w = arena.world();
         if (w == null) return;
         int pos = wall.pos();
-        Location c = wall.axisX ? new Location(w, pos + 0.5, Arena.WALL_Y + 2, 0.5) : new Location(w, 0.5, Arena.WALL_Y + 2, pos + 0.5);
+        Location c = wall.axisX ? new Location(w, pos + 0.5, Arena.WALL_Y + 2, 0) : new Location(w, 0, Arena.WALL_Y + 2, pos + 0.5);
+        double sx = wall.axisX ? 0.3 : 4, sz = wall.axisX ? 4 : 0.3;
         switch (what) {
             case "sike" -> {
-                w.spawnParticle(Particle.CLOUD, c, 60, wall.axisX ? 0.3 : 4, 1.2, wall.axisX ? 4 : 0.3, 0.02);
+                w.spawnParticle(Particle.CLOUD, c, 60, sx, 1.2, sz, 0.02);
                 w.playSound(c, Sound.ENTITY_CHICKEN_EGG, 1.5f, 0.6f);
-                actionBarAll("§aSike! §7That one was fake.");
             }
+            case "sike-stop" -> w.playSound(c, Sound.BLOCK_PISTON_CONTRACT, 1.2f, 1.2f);
+            case "sike-go" -> w.playSound(c, Sound.BLOCK_PISTON_EXTEND, 1.2f, 1.2f);
             case "ender" -> {
-                w.spawnParticle(Particle.PORTAL, c, 120, wall.axisX ? 0.3 : 4, 1.2, wall.axisX ? 4 : 0.3, 0.3);
+                w.spawnParticle(Particle.PORTAL, c, 120, sx, 1.2, sz, 0.3);
                 w.playSound(c, Sound.ENTITY_ENDERMAN_TELEPORT, 1.5f, 0.8f);
-                actionBarAll("§5Ender wall §7now comes from the §f" + wall.fromName() + "§7!");
             }
             case "warp" -> w.playSound(c, Sound.ENTITY_ENDERMAN_TELEPORT, 1.2f, 1.6f);
             case "morph" -> w.playSound(c, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 2f, 0.6f);
             case "trick" -> {
-                w.spawnParticle(Particle.BLOCK, c, 160, wall.axisX ? 0.3 : 4, 1.2, wall.axisX ? 4 : 0.3, 0.1,
-                        Material.SLIME_BLOCK.createBlockData());
+                w.spawnParticle(Particle.BLOCK, c, 160, sx, 1.2, sz, 0.1, Material.SLIME_BLOCK.createBlockData());
                 w.playSound(c, Sound.BLOCK_GLASS_BREAK, 1.6f, 0.7f);
-                actionBarAll("§cTrick! §7It broke apart.");
             }
-            case "sideswipe-from" -> w.spawnParticle(Particle.SWEEP_ATTACK, c, 12, wall.axisX ? 0.3 : 4, 1, wall.axisX ? 4 : 0.3, 0);
+            case "sideswipe-from" -> w.spawnParticle(Particle.SWEEP_ATTACK, c, 12, sx, 1, sz, 0);
             case "sideswipe" -> {
-                w.spawnParticle(Particle.SWEEP_ATTACK, c, 12, wall.axisX ? 0.3 : 4, 1, wall.axisX ? 4 : 0.3, 0);
+                w.spawnParticle(Particle.SWEEP_ATTACK, c, 12, sx, 1, sz, 0);
                 w.playSound(c, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 2f, 0.6f);
-                // owner 2026-12-01: show each player where it swung round to, relative to where they look
-                int sx = wall.axisX ? -wall.dir : 0, sz = wall.axisX ? 0 : -wall.dir;   // centre -> the side it now comes from
-                for (Player p : audience()) {
-                    double yaw = Math.toRadians(p.getLocation().getYaw());
-                    double fx = -Math.sin(yaw), fz = Math.cos(yaw);
-                    double dot = sx * fx + sz * fz, right = sx * -fz + sz * fx;
-                    String where = Math.abs(dot) >= Math.abs(right) ? (dot > 0 ? "§f↑ in FRONT of you" : "§f↓ BEHIND you")
-                            : (right > 0 ? "§f→ your RIGHT" : "§f← your LEFT");
-                    McmFx.title(p, Title.title(LEGACY.deserialize("§9§lSIDESWIPE"), LEGACY.deserialize(where + " §7(" + wall.fromName() + ")"),
-                            Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(400))));
-                    McmFx.actionBar(p, LEGACY.deserialize("§9Sideswipe! §7Now coming from " + where + " §7(" + wall.fromName() + ")"));
+                if (sideswipeHint) {
+                    // owner 2026-12-01 (switch visuals.sideswipe-hint): where it swung round to, relative to where you look
+                    int dx = wall.axisX ? -wall.dir : 0, dz = wall.axisX ? 0 : -wall.dir;
+                    for (Player p : audience()) {
+                        double yaw = Math.toRadians(p.getLocation().getYaw());
+                        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+                        double dot = dx * fx + dz * fz, right = dx * -fz + dz * fx;
+                        String where = Math.abs(dot) >= Math.abs(right) ? (dot > 0 ? "§f↑ in FRONT of you" : "§f↓ BEHIND you")
+                                : (right > 0 ? "§f→ your RIGHT" : "§f← your LEFT");
+                        McmFx.title(p, Title.title(LEGACY.deserialize("§9§lSIDESWIPE"), LEGACY.deserialize(where + " §7(" + wall.fromName() + ")"),
+                                Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(400))));
+                    }
                 }
             }
             case "sandwich" -> w.playSound(c, Sound.BLOCK_PISTON_EXTEND, 1.5f, 1.4f);
@@ -711,13 +739,12 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         World w = arena.world();
         Map<Long, BlockData> want = new HashMap<>();
         for (Wall wall : walls) {
-            if (wall.removed) continue;
+            if (wall.removed || wall.progress < 0 || wall.progress >= Wall.TOTAL) continue;
             int pos = wall.pos();
-            if (Math.abs(pos) > Arena.START) continue;
-            WallType capType = wall.capType();
+            WallType capType = typeCaps ? wall.capType() : null;
             BlockData cap = capType == null ? PISTON_UP : capType.capMaterial.createBlockData();
             for (int li = 0; li < Wall.LANES; li++) {
-                int lat = li - Arena.HALF;
+                int lat = li - Arena.LANE_OFF;
                 for (int r = 0; r < Arena.WALL_H; r++) {
                     byte c = wall.cells[li][r];
                     BlockData bd = switch (c) {
@@ -765,57 +792,6 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         w.getBlockAt(x, y, z).setBlockData(d, false);
     }
 
-    // ------------------------------------------------------------------ phases
-
-    /** Heads-up that two walls at once begin in {@code secs} seconds (30 s, 10 s, then the last 5 s). */
-    private void warnDoubleWalls(int secs) {
-        if (secs >= 10) titleAll("", "§e⚠ Two walls at once in §f" + secs + "§e seconds!", 0, 50, 10);
-        else actionBarAll("§c⚠ Two walls at once in §f" + secs + "§c...");
-        soundAll(secs <= 5 ? Sound.BLOCK_NOTE_BLOCK_HAT : Sound.BLOCK_NOTE_BLOCK_PLING, 1f, secs <= 5 ? 1.5f : 1.0f);
-    }
-
-    private void warnShrink(int ring) {
-        arena.paintRing(ring, Material.RED_TERRACOTTA);
-        titleAll("", "§cThe platform is shrinking!", 0, 40, 10);
-        soundAll(Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
-    }
-
-    private void shrink(int ring) {
-        arena.removeRing(ring);
-        platformHalf = Arena.HALF - ring - 1;
-        soundAll(Sound.BLOCK_GLASS_BREAK, 1f, 0.6f);
-        actionBarAll("§cThe edge crumbles away!");
-    }
-
-    private void startOverdrive() {
-        overdrive = true;
-        titleAll("§c§lOVERDRIVE", "§7The walls go wild!", 5, 40, 10);
-        soundAll(Sound.ENTITY_WITHER_SPAWN, 0.6f, 1.2f);
-        if (ctx != null) ctx.broadcast("§c§lOVERDRIVE! §7Walls now come from every side at full speed.");
-    }
-
-    /** MCC's chat/banner cues: new wall type, wall speed up, wall difficulty up. */
-    private void announceProgress() {
-        if (ctx == null) return;
-        List<WallType> now = unlockedTypes();
-        while (announcedUnlocks < now.size()) {
-            WallType t = now.get(announcedUnlocks++);
-            titleAll("", "§7New Wall Type appearing: " + t.color + "§l" + t.label, 0, 40, 10);
-            ctx.broadcast("§7New Wall Type appearing: " + t.color + t.label);
-            soundAll(Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.6f);
-        }
-        int lvl = level();
-        if (lvl > lastLevel) {
-            lastLevel = lvl;
-            ctx.broadcast("§eWall speed increased! §7(" + difficultyName() + ")");
-            int band = tierBand(lvl);
-            if (band > lastTierBand) {
-                lastTierBand = band;
-                ctx.broadcast("§cWall difficulty increased!");
-            }
-        }
-    }
-
     // ------------------------------------------------------------------ players
 
     private void refreshAlive() {
@@ -838,45 +814,91 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         return n + switch (n % 10) { case 1 -> "st"; case 2 -> "nd"; case 3 -> "rd"; default -> "th"; };
     }
 
+    /** MCC-style joke death lines (MCC prints one per fall with the coins for everyone still standing). */
+    private static final String[] DEATH_LINES = {
+            "%s §7got yeeted by a moving wall.",
+            "%s §7missed the Hole in the Wall!",
+            "%s §7tried to play hole in the floor.",
+            "%s §7didn't see that wall coming...",
+            "%s §7got beaten by a wall - sad!",
+            "%s §7didn't quite fit through the hole in the wall.",
+            "%s §7bounced too much.",
+            "%s §7tried to bounce back... and missed."};
+
     private void eliminate(Player p, boolean award) {
         UUID id = p.getUniqueId();
         if (!alive.remove(id)) return;
         eliminations.add(Map.entry(id, elapsedTicks));
         unGhost(p);
+        p.setGlowing(false);
+        payDodges(id);
         Location spec = arena.spectatorPoint();
         SpectatorGuard.makeSpectator(p, spec.getWorld() != null ? spec : null);
         int remaining = alive.size();
-        titleAll(p, "§c§lKnocked off!", "§7" + remaining + " still standing");
+        String name = names.getOrDefault(id, p.getName());
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 1f, 0.7f);
-        ctx.broadcast(names.getOrDefault(id, p.getName()) + " §7fell into the void! §f" + remaining + " §7remain.");
+        ctx.broadcast("§7[☠] " + String.format(DEATH_LINES[rnd.nextInt(DEATH_LINES.length)], name));
         if (award && perElimPoints > 0) {
             for (UUID other : new ArrayList<>(alive)) {
-                Player op = Bukkit.getPlayer(other);
-                if (op == null) continue;
+                if (Bukkit.getPlayer(other) == null) continue;
                 ctx.addPoints(other, perElimPoints, "Outlived " + p.getName());
             }
         }
+        // MCC: "<Name>, you achieved 2nd Place!", "<Team> was eliminated.", "Only 3 players remain!"
+        p.sendMessage(name + "§f, you achieved " + ordinalOf(remaining + 1) + " Place!");
+        String team = ctx.teamOf(id);
+        if (team != null) {
+            boolean teamLeft = false;
+            for (UUID o : alive) if (team.equals(ctx.teamOf(o))) { teamLeft = true; break; }
+            if (!teamLeft) {
+                ChatColor tc = ctx.teamColor(team);
+                ctx.broadcast("§7[☠] " + (tc == null ? "§f" : tc.toString()) + team + " §7was eliminated.");
+            }
+        }
+        if (remaining >= 2 && remaining <= 5) ctx.broadcast("§e[☠] Only " + remaining + " players remain!");
     }
 
-    // ------------------------------------------------------------------ ghosts (no collision, translucent to each other)
+    /** MCC: "You received 72 coins from dodging 24 walls this round." when you fall or the round ends. */
+    private void payDodges(UUID id) {
+        Integer n = dodged.remove(id);
+        if (n == null || n <= 0 || wallCoins <= 0 || ctx == null) return;
+        Player p = Bukkit.getPlayer(id);
+        if (p == null) return;
+        ctx.addPoints(id, n * wallCoins, "Dodged " + n + " walls");
+        p.sendMessage("§a[▣] §fYou received §6" + (n * wallCoins) + " coins§f from dodging " + n + " wall" + (n == 1 ? "" : "s") + " this round.");
+    }
+
+    private int aliveTeams() {
+        Set<String> keys = new HashSet<>();
+        for (UUID id : alive) {
+            String t = ctx == null ? null : ctx.teamOf(id);
+            keys.add(t != null ? "T:" + t : "P:" + id);
+        }
+        return keys.size();
+    }
+
+    // ------------------------------------------------------------------ player looks
 
     private static final String GHOST_TEAM = "hitw_ghost";
 
     /**
-     * Living players are invisible and share a team with "see friendly invisibles" (so they see each other as
-     * translucent ghosts) and collision rule NEVER. Collision and translucency are decided by each viewer's own
-     * scoreboard, and the core hands every player a fresh scoreboard each second, so this is re-applied on every
-     * living player's current board a few times a second. Never setCollidable(false): on Paper that also makes
-     * players untargetable by projectiles.
+     * MCC shows the living players normally with a glowing outline (config players.glow) and they pass through each
+     * other (collision is off server-wide in TAB). The old see-through "ghost" look (invisible + a shared scoreboard
+     * team that shows friendly invisibles) is config players.ghosts, off by default.
      */
+    private void syncPlayerLooks() {
+        if (glowPlayers) for (UUID id : alive) { Player p = Bukkit.getPlayer(id); if (p != null && !p.isGlowing()) p.setGlowing(true); }
+        if (ghostPlayers) syncGhosts();
+    }
+
     private void syncGhosts() {
-        List<String> names = new ArrayList<>();
+        List<String> ghostNames = new ArrayList<>();
         List<Player> living = new ArrayList<>();
         for (UUID id : alive) {
             Player p = Bukkit.getPlayer(id);
             if (p == null || !p.isOnline()) continue;
             living.add(p);
-            names.add(p.getName());
+            ghostNames.add(p.getName());
             if (!p.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY))
                 p.addPotionEffect(new PotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY,
                         PotionEffect.INFINITE_DURATION, 0, false, false, false));
@@ -892,14 +914,14 @@ public final class HoleInTheWallGame implements McmGame, Listener {
                 t.setCanSeeFriendlyInvisibles(true);
                 t.setAllowFriendlyFire(false);
             }
-            for (String n : names) if (!t.hasEntry(n)) t.addEntry(n);
-            for (String n : new ArrayList<>(t.getEntries())) if (!names.contains(n)) t.removeEntry(n);
+            for (String n : ghostNames) if (!t.hasEntry(n)) t.addEntry(n);
+            for (String n : new ArrayList<>(t.getEntries())) if (!ghostNames.contains(n)) t.removeEntry(n);
         }
     }
 
     /** One player stops being a ghost: effect off, name out of the team on every board. */
     private void unGhost(Player p) {
-        if (p == null) return;
+        if (p == null || !ghostPlayers) return;
         p.removePotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
         org.bukkit.scoreboard.Scoreboard main = Bukkit.getScoreboardManager().getMainScoreboard();
         for (Player v : Bukkit.getOnlinePlayers()) {
@@ -910,8 +932,9 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         }
     }
 
-    /** Game end / stop: nobody is a ghost any more. */
+    /** Round / game end: nobody is a ghost any more. */
     private void clearGhosts() {
+        if (!ghostPlayers) return;
         for (UUID id : participants) {
             Player p = Bukkit.getPlayer(id);
             if (p != null) p.removePotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
@@ -922,6 +945,13 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             if (sb == null || sb == main) continue;
             org.bukkit.scoreboard.Team t = sb.getTeam(GHOST_TEAM);
             if (t != null) try { t.unregister(); } catch (IllegalStateException ignored) { }
+        }
+    }
+
+    private void clearGlow() {
+        for (UUID id : participants) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) p.setGlowing(false);
         }
     }
 
@@ -955,11 +985,11 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             World w = arena.world();
             Location loc;
             if (base != null) {
-                double px = clampIn(base.getX() + (rnd.nextDouble() - 0.5) * 1.8), pz = clampIn(base.getZ() + (rnd.nextDouble() - 0.5) * 1.8);
-                loc = new Location(w, px, Arena.FLOOR_Y + 1, pz);
-                loc.setDirection(new Vector(0.5 - px, 0, 0.5 - pz).lengthSquared() < 0.01 ? new Vector(0, 0, 1) : new Vector(0.5 - px, 0, 0.5 - pz));
+                loc = base.clone();
+                loc.setWorld(w);
             } else {
-                loc = new Location(w, 0.5 + rnd.nextDouble() * 4 - 2, Arena.FLOOR_Y + 1, 0.5 + rnd.nextDouble() * 4 - 2);
+                List<int[]> cells = arena.spawnCells();
+                loc = spawnAt(w, cells.get(rnd.nextInt(cells.size())), rnd.nextInt(100));
             }
             spawns.put(id, loc);
             participants.add(id);
@@ -967,9 +997,10 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             if (state == State.COUNTDOWN) {
                 alive.add(id);
                 initialCount++;
+                teamsAtStart = aliveTeams();
                 preparePlayer(player);
                 player.teleport(loc);
-                syncGhosts();
+                syncPlayerLooks();
                 updateSidebar();
                 player.sendMessage("§a§lHole in the Wall §7- you're in! The walls have not started yet.");
                 plugin.getLogger().info("Hole in the Wall late join: " + player.getName() + " joins round " + round + " before the walls");
@@ -997,20 +1028,25 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         }, delay);
     }
 
+    /** MCC: the round ends at once when only one team is left (or one player / nobody). */
     private boolean checkEnd() {
-        if (alive.isEmpty()) { endGame("Everyone fell"); return true; }
-        if (initialCount >= 2 && alive.size() <= 1) { endGame("Last one standing"); return true; }
+        if (alive.isEmpty()) { endRound("Everyone fell"); return true; }
+        if (teamsAtStart >= 2 && aliveTeams() <= 1) { endRound(alive.size() == 1 ? "Last one standing" : "Only one team left"); return true; }
+        if (initialCount >= 2 && alive.size() <= 1) { endRound("Last one standing"); return true; }
         return false;
     }
 
-    private void endGame(String reason) {
-        if (state == State.IDLE || state == State.ENDING || ctx == null) return;
+    private void endRound(String reason) {
+        if (state == State.IDLE || state == State.ENDING || state == State.BREAK || ctx == null) return;
+        boolean wasPlaying = state == State.PLAYING;
         state = State.ENDING;
-        if (curResultRound != null) { curResultRound.put("text", new ArrayList<>(List.of("Walls: " + roundWalls))); publishResultDetail(); }
-        if (loopTask != null) { loopTask.cancel(); loopTask = null; }
+        if (curResultRound != null && wasPlaying) { curResultRound.put("text", new ArrayList<>(List.of("Walls: " + roundWalls))); publishResultDetail(); }
+        curResultRound = null;
         walls.clear();
         renderWalls();
         clearGhosts();
+        // survivors: the walls they dodged
+        for (UUID id : new ArrayList<>(alive)) payDodges(id);
 
         // placements: survivors first (tied), then in reverse elimination order grouped by tick
         List<List<UUID>> groups = new ArrayList<>();
@@ -1024,71 +1060,67 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         int place = 0;
         List<String> podium = new ArrayList<>();
         for (List<UUID> g : groups) {
-            if (place >= PLACEMENT_BONUS.length) break;
+            if (place >= placementBonus.length) break;
             int sum = 0;
-            for (int k = place; k < Math.min(PLACEMENT_BONUS.length, place + g.size()); k++) sum += PLACEMENT_BONUS[k];
+            for (int k = place; k < Math.min(placementBonus.length, place + g.size()); k++) sum += placementBonus[k];
             int each = (int) Math.round(sum / (double) g.size());   // MCC: tied players split the sum of the tied places
             StringBuilder sb = new StringBuilder();
             for (UUID id : g) {
-                if (Bukkit.getPlayer(id) != null && each > 0) ctx.addPoints(id, each, "Finished in " + ordinalOf(place + 1) + " place");
+                if (Bukkit.getPlayer(id) != null && each > 0) ctx.addPoints(id, each, "Round " + round + ": " + ordinalOf(place + 1) + " place");
                 if (sb.length() > 0) sb.append("§7, ");
                 sb.append(names.getOrDefault(id, "?"));
             }
             podium.add("§e#" + (place + 1) + " " + sb + " §7(+" + each + ")");
             place += g.size();
         }
-        ctx.broadcast("§a§lHole in the Wall over! §7" + reason + ".");
-        for (String line : podium) ctx.broadcast(line);
-        String winner = groups.isEmpty() ? "Nobody" : namesOf(groups.get(0));
-        final String r = reason;
-        endReason = reason;
-        boolean last = round >= rounds;
-        // MCC: red "Round Over!" with "NEXT ROUND IN" on the top bar between rounds (ANIMATIONS C7)
-        if (last) titleAll("§a§l" + (groups.isEmpty() ? "Game over" : "Winner"), winner, 5, 60, 15);
-        else titleAll("§c§lRound Over!", "§7Winner: §f" + winner, 5, 60, 15);
-        soundAll(Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
-        ctx.setTimer(last ? 0 : 4, 4, last ? McmGameContext.TIME_LEFT : McmGameContext.NEXT_ROUND_IN);
-        ctx.broadcast("\u00a77Round " + round + "/" + rounds + (last ? " \u00a77- game over." : " \u00a77- next round starting..."));
-        endTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            endTask = null;
-            if (state != State.ENDING) return;
-            if (last) finishNow(r);
-            else nextRound();
-        }, FastTest.ticks(80L));
-    }
-
-
-    /** Reset for the next round: fresh platform, everyone back on their spawn pad, wall clock restarted. */
-    private void nextRound() {
-        round++;
-        walls.clear();
-        renderWalls();
-        clearGhosts();
-        eliminations.clear();
-        platformHalf = Arena.HALF;
-        overdrive = false;
-        elapsedTicks = 0;
-        waveCooldown = 20;
-        for (UUID id : new ArrayList<>(alive)) alive.remove(id);
-        for (UUID id : spawns.keySet()) if (Bukkit.getPlayer(id) != null) alive.add(id);
-        initialCount = alive.size();
-        arena.clear();
-        arena.build();
-        HitwEdit.applyOverlay(plugin, arena.world());
-        for (UUID id : alive) {
-            Player p = Bukkit.getPlayer(id);
-            Location sp = spawns.get(id);
-            if (p != null && sp != null) {
-                p.setGameMode(org.bukkit.GameMode.ADVENTURE);
-                if (p.getInventory().getBoots() == null) preparePlayer(p);   // a late joiner who watched the last round has no boots yet
-                p.teleport(sp);
-                p.setFallDistance(0);
+        if (wasPlaying) {
+            for (UUID id : alive) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null) p.sendMessage(names.getOrDefault(id, p.getName()) + "§f, you achieved 1st Place!");
             }
         }
-        state = State.COUNTDOWN;
-        countdownTicks = FastTest.secs(COUNTDOWN_SECONDS) * 20;
-        ctx.setTimer(FastTest.secs(COUNTDOWN_SECONDS), FastTest.secs(COUNTDOWN_SECONDS), McmGameContext.ROUND_STARTS_IN);
-        titleAll("\u00a7a\u00a7lROUND " + round, "\u00a77Get ready!", 0, 30, 10);
+        String winner = groups.isEmpty() ? "Nobody" : namesOf(groups.get(0));
+        ctx.broadcast("§f[▣] The winner of this round is " + winner + "§f!");
+        for (String line : podium) ctx.broadcast(line);
+        endReason = reason;
+        boolean last = round >= rounds || audience().isEmpty();
+        // MCC: big red "Round Over!", then "NEXT ROUND IN" on the top bar (AZ frame 011316)
+        titleAll("§c§lRound Over!", "", 5, 50, 15);
+        soundAll(Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+        ctx.broadcast("§7Round " + round + "/" + rounds + " over (" + reason.toLowerCase(Locale.ROOT) + ")" + (last ? " - game over." : "."));
+        for (UUID id : alive) { Player p = Bukkit.getPlayer(id); if (p != null) p.setGlowing(false); }
+        if (loopTask != null) { loopTask.cancel(); loopTask = null; }
+
+        if (last) {
+            ctx.setTimer(0, 4, McmGameContext.TIME_LEFT);
+            endTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                endTask = null;
+                if (state == State.ENDING) finishNow(endReason);
+            }, FastTest.ticks(80L));
+            return;
+        }
+        // break: NEXT ROUND IN counts down over the break and then over the "Starting in" countdown on the platform
+        state = State.BREAK;
+        breakLeft = FastTest.secs(breakSeconds);
+        int total = breakLeft + FastTest.secs(countdownSeconds);
+        ctx.setTimer(total, total, McmGameContext.NEXT_ROUND_IN);
+        endTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (state != State.BREAK || ctx == null) return;
+            breakLeft--;
+            if (breakLeft > 0) {
+                ctx.setTimer(breakLeft + FastTest.secs(countdownSeconds), total, McmGameContext.NEXT_ROUND_IN);
+                return;
+            }
+            if (endTask != null) { endTask.cancel(); endTask = null; }
+            nextRound();
+        }, 20L, 20L);
+    }
+
+    /** Fresh platform, everyone back on their spawn spot, countdown, new wall types for this round. */
+    private void nextRound() {
+        if (ctx == null) return;
+        round++;
+        startRoundSetup(false);
         loopTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
@@ -1097,11 +1129,16 @@ public final class HoleInTheWallGame implements McmGame, Listener {
 
     private String endReason = "Hole in the Wall over";
 
-    /** Ends the start countdown (walls start next tick) or the results screen. */
+    /** Ends the start countdown (walls start next tick), the break between rounds, or the results screen. */
     public boolean skipWait() {
         if (ctx == null) return false;
         if (state == State.COUNTDOWN) {
-            countdownTicks = 1;   // the next tick runs the normal GO transition
+            countdownTicks = 1;   // the next tick runs the normal start
+            return true;
+        }
+        if (state == State.BREAK) {
+            if (endTask != null) { endTask.cancel(); endTask = null; }
+            nextRound();
             return true;
         }
         if (state == State.ENDING && endTask != null) {
@@ -1113,8 +1150,12 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         return false;
     }
 
-    /** A single round: nothing to skip to. */
-    public boolean skipRound() { return false; }
+    /** Ends the round that is being played (survivors tie for 1st). */
+    public boolean skipRound() {
+        if (ctx == null || state != State.PLAYING) return false;
+        endRound("Round skipped");
+        return true;
+    }
 
     private void finishNow(String reason) {
         if (finished) return;
@@ -1125,6 +1166,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         renderWalls();
         clearItems();
         clearGhosts();
+        clearGlow();
         state = State.IDLE;
         ctx = null;
         try {
@@ -1146,17 +1188,15 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         names.clear();
         spawns.clear();
         eliminations.clear();
-        lastHit.clear();
+        dodged.clear();
         walls.clear();
         rendered.clear();
         initialCount = 0;
-        perElimPoints = 0;
+        teamsAtStart = 0;
         elapsedTicks = 0;
-        waveCooldown = 0;
-        wavesCleared = 0;
-        sidesNow = 1;
-        platformHalf = Arena.HALF;
-        overdrive = false;
+        launchCooldown = 0;
+        stepIdx = 0;
+        pendingNew = null;
         vengefulTargets.clear();
     }
 
@@ -1177,7 +1217,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         p.getInventory().setBoots(teamBoots(p));
     }
 
-    /** Owner request: everyone wears leather boots dyed in their team colour, so ghosts can be told apart. */
+    /** Owner request: everyone wears leather boots dyed in their team colour. */
     private ItemStack teamBoots(Player p) {
         ItemStack boots = new ItemStack(Material.LEATHER_BOOTS);
         if (boots.getItemMeta() instanceof org.bukkit.inventory.meta.LeatherArmorMeta meta) {
@@ -1219,24 +1259,6 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         }
     }
 
-    private Material padMaterial(String sideKey, List<Player> members) {
-        if (sideKey == null || !sideKey.startsWith("TEAM:")) return Material.SEA_LANTERN;
-        String team = sideKey.substring(5).toLowerCase(Locale.ROOT);
-        return switch (team) {
-            case "red" -> Material.RED_CONCRETE;
-            case "orange" -> Material.ORANGE_CONCRETE;
-            case "yellow" -> Material.YELLOW_CONCRETE;
-            case "lime" -> Material.LIME_CONCRETE;
-            case "green" -> Material.GREEN_CONCRETE;
-            case "cyan" -> Material.CYAN_CONCRETE;
-            case "aqua" -> Material.LIGHT_BLUE_CONCRETE;
-            case "blue" -> Material.BLUE_CONCRETE;
-            case "purple" -> Material.PURPLE_CONCRETE;
-            case "pink" -> Material.PINK_CONCRETE;
-            default -> Material.SEA_LANTERN;
-        };
-    }
-
     private String coloredName(Player p) {
         String team = ctx.teamOf(p.getUniqueId());
         ChatColor c = ctx.teamColor(team);
@@ -1252,20 +1274,15 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         return sb.toString();
     }
 
-    private static double clampIn(double v) {
-        return Math.max(-Arena.HALF + 1.5, Math.min(Arena.HALF - 0.5, v));
-    }
-
     // ------------------------------------------------------------------ HUD helpers
 
+    /** MCC [HITW0315/1555]: ROUNDS (n/3), PLAYERS REMAINING: x/y, DIFFICULTY: NAME. */
     private void updateSidebar() {
         if (ctx == null) return;
         List<String> lines = new ArrayList<>();
-        // MCC [HITW0315]: ROUNDS, PLAYERS REMAINING, DIFFICULTY (speed, walls at once and platform size are
-        // announced by titles/chat when they change, MCC has no sidebar lines for them)
-        if (rounds > 1) lines.add("§fRound " + round + "/" + rounds);
-        lines.add("§7Difficulty: §e" + (overdrive ? "§c§lOVERDRIVE" : difficultyName()));
-        lines.add("§7Players Remaining: §f" + alive.size() + "/" + initialCount);
+        lines.add("§fRounds: §e" + round + "/" + rounds);
+        lines.add("§fPlayers Remaining: §e" + alive.size() + "/" + initialCount);
+        lines.add("§fDifficulty: §e" + difficultyName());
         ctx.setSidebarLines(lines);
     }
 
@@ -1282,11 +1299,6 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         Title t = Title.title(LEGACY.deserialize(title), LEGACY.deserialize(sub),
                 Title.Times.times(Duration.ofMillis(in * 50L), Duration.ofMillis(stay * 50L), Duration.ofMillis(out * 50L)));
         for (Player p : audience()) McmFx.title(p, t);   // MCC pixel font (HUD audit #2)
-    }
-
-    private void titleAll(Player only, String title, String sub) {
-        McmFx.title(only, Title.title(LEGACY.deserialize(title), LEGACY.deserialize(sub),
-                Title.Times.times(Duration.ZERO, Duration.ofMillis(2000), Duration.ofMillis(500))));
     }
 
     private void actionBarAll(String msg) {
