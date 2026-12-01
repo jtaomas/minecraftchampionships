@@ -188,8 +188,8 @@ public final class DodgeboltGame implements McmGame, Listener {
         killShrinks = c.getIntegerList("shrink.first-kills");
         if (killShrinks.isEmpty()) killShrinks = List.of(2, 2, 1);
         shrinkAfterThird = Math.max(0, c.getInt("shrink.per-later-kill", 1));
-        shotsPerShrink = Math.max(0, c.getInt("shrink.shots-per-shrink", 6));
-        shrinkFullPlayers = Math.max(1, c.getInt("shrink.shots-scale-players", 8));
+        shotsPerShrink = Math.max(0, c.getInt("shrink.shots-per-shrink", 8));
+        shrinkFullPlayers = Math.max(1, c.getInt("shrink.shots-scale-players", 1));
         maxShrink = Math.max(0, Math.min(Arena.MAX_SHRINK, c.getInt("shrink.max-blocks", 8)));
         warnTicks = Math.max(1, c.getInt("shrink.warning-ticks", 40));
         gapTicks = Math.max(0, c.getInt("shrink.gap-ticks", 20));

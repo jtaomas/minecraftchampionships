@@ -232,12 +232,17 @@ public final class Arena {
         return 'W';
     }
 
+    // Owner 2026-12-01: like MCC, the deck is ice with the pattern laid on top as carpet. Packed ice, because
+    // plain ice melts from the lava light underneath.
+    private static final Material DECK = Material.PACKED_ICE;
+
+    /** Carpet laid on the deck at (x, z). */
     private Material deckMat(int x, int z) {
         char c = deckCode(x, z);
         return switch (c) {
-            case 'K' -> Material.BLACK_CONCRETE;
-            case 'T' -> mat(dye(z < 0 ? 0 : 1), "CONCRETE");
-            default -> Material.WHITE_CONCRETE;
+            case 'K' -> Material.BLACK_CARPET;
+            case 'T' -> mat(dye(z < 0 ? 0 : 1), "CARPET");
+            default -> Material.WHITE_CARPET;
         };
     }
 
@@ -246,12 +251,13 @@ public final class Arena {
         shrunk = 0;
         for (int x = -HALF_X; x <= HALF_X; x++)
             for (int z = -BACK_Z; z <= BACK_Z; z++) {
-                set(x, FLOOR_Y, z, deckMat(x, z));
+                set(x, FLOOR_Y, z, DECK);
                 if (world.getBlockAt(x, FLOOR_Y - 1, z).getType() != Material.LAVA) set(x, FLOOR_Y - 1, z, Material.LAVA);
-                for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 3; y++) {
+                for (int y = FLOOR_Y + 2; y <= FLOOR_Y + 3; y++) {
                     Block b = world.getBlockAt(x, y, z);
                     if (b.getType() != Material.AIR) b.setType(Material.AIR, false);
                 }
+                set(x, FLOOR_Y + 1, z, deckMat(x, z));
             }
     }
 
@@ -267,7 +273,10 @@ public final class Arena {
     /** Warning stage: the outer ring turns red (MCC shows a red edge before it goes). False if no more shrinking. */
     public boolean markNextRing() {
         if (shrunk >= MAX_SHRINK) return false;
-        for (Block b : ringBlocks(shrunk)) if (b.getType() != Material.AIR) b.setType(Material.RED_CONCRETE, false);
+        for (Block b : ringBlocks(shrunk)) {
+            if (b.getType() == Material.AIR) continue;
+            b.getRelative(0, 1, 0).setType(Material.RED_CARPET, false);
+        }
         return true;
     }
 
@@ -277,6 +286,7 @@ public final class Arena {
         List<Block> ring = ringBlocks(shrunk);
         for (Block b : ring) {
             if (b.getType() == Material.AIR) continue;
+            b.getRelative(0, 1, 0).setType(Material.AIR, false);
             b.setType(Material.AIR, false);
             if (random.nextInt(6) == 0) world.spawnParticle(Particle.LAVA, b.getLocation().add(0.5, 0.2, 0.5), 2, 0.2, 0.1, 0.2, 0);
         }
