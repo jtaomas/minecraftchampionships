@@ -4577,19 +4577,25 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         else clearTipActionBar();
     }
 
-    /** One briefing tip as a single action-bar card: gold "TIP n/N" tag, the tip in white, a gold fill line. */
+    /** Half-size copy of the vanilla font (resource pack mcc:tip): a subtitle (drawn 2x) in it reads at normal size. */
+    private static final net.kyori.adventure.key.Key TIP_FONT = net.kyori.adventure.key.Key.key("mcc", "tip");
+
+    /**
+     * owner 2026-12-01: one briefing tip in the CENTRE of the screen: the subtitle line, in the half-size vanilla font
+     * so it shows at normal text size (gold "TIP n/N" + the tip in white). Re-sent every second (no fade, so no flicker).
+     * Players without the pack get it in the action bar.
+     */
     private void sendTipCard(int num, int total, String tip, float progress) {
-        String tag = "TIP " + num + "/" + total + "  ";
+        String tag = "TIP " + num + "/" + total + "   ";
         String body = tip == null ? "" : tip.trim().replaceAll("\s+", " ");
+        var times = net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1600),
+                java.time.Duration.ofMillis(300));
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (McmFx.hasPack(p)) {
-                // owner 2026-12-01: normal Minecraft font (not the pixel HUD font) for the tips
-                var c = net.kyori.adventure.text.Component.text(tag, net.kyori.adventure.text.format.NamedTextColor.GOLD,
-                                net.kyori.adventure.text.format.TextDecoration.BOLD)
-                        .append(net.kyori.adventure.text.Component.text(body, net.kyori.adventure.text.format.NamedTextColor.WHITE)
-                                .decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, false));
-                p.sendActionBar(McmFx.plate(c, defaultTextWidth(tag, true) + defaultTextWidth(body, false), net.kyori.adventure.text.format.NamedTextColor.BLACK,
-                        false, 6, progress, net.kyori.adventure.text.format.NamedTextColor.GOLD));
+                var c = net.kyori.adventure.text.Component.text(tag, net.kyori.adventure.text.format.NamedTextColor.GOLD)
+                        .append(net.kyori.adventure.text.Component.text(body, net.kyori.adventure.text.format.NamedTextColor.WHITE))
+                        .font(TIP_FONT);
+                p.showTitle(net.kyori.adventure.title.Title.title(net.kyori.adventure.text.Component.empty(), c, times));
             } else {
                 p.sendActionBar(net.kyori.adventure.text.Component.text(tag, net.kyori.adventure.text.format.NamedTextColor.GOLD)
                         .append(net.kyori.adventure.text.Component.text(body, net.kyori.adventure.text.format.NamedTextColor.WHITE)));
@@ -4615,7 +4621,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     }
 
     private void clearTipActionBar() {
-        for (Player p : Bukkit.getOnlinePlayers()) p.sendActionBar(net.kyori.adventure.text.Component.empty());
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.sendActionBar(net.kyori.adventure.text.Component.empty());
+            if (McmFx.hasPack(p)) p.clearTitle();   // the centre tip (subtitle)
+        }
     }
 
     private void startExternal(McmGame g) {
