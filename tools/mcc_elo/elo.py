@@ -74,6 +74,30 @@ def pct_ranks(values):
     return out
 
 
+def short_team_boosts(d):
+    """{(game index, team): factor} for teams whose coins carried the core's short-team bonus (x teams.size / team size).
+    Not stored per payment, so it is measured: payments with a fixed amount for everyone ("Outlived X", "Survived a wall",
+    "X was eliminated", ...) are compared with the usual amount for that exact reason. A team paid ~1.33x (or more) of the
+    usual amount had the bonus; the factor is snapped to 4/3, 2 or 4."""
+    amts = {}
+    for p in d.get('payments', []):
+        amts.setdefault((p.get('game'), p.get('reason')), []).append(p.get('coins', 0))
+    base = {k: statistics.mode(v) for k, v in amts.items() if len(v) >= 5 and statistics.mode(v) > 0}
+    ratios = {}
+    for p in d.get('payments', []):
+        b = base.get((p.get('game'), p.get('reason')))
+        if b:
+            ratios.setdefault((p.get('game'), p.get('team')), []).append(p.get('coins', 0) / b)
+    out = {}
+    for k, r in ratios.items():
+        if len(r) < 8:
+            continue
+        m = statistics.median(r)
+        if m >= 1.2:
+            out[k] = min((4 / 3, 2.0, 4.0), key=lambda f: abs(f - m)) if m < 1.7 else min((2.0, 4.0), key=lambda f: abs(f - m))
+    return out
+
+
 def load_events():
     files = sorted(glob.glob(os.path.join(RESULTS, 'mcc*.json')), key=lambda f: int(re.findall(r'\d+', os.path.basename(f))[0]))
     events = []
@@ -83,6 +107,7 @@ def load_events():
         pays = {}
         for pay in d.get('payments', []):
             pays[(pay.get('game'), pay.get('uuid'))] = pays.get((pay.get('game'), pay.get('uuid')), 0) + 1
+        boost = short_team_boosts(d)
         games, absent = [], []
         for g in d.get('games', []):
             pc = g.get('playerCoins') or {}
@@ -90,6 +115,8 @@ def load_events():
             if not pc or sum(pc.values()) <= 0:
                 continue                                    # voided / unscored (Ace Race MCC 1, Dodgebolt)
             players = {u: c for u, c in pc.items() if pt.get(u)}
+            # owner 2026-12-01: the core's short-team bonus (every coin x4/3 for a team of 3) says nothing about skill
+            players = {u: c / boost.get((g.get('index'), pt[u]), 1.0) for u, c in players.items()}
             # owner 2026-12-01: someone who left or went AFK shows up with almost no coins. A game where a player got far
             # fewer payments than the median player is not counted for them (it says nothing about their skill).
             cnt = {u: pays.get((g.get('index'), u), 0) for u in players}
