@@ -6,6 +6,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class GridRunnersPlugin extends JavaPlugin {
     private GridRunnersGame game;
     private Mcc15Game game15;
+    private MrGame gameMcc;
 
     @Override
     public void onEnable() {
@@ -19,10 +20,18 @@ public final class GridRunnersPlugin extends JavaPlugin {
         McmApi.registerGame(this, game15);
         // build the annex rooms of all lanes in the background (once); a game start waits for it if it is still running
         if (Mcc15Game.installed()) getServer().getScheduler().runTaskLater(this, () -> { try { game15.prewarm(); } catch (Throwable t) { getLogger().warning("annex pre-warm: " + t); } }, 200L);
+        // MCC Grid Runners replica (gridrunnersmcc): its own void world and course, built by code (MrBuild) in the background
+        gameMcc = new MrGame(this);
+        getServer().getPluginManager().registerEvents(new MrListener(gameMcc), this);
+        McmApi.registerGame(this, gameMcc);
+        getServer().getScheduler().runTaskLater(this, () -> { try { gameMcc.prewarm(); } catch (Throwable t) { getLogger().warning("replica pre-build: " + t); } }, 400L);
     }
 
     @Override
     public void onDisable() {
+        if (gameMcc != null) {
+            try { gameMcc.shutdown(); } catch (Throwable t) { getLogger().warning("Error stopping Grid Runners MCC replica: " + t); }
+        }
         if (game15 != null) {
             try { game15.shutdown(); } catch (Throwable t) { getLogger().warning("Error stopping Grid Runners MCC15: " + t); }
         }

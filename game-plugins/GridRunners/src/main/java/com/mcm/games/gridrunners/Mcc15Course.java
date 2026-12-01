@@ -29,21 +29,22 @@ final class Mcc15Course {
             ROOM_CODE = 7, ROOM_DIGITS = 8, ROOM_SPRINT = 9;
     static final String[] ROOM_TITLE = {"Start", "Defeat the Beasts!", "Copy the Painting!", "Bake some Cakes!", "Target Booths!",
             "Hold the Bridge!", "Beacon Climb!", "Code Wall!", "Secret Digits!", "Race to the Finish!"};
+    /** Title subtitle / chat line on entry: what to do, and how the team splits up. */
     static final String[] ROOM_TEXT = {
             "",
-            "Defeat all the monsters to continue!",
-            "Use the colored paint pots and copy the paintings!",
-            "Gather ingredients for cake and deposit them at the center!",
-            "Shoot all 12 targets. Each lane only sees its own three!",
-            "Stand on the plates at the end of a bridge to hold it up for your team, then everyone to the exit pad!",
-            "Climb the pillars and step on every lamp to light it!",
-            "Read the colour code on the north wall, press it on the south wall!",
-            "Each of you has a secret digit. Press the digits in ascending order, each by its owner!",
+            "Kill every monster, wave after wave. Some hide in corners: they glow after a while!",
+            "Split 2-2: each pair copies one painting. Dip your brush in a pot, then shoot the canvas.",
+            "Split up: eggs (chickens), milk (cows + buckets), sugar (cane), wheat. Bring them to the cake!",
+            "Everyone gets their own booth: shoot the 3 targets in YOUR range.",
+            "Orange plates hold the orange bridge, blue plates the blue one. Then everyone onto the EXIT PAD.",
+            "Light all the lamps AT THE SAME TIME: stand on a lamp to light it. Spread out!",
+            "READERS see the code, PRESSERS press it. Call out the colours in order!",
+            "You each have a secret digit. Press them on the keypad from lowest to highest, each your own.",
             "Race to the finish line!"};
-    /** Short objective for the action bar; {n} is replaced by the progress "x/y". */
-    static final String[] ROOM_BAR = {"", "Defeat all monsters to continue ({n})", "Copy the painting to continue ({n})", "Bake cakes to continue ({n})",
-            "Shoot the targets to continue ({n})", "Get all players to the exit pad", "Light every lamp to continue ({n})",
-            "Repeat the colour code to continue ({n})", "Enter the digits in order ({n})", "Race to the Finish!"};
+    /** Short objective for the action bar; {n} is replaced by the progress. */
+    static final String[] ROOM_BAR = {"", "Defeat all monsters to continue ({n})", "Copy the paintings to continue ({n})", "Bake the cakes to continue ({n})",
+            "Shoot all the targets to continue ({n})", "Get all players to the exit pad ({n})", "Light every lamp at once ({n})",
+            "Press the code to continue ({n})", "Press the digits, lowest first ({n})", "Race to the Finish!"};
 
     // ---- start pens: four per lane, a glass gate in front, TNT behind (the TNT launch at GO)
     static final double[][] STARTS = {{2104.5, 73.13, 4266.5}, {2104.5, 73.13, 4259.5}, {2104.5, 73.13, 4252.5}, {2104.5, 73.13, 4245.5}};

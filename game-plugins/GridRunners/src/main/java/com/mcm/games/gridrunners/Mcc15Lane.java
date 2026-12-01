@@ -30,6 +30,9 @@ final class Mcc15Lane {
     // ---- room 1
     final Set<UUID> mobs = new HashSet<>();
     int waves, wavesDone;
+    /** Mobs of the current wave still to spawn (spawned as others die, so at most beasts.max-alive are alive per lane). */
+    int waveQueue, waveStartTick;
+    java.util.List<org.bukkit.entity.EntityType> waveTypes = new java.util.ArrayList<>();
     // ---- room 2
     final int[] painting = {-1, -1};
     final int[] paintedCount = new int[2];
@@ -44,15 +47,28 @@ final class Mcc15Lane {
     final Set<UUID> animals = new HashSet<>();
     // ---- annex rooms (see Mcc15Rooms)
     final Set<UUID> roomEntities = new HashSet<>();
+    /** Named room labels (TextDisplay ids) that are updated while the room runs. */
+    final Map<String, UUID> labels = new HashMap<>();
+    /** Target Booths: lit targets, booths in use, booth of each player. */
     final boolean[] targetLit = new boolean[Mcc15Annex.TARGETS.length];
-    int bridge1Until = -1, bridge2Until = -1;
+    int boothsActive = 4;
+    final Map<UUID, Integer> booth = new HashMap<>();
+    /** Hold the Bridge. */
+    int bridge1Until = -1, bridge2Until = -1, held1 = -1, held2 = -1;
     boolean bridge1, bridge2;
+    /** Beacon Climb: lamp lit until this tick (-1 = dark); lamps in use. */
     final boolean[] lampLit = new boolean[Mcc15Annex.CLIMB.length];
+    final int[] lampUntil = new int[Mcc15Annex.CLIMB.length];
+    int lampsActive = 6;
+    /** Code Wall: round, progress, sequence, who presses (the rest read), code shown on the pressers' side too. */
     int codeRound, codeProgress;
     int[] codeSeq = new int[0];
+    final Set<UUID> pressers = new HashSet<>(), readers = new HashSet<>();
+    boolean codeBoth;
+    /** Secret Digits. */
     final int[] digits = new int[4];
     final UUID[] digitOwner = new UUID[4];
-    int digitProgress;
+    int digitProgress, digitCount = 4;
 
     Mcc15Lane(int index, String label) {
         this.index = index;

@@ -8,6 +8,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -19,7 +20,16 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.security.MessageDigest;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -45,6 +55,15 @@ final class PackServer implements Listener {
     private String publicHost;
     private String prompt;
 
+    // owner 2026-12-01: the terracotta "arrow" textures (Ace Race speed pads) only show in Ace Race. They are cut out of
+    // the main pack at startup into a small overlay pack that is added while a player is in an Ace Race world.
+    private static final UUID BASE_ID = UUID.nameUUIDFromBytes("mcm-pack-base".getBytes());
+    private static final UUID OVERLAY_ID = UUID.nameUUIDFromBytes("mcm-pack-acerace".getBytes());
+    private byte[] overlayBytes, overlaySha1;
+    private String overlaySha1Hex;
+    private Set<String> overlayWorlds = Set.of();
+    private final Set<UUID> hasOverlay = ConcurrentHashMap.newKeySet();
+
     PackServer(JavaPlugin plugin) { this.plugin = plugin; }
 
     void start() {
@@ -66,6 +85,7 @@ final class PackServer implements Listener {
         prompt = c.getString("resource-pack.prompt", "Minecraft Championships uses this pack for the MCC look and sounds.");
         try {
             bytes = Files.readAllBytes(f.toPath());
+            splitOverlay(c);
             sha1 = MessageDigest.getInstance("SHA-1").digest(bytes);
             StringBuilder sb = new StringBuilder();
             for (byte b : sha1) sb.append(String.format("%02x", b));
@@ -73,15 +93,17 @@ final class PackServer implements Listener {
             http = HttpServer.create(new InetSocketAddress(port), 0);
             http.createContext("/", ex -> {
                 try {
-                    boolean ok = ex.getRequestURI().getPath().endsWith(".zip");
+                    String path = ex.getRequestURI().getPath();
+                    boolean ok = path.endsWith(".zip");
                     if (!ok) { ex.sendResponseHeaders(404, -1); return; }
+                    byte[] body = path.contains("/acerace-") && overlayBytes != null ? overlayBytes : bytes;
                     ex.getResponseHeaders().set("Content-Type", "application/zip");
                     if ("HEAD".equalsIgnoreCase(ex.getRequestMethod())) {
                         ex.sendResponseHeaders(200, -1);
                         return;
                     }
-                    ex.sendResponseHeaders(200, bytes.length);
-                    try (OutputStream o = ex.getResponseBody()) { o.write(bytes); }
+                    ex.sendResponseHeaders(200, body.length);
+                    try (OutputStream o = ex.getResponseBody()) { o.write(body); }
                 } finally {
                     ex.close();
                 }
@@ -124,16 +146,23 @@ final class PackServer implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         joinHost.remove(e.getPlayer().getUniqueId());
+        hasOverlay.remove(e.getPlayer().getUniqueId());
         McmFx.packLoaded(e.getPlayer().getUniqueId(), false);
     }
 
     @EventHandler
     public void onStatus(PlayerResourcePackStatusEvent e) {
         Player p = e.getPlayer();
+        if (OVERLAY_ID.equals(e.getID())) {
+            plugin.getLogger().info("[pack] " + p.getName() + " Ace Race overlay: " + e.getStatus());
+            return;
+        }
         switch (e.getStatus()) {
             case ACCEPTED, DOWNLOADED -> plugin.getLogger().info("[pack] " + p.getName() + " status: " + e.getStatus());
             case SUCCESSFULLY_LOADED -> {
                 McmFx.packLoaded(p.getUniqueId(), true);
+                hasOverlay.remove(p.getUniqueId());
+                syncOverlay(p);
                 plugin.getLogger().info("[pack] " + p.getName() + " loaded the resource pack.");
             }
             case FAILED_DOWNLOAD, INVALID_URL, FAILED_RELOAD -> {
@@ -161,9 +190,85 @@ final class PackServer implements Listener {
         try {
             String u = url(p);
             plugin.getLogger().info("[pack] sending " + u + " to " + p.getName());
-            p.setResourcePack(u, sha1, prompt, force);
+            hasOverlay.remove(p.getUniqueId());
+            p.setResourcePack(BASE_ID, u, sha1, prompt, force);
         } catch (Throwable t) {
             plugin.getLogger().warning("[pack] could not send the pack to " + p.getName() + ": " + t);
+        }
+    }
+
+    // ------------------------------------------------------------------ Ace Race overlay
+
+    /** Moves the configured entries (terracotta arrow textures) out of {@link #bytes} into {@link #overlayBytes}. */
+    private void splitOverlay(FileConfiguration c) {
+        List<String> worlds = c.getStringList("resource-pack.acerace-overlay.worlds");
+        if (worlds.isEmpty()) worlds = List.of("mcc_clouds2", "mcc15_acerace", "mcc_spacerace", "mcc_yetisetgo", "mcc_acerace", "mcc_acerace_v2");
+        overlayWorlds = new HashSet<>(worlds);
+        overlayBytes = null;
+        if (!c.getBoolean("resource-pack.acerace-overlay.enabled", true)) return;
+        Pattern move = Pattern.compile(c.getString("resource-pack.acerace-overlay.entries",
+                "assets/minecraft/textures/block/[a-z_]*terracotta\\.png(\\.mcmeta)?"));
+        try {
+            ByteArrayOutputStream base = new ByteArrayOutputStream(bytes.length), over = new ByteArrayOutputStream();
+            int moved = 0;
+            byte[] mcmeta = null;
+            try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(bytes));
+                 ZipOutputStream bo = new ZipOutputStream(base); ZipOutputStream oo = new ZipOutputStream(over)) {
+                ZipEntry e;
+                while ((e = in.getNextEntry()) != null) {
+                    if (e.isDirectory()) continue;
+                    byte[] data = in.readAllBytes();
+                    if (e.getName().equals("pack.mcmeta")) mcmeta = data;
+                    boolean toOverlay = move.matcher(e.getName()).matches();
+                    ZipOutputStream out = toOverlay ? oo : bo;
+                    ZipEntry ne = new ZipEntry(e.getName());
+                    ne.setTime(e.getTime());
+                    out.putNextEntry(ne);
+                    out.write(data);
+                    out.closeEntry();
+                    if (toOverlay) moved++;
+                }
+                if (moved > 0) {
+                    oo.putNextEntry(new ZipEntry("pack.mcmeta"));
+                    oo.write(mcmeta != null ? mcmeta : "{\"pack\":{\"pack_format\":34,\"description\":\"MCC Ace Race\"}}".getBytes());
+                    oo.closeEntry();
+                }
+            }
+            if (moved == 0) return;
+            bytes = base.toByteArray();
+            overlayBytes = over.toByteArray();
+            overlaySha1 = MessageDigest.getInstance("SHA-1").digest(overlayBytes);
+            StringBuilder sb = new StringBuilder();
+            for (byte b : overlaySha1) sb.append(String.format("%02x", b));
+            overlaySha1Hex = sb.toString();
+            plugin.getLogger().info("[pack] Ace Race overlay: " + moved + " terracotta textures moved out of the main pack ("
+                    + overlayBytes.length / 1024 + " KB); added only in " + overlayWorlds);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[pack] could not split the Ace Race overlay, the arrows stay everywhere: " + t);
+            overlayBytes = null;
+        }
+    }
+
+    private boolean inOverlayWorld(Player p) { return overlayWorlds.contains(p.getWorld().getName()); }
+
+    @EventHandler
+    public void onWorld(PlayerChangedWorldEvent e) { syncOverlay(e.getPlayer()); }
+
+    /** Adds the overlay in an Ace Race world, removes it elsewhere (only for players who loaded the main pack). */
+    private void syncOverlay(Player p) {
+        if (http == null || overlayBytes == null || !McmFx.hasPack(p)) return;
+        boolean want = inOverlayWorld(p);
+        UUID u = p.getUniqueId();
+        try {
+            if (want && hasOverlay.add(u)) {
+                String h = publicHost != null && !publicHost.isBlank() ? publicHost.trim() : joinHost.getOrDefault(u, "localhost");
+                String url = "http://" + h + ":" + port + "/acerace-" + overlaySha1Hex.substring(0, 10) + ".zip";
+                p.addResourcePack(OVERLAY_ID, url, overlaySha1, prompt, false);
+            } else if (!want && hasOverlay.remove(u)) {
+                p.removeResourcePack(OVERLAY_ID);
+            }
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[pack] Ace Race overlay for " + p.getName() + ": " + t);
         }
     }
 }

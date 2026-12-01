@@ -152,7 +152,8 @@ final class Mcc15Listener implements Listener {
     public void onHit(ProjectileHitEvent e) {
         Projectile pr = e.getEntity();
         if (pr instanceof AbstractArrow && here(pr.getWorld())) {
-            if (e.getHitBlock() != null && pr.getShooter() instanceof Player sp && g.isParticipant(sp)) g.arrowHit(sp, e.getHitBlock());
+            if (e.getHitBlock() == null) return;   // an arrow hitting a mob must still deal its damage (Beasts room bow)
+            if (pr.getShooter() instanceof Player sp && g.isParticipant(sp)) g.arrowHit(sp, e.getHitBlock());
             pr.remove();
             return;
         }

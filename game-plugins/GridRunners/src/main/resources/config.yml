@@ -3,7 +3,7 @@
 # Source: MCC wiki, Grid Runners "Coin Rewards"
 # (https://mcchampionship.fandom.com/wiki/Grid_Runners; research/mcc_archive/grid_runners/gr-2/notes.md). COINS.md.
 # All are TEAM pools shared amongst the team: each member gets the MCC per-member share (pool / 4).
-# gridrunners15 pays them at the END of the game (pay-timing: end), like MCC's score breakdown.
+# gridrunners15 pays them AS YOU GO (pay-timing: immediate): room pool at the clear, course pool at the finish.
 coins:
   room-first: 175          # MCC: fastest team in a room
   room-step: 17            # MCC: 17 less per lower placement (175, 158, 141, ...)
@@ -11,7 +11,7 @@ coins:
   # MCC course placement: 1st 500 ... 10th 55 (11th and later teams get the last value)
   course-placement: [500, 400, 320, 255, 200, 155, 120, 95, 75, 55]
   room-rank: duration      # duration = least time spent in the room ranks first (MCC); clear-order = first to clear
-  pay-timing: end          # end = all placements paid when the game ends (MCC); immediate = paid when the room is cleared (provisional place)
+  pay-timing: immediate    # immediate = each room's placement pool is paid the moment the team clears it (owner 2026-12-01; chat "+44 coins (Room 3 cleared, 2nd)"), course placement at the finish line; end = everything at the end (MCC)
 
 # MCC x Minecraft 15th Anniversary Party course (game id gridrunners15, world folder mcc15_gridrunners).
 # Every team runs its own lane at its own pace: N challenge rooms in a fixed order, then a sprint. Nobody can be hurt.
@@ -25,16 +25,23 @@ mcc15:
     paintings: 2          # paintings to finish in Copy the Painting (1 or 2, one per wall)
     cakes: 2              # cakes to bake in Bake some Cakes
     small-team-scale: 0.75  # beasts-waves is multiplied by this for teams of 2 or fewer online players
+    beasts:               # Defeat the Beasts waves (MCC Jungle Temple / Ravager's Temple style)
+      mobs-base: 4          # mobs per wave = mobs-base + mobs-per-player x online players (4 players: 16)
+      mobs-per-player: 3
+      max-alive: 12         # per lane, the rest of a wave spawns as mobs die (10 teams = at most 120 mobs)
+      hidden-per-wave: 3    # the last N mobs of a wave spawn in random corners/ledges
+      glow-after-seconds: 20  # everything left of a wave glows after this long (0 = never)
+      ravager: true         # the last wave is the Ravager's Temple: vindicators, pillagers and one ravager (HP 30 + 12 per player)
     # The five extra rooms are built by code beside every lane (Mcc15Annex). Set one to false to drop it from the order.
-    targets: {enabled: true}   # Target Booths (shooting)
-    bridge: {enabled: true, assist-seconds: 8}  # Hold the Bridge (plates + bridges); small teams keep a bridge up this long after leaving its plate
-    climb: {enabled: true}     # Beacon Climb (pillars + lamps)
-    code: {enabled: true, rounds: 3}   # Code Wall (colour code, split north/south)
-    digits: {enabled: true}    # Secret Digits (one digit each, ascending order)
+    targets: {enabled: true}   # Target Booths (1-1-1-1: one sealed booth per player, 3 targets each; booths = players, 2..4)
+    bridge: {enabled: true, assist-seconds: 8}  # Hold the Bridge (2-2: orange plates = orange bridge, blue plates = blue bridge; 2 per colour for a team of 4); small teams keep a bridge up this long after leaving its plate
+    climb: {enabled: true, lamp-seconds: 20}   # Beacon Climb: light all lamps at once (lamps = players + 2, 3..6); a lamp goes dark this long after you step off
+    code: {enabled: true, rounds: 3}   # Code Wall (2-2: READERS see the numbered code, PRESSERS press the colour buttons; codes of 3, 4, 5 colours)
+    digits: {enabled: true}    # Secret Digits (1-1-1-1: one secret digit each, keypad lowest first; 3 digits for teams under 4)
   annex:
     enabled: true         # false = only the 3 original rooms + sprint (no new geometry is built)
   transit-seconds: 3      # the team is teleported to the next room after this long (only Cake -> annex and annex -> sprint)
-  assist-below-players: 4 # teams with fewer online players get the bridge hold and the code on both walls
+  assist-below-players: 4 # teams with fewer online players need 1 player per bridge colour and get the bridge hold timer
   chat:
     broadcast-top: 3      # room clears of places 1..N are announced to the other teams (your own team always gets its line)
   coins:
@@ -46,3 +53,23 @@ mcc15:
     ingredient: 5
     cake: 10
     scale: 1.0
+
+# MCC Grid Runners replica (game id gridrunnersmcc, void world mcc_gridrunners_replica, built by code). Same coins: section as above.
+# Eight real MCC rooms in a fixed order, then the Weave sprint. Switch a room off to drop it from the order.
+mcc:
+  game-seconds: 720
+  intro-seconds: 10
+  finish:
+    require-all: true
+  assist-below-players: 4   # teams smaller than this: Wild West pens are opened up so one player can reach every target
+  chat:
+    broadcast-top: 3
+  rooms:
+    ravager: {enabled: true}     # Ravager's Temple (kill all monsters)
+    wildwest: {enabled: true}    # Wild West (shoot all targets, 1-1-1-1 pens)
+    sewer: {enabled: true}       # Sewer (invisible bridge, path on the wall, all on the exit pad)
+    sawmill: {enabled: true}     # Saw Mill (push the gold block into the tube)
+    pyramid: {enabled: true}     # Stone Pyramid (key from the top, unlock the exit)
+    house: {enabled: true}       # Search the House (find 5 required items)
+    boom: {enabled: true}        # Temple of BOOM! (kill the creepers, deaths cost time)
+    townhouse: {enabled: true}   # Townhouse Slide (shoot all targets from the slide)

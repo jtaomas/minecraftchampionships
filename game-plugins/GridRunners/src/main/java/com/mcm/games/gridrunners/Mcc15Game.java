@@ -111,7 +111,9 @@ public final class Mcc15Game implements McmGame {
 
     // config (mcc15.* and coins.*)
     private int gameSeconds = 720, introSeconds = 10, beastsWaves = 3, paintingsNeeded = 2, cakesNeeded = 2, broadcastTop = 3, transitSeconds = 3;
-    int assistBelow = 4, bridgeAssistSeconds = 8, codeRounds = 3;
+    int assistBelow = 4, bridgeAssistSeconds = 8, codeRounds = 3, climbLampSeconds = 20;
+    private int beastsBase = 4, beastsPerPlayer = 3, beastsMaxAlive = 12, beastsHidden = 3, beastsGlowSeconds = 20;
+    private boolean beastsRavager = true, footerOk = true;
     private double smallTeamScale = 0.75;
     private boolean requireAll = true, annexEnabled = true, personal = false, payImmediate = false, rankByDuration = true;
     private final boolean[] annexRoomOn = {true, true, true, true, true};
@@ -190,6 +192,13 @@ public final class Mcc15Game implements McmGame {
         cakesNeeded = Math.max(1, c.getInt("mcc15.rooms.cakes", 2));
         smallTeamScale = Math.max(0.1, Math.min(1.0, c.getDouble("mcc15.rooms.small-team-scale", 0.75)));
         codeRounds = Math.max(1, Math.min(3, c.getInt("mcc15.rooms.code.rounds", 3)));
+        climbLampSeconds = Math.max(3, c.getInt("mcc15.rooms.climb.lamp-seconds", 20));
+        beastsBase = Math.max(1, c.getInt("mcc15.rooms.beasts.mobs-base", 4));
+        beastsPerPlayer = Math.max(0, c.getInt("mcc15.rooms.beasts.mobs-per-player", 3));
+        beastsMaxAlive = Math.max(3, Math.min(40, c.getInt("mcc15.rooms.beasts.max-alive", 12)));
+        beastsHidden = Math.max(0, c.getInt("mcc15.rooms.beasts.hidden-per-wave", 3));
+        beastsGlowSeconds = Math.max(0, c.getInt("mcc15.rooms.beasts.glow-after-seconds", 20));
+        beastsRavager = c.getBoolean("mcc15.rooms.beasts.ravager", true);
         assistBelow = Math.max(0, c.getInt("mcc15.assist-below-players", 4));
         bridgeAssistSeconds = Math.max(1, c.getInt("mcc15.rooms.bridge.assist-seconds", 8));
         annexEnabled = c.getBoolean("mcc15.annex.enabled", true);
@@ -209,7 +218,7 @@ public final class Mcc15Game implements McmGame {
         roomMin = c.getDouble("coins.room-minimum", 0);
         coursePlacement = McmCoins.toIntArray(c.getList("coins.course-placement"), new int[]{500, 400, 320, 255, 200, 155, 120, 95, 75, 55});
         rankByDuration = !"clear-order".equalsIgnoreCase(c.getString("coins.room-rank", "duration"));
-        payImmediate = "immediate".equalsIgnoreCase(c.getString("coins.pay-timing", "end"));
+        payImmediate = !"end".equalsIgnoreCase(c.getString("coins.pay-timing", "immediate"));
     }
 
     // ------------------------------------------------------------------ rooms / stages
@@ -394,7 +403,7 @@ public final class Mcc15Game implements McmGame {
         countdown = FastTest.secs(introSeconds);
         cdTick = 0;
         McmFx.title(ctx.participants(), "§6§lGrid Runners", "§eClear " + nRooms + " rooms, then sprint!", 5, 50, 10);
-        try { ctx.setSidebarFooter(this::footer); } catch (Throwable t) { log("core has no sidebar footer: " + t); }
+        try { ctx.setSidebarFooter(this::footer); footerOk = true; } catch (Throwable t) { footerOk = false; log("core has no sidebar footer: " + t); }
         ctx.setTimer(Math.max(0, countdown), FastTest.secs(introSeconds), McmGameContext.GAME_STARTING_IN);
         updateSidebar();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
@@ -412,7 +421,7 @@ public final class Mcc15Game implements McmGame {
         p.setSaturation(20f);
         p.setFireTicks(0);
         p.setFallDistance(0);
-        setAttackSpeed(p, 40.0); // 1.8-style combat: no attack cooldown (set here so it does not depend on OldCombatMechanics' per-world modeset)
+        setAttackSpeed(p, 4.0); // owner 2026-12-01: normal Java 1.9+ combat (attack cooldown), not 1.8/Bedrock-style
         p.getInventory().setChestplate(unbreakable(Material.IRON_CHESTPLATE, null));
         p.getInventory().setLeggings(unbreakable(Material.IRON_LEGGINGS, null));
         p.getInventory().setBoots(unbreakable(Material.IRON_BOOTS, null));
@@ -467,7 +476,10 @@ public final class Mcc15Game implements McmGame {
         for (int z = Mcc15Course.DOOR_Z0; z <= Mcc15Course.DOOR_Z1; z++)
             for (int y = 0; y < 3; y++)
                 b(l, x, Mcc15Course.DOOR_Y0 + y, z).setType(open ? Material.AIR : y == 1 ? Material.IRON_BLOCK : Material.NETHERITE_BLOCK, false);
-        if (open) world.playSound(new Location(world, x, Mcc15Course.DOOR_Y0 + 1, Mcc15Course.DOOR_Z0 + 1 + l.dz()), Sound.BLOCK_PISTON_CONTRACT, 1f, 1f);
+        if (open) {
+            world.playSound(new Location(world, x, Mcc15Course.DOOR_Y0 + 1, Mcc15Course.DOOR_Z0 + 1 + l.dz()), Sound.BLOCK_PISTON_CONTRACT, 1f, 1f);
+            if (d > 0) GrSounds.DOOR_OPEN.play(online(l));   // door 0 opens with the start gun
+        }
     }
 
     /** Exit door of annex room {@code kind} (4..7). */
@@ -476,7 +488,10 @@ public final class Mcc15Game implements McmGame {
         for (int z = Mcc15Course.ANNEX_DOOR_Z0; z <= Mcc15Course.ANNEX_DOOR_Z1; z++)
             for (int y = 0; y < 3; y++)
                 b(l, x, Mcc15Course.DOOR_Y0 + y, z).setType(open ? Material.AIR : y == 1 ? Material.IRON_BLOCK : Material.NETHERITE_BLOCK, false);
-        if (open) world.playSound(new Location(world, x, Mcc15Course.DOOR_Y0 + 1, Mcc15Course.ANNEX_DOOR_Z1 + l.dz()), Sound.BLOCK_PISTON_CONTRACT, 1f, 1f);
+        if (open) {
+            world.playSound(new Location(world, x, Mcc15Course.DOOR_Y0 + 1, Mcc15Course.ANNEX_DOOR_Z1 + l.dz()), Sound.BLOCK_PISTON_CONTRACT, 1f, 1f);
+            GrSounds.DOOR_OPEN.play(online(l));
+        }
     }
 
     private void blankWall(Mcc15Lane l, int w) {
@@ -610,7 +625,11 @@ public final class Mcc15Game implements McmGame {
             ctx.setTimer(Math.max(0, countdown), FastTest.secs(introSeconds), McmGameContext.GAME_STARTING_IN);
             if (countdown > 0 && countdown <= 3) {
                 McmFx.countdownTitle(ctx.participants(), "Starting in", countdown);
-                McmFx.sound(ctx.participants(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
+                // the pack's countdown file says "3, 2, 1" by itself: play it once at 3; vanilla ticks for the rest
+                for (Player p : ctx.participants()) {
+                    if (McmFx.hasPack(p)) { if (countdown == 3) GrSounds.COUNTDOWN.play(p); }
+                    else p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.4f - 0.2f * (countdown - 1));
+                }
             }
             if (countdown <= 0) go();
             return;
@@ -694,7 +713,13 @@ public final class Mcc15Game implements McmGame {
         inv.setItemInMainHand(null);
         for (int s = 0; s < 36; s++) inv.setItem(s, null);
         switch (k) {
-            case Mcc15Course.ROOM_BEASTS -> inv.setItem(0, unbreakable(Material.IRON_SWORD, "§fSword"));
+            case Mcc15Course.ROOM_BEASTS -> {
+                inv.setItem(0, unbreakable(Material.IRON_SWORD, "§fSword"));
+                ItemStack bow = unbreakable(Material.BOW, "§fBow §7(unlimited arrows)");
+                bow.addUnsafeEnchantment(Enchantment.INFINITY, 1);
+                inv.setItem(1, bow);
+                inv.setItem(9, new ItemStack(Material.ARROW));
+            }
             case Mcc15Course.ROOM_PAINT -> inv.setItem(0, brush(null));
             case Mcc15Course.ROOM_TARGETS -> {
                 ItemStack bow = unbreakable(Material.BOW, "§fBow §7(unlimited arrows)");
@@ -706,14 +731,12 @@ public final class Mcc15Game implements McmGame {
         }
         inv.setHeldItemSlot(0);
         if (k >= 1) {
-            Msg.title(p, "§e" + Mcc15Course.ROOM_TITLE[k], k == Mcc15Course.ROOM_SPRINT ? "" : "§7" + Mcc15Course.ROOM_TEXT[k], 5, 50, 10);
-            Msg.send(p, "§6§l! §r" + Mcc15Course.ROOM_TEXT[k]);
-            switch (k) {
-                case Mcc15Course.ROOM_BEASTS -> sound(p, "room_beast", Sound.BLOCK_NOTE_BLOCK_PLING);
-                case Mcc15Course.ROOM_PAINT -> sound(p, "room_copy", Sound.BLOCK_NOTE_BLOCK_PLING);
-                case Mcc15Course.ROOM_CAKE -> sound(p, "room_cake", Sound.BLOCK_NOTE_BLOCK_PLING);
-                default -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.2f);
-            }
+            String head = k == Mcc15Course.ROOM_SPRINT ? "§e§lRace to the Finish!" : "§7Room " + stage + "/" + nRooms + " §8- §e§l" + roomName(k);
+            Msg.title(p, head, k == Mcc15Course.ROOM_SPRINT ? "" : "§f" + Mcc15Course.ROOM_BAR[k].replace(" ({n})", ""), 5, 50, 10);
+            if (k != Mcc15Course.ROOM_SPRINT) Msg.send(p, "§e§l! §eRoom " + stage + "/" + nRooms + " " + roomName(k) + ": §f" + Mcc15Course.ROOM_TEXT[k]);
+            GrSounds.ROOM_ENTER.play(p);
+            Mcc15Lane l = laneOf.get(p.getUniqueId());
+            if (l != null && k >= Mcc15Course.ROOM_TARGETS && k <= Mcc15Course.ROOM_DIGITS) rooms.onEnter(p, l, k);
         }
     }
 
@@ -759,6 +782,31 @@ public final class Mcc15Game implements McmGame {
         return online(l).size() <= 2 ? Math.max(1, (int) Math.round(beastsWaves * smallTeamScale)) : beastsWaves;
     }
 
+    /** Mobs in one wave: {@code beasts.mobs-base + beasts.mobs-per-player x online players} (4 players: 16). */
+    private int waveSize(Mcc15Lane l) {
+        return Math.max(3, beastsBase + beastsPerPlayer * Math.max(1, activePlayers(l).size()));
+    }
+
+    /**
+     * Wave line-up in the style of MCC's Jungle Temple / Ravager's Temple: wave 1 temple guards (zombies, husks, spiders,
+     * skeletons), wave 2 crawlers and archers (strays, bogged, cave spiders, slimes), the LAST wave the Ravager's Temple
+     * (vindicators, pillagers and one ravager). Extra waves pick a random line-up.
+     */
+    private List<EntityType> waveTypes(Mcc15Lane l, int wave, int size) {
+        boolean last = wave >= wavesNeeded(l);
+        EntityType[] pool;
+        if (last) pool = new EntityType[]{EntityType.VINDICATOR, EntityType.PILLAGER, EntityType.VINDICATOR, EntityType.ZOMBIE};
+        else if (wave == 1) pool = new EntityType[]{EntityType.ZOMBIE, EntityType.HUSK, EntityType.SPIDER, EntityType.SKELETON, EntityType.ZOMBIE};
+        else if (wave == 2) pool = new EntityType[]{EntityType.STRAY, EntityType.BOGGED, EntityType.CAVE_SPIDER, EntityType.SLIME, EntityType.HUSK};
+        else { EntityType[] w = WAVES[rnd.nextInt(WAVES.length)]; pool = new EntityType[]{w[0], w[1], w[1], EntityType.ZOMBIE}; }
+        List<EntityType> out = new ArrayList<>();
+        if (last && beastsRavager) out.add(EntityType.RAVAGER);
+        while (out.size() < size) out.add(pool[out.size() % pool.length]);
+        Collections.shuffle(out, rnd);
+        if (last && beastsRavager) { out.remove(EntityType.RAVAGER); out.add(0, EntityType.RAVAGER); }   // the boss comes first
+        return out;
+    }
+
     private void beastTick(Mcc15Lane l) {
         var box = Mcc15Course.shift(Mcc15Course.BEAST_BOX, l.index);
         l.mobs.removeIf(u -> !(Bukkit.getEntity(u) instanceof LivingEntity e) || e.isDead() || !e.isValid());
@@ -766,26 +814,77 @@ public final class Mcc15Game implements McmGame {
             Entity e = Bukkit.getEntity(u);
             if (e != null && !box.contains(e.getLocation().toVector())) e.teleport(Mcc15Course.loc(world, Mcc15Course.MOB_SPAWNS[0], l.index));
         }
-        if (!l.mobs.isEmpty()) return;
+        // reinforcements: the wave spawns as fast as the alive cap allows (performance: at most beasts.max-alive per lane)
+        if (l.waveQueue > 0) {
+            int room = Math.min(4, beastsMaxAlive - l.mobs.size());
+            for (int i = 0; i < room && l.waveQueue > 0; i++) spawnBeast(l);
+        }
+        // hidden stragglers: everything left glows after a while so nobody searches forever
+        if (beastsGlowSeconds > 0 && l.waveQueue == 0 && gameTick - l.waveStartTick == beastsGlowSeconds * 20 && !l.mobs.isEmpty()) {
+            for (UUID u : l.mobs) if (Bukkit.getEntity(u) instanceof LivingEntity e) e.setGlowing(true);
+            for (Player p : online(l)) Msg.bar(p, "§eThe last " + l.mobs.size() + " monsters are glowing now - find them!");
+        }
+        if (!l.mobs.isEmpty() || l.waveQueue > 0) return;
         if (l.waves > 0) {
             l.wavesDone++;
+            int need = wavesNeeded(l);
             for (Player p : online(l)) {
                 PData d = data.get(p.getUniqueId());
                 if (d == null || d.area < 1) continue;
                 d.waves++;
                 if (personal) { d.coins += cWave * scale; ctx.addObjectiveCoins(p.getUniqueId(), cWave * scale, null, "Monster wave defeated"); }
-                Msg.bar(p, "§aMonster Wave defeated! (" + Math.min(l.wavesDone, wavesNeeded(l)) + "/" + wavesNeeded(l) + ")");
-                p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
+                if (l.wavesDone < need) {
+                    Msg.title(p, "§aWave " + l.wavesDone + "/" + need + " defeated!", "§fThe next wave is coming...", 0, 30, 10);
+                    GrSounds.STEP_DONE.play(p);
+                }
             }
-            if (l.wavesDone >= wavesNeeded(l)) { clearStage(l); return; }
+            if (l.wavesDone >= need) { clearStage(l); return; }
         }
         l.waves++;
-        EntityType[] wave = WAVES[rnd.nextInt(WAVES.length)];
-        for (int i = 0; i < Mcc15Course.MOB_SPAWNS.length; i++) {
-            Location at = Mcc15Course.loc(world, Mcc15Course.MOB_SPAWNS[i], l.index);
-            Entity e = world.spawnEntity(at, i == 0 ? wave[0] : wave[1]);
-            setupMob(e, l);
+        int size = waveSize(l);
+        l.waveTypes = waveTypes(l, l.waves, size);
+        l.waveQueue = size;
+        l.waveStartTick = gameTick;
+        boolean last = l.waves >= wavesNeeded(l);
+        for (Player p : online(l))
+            if (l.waves > 1 || last)
+                Msg.title(p, last ? "§c§lFinal wave: the Ravager's Temple!" : "§6Wave " + l.waves + "/" + wavesNeeded(l), "§f" + size + " monsters - split up!", 0, 40, 10);
+        log("lane " + l.index + " beasts wave " + l.waves + "/" + wavesNeeded(l) + ": " + size + " mobs");
+    }
+
+    /** Spawns the next mob of the lane's wave; the last {@code beasts.hidden-per-wave} of a wave spawn in random corners. */
+    private void spawnBeast(Mcc15Lane l) {
+        int idx = l.waveTypes.size() - l.waveQueue;
+        EntityType type = idx >= 0 && idx < l.waveTypes.size() ? l.waveTypes.get(idx) : EntityType.ZOMBIE;
+        l.waveQueue--;
+        boolean hidden = l.waveQueue < beastsHidden && type != EntityType.RAVAGER;
+        Location at;
+        if (hidden) at = hiddenSpot(l);
+        else {
+            double[] sp = Mcc15Course.MOB_SPAWNS[rnd.nextInt(Mcc15Course.MOB_SPAWNS.length)];
+            at = Mcc15Course.loc(world, sp, l.index).add(rnd.nextDouble() * 2 - 1, 0, rnd.nextDouble() * 2 - 1);
+            if (!at.getBlock().isPassable()) at = Mcc15Course.loc(world, sp, l.index);
         }
+        Entity e = world.spawnEntity(at, type);
+        setupMob(e, l);
+        if (e instanceof LivingEntity le && type == EntityType.RAVAGER) {
+            var max = le.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+            if (max != null) { max.setBaseValue(30 + 12 * Math.max(1, activePlayers(l).size())); le.setHealth(max.getValue()); }
+            le.setGlowing(true);
+        }
+    }
+
+    /** A random free spot on the floor or a ledge of the Beasts room (2 blocks of air over a solid block). */
+    private Location hiddenSpot(Mcc15Lane l) {
+        for (int tries = 0; tries < 16; tries++) {
+            int x = 2162 + rnd.nextInt(28), z = 4243 + rnd.nextInt(27);
+            for (int y = 61; y <= 68; y++) {
+                Block feet = world.getBlockAt(x, y, z + l.dz());
+                if (feet.isPassable() && !feet.isLiquid() && feet.getRelative(0, 1, 0).isPassable() && feet.getRelative(0, -1, 0).getType().isSolid())
+                    return feet.getLocation().add(0.5, 0, 0.5);
+            }
+        }
+        return Mcc15Course.loc(world, Mcc15Course.MOB_SPAWNS[0], l.index);
     }
 
     void setupMob(Entity e, Mcc15Lane l) {
@@ -819,7 +918,8 @@ public final class Mcc15Game implements McmGame {
         }
         for (Player p : new ArrayList<>(ctx.participants())) {
             p.clearTitle();
-            sound(p, "blastoff", Sound.ENTITY_FIREWORK_ROCKET_LAUNCH);
+            GrSounds.GO.play(p);
+            GrSounds.LAUNCH.play(p, 0.7f, 1f);
             if (p.getWorld() == world && p.getLocation().getX() < Mcc15Course.GATE_X) p.setVelocity(new Vector(1.3, 0.55, 0));
         }
         ctx.setTimer(gameSeconds, gameSeconds, McmGameContext.TIME_LEFT);
@@ -845,6 +945,7 @@ public final class Mcc15Game implements McmGame {
         if (k == Mcc15Course.ROOM_BEASTS) {
             for (UUID u : l.mobs) { Entity e = Bukkit.getEntity(u); if (e != null) e.remove(); }
             l.mobs.clear();
+            l.waveQueue = 0;
         } else if (k == Mcc15Course.ROOM_CAKE) {
             for (UUID u : l.animals) { Entity e = Bukkit.getEntity(u); if (e != null) e.remove(); }
             l.animals.clear();
@@ -878,22 +979,33 @@ public final class Mcc15Game implements McmGame {
         updateSidebar();
     }
 
+    /**
+     * Room cleared: banner, chat line, sound for the team; MCC-style line for the other teams. With
+     * {@code coins.pay-timing: immediate} (default) the room placement pool is paid NOW (provisional place = rank among
+     * the teams that cleared this room so far, by time in the room) through the core's objective-coins API, so every
+     * member sees the ROOM COMPLETED banner and the core's chat line "+44 coins (Room 3 cleared, 2nd)".
+     */
     private void roomFeedback(Mcc15Lane l, int s, int k, int place) {
         String name = roomName(k);
         String time = mmss(l.roomTicks[s]);
-        for (Player p : online(l)) {
-            if (payImmediate) payRoomTo(p, l, s, place, true);
-            else ctx.showObjectiveBanner(p.getUniqueId(), "ROOM COMPLETED!", name.toUpperCase(Locale.ROOT));
-            Msg.send(p, "§aYour team completed §e[" + name + "] §ain §f" + time + " §7in §6[" + Msg.ordinal(place) + "] §7place");
-            sound(p, "room_complete", Sound.UI_TOAST_CHALLENGE_COMPLETE);
+        List<Player> team = online(l);
+        if (payImmediate) {
+            double pool = GrCoins.roomPool(roomFirst, roomStep, place, roomMin);
+            double each = GrCoins.payPool(ctx, team, pool, "ROOM COMPLETED!", GrCoins.roomReason(s, place));
+            l.paid[s] = true;
+            log("pay lane " + l.index + ": room " + s + " " + Math.round(pool) + " (" + Msg.ordinal(place) + "), " + fmt(each) + " each x" + team.size() + " (immediate)");
+            if (each <= 0) for (Player p : team) ctx.showObjectiveBanner(p.getUniqueId(), "ROOM COMPLETED!", name);
+        } else {
+            for (Player p : team) ctx.showObjectiveBanner(p.getUniqueId(), "ROOM COMPLETED!", name);
         }
+        for (Player p : team) Msg.send(p, "§aYour team completed §e[" + name + "] §ain §f" + time + " §7in §6[" + Msg.ordinal(place) + "] §7place");
+        GrSounds.ROOM_COMPLETE.play(team);
         if (place <= broadcastTop) {
             for (Player p : new ArrayList<>(ctx.participants())) {
                 if (laneOf.get(p.getUniqueId()) == l) continue;
                 Msg.send(p, l.label + " §7have completed §e[" + name + "] §7in §6[" + Msg.ordinal(place) + "] §7place");
             }
         }
-        if (payImmediate) l.paid[s] = true;
     }
 
     private void startTransit(Mcc15Lane l) {
@@ -912,6 +1024,7 @@ public final class Mcc15Game implements McmGame {
             p.teleport(to);
             p.setFallDistance(0);
             p.setVelocity(new Vector());
+            GrSounds.TELEPORT.play(p);
         }
         if (kind(l.stage) == Mcc15Course.ROOM_SPRINT) setDoor(l, 3, true);
     }
@@ -935,7 +1048,7 @@ public final class Mcc15Game implements McmGame {
     private void crossFinish(Player p, Mcc15Lane l, PData d) {
         if (d.finished) return;
         d.finished = true;
-        sound(p, "finish", Sound.UI_TOAST_CHALLENGE_COMPLETE);
+        GrSounds.CROSSED.play(p);
         McmFx.burst(p.getLocation().add(0, 1, 0), Color.ORANGE, 30);
         SpectatorGuard.makeSpectator(p, Mcc15Course.overview(world, l.index));
         if (!requireAll || activePlayers(l).isEmpty()) finishLane(l);
@@ -961,7 +1074,7 @@ public final class Mcc15Game implements McmGame {
             if (p.getGameMode() != GameMode.SPECTATOR) SpectatorGuard.makeSpectator(p, Mcc15Course.overview(world, l.index));
             ctx.showObjectiveBanner(p.getUniqueId(), "COURSE COMPLETED!", Msg.ordinal(l.place) + " place");
             Msg.send(p, "§aYour team completed the course in §f" + mmss(l.finishTick) + " §7in §6[" + Msg.ordinal(l.place) + "] §7place");
-            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+            GrSounds.COURSE_COMPLETE.play(p);
         }
         for (Player p : new ArrayList<>(ctx.participants())) {
             if (laneOf.get(p.getUniqueId()) == l) continue;
@@ -990,27 +1103,13 @@ public final class Mcc15Game implements McmGame {
         return place;
     }
 
-    private void payRoomTo(Player p, Mcc15Lane l, int s, int place, boolean banner) {
-        double pool = McmCoins.linear(roomFirst, roomStep, place, roomMin);
-        double each = ctx.teamShare(pool, online(l).size());
-        if (each <= 0) return;
-        String name = roomName(kind(s));
-        if (banner) ctx.addObjectiveCoins(p.getUniqueId(), each, "ROOM COMPLETED!", "Room " + name + " placement (" + Msg.ordinal(place) + ")");
-        else ctx.addCoins(p.getUniqueId(), each, "Room " + name + " placement (" + Msg.ordinal(place) + ")");
-    }
-
-    private void payCourse(Mcc15Lane l, boolean banner) {
+    private void payCourse(Mcc15Lane l, boolean now) {
         if (l.finishPaid || !l.finished) return;
         l.finishPaid = true;
-        double pool = McmCoins.placementOrLast(coursePlacement, l.place);
+        double pool = GrCoins.coursePool(coursePlacement, l.place);
         List<Player> on = online(l);
-        double each = ctx.teamShare(pool, on.size());
-        log("pay lane " + l.index + ": course " + Math.round(pool) + " (" + Msg.ordinal(l.place) + "), " + fmt(each) + " each x" + on.size());
-        if (each <= 0) return;
-        for (Player p : on) {
-            if (banner) ctx.addObjectiveCoins(p.getUniqueId(), each, null, "Course placement (" + Msg.ordinal(l.place) + ")");
-            else ctx.addCoins(p.getUniqueId(), each, "Course placement (" + Msg.ordinal(l.place) + ")");
-        }
+        double each = GrCoins.payPool(ctx, on, pool, null, GrCoins.courseReason(l.place));
+        log("pay lane " + l.index + ": course " + Math.round(pool) + " (" + Msg.ordinal(l.place) + "), " + fmt(each) + " each x" + on.size() + (now ? " (at the finish)" : ""));
     }
 
     /** End of the game: every room placement and course placement not paid yet, ranked now. */
@@ -1021,8 +1120,9 @@ public final class Mcc15Game implements McmGame {
                 l.paid[s] = true;
                 int place = placeOf(l, s);
                 List<Player> on = online(l);
-                log("pay lane " + l.index + ": room " + s + " " + Math.round(McmCoins.linear(roomFirst, roomStep, place, roomMin)) + " (" + Msg.ordinal(place) + "), " + on.size() + " paid");
-                for (Player p : on) payRoomTo(p, l, s, place, false);
+                double pool = GrCoins.roomPool(roomFirst, roomStep, place, roomMin);
+                double each = GrCoins.payPool(ctx, on, pool, null, GrCoins.roomReason(s, place));
+                log("pay lane " + l.index + ": room " + s + " " + Math.round(pool) + " (" + Msg.ordinal(place) + "), " + fmt(each) + " each x" + on.size());
             }
             payCourse(l, false);
         }
@@ -1071,7 +1171,7 @@ public final class Mcc15Game implements McmGame {
 
     void pickColour(Player p, Mcc15Paint c) {
         p.getInventory().setItemInMainHand(brush(c));
-        sound(p, "paintpot", Sound.ITEM_BUCKET_FILL);
+        GrSounds.PAINTPOT.play(p);
         Msg.bar(p, "§7Brush colour: " + c.code + "§l" + c.nice);
     }
 
@@ -1082,7 +1182,7 @@ public final class Mcc15Game implements McmGame {
         s.setItem(new ItemStack(c.dye));
         s.getPersistentDataContainer().set(paintKey, PersistentDataType.INTEGER, c.ordinal());
         tagged(s, l);
-        sound(p, "paintbrush_fire" + (1 + rnd.nextInt(3)), Sound.ENTITY_SNOWBALL_THROW);
+        GrSounds.PAINTBRUSH.play(p);
     }
 
     /** Paint hit: every unpainted block of this colour in a 4x4 square around the hit block turns into paint. */
@@ -1116,10 +1216,10 @@ public final class Mcc15Game implements McmGame {
                 if (pd == null || pd.finished) continue;
                 pd.paintings++;
                 if (personal) { pd.coins += cPainting * scale; ctx.addObjectiveCoins(p.getUniqueId(), cPainting * scale, null, "Painting completed"); }
-                Msg.bar(p, "§aPainting completed! (" + Math.min(l.paintingsDone, paintingsNeeded) + "/" + paintingsNeeded + ")");
-                p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
+                Msg.bar(p, "§aPainting matched! (" + Math.min(l.paintingsDone, paintingsFor(l)) + "/" + paintingsFor(l) + ")");
+                GrSounds.STEP_DONE.play(p);
             }
-            if (l.paintingsDone >= paintingsNeeded) clearStage(l);
+            if (l.paintingsDone >= paintingsFor(l)) clearStage(l);
         }
     }
 
@@ -1142,7 +1242,7 @@ public final class Mcc15Game implements McmGame {
         if (d != null) d.ingredients++;
         award(p, cIngredient, "Ingredient added");
         p.getInventory().setItemInMainHand(null);
-        sound(p, "food_correct", Sound.ENTITY_ITEM_PICKUP);
+        GrSounds.INGREDIENT.play(online(l));
         bake(l);
     }
 
@@ -1160,11 +1260,11 @@ public final class Mcc15Game implements McmGame {
             if (d == null || d.finished) continue;
             d.cakes++;
             if (personal) { d.coins += cCake * scale; ctx.addObjectiveCoins(p.getUniqueId(), cCake * scale, null, "Cake baked"); }
-            Msg.bar(p, "§aCake baked! (" + Math.min(l.cakesBaked, cakesNeeded) + "/" + cakesNeeded + ")");
-            sound(p, "cake_complete", Sound.ENTITY_PLAYER_LEVELUP);
+            Msg.bar(p, "§aCake baked! (" + Math.min(l.cakesBaked, cakesFor(l)) + "/" + cakesFor(l) + ")");
+            GrSounds.CAKE_BAKED.play(p);
         }
         updateCakeText(l);
-        if (l.cakesBaked >= cakesNeeded) { clearStage(l); return; }
+        if (l.cakesBaked >= cakesFor(l)) { clearStage(l); return; }
         Bukkit.getScheduler().runTaskLater(plugin, () -> { l.cooking = false; if (isRunning()) bake(l); }, 60L);
     }
 
@@ -1216,9 +1316,8 @@ public final class Mcc15Game implements McmGame {
         return n;
     }
 
-    private void updateSidebar() {
-        if (ctx == null) return;
-        if (phase != Phase.RUNNING && phase != Phase.ENDING) { ctx.setSidebarLines(List.of("§eRooms Completed:", "§7Get ready!")); return; }
+    /** Lanes best first: finished teams by place, then by rooms cleared (ties: lane order). */
+    private List<Mcc15Lane> rankedLanes() {
         List<Mcc15Lane> sorted = new ArrayList<>(lanes);
         sorted.sort((a, b2) -> {
             if (a.finished != b2.finished) return a.finished ? -1 : 1;
@@ -1226,55 +1325,114 @@ public final class Mcc15Game implements McmGame {
             int c = Integer.compare(clearedCount(b2), clearedCount(a));
             return c != 0 ? c : Integer.compare(a.index, b2.index);
         });
-        List<String> lines = new ArrayList<>();
-        lines.add("§eRooms Completed:");
-        int max = sorted.size() > 5 ? 4 : 5;
-        for (int i = 0; i < Math.min(max, sorted.size()); i++) {
-            Mcc15Lane l = sorted.get(i);
-            String state = l.finished ? "§a✔ " + Msg.ordinal(l.place) : l.dnf ? "§cDNF" : "§f" + clearedCount(l) + "§7/" + nRooms;
-            lines.add(l.label + "§7: " + state);
-        }
-        if (sorted.size() > max) lines.add("§7...and " + (sorted.size() - max) + " more");
+        return sorted;
+    }
+
+    /**
+     * Shared sidebar lines. Everything Grid Runners shows lives in the per-player footer ({@link #footer}), so the shared
+     * block stays empty; a core without footers gets the team list here instead.
+     */
+    private void updateSidebar() {
+        if (ctx == null) return;
+        if (footerOk) { ctx.setSidebarLines(List.of()); return; }
+        List<String> lines = new ArrayList<>(GrHud.teamList(rows(null), 3));
         ctx.setSidebarLines(lines);
     }
 
-    /** Per-player sidebar lines under the coin block. */
+    private List<GrHud.Row> rows(Mcc15Lane own) {
+        List<GrHud.Row> rows = new ArrayList<>();
+        for (Mcc15Lane l : rankedLanes())
+            rows.add(new GrHud.Row(l.label, clearedCount(l), nRooms, l.finished, l.place, l.dnf, l == own));
+        return rows;
+    }
+
+    /**
+     * Per-player sidebar under the coin block (MCC GR sidebar, sentence case):
+     * <pre>
+     * Room 3/8: Bake some Cakes
+     * Room Time: 00:41
+     * Goal: 1/2 cakes
+     *
+     * Rooms Completed:
+     * 1. Red Rabbits ...... 5/8
+     * ...
+     * </pre>
+     */
     private List<String> footer(UUID u) {
         Mcc15Lane l = laneOf.get(u);
         if (l == null || phase == Phase.IDLE) return List.of();
-        if (phase != Phase.RUNNING && phase != Phase.ENDING) return List.of("§bCURRENT ROOM: §fSTART");
-        if (l.finished) return List.of("§aCOURSE COMPLETED", "§bROOMS COMPLETED: §f" + clearedCount(l) + "§7/" + nRooms);
-        int k = kind(l.stage);
-        String room = k <= 0 ? "START" : k == Mcc15Course.ROOM_SPRINT ? "SPRINT" : roomName(k).toUpperCase(Locale.ROOT);
-        String time = l.enterTick < 0 ? "--:--" : mmss(gameTick - l.enterTick);
-        return List.of("§bCURRENT ROOM: §f" + room, "§bROOM TIME: §f" + time, "§bROOMS COMPLETED: §f" + clearedCount(l) + "§7/" + nRooms);
+        List<String> out = new ArrayList<>();
+        if (phase == Phase.LOADING || phase == Phase.COUNTDOWN) {
+            out.add("§bRoom 0/" + nRooms + ": §fStart");
+            out.add("§bRoom Time: §f--:--");
+            out.add("§bGoal: §f" + nRooms + " rooms, then sprint");
+        } else if (l.finished) {
+            out.add("§a§lCourse completed! §f" + Msg.ordinal(l.place));
+            out.add(GrHud.timeLine("Course Time", l.finishTick));
+            out.add("§bRooms: §f" + clearedCount(l) + "§7/" + nRooms);
+        } else {
+            int k = kind(l.stage);
+            if (k == Mcc15Course.ROOM_SPRINT) {
+                out.add("§bFinal Sprint: §fRace to the finish!");
+                out.add(GrHud.timeLine("Course Time", gameTick));
+                out.add("§bRooms: §f" + clearedCount(l) + "§7/" + nRooms + " §a✔");
+            } else if (k <= 0) {
+                out.add("§bRoom 0/" + nRooms + ": §fStart");
+                out.add("§bRoom Time: §f--:--");
+                out.add("§bGoal: §fhead into room 1");
+            } else {
+                out.add(GrHud.roomLine(l.stage, nRooms, roomName(k)));
+                out.add(GrHud.timeLine("Room Time", l.enterTick < 0 ? -1 : gameTick - l.enterTick));
+                out.add("§bGoal: §f" + (l.transitAt >= 0 ? "teleporting..." : goalText(l, k)));
+            }
+        }
+        out.add("");
+        out.addAll(GrHud.teamList(rows(l), 4));
+        return out;
     }
 
-    /** Objective line for the action bar of one player ("" = none). */
+    /** Short progress for the sidebar "Goal:" line, with units. */
+    private String goalText(Mcc15Lane l, int k) {
+        return switch (k) {
+            case Mcc15Course.ROOM_BEASTS -> l.waves == 0 ? "defeat " + wavesNeeded(l) + " waves"
+                    : "wave " + Math.max(1, Math.min(l.waves, wavesNeeded(l))) + "/" + wavesNeeded(l) + ", " + (l.mobs.size() + l.waveQueue) + " left";
+            case Mcc15Course.ROOM_PAINT -> l.paintingsDone + "/" + paintingsFor(l) + " paintings";
+            case Mcc15Course.ROOM_CAKE -> l.cakesBaked + "/" + cakesFor(l) + " cakes";
+            case Mcc15Course.ROOM_TARGETS -> rooms.progress(l, k) + " targets";
+            case Mcc15Course.ROOM_BRIDGE -> rooms.progress(l, k);
+            case Mcc15Course.ROOM_CLIMB -> rooms.progress(l, k) + " lamps lit";
+            case Mcc15Course.ROOM_CODE -> rooms.progress(l, k);
+            case Mcc15Course.ROOM_DIGITS -> rooms.progress(l, k) + " digits";
+            default -> "";
+        };
+    }
+
+    /** Action bar of one player: his job in the room if it has one, else the objective ("" = none). */
     private String barText(Mcc15Lane l, Player p) {
         int k = kind(l.stage);
         if (k <= 0) return "";
-        if (!inRegion(p.getLocation(), l, l.stage) && k != Mcc15Course.ROOM_SPRINT && l.enterTick < 0 && l.transitAt < 0) return "§7Head into the next room";
-        String n = switch (k) {
-            case Mcc15Course.ROOM_BEASTS -> Math.min(l.wavesDone, wavesNeeded(l)) + "/" + wavesNeeded(l);
-            case Mcc15Course.ROOM_PAINT -> l.paintingsDone + "/" + paintingsNeeded;
-            case Mcc15Course.ROOM_CAKE -> l.cakesBaked + "/" + cakesNeeded;
-            default -> k >= Mcc15Course.ROOM_TARGETS && k <= Mcc15Course.ROOM_DIGITS ? rooms.progress(l, k) : "";
-        };
-        String text = "§f" + Mcc15Course.ROOM_BAR[k].replace("{n}", n);
-        if (k == Mcc15Course.ROOM_DIGITS) {
-            String mine = rooms.digitsOf(l, p.getUniqueId());
-            if (!mine.isEmpty()) text = "§eYour digit: §f§l" + mine + " §r§7- " + text;
+        if (l.transitAt >= 0) return "§eTeleporting to the next room...";
+        if (!inRegion(p.getLocation(), l, l.stage) && k != Mcc15Course.ROOM_SPRINT && l.enterTick < 0) return "§7Head into the next room";
+        if (k >= Mcc15Course.ROOM_TARGETS && k <= Mcc15Course.ROOM_DIGITS) {
+            String role = rooms.role(l, p, k);
+            if (!role.isEmpty()) return role;
         }
-        return text;
+        String n = switch (k) {
+            case Mcc15Course.ROOM_BEASTS -> Math.min(Math.max(l.wavesDone, 0), wavesNeeded(l)) + "/" + wavesNeeded(l) + " waves";
+            case Mcc15Course.ROOM_PAINT -> l.paintingsDone + "/" + paintingsFor(l);
+            case Mcc15Course.ROOM_CAKE -> l.cakesBaked + "/" + cakesFor(l);
+            default -> k >= Mcc15Course.ROOM_TARGETS && k <= Mcc15Course.ROOM_DIGITS ? goalText(l, k) : "";
+        };
+        return "§f" + Mcc15Course.ROOM_BAR[k].replace("{n}", n);
     }
 
     static String fmt(double v) { return v == Math.rint(v) ? String.valueOf((long) v) : String.format(Locale.ROOT, "%.1f", v); }
 
-    /** Pack sound "mcc15.gr.<key>" (see the staged resource pack) for players that have it, vanilla otherwise. */
-    void sound(Player p, String key, Sound fallback) {
-        if (!McmFx.packSound(p, "mcc15.gr." + key, 1f, 1f)) p.playSound(p.getLocation(), fallback, 1f, 1f);
-    }
+    /** Paintings to copy: the configured number, 1 for a solo player (one painting per pair of players). */
+    private int paintingsFor(Mcc15Lane l) { return activePlayers(l).size() >= 2 ? paintingsNeeded : 1; }
+
+    /** Cakes to bake: the configured number, one less for teams of 1-2 (min 1). */
+    private int cakesFor(Mcc15Lane l) { return activePlayers(l).size() >= 3 ? cakesNeeded : Math.max(1, cakesNeeded - 1); }
 
     /** Members of the lane that are online in the course world. */
     List<Player> online(Mcc15Lane l) {
