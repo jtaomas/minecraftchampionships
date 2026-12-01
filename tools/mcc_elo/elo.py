@@ -1,0 +1,272 @@
+"""
+MCC skill rating ("ELO") for team balancing. Owner request 2026-12-01.
+
+Usage:
+    python tools/mcc_elo/elo.py                 # rebuild ratings from every results/mcc<N>.json, write ratings.json + report
+    python tools/mcc_elo/elo.py --teams FILE    # check a team list (json {"Team": ["name", ...]}) against the cap
+
+Model (see README.md next to this file):
+  * One overall rating per player, hard range MIN..MAX (1000..3000).
+  * Per game, a player is judged on percentile results, never raw coins, so a 2.5x game and a 1x game weigh the same
+    and our coin values can change without breaking ratings.
+  * Each game has a team weight w (0 = pure individual, 1 = pure team). A player's game score is
+        (1 - w) * (A_ind - E_ind)                       how you placed among all players vs how your rating expected
+      + w * ((A_team - E_team) + L * (A_in - E_in))     how your team placed vs its expected place,
+                                                        plus how you ranked inside your team vs your teammates
+    A = actual percentile (0..1), E = expected percentile from ratings (Elo logistic, scale D).
+    Strong team, team does fine, you score the least on it: the inside-team term pulls you down.
+    Weak team that beats its expectation: everyone on it goes up, its best scorer the most.
+  * Event change = K * average game score (K larger for new players), capped at +-CAP per event.
+  * First event (no history): ratings are fitted to the event (repeated small updates until stable), then stretched so
+    the best player sits at MAX and the worst at MIN. Later events only move ratings by the update above.
+"""
+import argparse, glob, json, math, os, re, statistics
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+RESULTS = os.path.join(ROOT, 'plugins', 'MinecraftMondayCore', 'results')
+
+MIN, MAX = 1000, 3000
+NEW_PLAYER = 2000          # first rating of someone new (a bit below the MCC 1 field mean 2275: unknown counts as average-minus)
+D = 800                    # logistic scale: +800 rating = 10x the odds of out-placing someone
+K, K_NEW, CAP = 300, 500, 300
+NEW_EVENTS = 2             # events at K_NEW
+L_INSIDE = 0.5             # weight of "how you ranked inside your team"
+MIN_GAMES_SOLID = 6        # fewer scored games in total = provisional
+
+# team weight per game id: 0 = individual skill, 1 = team result. Unknown ids default to 0.5.
+TEAM_WEIGHT = {
+    'tgttos': 0.0, 'race': 0.0, 'acerace': 0.0, 'hitw': 0.0, 'rocketspleef': 0.0, 'parkourwarrior': 0.0,
+    'hungergames': 0.4, 'skyblockle': 0.5, 'mccskybattle': 0.5, 'parkourtag': 0.5, 'wizardbattle': 0.4,
+    'battlebox': 0.7, 'meltdown15': 0.8, 'dodgebolt': 1.0,
+    'bingo': 1.0, 'lockout': 1.0, 'buildmart': 1.0, 'gridrunners': 1.0, 'gridrunners15': 1.0, 'gridrunnersmcc': 1.0,
+    'sandsoftime15': 1.0, 'sandsoftime': 1.0, 'findthebutton': 0.0,
+}
+
+
+def logistic(diff):
+    return 1.0 / (1.0 + 10 ** (-diff / D))
+
+
+def pct_ranks(values):
+    """{key: percentile 0..1} with 1 = best, ties averaged; a single entry is 0.5."""
+    keys = list(values)
+    n = len(keys)
+    if n <= 1:
+        return {k: 0.5 for k in keys}
+    order = sorted(keys, key=lambda k: values[k])
+    out, i = {}, 0
+    while i < n:
+        j = i
+        while j + 1 < n and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        r = (i + j) / 2 / (n - 1)
+        for k in order[i:j + 1]:
+            out[k] = r
+        i = j + 1
+    return out
+
+
+def load_events():
+    files = sorted(glob.glob(os.path.join(RESULTS, 'mcc*.json')), key=lambda f: int(re.findall(r'\d+', os.path.basename(f))[0]))
+    events = []
+    for f in files:
+        d = json.load(open(f, encoding='utf-8'))
+        names = {p['uuid']: p['name'] for p in d.get('players', [])}
+        games = []
+        for g in d.get('games', []):
+            pc = g.get('playerCoins') or {}
+            pt = g.get('playerTeams') or {}
+            if not pc or sum(pc.values()) <= 0:
+                continue                                    # voided / unscored (Ace Race MCC 1, Dodgebolt)
+            players = {u: c for u, c in pc.items() if pt.get(u)}
+            games.append({'id': g['id'], 'name': g.get('name', g['id']), 'coins': players,
+                          'team': {u: pt[u] for u in players}})
+        events.append({'number': d.get('number'), 'file': os.path.basename(f), 'names': names, 'games': games})
+    return events
+
+
+def game_scores(game, R):
+    """{uuid: score} for one game, score roughly in -1..1 (actual minus expected, mixed by team weight)."""
+    w = TEAM_WEIGHT.get(game['id'], 0.5)
+    coins, team = game['coins'], game['team']
+    ps = list(coins)
+    a_ind = pct_ranks(coins)
+    teams = {}
+    for u in ps:
+        teams.setdefault(team[u], []).append(u)
+    t_avg = {t: sum(coins[u] for u in m) / len(m) for t, m in teams.items()}
+    a_team = pct_ranks(t_avg)
+    t_rating = {t: sum(R[u] for u in m) / len(m) for t, m in teams.items()}
+    out = {}
+    for u in ps:
+        others = [v for v in ps if v != u]
+        e_ind = sum(logistic(R[u] - R[v]) for v in others) / len(others) if others else 0.5
+        s = (1 - w) * (a_ind[u] - e_ind)
+        if w > 0:
+            t = team[u]
+            rivals = [x for x in teams if x != t]
+            e_team = sum(logistic(t_rating[t] - t_rating[x]) for x in rivals) / len(rivals) if rivals else 0.5
+            mates = teams[t]
+            inside = 0.0
+            if len(mates) > 1:
+                vals = [coins[m] for m in mates]
+                mean = statistics.mean(vals)
+                cv = statistics.pstdev(vals) / mean if mean > 0 else 0.0
+                lam = L_INSIDE * min(1.0, cv / 0.25)      # fully shared payouts (all equal) say nothing about who carried
+                if lam > 0:
+                    a_in = pct_ranks({m: coins[m] for m in mates})[u]
+                    e_in = sum(logistic(R[u] - R[m]) for m in mates if m != u) / (len(mates) - 1)
+                    inside = lam * (a_in - e_in)
+            s += w * ((a_team[t] - e_team) + inside)
+        out[u] = s
+    return out
+
+
+def event_deltas(ev, R, k_of):
+    total, count = {}, {}
+    for g in ev['games']:
+        for u, s in game_scores(g, R).items():
+            total[u] = total.get(u, 0.0) + s
+            count[u] = count.get(u, 0) + 1
+    n_games = max(1, len(ev['games']))
+    deltas = {}
+    for u in total:
+        played = count[u] / n_games                       # left early = smaller change
+        d = k_of(u) * total[u] / count[u] * min(1.0, played * 1.25)
+        deltas[u] = max(-CAP, min(CAP, d))
+    return deltas, count
+
+
+def seed(ev):
+    """Fit ratings to one event, then stretch best -> MAX, worst -> MIN."""
+    ps = {u for g in ev['games'] for u in g['coins']}
+    R = {u: 2000.0 for u in ps}
+    for _ in range(400):
+        d, _ = event_deltas(ev, R, lambda u: 40)
+        for u, x in d.items():
+            R[u] += x
+        m = statistics.mean(R.values())
+        for u in R:
+            R[u] += 2000 - m
+    lo, hi = min(R.values()), max(R.values())
+    stretch = (MAX - MIN) / (hi - lo) if hi > lo else 1.0
+    return {u: MIN + (r - lo) * stretch for u, r in R.items()}, stretch
+
+
+def build():
+    events = load_events()
+    if not events:
+        raise SystemExit('no results/mcc*.json')
+    names, games_played, events_played = {}, {}, {}
+    for ev in events:
+        names.update(ev['names'])
+    first = events[0]
+    R, stretch = seed(first)
+    history = {u: [{'event': first['number'], 'rating': round(r), 'change': None}] for u, r in R.items()}
+    for g in first['games']:
+        for u in g['coins']:
+            games_played[u] = games_played.get(u, 0) + 1
+    for u in R:
+        events_played[u] = 1
+    for ev in events[1:]:
+        for g in ev['games']:
+            for u in g['coins']:
+                R.setdefault(u, NEW_PLAYER)
+        k_of = lambda u: K_NEW if events_played.get(u, 0) < NEW_EVENTS else K
+        deltas, counts = event_deltas(ev, R, k_of)
+        for u, d in deltas.items():
+            R[u] = max(MIN, min(MAX, R[u] + d))
+            events_played[u] = events_played.get(u, 0) + 1
+            games_played[u] = games_played.get(u, 0) + counts[u]
+            history.setdefault(u, []).append({'event': ev['number'], 'rating': round(R[u]), 'change': round(d)})
+    players = []
+    for u, r in sorted(R.items(), key=lambda x: -x[1]):
+        players.append({'uuid': u, 'name': names.get(u, u[:8]), 'rating': round(r),
+                        'games': games_played.get(u, 0), 'events': events_played.get(u, 0),
+                        'provisional': games_played.get(u, 0) < MIN_GAMES_SOLID, 'history': history.get(u, [])})
+    return {'model': {'min': MIN, 'max': MAX, 'new_player': NEW_PLAYER, 'D': D, 'K': K, 'K_new': K_NEW, 'cap': CAP,
+                      'team_weight': TEAM_WEIGHT, 'inside_weight': L_INSIDE, 'seed_stretch': stretch},
+            'events': [e['number'] for e in events], 'players': players}
+
+
+# ------------------------------------------------------------------ team cap
+
+def team_cap(field_ratings):
+    """Benchmark = field mean. A team may play together if its average is at most mean + MARGIN.
+    MARGIN = the edge where the team would be expected to out-place an average team 60% of the time."""
+    mean = statistics.mean(field_ratings)
+    margin = D * math.log10(0.6 / 0.4)
+    return mean, margin, mean + margin
+
+
+def check_teams(teams, rating_of):
+    field = [rating_of(p) for m in teams.values() for p in m]
+    mean, margin, cap = team_cap(field)
+    rows = []
+    for t, m in teams.items():
+        avg = statistics.mean(rating_of(p) for p in m)
+        rows.append({'team': t, 'players': m, 'avg': round(avg), 'over': round(avg - cap), 'ok': avg <= cap})
+    return {'field_mean': round(mean), 'margin': round(margin), 'cap': round(cap), 'teams': rows}
+
+
+def rebalance(teams, rating_of, cap):
+    """Fewest swaps that bring every team under the cap: repeatedly do the single 1-for-1 swap that most reduces the
+    total excess over the cap (only swaps that involve an over-cap team)."""
+    teams = {t: list(m) for t, m in teams.items()}
+    avg = lambda m: statistics.mean(rating_of(p) for p in m)
+    excess = lambda ts: sum(max(0.0, avg(m) - cap) for m in ts.values())
+    moves = []
+    for _ in range(40):
+        cur = excess(teams)
+        if cur <= 0:
+            break
+        best = None
+        for t, m in teams.items():
+            if avg(m) <= cap:
+                continue
+            for o, n in teams.items():
+                if o == t:
+                    continue
+                for a in m:
+                    for b in n:
+                        m2 = [x if x != a else b for x in m]
+                        n2 = [x if x != b else a for x in n]
+                        trial = dict(teams); trial[t] = m2; trial[o] = n2
+                        e = excess(trial)
+                        if e < cur - 1e-9 and (best is None or e < best[0]):
+                            best = (e, t, o, a, b, m2, n2)
+        if best is None:
+            break
+        _, t, o, a, b, m2, n2 = best
+        teams[t], teams[o] = m2, n2
+        moves.append({'from': t, 'player': a, 'to': o, 'for': b})
+    return teams, moves
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--teams', help='json {"Team": ["name", ...]} to check against the cap')
+    args = ap.parse_args()
+    data = build()
+    out = os.path.join(HERE, 'ratings.json')
+    json.dump(data, open(out, 'w', encoding='utf-8'), indent=1)
+    by_name = {p['name'].lower(): p['rating'] for p in data['players']}
+    field_mean = statistics.mean(by_name.values())
+    rating_of = lambda n: by_name.get(n.lower(), NEW_PLAYER)
+    print(f"{len(data['players'])} players rated from events {data['events']} -> {out}")
+    for i, p in enumerate(data['players'], 1):
+        print(f"{i:>2}. {p['name']:<18} {p['rating']:>5}  games {p['games']:>2}{'  provisional' if p['provisional'] else ''}")
+    if args.teams:
+        teams = json.load(open(args.teams, encoding='utf-8'))
+        rep = check_teams(teams, rating_of)
+        print(f"\nfield mean {rep['field_mean']}, cap {rep['cap']} (mean + {rep['margin']})")
+        for r in sorted(rep['teams'], key=lambda r: -r['avg']):
+            print(f"  {r['team']:<8} avg {r['avg']:>5}  {'OK' if r['ok'] else 'OVER by ' + str(r['over'])}  {', '.join(r['players'])}")
+        new, moves = rebalance(teams, rating_of, rep['cap'])
+        for mv in moves:
+            print(f"  swap: {mv['player']} ({mv['from']}) <-> {mv['for']} ({mv['to']})")
+
+
+if __name__ == '__main__':
+    main()
