@@ -102,6 +102,7 @@ td.n{font:800 14px var(--num);font-variant-numeric:tabular-nums;text-align:right
 th.n{text-align:right}
 .bar{height:6px;border-radius:3px;background:#ffffff14;width:140px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color:var(--bad)}
 .tag{font:700 10.5px var(--ui);padding:2px 6px;border-radius:3px;background:#ffffff12;color:var(--nm)}
 .who{display:flex;align-items:center;gap:10px}
 .who .hd{width:24px;height:24px;font-size:10px}
@@ -145,7 +146,7 @@ th.n{text-align:right}
   </form>
 
   <div class="sect"><h2>Ratings</h2></div>
-  <div class="tbl"><table><thead><tr><th>#</th><th>Player</th><th class="n">Rating</th><th></th><th>Team now</th><th class="n">Games</th><th>Note</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="tbl"><table><thead><tr><th>#</th><th>Player</th><th class="n">Rating</th><th></th><th>Team now</th><th class="n">Games</th><th class="n">Change from last MCC</th></tr></thead><tbody id="rows"></tbody></table></div>
 
   <div class="sect"><h2>How the numbers work</h2></div>
   <div class="how" id="how"></div>
@@ -157,7 +158,7 @@ th.n{text-align:right}
 var TEAMS=["Red","Orange","Yellow","Lime","Green","Cyan","Aqua","Blue","Purple","Pink"];
 var ANIMAL={Red:"Rabbits",Orange:"Ocelots",Yellow:"Yaks",Lime:"Llamas",Green:"Geckos",Cyan:"Coyotes",Aqua:"Axolotls",Blue:"Bats",Purple:"Pandas",Pink:"Parrots"};
 var SIZE=4, KEY="mcc-balancer-v1";
-var model={min:1000,max:3000,new_player:2000,D:800}, rating={}, info={}, team={}, extra={}, lastTeams={}, eventNo=null, sel=null;
+var lastEvent=null, model={min:1000,max:3000,new_player:2000,D:800}, rating={}, info={}, team={}, extra={}, lastTeams={}, eventNo=null, sel=null;
 function $(id){return document.getElementById(id)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fmt(n){return Math.round(n).toLocaleString("en-US")}
@@ -257,7 +258,13 @@ function render(){
     var bc=el("td"),bar=el("div","bar"),bi=el("i");bi.style.width=((R(n)-model.min)/(model.max-model.min)*100)+"%";bar.appendChild(bi);bc.appendChild(bar);tr.appendChild(bc);
     var tc=el("td");if(team[n]){var mi=el("span","mini");mi.style.setProperty("--ti",icon(team[n]));tc.appendChild(mi);tc.appendChild(document.createTextNode(" "+team[n]))}else tc.textContent="bench";tr.appendChild(tc);
     tr.appendChild(el("td","n",p?String(p.games):"0"));
-    var nt=el("td");if(!p)nt.appendChild(el("span","tag","new, starts at "+fmt(model.new_player)));else{if(p.provisional)nt.appendChild(el("span","tag","provisional"));if(p.adjusted)nt.appendChild(el("span","tag","adjusted "+(p.adjusted>0?"+":"")+p.adjusted))}tr.appendChild(nt);
+    // owner 2026-12-01: rating change at the most recent MCC (the first MCC only sets ratings, so it shows "first MCC")
+    var nt=el("td","n chg"),hs=p&&p.history||[],last=hs.length?hs[hs.length-1]:null;
+    if(!p)nt.textContent="new";
+    else if(!last||last.event!==lastEvent)nt.textContent="didn't play";
+    else if(last.change==null)nt.textContent="first MCC";
+    else{nt.textContent=(last.change>0?"+":last.change<0?"−":"±")+fmt(Math.abs(last.change));nt.classList.add(last.change>0?"up":last.change<0?"dn":"eq")}
+    tr.appendChild(nt);
     rows.appendChild(tr);
   });
   save();
@@ -360,6 +367,7 @@ if(!/claude/.test(location.hostname)){$("bBack").hidden=false}else{$("home").rem
 fetch("ratings.json").then(function(r){return r.json()}).then(function(d){
   if(d.model){model.min=d.model.min;model.max=d.model.max;model.new_player=d.model.new_player;model.D=d.model.D}
   d.players.forEach(function(p,i){rating[p.name]=p.rating;info[p.name]=p;team[p.name]="";rankOf[p.name]=i+1});
+  lastEvent=d.events&&d.events.length?d.events[d.events.length-1]:null;
   lastTeams=(d.last_event_teams&&d.last_event_teams.teams)||{};eventNo=d.last_event_teams?d.last_event_teams.event:d.events[d.events.length-1];
   var st=load();
   if(st&&st.team){
