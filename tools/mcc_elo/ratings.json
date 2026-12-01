@@ -104,20 +104,20 @@
    "adjusted": null
   },
   {
-   "uuid": "74771901-6620-4a4e-937e-4a73189c6f80",
-   "name": "aFein",
-   "rating": 2811,
+   "uuid": "d4532da4-2d4d-4640-bfa5-6e4275e2f91e",
+   "name": "leetdestroyer",
+   "rating": 2847,
    "games": 11,
    "events": 1,
    "provisional": false,
    "history": [
     {
      "event": 1,
-     "rating": 2811,
+     "rating": 2747,
      "change": null
     }
    ],
-   "adjusted": null
+   "adjusted": 100
   },
   {
    "uuid": "58b84631-e518-4347-b08a-2a7f0349779b",
@@ -136,20 +136,20 @@
    "adjusted": null
   },
   {
-   "uuid": "d4532da4-2d4d-4640-bfa5-6e4275e2f91e",
-   "name": "leetdestroyer",
-   "rating": 2747,
+   "uuid": "74771901-6620-4a4e-937e-4a73189c6f80",
+   "name": "aFein",
+   "rating": 2711,
    "games": 11,
    "events": 1,
    "provisional": false,
    "history": [
     {
      "event": 1,
-     "rating": 2747,
+     "rating": 2811,
      "change": null
     }
    ],
-   "adjusted": null
+   "adjusted": -100
   },
   {
    "uuid": "56495918-e623-4d14-b542-e953341a45cd",
