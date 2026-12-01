@@ -30,6 +30,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .logo{font:800 20px/1 "Montserrat",sans-serif;letter-spacing:.02em;color:var(--txt)}
 .logo b{color:var(--acc);font-weight:800}
 .demo{font:700 11px "Montserrat",sans-serif;background:#b3261e;color:#fff;padding:3px 8px;border-radius:4px;letter-spacing:.06em}
+.navl{margin-left:auto;font:800 13px "Montserrat",sans-serif;letter-spacing:.04em;color:var(--txt);text-decoration:none;background:var(--box);padding:10px 16px;border-radius:6px;transition:background .2s,color .2s}
+.navl:hover{background:rgb(46,47,53);color:var(--acc)}
 .container{width:1040px;max-width:100%;margin:0 auto;padding-bottom:48px}
 .row1{display:flex;gap:8px;height:72px;align-items:stretch}
 .picker{position:relative;flex:none}
@@ -305,7 +307,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 </style>
 </head>
 <body>
-<div class="top"><div class="in"><span class="logo">MCC <b>Results</b></span><span id="demo" class="demo" hidden>DEMO DATA</span></div></div>
+<div class="top"><div class="in"><span class="logo">MCC <b>Results</b></span><span id="demo" class="demo" hidden>DEMO DATA</span><a class="navl" href="elo.html">ELO</a></div></div>
 <div class="container" id="app"></div>
 <div class="foot"></div>
 <script>

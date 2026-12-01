@@ -264,6 +264,7 @@ def main():
     data = build()
     out = os.path.join(HERE, 'ratings.json')
     json.dump(data, open(out, 'w', encoding='utf-8'), indent=1)
+    json.dump(data, open(os.path.join(RESULTS, 'ratings.json'), 'w', encoding='utf-8'), indent=1)   # glenaven.com/elo.html
     by_name = {p['name'].lower(): p['rating'] for p in data['players']}
     field_mean = statistics.mean(by_name.values())
     rating_of = lambda n: by_name.get(n.lower(), NEW_PLAYER)
