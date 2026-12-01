@@ -211,6 +211,8 @@ Values are MCC's one-game values. With `rounds: 2` and `scale-for-multi-round: t
 | Team placement | 650, 600, 560, 520, 480, 450, 420, 390, 360, 330 (team pools) (was 250 ... 130) | W; R |
 
 ### TGTTOS (`tgttos`): TGTTOSAWAF, **[MCC]** values (2026-12-01)
+
+Owner 2026-12-01: we keep 9 rounds (MCC plays 6), so every per-round value below is MCC x0.867 (finish 35 -1 per place, top-10 69..30, team pools 87/65/43/22): the whole game pays about 1.3x MCC on purpose. Race uses the same values.
 | Action | Coins | Source |
 |---|---|---|
 | Finish (punch the chicken) | 1st finisher 40, then 1 less per placement (was 29) | W [TGTTOSAWAF](https://mcchampionship.fandom.com/wiki/TGTTOSAWAF); R |
