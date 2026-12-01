@@ -48,7 +48,16 @@ Start it with `/mcm play meltdown`. The plugin name is `McmMeltdown`, it needs `
 
 Start it with `/mcm play meltdown15`. Same plugin (`McmMeltdown`, config section `mcc15`). It plays **team-based MCC Meltdown** on the converted MCC x Minecraft 15th Anniversary facility (template world `mcc15_meltdown`). The design and the research behind every number are in `PLAN_MCC_MELTDOWN.md` and `game-plugins/research/mcc_archive/meltdown/`.
 
-## World handling
+## Maps: Laboratory and Facility
+`meltdown15` has two maps (`maps()` = `laboratory`, `facility`):
+- **Laboratory** (MCC's own Meltdown layout): 31 rooms in a 7x7 diamond (rows 1, 5, 7, 5, 7, 5, 1) over a lava sea. 10 team spawn rooms on the edge, each with its own entrance stub and glass door; the 4 capture labs on the inner corners; the locked plus (4 reactor arms) and the core in the middle; the rest is an inner ring (4) and an outer ring (8) of themed labs (chemistry, servers, tanks, storage, generator, bio). Doorways between neighbours are 5 wide and framed by orange girders; the plus and the core are shut by blackstone plates until the inner-ring / core-doors events. Melt order: tip spawns, corner spawns, outer ring, inner ring, capture labs, plus, core.
+- **Facility**: the converted 15th Anniversary facility below (good for 4 teams or fewer).
+- Which one plays: `mcc15.map: auto` picks the Laboratory with `mcc15.laboratory.min-teams` (5) or more teams, else the Facility. `laboratory` / `facility` forces one. `/mcm map meltdown15 laboratory` (or `facility`; also in the admin map picker) forces the next game only. If the Laboratory world is not built yet the game falls back to the Facility and says so in chat.
+- The Laboratory is built **by code** (`Md15LabGen` + `Md15LabRooms`) into its own void world `mcc_meltdown_lab` (no template folder). It is built in the background after server start (about 243,000 blocks at `build-ms-per-tick` 15 ms per tick, a few seconds), then kept; the block journal restores it after every round and game. `lab-world.version` in the plugin folder holds the layout version; a new version (or a `lab-world.dirty` marker left by a crash mid-game) deletes and rebuilds the world.
+- Laboratory waves and crates: `mcc15.laboratory.schedule.waves` and `mcc15.laboratory.crates.per-type` / `per-zone` (zone ids `L<row><col>`, `CORE`). Shared event times (inner ring, capture crates, core doors, core crates, full meltdown) stay in `mcc15.schedule`.
+- Previews: `python tools/lab_previews.py all|map|L22 ...` renders top-down and iso sheets into `previews/lab/` (needs the repo's `tools/render_preview.py`); `tools/LabPreview.java` also audits doors, floors, spawns, crate spots and floating blocks. Build log: `LAB_BUILD.md`.
+
+## World handling (Facility)
 - Each game copies the template folder to `mcc15_meltdown_run` and plays there. The template folder is never written.
 - Every block the game changes (cages, crates, glass barriers, doors, melting, lava, heaters, lamps) goes through a block journal. Between rounds the journal puts the facility back, 25,000 blocks per tick during the `NEXT ROUND IN` timer (forced after 8 s).
 - PvP is on, fall damage and natural regeneration are off, and the hunger bar is locked. Only lava hurts.

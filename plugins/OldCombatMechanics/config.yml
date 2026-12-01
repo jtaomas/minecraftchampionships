@@ -90,6 +90,7 @@ worlds:
   mcc15_gridrunners: [ "vanilla" ]   # owner 2026-12-01: Java combat, not 1.8/Bedrock-style
   mcc_gridrunners_replica: [ "vanilla" ]
   mcc15_meltdown_run: [ "vanilla" ]
+  mcc_meltdown_lab: [ "vanilla" ]       # Meltdown Laboratory map (built by McmMeltdown)
   mcc15_meltdown: [ "vanilla" ]
   mcc15_sandsoftime: [ "vanilla" ]
   mcc15_acerace: [ "vanilla" ]

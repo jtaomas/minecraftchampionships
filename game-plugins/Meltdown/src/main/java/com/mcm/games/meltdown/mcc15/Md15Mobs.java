@@ -58,9 +58,9 @@ final class Md15Mobs {
 
     /** Each second while the round runs. */
     void second(int clock) {
-        if (!g.mobsEnabled || g.world == null) return;
+        if (!g.mobsEnabled || g.world == null || g.layout.spawners.isEmpty()) return;
         if (clock > 0 && clock % g.spawnInterval == 0) {
-            for (int i = 1; i < Md15Map.SPAWNERS.size(); i++) {
+            for (int i = 1; i < g.layout.spawners.size() && i < g.meltdown.zones.size(); i++) {
                 Md15Zone z = g.meltdown.zones.get(i);
                 if (z.stage.ordinal() >= Md15Zone.Stage.MELTING.ordinal()) continue;
                 spawnWave(i);
@@ -80,11 +80,11 @@ final class Md15Mobs {
     }
 
     private void spawnWave(int room) {
-        List<EntityType> types = Md15Map.MOBS.get(room);
+        List<EntityType> types = room < g.layout.mobs.size() ? g.layout.mobs.get(room) : List.of();
         if (types.isEmpty()) return;
         int have = 0;
         for (Entity e : g.world.getEntities()) if (roomOf(e) == room) have++;
-        for (Md15Map.Spawner s : Md15Map.SPAWNERS.get(room)) {
+        for (Md15Map.Spawner s : g.layout.spawners.get(room)) {
             if (have >= g.maxMobsPerRoom) break;
             Location at = spawnSpot(s);
             if (at == null) continue;

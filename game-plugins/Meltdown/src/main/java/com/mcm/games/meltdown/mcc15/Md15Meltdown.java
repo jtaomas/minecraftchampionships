@@ -54,25 +54,38 @@ final class Md15Meltdown {
 
     boolean innerRingOpen, captureOpen, coreDoorsOpen, coreCratesOpen, fullMeltdown;
 
-    Md15Meltdown(Md15Game g) {
-        this.g = g;
-        for (int i = 0; i < Md15Map.ZONES.size(); i++) {
-            Md15Zone z = new Md15Zone(i, Md15Map.ZONES.get(i));
+    Md15Meltdown(Md15Game g) { this.g = g; }
+
+    /** New game: zones and doors of the chosen layout. */
+    void init(Md15Layout l) {
+        zones.clear();
+        byId.clear();
+        doors.clear();
+        sweeps.clear();
+        for (int i = 0; i < l.zones.size(); i++) {
+            Md15Zone z = new Md15Zone(i, l.zones.get(i));
             zones.add(z);
             byId.put(z.id, z);
         }
-        for (Md15Map.DoorDef d : Md15Map.DOORS) doors.add(new Door(d));
+        for (Md15Map.DoorDef d : l.doors) doors.add(new Door(d));
     }
 
     /** Once per game: remember the warning lamps (redstone lamps) each zone owns. */
     void scanLamps() {
         for (Md15Zone z : zones) {
             z.lamps.clear();
+            if (g.layout.lamps != null) {
+                for (int[] p : g.layout.lamps.getOrDefault(z.id, List.of())) {
+                    Block bl = g.world.getBlockAt(p[0], p[1], p[2]);
+                    if (bl.getType() == Material.REDSTONE_LAMP) z.lamps.add(bl);
+                }
+                continue;
+            }
             Md15Map.Box b = z.box;
             for (int x = b.x1(); x <= b.x2(); x++)
                 for (int y = b.y1(); y <= b.y2(); y++)
                     for (int zz = b.z1(); zz <= b.z2(); zz++) {
-                        if (Md15Map.ownerIndex(x, y, zz) != z.index) continue;
+                        if (g.layout.ownerIndex(x, y, zz) != z.index) continue;
                         Block bl = g.world.getBlockAt(x, y, zz);
                         if (bl.getType() == Material.REDSTONE_LAMP) z.lamps.add(bl);
                     }
@@ -99,14 +112,13 @@ final class Md15Meltdown {
                 z.goneAt = z.meltAt + g.meltSeconds;
             }
         }
-        byId.get("A_E").locked = true;
-        byId.get("A_W").locked = true;
+        for (String id : g.layout.innerZones) { Md15Zone z = byId.get(id); if (z != null) z.locked = true; }
         byId.get("CORE").locked = true;
         for (Door d : doors) { d.state = DoorState.CLOSED; d.rows = 0; }
     }
 
     Md15Zone zoneAt(int x, int y, int z) {
-        int i = Md15Map.ownerIndex(x, y, z);
+        int i = g.layout.ownerIndex(x, y, z);
         return i < 0 ? null : zones.get(i);
     }
 
@@ -125,14 +137,16 @@ final class Md15Meltdown {
 
     private void open(Door d) {
         Md15Map.Box b = d.def.box();
+        int changed = 0;
         for (int x = b.x1(); x <= b.x2(); x++)
             for (int y = b.y1(); y <= b.y2(); y++)
                 for (int z = b.z1(); z <= b.z2(); z++) {
                     Block bl = g.world.getBlockAt(x, y, z);
-                    if (!bl.getType().isAir()) g.journal.set(bl, Material.AIR);
+                    if (!bl.getType().isAir()) { g.journal.set(bl, Material.AIR); changed++; }
                 }
         d.state = DoorState.OPEN;
         d.rows = 0;
+        if (changed == 0) return;           // laboratory doorways are open from the start: no sound
         Location c = new Location(g.world, b.cx(), b.y1() + 1, b.cz());
         g.world.playSound(c, Sound.BLOCK_IRON_DOOR_OPEN, 1.5f, 0.6f);
         g.world.spawnParticle(Particle.CLOUD, c, 15, (b.x2() - b.x1()) / 2.0, 1, (b.z2() - b.z1()) / 2.0, 0.02);
@@ -142,9 +156,9 @@ final class Md15Meltdown {
     void second(int clock) {
         if (!innerRingOpen && clock >= g.innerRingAt) {
             innerRingOpen = true;
-            for (Door d : doors) if (d.def.kind() != Md15Map.DoorKind.RING && d.state == DoorState.CLOSED) open(d);
-            byId.get("A_E").locked = false;
-            byId.get("A_W").locked = false;
+            for (Door d : doors)
+                if ((d.def.kind() == Md15Map.DoorKind.LOCKED || d.def.kind() == Md15Map.DoorKind.CUT) && d.state == DoorState.CLOSED) open(d);
+            for (String id : g.layout.innerZones) { Md15Zone z = byId.get(id); if (z != null) z.locked = false; }
             g.announce("§b§lDoors to the inner ring are now open!", Sound.BLOCK_PISTON_CONTRACT);
         }
         if (!captureOpen && clock >= g.captureAt) {
@@ -155,6 +169,7 @@ final class Md15Meltdown {
         if (!coreDoorsOpen && clock >= g.coreDoorsAt) {
             coreDoorsOpen = true;
             openCoreCase();
+            for (Door d : doors) if (d.def.kind() == Md15Map.DoorKind.CORE && d.state == DoorState.CLOSED) open(d);
             byId.get("CORE").locked = false;
             g.announce("§b§lDoors to the central core are now open!", Sound.BLOCK_PISTON_CONTRACT);
         }
@@ -174,7 +189,8 @@ final class Md15Meltdown {
 
     /** Removes the glass walls of the purple display case (its perimeter). */
     private void openCoreCase() {
-        Md15Map.Box b = Md15Map.CORE_CASE;
+        Md15Map.Box b = g.layout.coreCase;
+        if (b == null) return;
         for (int x = b.x1(); x <= b.x2(); x++)
             for (int y = b.y1(); y <= b.y2(); y++)
                 for (int z = b.z1(); z <= b.z2(); z++) {
@@ -240,7 +256,7 @@ final class Md15Meltdown {
             for (int z1 = b.z1(); z1 <= b.z2(); z1 += 6) {
                 int x2 = Math.min(b.x2(), x1 + 5), z2 = Math.min(b.z2(), z1 + 5);
                 boolean nearDoor = false;
-                for (Md15Map.DoorDef d : Md15Map.DOORS) {
+                for (Md15Map.DoorDef d : g.layout.doors) {
                     Md15Map.Box db = d.box();
                     if (db.x2() >= x1 - 4 && db.x1() <= x2 + 4 && db.z2() >= z1 - 4 && db.z1() <= z2 + 4) { nearDoor = true; break; }
                 }
@@ -252,8 +268,8 @@ final class Md15Meltdown {
     /** True for blocks of zone z the melt may change. */
     private boolean meltable(Md15Zone z, int x, int y, int zz, Material m) {
         if (m.isAir() || m == Material.LIGHT || m == Material.LAVA) return false;
-        if (Md15Map.ownerIndex(x, y, zz) != z.index || Md15Map.inAnyDoor(x, y, zz)) return false;
-        return coreDoorsOpen || !Md15Map.CORE_CASE.contains(x, y, zz);
+        if (g.layout.ownerIndex(x, y, zz) != z.index || g.layout.inAnyDoor(x, y, zz)) return false;
+        return coreDoorsOpen || !g.layout.inCoreCase(x, y, zz);
     }
 
     private void blacken(Md15Zone z, Md15Zone.Column c) {
@@ -293,7 +309,7 @@ final class Md15Meltdown {
 
     /** Atrium/core: the melted column becomes a lava pool at y60..62 (there is no lava sea under it). */
     private void lavaColumn(Md15Zone z, int x, int zz) {
-        if (Md15Map.ownerIndex(x, z.box.y1(), zz) != z.index) return;
+        if (g.layout.ownerIndex(x, z.box.y1(), zz) != z.index) return;
         for (int y = 60; y <= 62; y++) {
             Block bl = g.world.getBlockAt(x, y, zz);
             if (bl.getType() != Material.LAVA) g.journal.set(bl, Material.LAVA);

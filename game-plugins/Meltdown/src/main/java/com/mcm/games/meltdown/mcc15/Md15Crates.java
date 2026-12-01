@@ -57,8 +57,21 @@ final class Md15Crates {
     void computeCandidates() {
         candidates.clear();
         World w = g.world;
-        for (Md15Map.ZoneDef zd : Md15Map.ZONES) {
-            int zi = Md15Map.ZONES.indexOf(zd);
+        if (!g.layout.crateSpots.isEmpty()) {
+            // designed spots (laboratory): keep those that are free in the built world
+            for (Map.Entry<String, List<int[]>> e : g.layout.crateSpots.entrySet()) {
+                List<int[]> list = new ArrayList<>();
+                for (int[] c : e.getValue()) {
+                    Block b = w.getBlockAt(c[0], c[1], c[2]);
+                    Material m = b.getType();
+                    if (m.isAir() || m.name().endsWith("_SLAB") || m == Material.FERN) list.add(c);
+                }
+                candidates.put(e.getKey(), list);
+            }
+            return;
+        }
+        for (Md15Map.ZoneDef zd : g.layout.zones) {
+            int zi = g.layout.zones.indexOf(zd);
             Md15Map.Box b = zd.box();
             List<int[]> list = new ArrayList<>();
             for (int x = b.x1(); x <= b.x2(); x++)
@@ -69,7 +82,7 @@ final class Md15Crates {
                     for (int y = b.y1(); y < b.y2(); y++) {
                         Material above = w.getBlockAt(x, y + 1, z).getType();
                         if (at.isAir() && above.isAir() && below.isSolid() && below.isOccluding() && below != CRATE
-                                && Md15Map.ownerIndex(x, y, z) == zi) list.add(new int[]{x, y, z});
+                                && g.layout.ownerIndex(x, y, z) == zi) list.add(new int[]{x, y, z});
                         below = at;
                         at = above;
                     }
@@ -79,11 +92,12 @@ final class Md15Crates {
     }
 
     /** Not within 3 blocks of a door box, an entrance 5x5, a capture stack or the core case. */
-    private static boolean excluded(int x, int z) {
-        for (Md15Map.DoorDef d : Md15Map.DOORS) if (d.box().distXZ(x, z) <= 3) return true;
-        for (Md15Map.Spawn s : Md15Map.SPAWNS) if (Math.abs(x - s.x()) <= 5 && Math.abs(z - s.z()) <= 5) return true;
-        for (Md15Map.CapturePoint c : Md15Map.CAPTURE_POINTS) if (Math.abs(x - c.x()) <= 5 && Math.abs(z - c.z()) <= 5) return true;
-        return Md15Map.CORE_CASE.distXZ(x, z) <= 3;
+    private boolean excluded(int x, int z) {
+        Md15Layout l = g.layout;
+        for (Md15Map.DoorDef d : l.doors) if (d.box().distXZ(x, z) <= 3) return true;
+        for (Md15Map.Spawn s : l.spawns) if (Math.abs(x - s.x()) <= 5 && Math.abs(z - s.z()) <= 5) return true;
+        for (Md15Map.CapturePoint c : l.capturePoints) if (Math.abs(x - c.x()) <= 5 && Math.abs(z - c.z()) <= 5) return true;
+        return l.coreCase != null && l.coreCase.distXZ(x, z) <= 3;
     }
 
     /** Each round: scatter crates, build the capture stacks with their glass barriers and set up the core. */
@@ -107,7 +121,7 @@ final class Md15Crates {
             }
             for (int[] c : picked) place(w, c[0], c[1], c[2], "Z:" + e.getKey(), e.getKey());
         }
-        for (Md15Map.CapturePoint cp : Md15Map.CAPTURE_POINTS) {
+        for (Md15Map.CapturePoint cp : g.layout.capturePoints) {
             stack(w, cp);
             List<Block> shell = new ArrayList<>();
             for (int dx = -2; dx <= 2; dx++)
@@ -121,16 +135,17 @@ final class Md15Crates {
             locked.add(cp.id());
         }
         // the core: clear the display case (removes the sculpture), crate stack, light-blue inner shell
-        Md15Map.Box in = Md15Map.CORE_INTERIOR;
-        for (int x = in.x1(); x <= in.x2(); x++)
-            for (int y = in.y1(); y <= in.y2(); y++)
-                for (int z = in.z1(); z <= in.z2(); z++) {
-                    Block b = w.getBlockAt(x, y, z);
-                    if (!b.getType().isAir()) g.journal.set(b, Material.AIR);
-                }
-        stack(w, Md15Map.CORE_STACK);
+        Md15Map.Box in = g.layout.coreInterior;
+        if (in != null)
+            for (int x = in.x1(); x <= in.x2(); x++)
+                for (int y = in.y1(); y <= in.y2(); y++)
+                    for (int z = in.z1(); z <= in.z2(); z++) {
+                        Block b = w.getBlockAt(x, y, z);
+                        if (!b.getType().isAir()) g.journal.set(b, Material.AIR);
+                    }
+        stack(w, g.layout.coreStack);
         List<Block> shell = new ArrayList<>();
-        Md15Map.Box s = Md15Map.CORE_SHELL;
+        Md15Map.Box s = g.layout.coreShell;
         for (int x = s.x1(); x <= s.x2(); x++)
             for (int z = s.z1(); z <= s.z2(); z++)
                 for (int y = s.y1(); y <= s.y2(); y++) {
@@ -161,7 +176,7 @@ final class Md15Crates {
     }
 
     void unlockCapturePoints() {
-        for (Md15Map.CapturePoint cp : Md15Map.CAPTURE_POINTS) unlock(cp.id());
+        for (Md15Map.CapturePoint cp : g.layout.capturePoints) unlock(cp.id());
     }
 
     void unlockCore() { unlock("CORE"); }

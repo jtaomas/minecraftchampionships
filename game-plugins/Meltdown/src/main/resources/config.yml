@@ -12,7 +12,7 @@ coins:
 
 # Which Meltdown games this plugin registers.
 games:
-  classic: true   # "meltdown": the procedural freezing-facility game
+  classic: false  # "meltdown": the old procedural game. Owner 2026-12-01: removed, meltdown15 is "Meltdown"
   mcc15: true     # "meltdown15": MCC x Minecraft 15th Anniversary Meltdown on the converted facility map
 
 # Meltdown (15th Anniversary) - id meltdown15: team-based MCC Meltdown on the converted facility map
@@ -21,6 +21,28 @@ games:
 # never changed. Times are seconds after the release of a round.
 mcc15:
   template-world: mcc15_meltdown
+  map: auto                       # auto | laboratory | facility (auto: laboratory with 5+ teams, facility for small games); /mcm map overrides once
+  laboratory:                     # MCC "Laboratory": 31 rooms in a 7x7 diamond, built by code into its own void world
+    enabled: true
+    world: mcc_meltdown_lab       # built in the background after server start (about 250k blocks), rebuilt when the layout version changes
+    min-teams: 5                  # map: auto picks the laboratory from this many teams
+    build-ms-per-tick: 15         # build budget per server tick while the world is being built
+    schedule:
+      # zone ids are grid cells L<row><col> (row 0 = north, col 0 = west) and CORE (= cell 3,3)
+      # tip spawns L03 L63 L20 L40 L26 L46, corner spawns L11 L15 L51 L55, outer ring L12 L14 L21 L25 L41 L45 L52 L54,
+      # inner ring L13 L31 L35 L53, capture rooms L22 L24 L42 L44, plus arms L23 L32 L34 L43 (locked until inner-ring)
+      # inner-ring / capture-crates / core-doors / core-crates / full-meltdown times are shared with mcc15.schedule
+      waves:
+        - {warn: 30,  zones: [L03, L63, L20, L40, L26, L46]}
+        - {warn: 60,  zones: [L11, L15, L51, L55]}
+        - {warn: 95,  zones: [L12, L14, L21, L25, L41, L45, L52, L54]}
+        - {warn: 130, zones: [L13, L31, L35, L53]}
+        - {warn: 165, zones: [L22, L24, L42, L44]}
+        - {warn: 205, zones: [L23, L32, L34, L43]}
+        - {warn: 250, zones: [CORE], hold-melt-until: 300}
+    crates:
+      per-type: {SPAWN: 3, OUTER: 4, INNER: 5, CAPTURE: 4, ARM: 5, CORE: 0}   # scattered crates per room (stacks of 18 come on top)
+      per-zone: {}                # optional overrides, e.g. {L22: 6}
   rounds: 3
   first-pre-round-seconds: 30     # round 1: the 5 MCC tutorial texts + "Starting in"
   pre-round-seconds: 15           # rounds 2-3
@@ -61,7 +83,7 @@ mcc15:
     max-mobs-per-room: 40
     freeze-seconds: 10
     mob-damage: 3.0
-  pack-sounds: false              # true once the live pack has the mcc15:md.* sounds (resourcepack/staged/mcc15_meltdown)
+  pack-sounds: true               # mcc15:md.* sounds from the live pack (PACK_ASSETS.md); players without the pack hear vanilla sounds
   debug: false
   coins:
     crate: 10                     # MCC: team pool per coin crate

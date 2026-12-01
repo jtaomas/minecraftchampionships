@@ -192,7 +192,7 @@ final class Md15Combat {
         if (!g.live() || !g.teams.alive.contains(id) || frozen.containsKey(id)) return;
         if (heaterOf.containsKey(id)) { McmFx.actionBar(p, "§cYou already have a heater down."); return; }
         int x = target.getX(), y = target.getY(), z = target.getZ();
-        if (!target.getType().isAir() || Md15Map.inAnyDoor(x, y, z) || g.teams.inCage(x, y, z)) {
+        if (!target.getType().isAir() || g.layout.inAnyDoor(x, y, z) || g.teams.inCage(x, y, z)) {
             McmFx.actionBar(p, "§cYou can't place a heater there.");
             return;
         }

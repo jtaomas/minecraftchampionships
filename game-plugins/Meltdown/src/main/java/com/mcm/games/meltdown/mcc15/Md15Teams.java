@@ -83,21 +83,21 @@ final class Md15Teams {
      * {@code used[(i + r - 1) % used.size()]}. More than 10 sides (solo testers): the 11th+ reuse spawns with a
      * (+3, 0, +3) offset per lap.
      */
-    void assignSpawns(int round, List<Side> playing, Logger log) {
+    void assignSpawns(Md15Layout lay, int round, List<Side> playing, Logger log) {
         int n = playing.size();
         if (n == 0) return;
-        if (n > Md15Map.SPAWN_ORDER.size()) log.warning("Meltdown 15: " + n + " sides but only 10 entrances; doubling up");
+        if (n > lay.spawnOrder.size()) log.warning("Meltdown 15: " + n + " sides but only 10 entrances; doubling up");
         for (int i = 0; i < n; i++) {
             int k = (i + round - 1) % n;
-            int lap = k / Md15Map.SPAWN_ORDER.size();
-            Md15Map.Spawn s = Md15Map.spawn(Md15Map.SPAWN_ORDER.get(k % Md15Map.SPAWN_ORDER.size()));
+            int lap = k / lay.spawnOrder.size();
+            Md15Map.Spawn s = lay.spawn(lay.spawnOrder.get(k % lay.spawnOrder.size()));
             Side side = playing.get(i);
             side.spawnId = s.id();
             side.spawnZone = s.zone();
             side.sx = s.x() + 3 * lap;
             side.sy = s.y();
             side.sz = s.z() + 3 * lap;
-            Md15Map.Box zb = Md15Map.zoneDef(s.zone()).box();
+            Md15Map.Box zb = lay.drawBox(s.zone());
             double x = side.sx + 0.5, z = side.sz + 0.5;
             side.yaw = (float) Math.toDegrees(Math.atan2(-(zb.cx() - x), zb.cz() - z));
         }

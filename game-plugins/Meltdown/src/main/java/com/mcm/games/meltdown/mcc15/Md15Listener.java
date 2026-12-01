@@ -31,6 +31,8 @@ public final class Md15Listener implements Listener {
 
     private boolean ours(Entity e) { return e != null && game.active() && game.inWorld(e); }
     private boolean oursBlock(Block b) { return game.active() && game.world != null && b.getWorld() == game.world; }
+    /** The laboratory world keeps its lava, lamps and leaves still even between games. */
+    private boolean labBlock(Block b) { return oursBlock(b) || b.getWorld().getName().equals(game.labBuild.worldName()); }
 
     private boolean frozen(Player p) { return game.combat.isFrozen(p.getUniqueId()); }
 
@@ -82,7 +84,7 @@ public final class Md15Listener implements Listener {
     }
 
     @EventHandler(ignoreCancelled = true)
-    public void onFlow(BlockFromToEvent e) { if (oursBlock(e.getBlock())) e.setCancelled(true); }
+    public void onFlow(BlockFromToEvent e) { if (labBlock(e.getBlock())) e.setCancelled(true); }
 
     @EventHandler(ignoreCancelled = true)
     public void onIgnite(BlockIgniteEvent e) { if (oursBlock(e.getBlock())) e.setCancelled(true); }
@@ -94,15 +96,15 @@ public final class Md15Listener implements Listener {
     public void onSpread(BlockSpreadEvent e) { if (oursBlock(e.getBlock())) e.setCancelled(true); }
 
     @EventHandler(ignoreCancelled = true)
-    public void onForm(BlockFormEvent e) { if (oursBlock(e.getBlock())) e.setCancelled(true); }
+    public void onForm(BlockFormEvent e) { if (labBlock(e.getBlock())) e.setCancelled(true); }
 
     @EventHandler(ignoreCancelled = true)
-    public void onFade(BlockFadeEvent e) { if (oursBlock(e.getBlock())) e.setCancelled(true); }
+    public void onFade(BlockFadeEvent e) { if (labBlock(e.getBlock())) e.setCancelled(true); }
 
     @EventHandler(ignoreCancelled = true)
     public void onPhysics(BlockPhysicsEvent e) {
         // keeps lit warning lamps lit and lava/banners/signs in place while the rooms melt around them
-        if (oursBlock(e.getBlock())) e.setCancelled(true);
+        if (labBlock(e.getBlock())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -323,7 +325,7 @@ public final class Md15Listener implements Listener {
             e.setTo(to);
         }
         Location to = e.getTo();
-        if (to.getY() < 58 || to.getBlock().getType() == org.bukkit.Material.LAVA) {
+        if (to.getY() < game.layout.deathY || to.getBlock().getType() == org.bukkit.Material.LAVA) {
             Bukkit.getScheduler().runTask(game.plugin(), () -> {
                 if (game.live() && game.isAlive(p.getUniqueId())) game.combat.eliminate(p.getUniqueId(), Md15Combat.Why.LAVA);
             });
@@ -347,9 +349,9 @@ public final class Md15Listener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        if (!p.getWorld().getName().equals(Md15Game.RUN_WORLD)) return;
+        if (!game.isGameWorldName(p.getWorld().getName())) return;
         Bukkit.getScheduler().runTaskLater(game.plugin(), () -> {
-            if (!p.isOnline() || !p.getWorld().getName().equals(Md15Game.RUN_WORLD) || game.active()) return;
+            if (!p.isOnline() || !game.isGameWorldName(p.getWorld().getName()) || game.active()) return;
             Location lobby = game.lobbyOrSpawn();
             if (lobby != null) {
                 p.getInventory().clear();

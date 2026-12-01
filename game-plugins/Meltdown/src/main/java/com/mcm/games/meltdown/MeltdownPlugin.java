@@ -10,7 +10,7 @@ public final class MeltdownPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        if (getConfig().getBoolean("games.classic", true)) {
+        if (getConfig().getBoolean("games.classic", false)) {
             game = new MeltdownGame(this);
             getServer().getPluginManager().registerEvents(new MeltdownListener(game), this);
             McmApi.registerGame(this, game);
@@ -20,6 +20,7 @@ public final class MeltdownPlugin extends JavaPlugin {
             mcc15 = new com.mcm.games.meltdown.mcc15.Md15Game(this);
             getServer().getPluginManager().registerEvents(new com.mcm.games.meltdown.mcc15.Md15Listener(mcc15), this);
             McmApi.registerGame(this, mcc15);
+            mcc15.onEnable();
         }
     }
 
@@ -35,6 +36,7 @@ public final class MeltdownPlugin extends JavaPlugin {
         if (mcc15 != null) {
             try {
                 mcc15.stop();
+                mcc15.onDisable();
             } catch (Throwable t) {
                 getLogger().warning("Error while stopping Meltdown 15: " + t);
             }

@@ -43,7 +43,7 @@ final class Md15Map {
     /** A melt unit. {@code lavaFill}: there is no lava sea under it, so melted columns get lava at y60..62. */
     record ZoneDef(String id, String name, Box box, boolean lavaFill) {}
 
-    enum DoorKind { RING, LOCKED, CUT }
+    enum DoorKind { RING, LOCKED, CUT, CORE }
 
     record DoorDef(String id, Box box, String zoneA, String zoneB, DoorKind kind) {}
 
@@ -73,7 +73,7 @@ final class Md15Map {
     /** Map draw order (atrium first, ring rooms on top). */
     static final List<String> DRAW_ORDER = List.of("A_E", "A_W", "CORE", "R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7");
 
-    /** Doors. RING: template iron doors opened at release. LOCKED: template iron door, inner-ring event. CUT: wall cut at the inner-ring event. */
+    /** Doors. RING: opened at release. LOCKED: inner-ring event. CUT: wall cut at the inner-ring event. CORE: core-doors event (laboratory). */
     static final List<DoorDef> DOORS = List.of(
             new DoorDef("D0", Box.of(54, 66, 2175, 57, 69, 2176), "R0", "R1", DoorKind.RING),
             new DoorDef("D1", Box.of(39, 66, 2190, 40, 69, 2193), "R1", "R2", DoorKind.RING),

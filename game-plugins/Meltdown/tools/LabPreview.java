@@ -1,0 +1,159 @@
+import com.mcm.games.meltdown.mcc15.Md15LabGen;
+
+import java.io.BufferedWriter;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.zip.GZIPOutputStream;
+
+/**
+ * Offline dump + audit of the Meltdown Laboratory (Md15LabGen) for tools/lab_previews.py and tools/render_preview.py.
+ *
+ * <pre>
+ * java LabPreview &lt;outDir&gt;            dumps lab_all.mcmdump.gz (roofs cut away) and one dump per room, prints the audit
+ * </pre>
+ * Room dumps: the room's zone box plus a 4-block margin, roof removed (so the top-down shows the interior), the
+ * capture/core crate stacks drawn as raw gold so the previews show where the game puts them.
+ */
+public final class LabPreview {
+    public static void main(String[] args) throws Exception {
+        String dir = args.length > 0 ? args[0] : ".";
+        long t0 = System.currentTimeMillis();
+        Md15LabGen g = Md15LabGen.generate();
+        System.out.println("generated " + g.count() + " blocks, palette " + g.palette().size() + ", rooms " + g.rooms.size()
+                + ", doors " + g.doors.size() + ", spawns " + g.spawns.size() + " in " + (System.currentTimeMillis() - t0) + " ms");
+        // show the stacks in previews
+        List<int[]> stacks = new ArrayList<>();
+        for (Md15LabGen.Cp c : g.capturePoints) stacks.add(new int[]{c.x(), c.y(), c.z()});
+        stacks.add(new int[]{g.core.x(), g.core.y(), g.core.z()});
+        dump(g, dir + "/lab_all.mcmdump.gz", Md15LabGen.MIN_X, Md15LabGen.MIN_Z, Md15LabGen.MAX_X, Md15LabGen.MAX_Z, stacks, true, Md15LabGen.ROOF - 1);
+        for (Md15LabGen.Room rm : g.rooms.values()) {
+            int[] b = rm.box;
+            dump(g, dir + "/room_" + rm.id + ".mcmdump.gz", b[0] - 4, b[2] - 4, b[3] + 4, b[5] + 4, stacks, true, Md15LabGen.WALK + 9);
+        }
+        audit(g);
+    }
+
+    static boolean inStack(List<int[]> stacks, int x, int y, int z) {
+        for (int[] s : stacks) if (Math.abs(x - s[0]) <= 1 && Math.abs(z - s[2]) <= 1 && (y == s[1] || y == s[1] + 1)) return true;
+        return false;
+    }
+
+    static void dump(Md15LabGen g, String file, int x1, int z1, int x2, int z2, List<int[]> stacks, boolean cutRoof, int cutY) throws Exception {
+        int y1 = Md15LabGen.MIN_Y, y2 = Md15LabGen.MAX_Y;
+        try (BufferedWriter w = new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(new FileOutputStream(file)), StandardCharsets.UTF_8))) {
+            w.write("MCMDUMP 1 " + (x2 - x1 + 1) + " " + (y2 - y1 + 1) + " " + (z2 - z1 + 1) + "\n");
+            for (int x = x1; x <= x2; x++)
+                for (int z = z1; z <= z2; z++)
+                    for (int y = y1; y <= y2; y++) {
+                        String s = g.get(x, y, z);
+                        if (inStack(stacks, x, y, z)) s = "minecraft:raw_gold_block";
+                        if (s.equals("minecraft:air") || s.startsWith("minecraft:light[")) continue;
+                        if (cutRoof && y > cutY) continue;
+                        w.write((x - x1) + " " + (y - y1) + " " + (z - z1) + " " + s + "\n");
+                    }
+        }
+    }
+
+    static boolean solid(String s) {
+        String n = s.replace("minecraft:", "");
+        if (n.equals("air") || n.startsWith("light[") || n.equals("lava") || n.contains("slab[type=bottom") || n.contains("stairs")
+                || n.contains("glass_pane") || n.contains("iron_bars") || n.equals("fern") || n.contains("daylight") || n.contains("brewing")
+                || n.contains("lightning_rod") || n.contains("cauldron")) return false;
+        return true;
+    }
+
+    static boolean replaceable(String s) {
+        String n = s.replace("minecraft:", "");
+        return n.equals("air") || n.contains("slab") || n.equals("fern");
+    }
+
+    /** Checks the things the per-room audit needs: doors line up and are clear, floors walkable, crates placeable, spawns, stacks, floaters. */
+    static void audit(Md15LabGen g) {
+        int problems = 0;
+        // doors
+        for (Md15LabGen.Door d : g.doors) {
+            int[] b = d.box;
+            int blocked = 0, noFloor = 0;
+            for (int x = b[0]; x <= b[3]; x++)
+                for (int z = b[2]; z <= b[5]; z++) {
+                    for (int y = b[1]; y <= b[4]; y++) if (!g.air(x, y, z)) blocked++;
+                    if (!solid(g.get(x, b[1] - 1, z))) noFloor++;
+                }
+            boolean shouldBeClear = d.kind.equals("RING") && !d.id.startsWith("E_");
+            if ((shouldBeClear && blocked > 0) || noFloor > 0) {
+                System.out.println("AUDIT door " + d.id + " " + d.kind + " blocked=" + blocked + " noFloor=" + noFloor);
+                problems++;
+            }
+            if (!shouldBeClear && blocked == 0) { System.out.println("AUDIT door " + d.id + " should be closed but is open"); problems++; }
+            // the approach on both sides: 3 blocks into each room must be walkable (air at y64..65, solid floor)
+            boolean alongX = d.ns;
+            for (int side = 0; side < 2; side++) {
+                int clearBad = 0;
+                for (int k = 1; k <= 3; k++)
+                    for (int a = (alongX ? b[0] : b[2]); a <= (alongX ? b[3] : b[5]); a++) {
+                        int x = alongX ? a : (side == 0 ? b[0] - k : b[3] + k);
+                        int z = alongX ? (side == 0 ? b[2] - k : b[5] + k) : a;
+                        if (d.id.startsWith("E_")) {
+                            // entrance: one side is the stub
+                        }
+                        if (!g.air(x, 64, z) || !g.air(x, 65, z) || !solid(g.get(x, 63, z))) clearBad++;
+                    }
+                if (clearBad > 0) { System.out.println("AUDIT door " + d.id + " approach side " + side + " has " + clearBad + " blocked/holed cells"); problems++; }
+            }
+        }
+        // spawns
+        for (Md15LabGen.Spawn s : g.spawns) {
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++) {
+                    int x = s.x() + dx, z = s.z() + dz;
+                    if (!g.air(x, s.y(), z) || !g.air(x, s.y() + 1, z) || !solid(g.get(x, s.y() - 1, z))) {
+                        System.out.println("AUDIT spawn " + s.id() + " cell " + x + "," + z + " not standable");
+                        problems++;
+                    }
+                }
+        }
+        // crate spots
+        int spots = 0;
+        for (Md15LabGen.Room rm : g.rooms.values()) {
+            int ok = 0;
+            for (int[] c : rm.crates) {
+                String at = g.get(c[0], c[1], c[2]), below = g.get(c[0], c[1] - 1, c[2]);
+                boolean good = replaceable(at) && (solid(below) || at.contains("slab"));
+                if (!good) { System.out.println("AUDIT crate " + rm.id + " " + c[0] + "," + c[1] + "," + c[2] + " at=" + at + " below=" + below); problems++; }
+                else ok++;
+            }
+            spots += ok;
+            System.out.println("room " + rm.id + " " + rm.type + "/" + rm.tpl + " rot" + rm.rot + " '" + rm.name + "' crate spots " + ok + "/" + rm.crates.size() + (rm.droppedCrates.isEmpty() ? "" : " dropped(in door lanes) " + rm.droppedCrates.stream().map(a -> a[0] + "," + a[1]).toList()));
+        }
+        // capture stacks: 3x3x2 + 1 above clear, floor solid
+        List<Md15LabGen.Cp> all = new ArrayList<>(g.capturePoints);
+        all.add(g.core);
+        for (Md15LabGen.Cp c : all) {
+            int bad = 0;
+            for (int dx = -2; dx <= 2; dx++)
+                for (int dz = -2; dz <= 2; dz++) {
+                    for (int y = c.y(); y <= c.y() + 2; y++) if (!g.air(c.x() + dx, y, c.z() + dz)) bad++;
+                    if (!solid(g.get(c.x() + dx, c.y() - 1, c.z() + dz))) bad++;
+                }
+            if (bad > 0) { System.out.println("AUDIT stack " + c.id() + " area not clear/flat: " + bad); problems++; }
+        }
+        // floating blocks: non-air with no non-air neighbour at all
+        int floaters = 0;
+        for (int x = Md15LabGen.MIN_X + 1; x < Md15LabGen.MAX_X; x++)
+            for (int z = Md15LabGen.MIN_Z + 1; z < Md15LabGen.MAX_Z; z++)
+                for (int y = Md15LabGen.MIN_Y + 1; y < Md15LabGen.MAX_Y; y++) {
+                    if (g.air(x, y, z)) continue;
+                    String s = g.get(x, y, z);
+                    if (s.startsWith("minecraft:light[")) continue;
+                    if (g.air(x + 1, y, z) && g.air(x - 1, y, z) && g.air(x, y + 1, z) && g.air(x, y - 1, z) && g.air(x, y, z + 1) && g.air(x, y, z - 1)) {
+                        if (floaters < 20) System.out.println("AUDIT floating " + s + " at " + x + "," + y + "," + z);
+                        floaters++;
+                    }
+                }
+        if (floaters > 0) problems++;
+        System.out.println("crate spots total " + spots + ", floaters " + floaters + ", problems " + problems);
+    }
+}

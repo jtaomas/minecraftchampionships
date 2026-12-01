@@ -118,20 +118,76 @@ public final class Md15Game implements McmGame {
     final Md15Mobs mobs = new Md15Mobs(this);
     private final Md15FacilityMap mapRenderer = new Md15FacilityMap(this);
     private MapView mapView;
+    /** The map being played (facility or laboratory). */
+    Md15Layout layout = Md15Layout.facility();
+    private final Md15Layout facilityLayout = layout;
+    final Md15LabBuild labBuild;
+    private String forcedMap;
+    private String mapMode = "auto";
+    private int labMinSides = 5;
 
     public Md15Game(JavaPlugin plugin) {
         this.plugin = plugin;
         this.roomKey = new NamespacedKey(plugin, "md15_room");
         this.itemKey = new NamespacedKey(plugin, "md15_item");
+        this.labBuild = new Md15LabBuild(plugin);
     }
 
+    /** Plugin enable: build (or check) the Laboratory world in the background so it is ready for the first game. */
+    public void onEnable() {
+        if (!plugin.getConfig().getBoolean("mcc15.laboratory.enabled", true)) return;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> labBuild.ensure(null), 100L);
+    }
+
+    public void onDisable() { labBuild.cancel(); }
+
+    // Owner 2026-12-01: the game menu opens a map picker: the Laboratory or the 15th Anniversary facility.
+    @Override public List<String> maps() { return List.of("laboratory", "15th_anniversary"); }
+
+    @Override
+    public boolean forceNextMap(String id) {
+        if (id == null) return false;
+        String k = id.trim().toLowerCase();
+        if (k.equals("lab")) k = "laboratory";
+        if (k.equals("15th_anniversary") || k.equals("15th") || k.equals("anniversary")) k = "facility";
+        if (!k.equals("laboratory") && !k.equals("facility")) return false;
+        forcedMap = k;
+        if (k.equals("laboratory")) labBuild.ensure(null);
+        return true;
+    }
+
+    /** facility or laboratory for this game: forced map, else config mcc15.map, else auto (laboratory for more than 4 teams). */
+    private Md15Layout pickLayout(int sides) {
+        String want = forcedMap != null ? forcedMap : mapMode;
+        forcedMap = null;
+        boolean lab = switch (want) {
+            case "laboratory", "lab" -> true;
+            case "facility" -> false;
+            default -> sides >= labMinSides;
+        };
+        if (!lab) return facilityLayout;
+        if (!plugin.getConfig().getBoolean("mcc15.laboratory.enabled", true)) return facilityLayout;
+        if (!labBuild.ready() || labBuild.layout() == null) {
+            String why = labBuild.building() ? "is still being built (" + labBuild.progress() + "%)" : "is not built";
+            plugin.getLogger().warning("Meltdown 15: the Laboratory " + why + "; playing the facility instead");
+            if (ctx != null) ctx.broadcast("§6§lMeltdown §7» §fThe Laboratory map " + why + " - playing the Facility this time.");
+            labBuild.ensure(null);
+            return facilityLayout;
+        }
+        return labBuild.layout();
+    }
+
+    String worldName() { return layout.persistent ? labBuild.worldName() : RUN_WORLD; }
+
+    boolean isGameWorldName(String name) { return name.equals(RUN_WORLD) || name.equals(labBuild.worldName()); }
+
     @Override public String id() { return "meltdown15"; }
-    @Override public String displayName() { return "Meltdown (15th Anniversary)"; }
+    @Override public String displayName() { return "Meltdown"; }
     @Override public Material icon() { return Material.MAGMA_BLOCK; }
     @Override public String description() { return "MCC Meltdown: freeze enemy teams, mine coin crates, outrun the meltdown. 3 rounds."; }
     @Override public boolean useCoreScoreboard() { return true; }
-    @Override public String currentMap() { return phase == Phase.IDLE ? null : "mcc15_facility"; }
-    @Override public String currentMapTitle() { return phase == Phase.IDLE ? null : "MCC x Minecraft Facility"; }
+    @Override public String currentMap() { return phase == Phase.IDLE ? null : layout.mapKey; }
+    @Override public String currentMapTitle() { return phase == Phase.IDLE ? null : layout.title; }
 
     // ================================================================== lifecycle
 
@@ -178,17 +234,21 @@ public final class Md15Game implements McmGame {
         }
 
         phase = Phase.LOADING;
-        world = prepareWorld();
+        layout = pickLayout(teams.sides.size());
+        loadSchedule();
+        world = layout.persistent ? prepareLabWorld() : prepareWorld();
         if (world == null) {
             phase = Phase.ENDING;
-            ctx.broadcast("§cMeltdown: the facility map (" + templateName + ") is missing on this server.");
+            ctx.broadcast("§cMeltdown: the " + layout.title + " map is missing on this server.");
             Bukkit.getScheduler().runTask(plugin, () -> finishOnce("Meltdown map missing"));
             return;
         }
+        ctx.broadcast("§6§lMeltdown §7» §fMap: §e" + layout.title + (layout.persistent ? " §7(31 rooms)" : ""));
+        meltdown.init(layout);
         long t0 = System.currentTimeMillis();
         meltdown.scanLamps();
         crates.computeCandidates();
-        plugin.getLogger().info("Meltdown 15: facility scanned in " + (System.currentTimeMillis() - t0) + " ms");
+        plugin.getLogger().info("Meltdown 15: " + layout.id + " scanned in " + (System.currentTimeMillis() - t0) + " ms");
         setupMapView();
         teams.shuffle(rng);
         round = 1;
@@ -203,7 +263,7 @@ public final class Md15Game implements McmGame {
         if (phase != Phase.IDLE) cleanupPlayers();
         combat.resetGame();
         mobs.resetRound();
-        journal.clear();                    // the run world is thrown away; the template is never touched
+        resetWorldBlocks();
         phase = Phase.IDLE;
         finished = true;
         scheduleWorldUnload();
@@ -260,13 +320,8 @@ public final class Md15Game implements McmGame {
             orangeSeconds = Math.max(1, c.getInt("orange-seconds", 20));
             meltSeconds = Math.max(13, c.getInt("melt-seconds", 30));
             doorCloseSeconds = Math.max(1, Math.min(meltSeconds, c.getInt("door-close-seconds", 10)));
-            for (Map<?, ?> m : c.getMapList("schedule.waves")) {
-                Object warn = m.get("warn"), zs = m.get("zones"), hold = m.get("hold-melt-until");
-                if (!(warn instanceof Number wn) || !(zs instanceof List<?> zl)) continue;
-                List<String> ids = new ArrayList<>();
-                for (Object o : zl) ids.add(String.valueOf(o).trim().toUpperCase());
-                waves.add(new Md15Meltdown.Wave(wn.intValue(), ids, hold instanceof Number hn ? hn.intValue() : 0));
-            }
+            mapMode = c.getString("map", "auto").trim().toLowerCase();
+            labMinSides = Math.max(1, c.getInt("laboratory.min-teams", 5));
             innerRingAt = c.getInt("schedule.inner-ring", 90);
             captureAt = c.getInt("schedule.capture-crates", 100);
             coreDoorsAt = c.getInt("schedule.core-doors", 150);
@@ -277,31 +332,55 @@ public final class Md15Game implements McmGame {
             heaterSeconds = Math.max(1, c.getInt("freeze.heater-seconds", 20));
             heaterCooldown = Math.max(0, c.getInt("freeze.heater-cooldown-seconds", 10));
             pickCooldownSeconds = Math.max(0, c.getInt("telepickaxe.call-cooldown-seconds", 3));
-            ConfigurationSection pz = c.getConfigurationSection("crates.per-zone");
-            if (pz != null) for (String k : pz.getKeys(false)) cratesPerZone.put(k.toUpperCase(), Math.max(0, pz.getInt(k)));
             mobsEnabled = c.getBoolean("mobs.enabled", false);
             spawnInterval = Math.max(2, c.getInt("mobs.spawn-interval-seconds", c.getInt("spawn-interval-seconds", 10)));
             maxMobsPerRoom = Math.max(0, c.getInt("mobs.max-mobs-per-room", c.getInt("max-mobs-per-room", 40)));
             mobFreezeSeconds = Math.max(1, c.getInt("mobs.freeze-seconds", c.getInt("freeze-seconds", 10)));
             mobDamage = Math.max(0, c.getDouble("mobs.mob-damage", c.getDouble("mob-damage", 3.0)));
-            packSounds = c.getBoolean("pack-sounds", false);
+            packSounds = c.getBoolean("pack-sounds", true);
             coinsCrate = c.getDouble("coins.crate", 10);
             coinsFreeze = c.getDouble("coins.freeze", 25);
             coinsShatter = Math.max(0, c.getDouble("coins.shatter", 3));
             List<Integer> pl = c.getIntegerList("coins.placement");
             if (!pl.isEmpty()) placement = McmCoins.toIntArray(pl, placement);
         }
-        if (waves.isEmpty()) {
-            waves.add(new Md15Meltdown.Wave(30, List.of("R1", "R5", "R7", "R0"), 0));
-            waves.add(new Md15Meltdown.Wave(80, List.of("R2", "R3", "R4", "R6"), 0));
-            waves.add(new Md15Meltdown.Wave(165, List.of("A_E"), 0));
-            waves.add(new Md15Meltdown.Wave(205, List.of("A_W"), 0));
-            waves.add(new Md15Meltdown.Wave(250, List.of("CORE"), 300));
+    }
+
+    /**
+     * Melt waves and coin crates for the chosen map. Facility: mcc15.schedule.waves / mcc15.crates.per-zone.
+     * Laboratory: mcc15.laboratory.schedule.waves / mcc15.laboratory.crates.per-type (SPAWN, OUTER, INNER, CAPTURE,
+     * ARM, CORE) with mcc15.laboratory.crates.per-zone overrides (L03 .. L63, CORE). Missing = built-in defaults.
+     */
+    private void loadSchedule() {
+        waves.clear();
+        cratesPerZone.clear();
+        ConfigurationSection c = plugin.getConfig().getConfigurationSection("mcc15");
+        String base = layout.persistent ? "laboratory." : "";
+        if (c != null) {
+            for (Map<?, ?> m : c.getMapList(base + "schedule.waves")) {
+                Object warn = m.get("warn"), zs = m.get("zones"), hold = m.get("hold-melt-until");
+                if (!(warn instanceof Number wn) || !(zs instanceof List<?> zl)) continue;
+                List<String> ids = new ArrayList<>();
+                for (Object o : zl) ids.add(String.valueOf(o).trim().toUpperCase());
+                waves.add(new Md15Meltdown.Wave(wn.intValue(), ids, hold instanceof Number hn ? hn.intValue() : 0));
+            }
         }
-        if (cratesPerZone.isEmpty()) {
-            for (String z : List.of("R1", "R2", "R3", "R4", "R5", "R6", "R7", "A_E", "A_W")) cratesPerZone.put(z, 6);
-            cratesPerZone.put("R0", 3);
+        if (waves.isEmpty()) waves.addAll(layout.defaultWaves);
+        cratesPerZone.putAll(layout.defaultCrates);
+        if (c != null) {
+            ConfigurationSection pt = c.getConfigurationSection(base + "crates.per-type");
+            if (pt != null && layout.persistent) {
+                for (String k : pt.getKeys(false))
+                    for (Map.Entry<String, String> e : layout.zoneType.entrySet())
+                        if (e.getValue().equalsIgnoreCase(k)) cratesPerZone.put(e.getKey(), Math.max(0, pt.getInt(k)));
+            }
+            ConfigurationSection pz = c.getConfigurationSection(base + "crates.per-zone");
+            if (pz != null) {
+                if (!layout.persistent) cratesPerZone.clear();
+                for (String k : pz.getKeys(false)) cratesPerZone.put(k.toUpperCase(), Math.max(0, pz.getInt(k)));
+            }
         }
+        // unknown zone ids in a wave are ignored by the meltdown; zones in no wave never melt
     }
 
     private void cancelTasks() {
@@ -316,7 +395,7 @@ public final class Md15Game implements McmGame {
         cancelTasks();
         cleanupPlayers();
         combat.resetGame();
-        journal.clear();
+        resetWorldBlocks();
         phase = Phase.IDLE;
         McmGameContext c = ctx;
         if (c != null) c.finish(reason);
@@ -324,6 +403,52 @@ public final class Md15Game implements McmGame {
     }
 
     // ================================================================== world
+
+    /**
+     * Game over: the facility run copy is simply thrown away; the persistent laboratory gets every journaled block
+     * back (synchronously) and loses its dirty marker.
+     */
+    private void resetWorldBlocks() {
+        if (layout.persistent && world != null && journal.size() > 0) {
+            removeFx();
+            int n = journal.size();
+            journal.restoreSome(Integer.MAX_VALUE);
+            plugin.getLogger().info("Meltdown 15: laboratory restored (" + n + " blocks)");
+        }
+        if (layout.persistent && world != null) labBuild.markDirty(false);
+        journal.clear();
+    }
+
+    /** The built laboratory world: game rules, chunk tickets, dirty marker (cleared once the journal is restored). */
+    private World prepareLabWorld() {
+        World w = Bukkit.getWorld(labBuild.worldName());
+        if (w == null) return null;
+        applyRules(w);
+        labBuild.markDirty(true);
+        return w;
+    }
+
+    private void applyRules(World w) {
+        w.setAutoSave(false);
+        w.setGameRule(GameRule.KEEP_INVENTORY, true);
+        w.setGameRule(GameRule.DO_TILE_DROPS, false);
+        w.setGameRule(GameRule.DO_ENTITY_DROPS, false);
+        w.setGameRule(GameRule.DO_MOB_LOOT, false);
+        w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
+        w.setGameRule(GameRule.NATURAL_REGENERATION, false);
+        w.setGameRule(GameRule.FALL_DAMAGE, false);
+        w.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
+        w.setGameRule(GameRule.SHOW_DEATH_MESSAGES, false);
+        w.setGameRule(GameRule.RANDOM_TICK_SPEED, 0);
+        w.setGameRule(GameRule.SPECTATORS_GENERATE_CHUNKS, false);
+        w.setDifficulty(Difficulty.NORMAL);
+        w.setPVP(true);
+        w.setSpawnLocation((int) layout.ovX, (int) layout.ovY, (int) layout.ovZ);
+        Md15Map.Box a = layout.arena;
+        for (int cx = a.x1() >> 4; cx <= a.x2() >> 4; cx++)
+            for (int cz = a.z1() >> 4; cz <= a.z2() >> 4; cz++) w.addPluginChunkTicket(cx, cz, plugin);
+        for (Entity e : w.getEntities()) if (!(e instanceof Player)) e.remove();
+    }
 
     /** Copies the converted template world to a fresh run world and loads it (void generator around it). */
     private World prepareWorld() {
@@ -352,37 +477,22 @@ public final class Md15Game implements McmGame {
         }
         World w = McmBuild.voidWorld(RUN_WORLD);
         if (w == null) return null;
-        w.setAutoSave(false);
-        w.setGameRule(GameRule.KEEP_INVENTORY, true);
-        w.setGameRule(GameRule.DO_TILE_DROPS, false);
-        w.setGameRule(GameRule.DO_ENTITY_DROPS, false);
-        w.setGameRule(GameRule.DO_MOB_LOOT, false);
-        w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
-        w.setGameRule(GameRule.NATURAL_REGENERATION, false);
-        w.setGameRule(GameRule.FALL_DAMAGE, false);
-        w.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
-        w.setGameRule(GameRule.SHOW_DEATH_MESSAGES, false);
-        w.setGameRule(GameRule.RANDOM_TICK_SPEED, 0);
-        w.setGameRule(GameRule.SPECTATORS_GENERATE_CHUNKS, false);
-        w.setDifficulty(Difficulty.NORMAL);
-        w.setPVP(true);
-        w.setSpawnLocation((int) Md15Map.OVERVIEW_X, (int) Md15Map.OVERVIEW_Y, (int) Md15Map.OVERVIEW_Z);
-        Md15Map.Box a = Md15Map.ARENA;
-        for (int cx = a.x1() >> 4; cx <= a.x2() >> 4; cx++)
-            for (int cz = a.z1() >> 4; cz <= a.z2() >> 4; cz++) w.addPluginChunkTicket(cx, cz, plugin);
-        for (Entity e : w.getEntities()) if (!(e instanceof Player)) e.remove();
+        applyRules(w);
         return w;
     }
 
     private void scheduleWorldUnload() {
+        final boolean persistent = layout.persistent;
+        final String name = worldName();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (phase != Phase.IDLE) return;  // a new game started in the meantime
-            World w = Bukkit.getWorld(RUN_WORLD);
+            World w = Bukkit.getWorld(name);
             if (w == null) return;
             Location out = lobbyOrSpawn();
             for (Player p : w.getPlayers()) if (out != null) p.teleport(out);
             w.removePluginChunkTickets(plugin);
-            Bukkit.unloadWorld(w, false);
+            // the laboratory stays loaded (restored, unchanged); the facility run copy is dropped
+            if (!persistent) Bukkit.unloadWorld(w, false);
             world = null;
         }, 100L);
     }
@@ -409,12 +519,13 @@ public final class Md15Game implements McmGame {
 
     private void setupMapView() {
         if (mapView == null) mapView = Bukkit.createMap(world);
+        int half = 64 * layout.mapScale;
         for (MapRenderer r : new ArrayList<>(mapView.getRenderers())) mapView.removeRenderer(r);
         mapView.setWorld(world);
         mapView.setTrackingPosition(false);
         mapView.setUnlimitedTracking(false);
-        mapView.setCenterX(Md15Map.MAP_ORIGIN_X + 64);
-        mapView.setCenterZ(Md15Map.MAP_ORIGIN_Z + 64);
+        mapView.setCenterX(layout.mapOriginX + half);
+        mapView.setCenterZ(layout.mapOriginZ + half);
         mapView.setScale(MapView.Scale.CLOSEST);
         mapRenderer.reset();
         mapView.addRenderer(mapRenderer);
@@ -431,12 +542,12 @@ public final class Md15Game implements McmGame {
         } catch (Throwable ignored) {
             // stale context
         }
-        for (World w : Bukkit.getWorlds()) if (!w.getName().equals(RUN_WORLD)) return w.getSpawnLocation();
+        for (World w : Bukkit.getWorlds()) if (!isGameWorldName(w.getName())) return w.getSpawnLocation();
         return null;
     }
 
     Location overview() {
-        return new Location(world, Md15Map.OVERVIEW_X, Md15Map.OVERVIEW_Y, Md15Map.OVERVIEW_Z, Md15Map.OVERVIEW_YAW, Md15Map.OVERVIEW_PITCH);
+        return new Location(world, layout.ovX, layout.ovY, layout.ovZ, layout.ovYaw, layout.ovPitch);
     }
 
     // ================================================================== rounds
@@ -476,8 +587,8 @@ public final class Md15Game implements McmGame {
             if (s.playing) playing.add(s);
         }
         rejoined.clear();
-        teams.assignSpawns(round, playing, plugin.getLogger());
-        for (Md15Teams.Side s : playing) teams.buildCage(world, journal, s);
+        teams.assignSpawns(layout, round, playing, plugin.getLogger());
+        if (layout.cages) for (Md15Teams.Side s : playing) teams.buildCage(world, journal, s);
         crates.setupRound();
 
         for (Md15Teams.Side s : playing) {
@@ -746,7 +857,7 @@ public final class Md15Game implements McmGame {
                 if (p == null || p.getWorld() != world) continue;
                 p.setFoodLevel(20);
                 Location l = p.getLocation();
-                if (l.getY() < 58 || l.getBlock().getType() == Material.LAVA) combat.eliminate(id, Md15Combat.Why.LAVA);
+                if (l.getY() < layout.deathY || l.getBlock().getType() == Material.LAVA) combat.eliminate(id, Md15Combat.Why.LAVA);
             }
         } finally {
             combat.endBatch();
@@ -755,7 +866,7 @@ public final class Md15Game implements McmGame {
 
     /** Spectators in the run world stay inside the arena box. */
     private void keepSpectators() {
-        Md15Map.Box a = Md15Map.ARENA;
+        Md15Map.Box a = layout.arena;
         for (Player p : world.getPlayers()) {
             if (p.getGameMode() != GameMode.SPECTATOR) continue;
             Location l = p.getLocation();
@@ -927,9 +1038,9 @@ public final class Md15Game implements McmGame {
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1f, start ? 0.5f : 0.7f);
     }
 
-    /** Plays mcc15:&lt;key&gt; from the converted pack (resourcepack/staged/mcc15_meltdown) when pack-sounds is on. */
+    /** Plays mcc15.&lt;key&gt; (minecraft-namespace mirror of mcc15:md.*, see PACK_ASSETS.md) when pack-sounds is on; callers keep a vanilla fallback. */
     boolean packSound(Player p, String key) {
-        return packSounds && p != null && McmFx.packSound(p, "mcc15:" + key, 1f, 1f);
+        return packSounds && p != null && McmFx.packSound(p, "mcc15." + key, 1f, 1f);
     }
 
     boolean isParticipantNow(UUID id) {
