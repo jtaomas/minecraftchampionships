@@ -965,9 +965,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void startActivePhase() {
         phase = Phase.ACTIVE;
         ctx.broadcast(ChatColor.RED + "Grace period has ended! PvP is now ENABLED!");
-        ctx.broadcast(ChatColor.GOLD + "Coins this round: " + ChatColor.YELLOW + "Kill " + scaleCoins(plugin.getConfig().getInt("coins.kill", 150))
-                + ChatColor.GRAY + " · " + ChatColor.YELLOW + "Coin Crate " + crateCoins() + ChatColor.GRAY + " (worth "
-                + Math.max(1, Math.round(crateCoins() / (float) Math.max(1, scaleCoins(plugin.getConfig().getInt("coins.kill", 150))))) + " kills)");
+        double killShown = scaleCoins(plugin.getConfig().getInt("coins.kill", 65));
+        ctx.broadcast(ChatColor.GOLD + "Coins this round: " + ChatColor.YELLOW + "Kill " + fmt(killShown)
+                + ChatColor.GRAY + " · " + ChatColor.YELLOW + "Coin Crate " + fmt(crateCoins()) + ChatColor.GRAY + " (worth "
+                + Math.max(1, Math.round(crateCoins() / Math.max(1.0, killShown))) + " kills)");
         for (Player p : ctx.participants()) {
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.0f);
         }
@@ -1332,13 +1333,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         CoinCrate crate = new CoinCrate(chosen, dropSeconds, breakSeconds * 20);
         activeCrates.add(crate);
 
-        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "★ COIN CRATE " + ChatColor.YELLOW + "worth " + crateCoins()
+        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "★ COIN CRATE " + ChatColor.YELLOW + "worth " + fmt(crateCoins())
                 + " coins" + ChatColor.GOLD + " incoming in " + dropSeconds + "s at "
                 + ChatColor.AQUA + chosen.getBlockX() + ", " + chosen.getBlockY() + ", " + chosen.getBlockZ()
                 + ChatColor.GRAY + " (white beam, your compass points to the nearest crate)");
         for (Player p : ctx.participants()) {
             McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "COIN CRATE INCOMING",
-                    ChatColor.YELLOW + "" + crateCoins() + " coins for your team " + ChatColor.GRAY + "· follow the beam", 5, 50, 10);
+                    ChatColor.YELLOW + "" + fmt(crateCoins()) + " coins for your team " + ChatColor.GRAY + "· follow the beam", 5, 50, 10);
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 0.8f);
         }
     }
@@ -1371,16 +1372,21 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
         ctx.broadcast(ChatColor.GREEN + "" + ChatColor.BOLD + "★ COIN CRATE LANDED at "
                 + ChatColor.AQUA + crate.loc.getBlockX() + ", " + crate.loc.getBlockY() + ", " + crate.loc.getBlockZ()
-                + ChatColor.GRAY + " (green beam) " + ChatColor.YELLOW + "Break it for " + crateCoins() + " team coins!");
+                + ChatColor.GRAY + " (green beam) " + ChatColor.YELLOW + "Break it for " + fmt(crateCoins()) + " team coins!");
         for (Player p : ctx.participants()) {
             McmFx.title(p, ChatColor.GREEN + "" + ChatColor.BOLD + "COIN CRATE LANDED",
-                    ChatColor.YELLOW + "" + crateCoins() + " coins " + ChatColor.GRAY + "· your compass points to it", 5, 50, 10);
+                    ChatColor.YELLOW + "" + fmt(crateCoins()) + " coins " + ChatColor.GRAY + "· your compass points to it", 5, 50, 10);
         }
     }
 
-    /** Coins in one crate: a flat team pool, NOT halved in multi-round games (owner: worth 4 kills = 300). */
-    private int crateCoins() {
-        return Math.max(0, plugin.getConfig().getInt("coins.airdrop", 300));
+    /** [MCC] Coins in one crate: 180 team pool, split across rounds like every other SG award (a whole game = MCC's one game). */
+    private double crateCoins() {
+        return scaleCoins(Math.max(0, plugin.getConfig().getInt("coins.airdrop", 180)));
+    }
+
+    /** Coin amount for chat: whole numbers without ".0", halves as "32.5". */
+    private static String fmt(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(Math.round(v * 10) / 10.0);
     }
 
     /**
@@ -1484,10 +1490,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         world.spawnParticle(Particle.TOTEM_OF_UNDYING, crate.center(), 24, 0.4, 0.5, 0.4, 0.1);
 
         String side = sideOfPlayer.get(breaker.getUniqueId());
-        int pts = crateCoins();
+        double pts = crateCoins();
         if (side != null) {
             if (pts > 0) ctx.addTeamCoins(side, pts, "Coin Crate");
-            ctx.broadcast(ctx.sideLabel(side) + ChatColor.LIGHT_PURPLE + " broke open a Coin Crate! (+" + pts + " team coins)");
+            ctx.broadcast(ctx.sideLabel(side) + ChatColor.LIGHT_PURPLE + " broke open a Coin Crate! (+" + fmt(pts) + " team coins)");
         }
         // MCC since MCC 18: coin crates hold coins only. No gear drops.
     }
@@ -1670,12 +1676,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         ctx.setSidebarLines(lines);
     }
 
-    private int scaleCoins(int raw) {
+    /** [MCC] Per-round share of an MCC one-game value: raw / rounds, kept exact (the core keeps fractions), so a whole game totals MCC's. */
+    private double scaleCoins(int raw) {
         if (raw <= 0) return 0;
         if (roundMaps.size() <= 1 || !plugin.getConfig().getBoolean("coins.scale-for-multi-round", true)) {
             return raw;
         }
-        return Math.max(1, (int) Math.round((double) raw / roundMaps.size()));
+        return (double) raw / roundMaps.size();
     }
 
     private int countStartSides() {
@@ -1691,8 +1698,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             resolvedKiller = resolveRecentAttacker(victimId);
         }
 
-        int killPts = scaleCoins(plugin.getConfig().getInt("coins.kill", 65));
-        int survPts = scaleCoins(plugin.getConfig().getInt("coins.outlive", 3));
+        double killPts = scaleCoins(plugin.getConfig().getInt("coins.kill", 65));
+        double survPts = scaleCoins(plugin.getConfig().getInt("coins.outlive", 3));
 
         Player victimPlayer = Bukkit.getPlayer(victimId);
         String victimName = victimPlayer != null ? victimPlayer.getName() : "a player";
@@ -1787,7 +1794,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         // If an admin stops the game with several teams alive they are all ranked equal by elimination order: the
         // survivors take the top places in the order of their side key. No averaging.
         for (int i = 0; i < living.size(); i++) {
-            int pool = scaleCoins(McmCoins.placementOrLast(bonuses, i + 1));
+            double pool = scaleCoins(McmCoins.placementOrLast(bonuses, i + 1));
             if (pool > 0) {
                 ctx.addTeamCoins(living.get(i), pool, "Team Placement #" + (i + 1));
             }
@@ -1796,7 +1803,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         int rankOffset = living.size();
         for (int i = 0; i < eliminatedRanked.size(); i++) {
             int rank = rankOffset + i + 1;
-            int pool = scaleCoins(McmCoins.placementOrLast(bonuses, rank));
+            double pool = scaleCoins(McmCoins.placementOrLast(bonuses, rank));
             if (pool > 0) {
                 ctx.addTeamCoins(eliminatedRanked.get(i), pool, "Team Placement #" + rank);
             }

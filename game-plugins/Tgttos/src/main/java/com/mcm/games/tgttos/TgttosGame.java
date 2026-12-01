@@ -911,7 +911,7 @@ final class TgttosGame implements McmGame {
             temp(r, "§6+" + rf.rockets() + " rockets §7(" + rf.name() + ")");
             McmFx.sound(p, Sound.ENTITY_ITEM_PICKUP, 1f, 0.8f);
         }
-        for (MapFeatures.BonusGate g : mf.gates) {
+        if (s.bonusEnabled) for (MapFeatures.BonusGate g : mf.gates) {   // [MCC] bonus.enabled false = no line bonus at all
             if (!through(g.box(), x0, y0, z0, x1, y1, z1)) continue;
             int had = r.bonus.getOrDefault(g.group(), 0);
             int tier = Math.min(3, g.tier());
@@ -1008,7 +1008,7 @@ final class TgttosGame implements McmGame {
         r.points += pts;
         ctx.addPoints(r.id, pts, "You whacked a chicken, finishing in " + ordinal(place) + " place!");
         roundPts.merge(r.id, pts, Integer::sum);
-        int bonus = fx == null ? 0 : bonusTotal(r);
+        int bonus = fx == null || !s.bonusEnabled ? 0 : bonusTotal(r);
         r.roundBonus = bonus;
         if (bonus > 0) {
             r.points += bonus;

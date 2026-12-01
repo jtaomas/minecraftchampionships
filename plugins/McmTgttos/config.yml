@@ -86,18 +86,18 @@ karma:                       # (default) thresholds; karma decays every second
 # MCC coins, TGTTOSAWAF (base x1.0; the core applies the event multiplier). Source: MCC wiki, TGTTOSAWAF "Coin Rewards"
 # (https://mcchampionship.fandom.com/wiki/TGTTOSAWAF; research/mcc_archive/tgttos). See game-plugins/COINS.md.
 coins:
-  finish-first: 29           # MCC: the 1st player to finish (punch the chicken)
-  finish-step: 1             # MCC: 1 less per lower placement (40, 39, 38, ...)
+  finish-first: 40          # [MCC] the 1st player to finish (punch the chicken) (was 29)
+  finish-step: 1             # [MCC] 1 less per lower placement (40, 39, 38, ...)
   finish-minimum: 0
-  top10-bonus: [46, 43, 41, 37, 34, 32, 29, 26, 23, 20]   # coin audit 2026-12-01: MCC values x0.8 (was 57, 54, 51, 46, 43, 40, 36, 32, 29, 25). MCC: extra for the first ten finishers
-  team-bonus: [100, 75, 50, 25]   # MCC: first four teams with every member finished; shared (MCC share = pool / 4 each)
-  line-bonus-tier: [5, 15]   # OURS (owner feedback 3; MCC has no line bonus): per gate group the best tier flown pays once: medium (orange) 5, hard (red) 15
-  line-bonus-cap: 75         # OURS: max per racer per round; paid only on finishing
-  checkpoint: 2              # coin audit 2026-12-01: 2 (was 4) so TGTTOS lands near Race. OURS (2026-12-01, MCC 1 data: Red 2468 vs Purple 116): coins each time a racer reaches a checkpoint, first time only per round; slower players still score
-  checkpoint-cap: 10         # OURS: max checkpoint coins per racer per round (finish placement stays dominant: first 26 + top10 52 + 40-ish placement)
+  top10-bonus: [80, 75, 70, 65, 60, 55, 50, 45, 40, 35]   # [MCC] per-map placement for the first ten finishers (was x0.575 audit values 46..20)
+  team-bonus: [100, 75, 50, 25]   # [MCC] first four teams with every member finished; shared (MCC share = pool / 4 each)
+  line-bonus-tier: [5, 15]   # OURS, OFF (bonus.enabled: false): per gate group the best tier flown would pay medium 5, hard 15
+  line-bonus-cap: 75         # OURS, OFF: max per racer per round
+  checkpoint: 0              # [MCC] off: MCC pays nothing for checkpoints (was OURS 2 each, first time per round)
+  checkpoint-cap: 0          # [MCC] off (was OURS 10)
 
 bonus:                       # line bonus (maps with colour-coded gates: Kite Festival, Frozen Canal); coins under coins.line-bonus-*
-  enabled: true
+  enabled: false             # [MCC] no line bonus (MCC has none); gates stay as route markers
 
 chickens:
   count: 10                  # minimum; a map's finish row gets one chicken on every spot (owner, feedback 3)

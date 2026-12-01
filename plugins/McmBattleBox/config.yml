@@ -23,10 +23,10 @@ max-rounds: 9
 # (https://mcchampionship.fandom.com/wiki/Battle_Box; research/mcc_archive/battle_box/bb-2/notes.md). See game-plugins/COINS.md.
 # Team pools are shared: each member gets the MCC per-member share (pool / 4), e.g. 40 for a round win.
 coins:
-  elimination: 16          # MCC: per personal elimination
-  round-win: 180           # MCC: team pool for capturing the centre or holding the most centre blocks at time-out
-  draw: 60                 # MCC: team pool to both teams on a draw
-  bye: 90                 # OURS: MCC never has byes; with an odd team count the bye team gets half a round-win pool
+  elimination: 15         # [MCC] per personal elimination (was 16)
+  round-win: 160           # [MCC] team pool for capturing the centre or holding the most centre blocks at time-out (was 180)
+  draw: 60                 # [MCC] team pool to both teams on a draw
+  bye: 80                  # OURS (MCC never has byes): odd team count only; half a round win = the even-match expected win (0.5 x 160)
 
 # Uneven teams: the bigger side benches (bigger - smaller) random players each match (fair rotation); they spectate their
 # own arena and earn no coins. false = play uneven.

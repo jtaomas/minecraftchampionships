@@ -61,7 +61,7 @@ public final class BattleBoxGame implements McmGame {
     int killCoins = 15;      // MCC: per personal elimination
     int winCoins = 160;      // MCC: team pool for capturing / holding the most centre (40 each in a team of 4)
     int drawCoins = 60;      // MCC: team pool to both teams on a draw (15 each)
-    int byeCoins = 80;       // OURS: MCC has no byes (10 teams, round robin); with an odd team count a bye pays like a round win
+    int byeCoins = 80;       // OURS: MCC has no byes (10 teams, round robin); with an odd team count a bye pays half a round win
     private static final long ASSIST_WINDOW_MS = 10_000;
 
     enum Phase { IDLE, INTRO, BUILDING, KIT, FIGHT, END }
@@ -159,7 +159,7 @@ public final class BattleBoxGame implements McmGame {
         killCoins = Math.max(0, c.getInt("coins.elimination", 15));
         winCoins = Math.max(0, c.getInt("coins.round-win", 160));
         drawCoins = Math.max(0, c.getInt("coins.draw", 60));
-        byeCoins = Math.max(0, c.getInt("coins.bye", winCoins));   // default: the same team pool as a round win
+        byeCoins = Math.max(0, c.getInt("coins.bye", winCoins / 2));   // default: half a round win (the expected win of an even match)
         benchUneven = c.getBoolean("bench-uneven-teams", true);
         geo = new ArenaGeo();
     }

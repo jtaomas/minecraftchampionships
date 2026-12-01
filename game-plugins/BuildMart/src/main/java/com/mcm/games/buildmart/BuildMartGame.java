@@ -61,7 +61,8 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
 
     // ---------------------------------------------------------------- config
     private int gameSeconds, pregameSeconds, regrowTicks, coinBase, coinDecay, coinMin, coinPerStar;
-    private double partialShare = 0.8;
+    private double partialShare = 1.0;
+    private int[] eotm = {100, 50, 25};               // [MCC] Employee of the Month, top 3 teams per category (team pool)
     private List<Integer> rampCaps = List.of(16, 30);   // gallery.ramp-max-blocks: size cap of the 1st, 2nd... stocking
     private int stockNo;
     private boolean bookEnabled, fast;
@@ -115,6 +116,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         final boolean[] goldSlot = new boolean[3];     // this slot is the live Gold Build: no reference copy
         final TextDisplay[] holo = new TextDisplay[3];
         int next, built, coins, points;
+        int stars;                                     // [MCC] stars of completed builds (gold = gold.stars), for Employee of the Month
         Team(String side, int room) { this.side = side; this.room = room; }
     }
 
@@ -152,9 +154,10 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         coinBase = c.getInt("coins.per-build", 30);
         coinDecay = c.getInt("coins.decay-per-completion", 2);
         coinMin = c.getInt("coins.min-per-build", 10);
-        coinPerStar = Math.max(0, c.getInt("coins.per-star", 15));
+        coinPerStar = Math.max(0, c.getInt("coins.per-star", 20));                  // [MCC] 20 per star
         goldBonus = Math.max(0, c.getInt("coins.gold-bonus", 30));
-        partialShare = Math.max(0, Math.min(1, c.getDouble("coins.partial-share", 0.8)));
+        partialShare = Math.max(0, Math.min(1, c.getDouble("coins.partial-share", 1.0)));   // [MCC] full % of the star value
+        eotm = com.mcm.api.McmCoins.toIntArray(c.getList("coins.employee-of-the-month"), new int[]{100, 50, 25});
         bookEnabled = c.getBoolean("shopping-list-book", true);
         galleryEnabled = c.getBoolean("gallery.enabled", true);
         rampCaps = c.getIntegerList("gallery.ramp-max-blocks");
@@ -859,6 +862,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         completions.merge(d.id, 1, Integer::sum);
         recordCompleted(t, s, completions.get(d.id));
         t.built++;
+        t.stars += gold ? goldStars : Math.max(1, d.stars);
         t.coins += coins;
         List<Player> members = members(t);
         // MCC (MCC 3-13): the build value is paid to EACH player of the team (30 coins per player at first)
@@ -912,11 +916,52 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             }
             t.coins += coins;
         }
+        payEmployeeOfTheMonth(c);
         publishResultDetail();
         List<Team> order = new ArrayList<>(teams.values());
         order.sort((a, b) -> b.built != a.built ? b.built - a.built : b.coins - a.coins);
         c.broadcast("§6§lBuild Mart §7- builds completed:");
         for (Team t : order) c.broadcast("  " + c.sideLabel(t.side) + "§7: §f" + t.built + " §7(" + t.coins + "⛃)");
+    }
+
+    /**
+     * [MCC] Employee of the Month: in each category the top 3 teams get coins.employee-of-the-month (100 / 50 / 25) as a
+     * team pool. Categories: most stars (Entrepreneur), most builds (Line Cook), highest average stars per completed build
+     * (Quality Assurance). Only teams with at least one completed build rank; tied teams split the sum of their places.
+     */
+    private void payEmployeeOfTheMonth(McmGameContext c) {
+        if (eotm.length == 0) return;
+        eotmCategory(c, "Entrepreneur", "most stars", t -> t.stars);
+        eotmCategory(c, "Line Cook", "most builds", t -> t.built);
+        eotmCategory(c, "Quality Assurance", "highest average stars", t -> t.built > 0 ? t.stars / (double) t.built : 0);
+    }
+
+    private void eotmCategory(McmGameContext c, String title, String what, java.util.function.ToDoubleFunction<Team> score) {
+        List<Team> ranked = new ArrayList<>();
+        for (Team t : teams.values()) if (t.built > 0 && score.applyAsDouble(t) > 0) ranked.add(t);
+        ranked.sort((a, b) -> Double.compare(score.applyAsDouble(b), score.applyAsDouble(a)));
+        int place = 1, i = 0;
+        List<String> lines = new ArrayList<>();
+        while (i < ranked.size() && place <= eotm.length) {
+            double v = score.applyAsDouble(ranked.get(i));
+            int j = i;
+            while (j < ranked.size() && Math.abs(score.applyAsDouble(ranked.get(j)) - v) < 1e-9) j++;
+            int tied = j - i;
+            double pool = com.mcm.api.McmCoins.tiedShare(eotm, place, tied);
+            for (int k = i; k < j; k++) {
+                Team t = ranked.get(k);
+                if (pool > 0) {
+                    c.addTeamCoins(t.side, pool, "Employee of the Month: " + title + " #" + place);
+                    t.points += (int) Math.round(pool);
+                }
+                lines.add("  §e#" + place + " " + c.sideLabel(t.side) + " §7(+" + com.mcm.api.McmCoins.format(pool) + " team coins)");
+            }
+            place += tied;
+            i = j;
+        }
+        if (lines.isEmpty()) return;
+        c.broadcast("§6§lEmployee of the Month §7- §e" + title + " §7(" + what + "):");
+        for (String l : lines) c.broadcast(l);
     }
 
     private List<Player> members(Team t) {

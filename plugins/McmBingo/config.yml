@@ -17,12 +17,12 @@ card:
 # Every value is a TEAM pool shared amongst the team: each member gets the MCC per-member share (pool / 4).
 coins:
   # Bingo: coins per square by tier [easy, medium, hard, very hard]. MCC pays the same for every square: 50.
-  bingo-tier: [65, 85, 115, 140]   # OURS (owner): harder squares pay more
-  # % of that for the 1st team to get the square, 2nd, 3rd, ... (MCC 50 / 40 / 30 / 20 / 10, 6th-10th team 5)
-  bingo-placement-percent: [100, 90, 80, 70, 60]   # OURS (owner): never below 60%
-  bingo-line-first-4: 120    # MCC 200; OURS lowered (blowout limiter): each of a team's first four lines (rows, columns, diagonals)
-  bingo-line-later: 50       # MCC 100; OURS lowered: each later line
-  bingo-line-max-paid: 6     # OURS: lines beyond this many per team pay nothing (still celebrated)
+  bingo-tier: [50, 50, 50, 50]   # [MCC] 50 for every square, whatever its difficulty (was OURS by tier)
+  # % of that for the 1st team to get the square, 2nd, 3rd, ...; the last value also covers every later team
+  bingo-placement-percent: [100, 80, 60, 40, 20, 10]   # [MCC] 50 / 40 / 30 / 20 / 10, 6th team on 5 (was OURS 100..60%)
+  bingo-line-first-4: 200    # [MCC] each of a team's first four lines (rows, columns, diagonals) (was 120)
+  bingo-line-later: 100      # [MCC] each later line (was 50)
+  bingo-line-max-paid: 12    # [MCC] all 12 lines pay (was OURS cap 6)
   bingo-full-card: 0         # OURS: MCC has no full-card bonus (0 = off)
   # Lockout Bingo (OURS: lockout is not in current MCC; old MCC lockout paid per item, see COINS.md)
   lockout-tier: [100, 100, 100, 100]

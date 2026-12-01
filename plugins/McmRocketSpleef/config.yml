@@ -60,8 +60,7 @@ kill-credit-ms: 10000         # L  how long a hit counts as "last hit" for elimi
 # the last person to hit a player before their death, +100 for lasting until the end of the round";
 # research/mcc_archive/rocket_spleef_old/notes.md section 3). See game-plugins/COINS.md.
 coins:
-  outlive: 3.8                 # MCC 8+: every time another player dies and you are still alive
-  elimination: 20            # MCC 12+: you were the last to hit them before they died
-  sole-team-survival: 250    # MCC 3+ paid 100; OURS raised: to each player alive at the end of the round, only if all survivors are one team
-  second-place: 100          # OURS: last player out before the winner (rounds with 6+ players)
-  third-place: 50            # OURS: second-to-last player out (rounds with 6+ players)
+  outlive: 3                  # [MCC] Rush: 3 per player out-survived (was 3.8)
+  elimination: 10             # [MCC] Rush: 10 per elimination, last hit (was 20)
+  placement: [150, 125, 110, 100, 90, 85, 80, 75, 70, 65]  # [MCC] Rush: per place 1st-10th; out-order, survivors at round end ranked by height
+  sole-team-survival: 0       # [MCC] off (was OURS 250 to each survivor when all survivors are one team)

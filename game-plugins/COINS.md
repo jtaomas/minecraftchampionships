@@ -47,51 +47,38 @@ API (core 3.3 additions, all default methods so older games still load):
 
 ## Per game (base x1.0 coins)
 
-### Ace Race (`acerace`): rebalanced after MCC 1 (OURS; MCC's 400 + 300 stack let one finisher take the whole pool)
+### Ace Race (`acerace`): **[MCC]** official values (2026-12-01; was OURS 150/-4, placement 100..10, checkpoint 20, lap 40)
 | Action | Coins | Source |
 |---|---|---|
-| Checkpoint crossed (every lap) | 20 (Clouds 2 has 2 per lap) | OURS |
-| Lap completed (not the last) | 40 | OURS |
-| Finish all laps (Clouds 2: 2 laps) | 1st finisher 150, then 4 less for each later finisher | OURS (MCC: 400, -10) |
-| Placement bonus | 1st 100, 2nd 80, 3rd 60, 4th-9th 40, 10th-14th 20, 15th-19th 10 | OURS (MCC: 300/240/180/120/60/15) |
+| Finish all laps | 1st finisher 400, then 10 less for each later finisher (never below 0) | R |
+| Placement bonus | 1st 300, 2nd 240, 3rd 180, 4th-9th 120, 10th-14th 60, 15th-19th 15 | R |
+| Checkpoint, lap, not finishing | 0 (`coins.checkpoint: 0`, `coins.lap: 0`) | R ("nothing if you don't finish") |
 
-### Battle Box (`battlebox`): current
+### Battle Box (`battlebox`): current, **[MCC]** values (2026-12-01; was 16 / 180 / 60 / bye 90)
 | Action | Coins | Source |
 |---|---|---|
 | Personal elimination | 15 | W [Battle_Box](https://mcchampionship.fandom.com/wiki/Battle_Box); R; A bb-2, bb-3 |
 | Round win (capture, or most centre blocks at time-out) | 160 team pool (40 each) | W; R |
-| Draw | 60 team pool to both teams (15 each). The MCC 21 remix paid 80. | W |
-| Bye round | **OURS** 60 team pool. MCC has 10 teams in a round robin, so it never has byes. | OURS |
+| Draw | 60 team pool to both teams (15 each). The MCC 21 remix paid 80. | W; R |
+| Bye round | **OURS** 80 team pool = half a round win (the expected win of an even match). Only with an odd team count; MCC has 10 teams in a round robin, so it never has byes. | OURS |
 
-### Bingo (`bingo`, Bingo but Fast): current scoring (with challenges)
+### Bingo (`bingo`, Bingo but Fast): current, **[MCC]** scoring (2026-12-01; was OURS tiers 65/85/115/140, 100..60%, lines 120/50 capped at 6)
 | Action | Coins | Source |
 |---|---|---|
-| Square obtained | Team pool by how many teams got it first: 1st 50, 2nd 40, 3rd 30, 4th 20, 5th 10, 6th-10th 5. MCC pays the same for every square, whatever its difficulty. | W [Bingo_but_Fast](https://mcchampionship.fandom.com/wiki/Bingo_but_Fast) |
-| Line (row, column, diagonal) | First 4 lines of a team: 200 each; the other 8: 100 each (team pools) | W |
+| Square obtained | Team pool by how many teams got it before: 1st 50, 2nd 40, 3rd 30, 4th 20, 5th 10, 6th-10th 5. The same for every square, whatever its difficulty (`bingo-tier: [50, 50, 50, 50]`, `bingo-placement-percent: [100, 80, 60, 40, 20, 10]`). | W [Bingo_but_Fast](https://mcchampionship.fandom.com/wiki/Bingo_but_Fast); R |
+| Line (row, column, diagonal) | First 4 lines of a team: 200 each; the rest: 100 each, all 12 paid (team pools) | W; R |
 | Full card | **OURS** 0 (off) | OURS |
 | PvP kill | **OURS** 0 (off) | OURS |
-| Lockout Bingo (`lockout`, disabled) | **OURS**: claim 100, line 200. MCC 7–P23 lockout paid 45/30/20/10/5 per person for the 1st-5th team. | W "Past Scorings" |
+| Lockout Bingo (`lockout`, disabled) | **OURS**: claim 100, line 200. MCC 7-P23 lockout paid 45/30/20/10/5 per person for the 1st-5th team. | W "Past Scorings" |
 
-Lines are paid by the code (rows, columns and diagonals, in `BingoGame.checkLines`) and the live jar does it too; the old card only gave a normal team about 10 squares, so a line (5 squares in a row) almost never happened (about 0.1 lines per team). The values are unchanged. Expected coins per player (team pool ÷ 4, base x1.0), 10-minute game:
-
-| Team | Squares | Lines | Square coins (pool) | Line coins (pool) | Per player |
-|---|---|---|---|---|---|
-| Normal, old card and caves | about 10 | 0.1 | 170 (about 17 a square: 4th-5th team) | 20 | about 47 |
-| Normal, new card | about 16 | 1.3 | 279 | 260 | about 135 |
-| Top, old card | about 13 | 0.4 | 585 (45 a square: 1st-2nd) | 80 | about 166 |
-| Top, new card | about 20 | 3.4 | 887 | 680 | about 390 |
-
-Other games, per player, a normal team and a top team (from the values in this file; rounds from each game's config; estimates): Ace Race 215 / 450, TGTTOS (7 rounds) 175 / 700, Battle Box (9 rounds) 300 / 540, Survival Games 200 / 430, Grid Runners 250 / 445, Railroad Rush 440 / 700, Build Mart 175 / 310, Meltdown 120 / 250, Hole in the Wall 100 / 200. Bingo on the new card (135 / 390 in 10 minutes) sits in that range and per minute is level with Survival Games; the old card (47 / 166) was the lowest of all. The MCC values (50 a square, 200 / 100 a line) are kept. About half of a top team's Bingo coins now come from lines, as in MCC.
-
-### Build Mart (`buildmart`): old Build Mart, MCC 3-13, plus the P25 Blueprint Gallery and Gold Builds
+### Build Mart (`buildmart`): old Build Mart (MCC 3-13) with the P25 Blueprint Gallery and Gold Builds; **[MCC]** current coins (2026-12-01)
 | Action | Coins | Source |
 |---|---|---|
-| Complete a build | **OWNER 2026-12-01:** stars × `coins.per-star` (15) **to each player**, the same for every team and order (no decay). `per-star: 0` = the old MCC rule: 30 minus 2 for every earlier completion | A build_mart/bm-1 (MCC 13 tutorial frame 021640) |
-| Complete a Gold Build | **OWNER 2026-12-01:** 7 stars × per-star = 105. Old rule: the build's value **plus** `coins.gold-bonus` (30), so 60 at the base value — **MCC 14 paid a golden build double a regular one** | W [Build_Mart](https://mcchampionship.fandom.com/wiki/Big_Sales_at_Build_Mart) History (MCC 14); A build_mart/bm-3/downloads/big_sales.wikitext |
-| Floor | **OURS** 10 (MCC's 10 teams bottom out at 12) | OURS |
-| Game end | Each player gets 0.8 × the % of right blocks of each unfinished build × its value (wrong blocks no longer cancel right ones). Gold builds are excluded from the percentage. | A bm-1; W History (MCC BG) |
-| Gallery, gold timing | No coin effect of their own: the gallery only chooses which build a team works on, and a gold's 7 stars are its label (7★ = 140 only on MCC's modern per-star scale, not ours) | A bm-3 (BUILDS.md) |
-| (Current MCC, not used) | 20 per star; Employee of the Month 100/50/25 | W [Build_Mart](https://mcchampionship.fandom.com/wiki/Big_Sales_at_Build_Mart); R |
+| Complete a build | stars x `coins.per-star` (**20**, was 15) **to each player**, the same for every team and order (no decay). `per-star: 0` = the old MCC 3-13 rule: 30 minus 2 for every earlier completion | R |
+| Complete a Golden Build | 7 stars x 20 = **140** (was 105) | R |
+| Game end | Each player gets the **full** % of right blocks of each unfinished build x its value (`partial-share: 1.0`, was 0.8). Gold builds are excluded. | R; W History (MCC BG) |
+| Employee of the Month (game end) | **New:** the top 3 teams in each category get 100 / 50 / 25 team pools: most stars (Entrepreneur), most builds (Line Cook), highest average stars per completed build (Quality Assurance). Only teams with a completed build rank; tied teams split the sum of their places. `coins.employee-of-the-month` | R |
+| Gallery, gold timing | No coin effect of their own | A bm-3 (BUILDS.md) |
 
 ### Dodgebolt (`dodgebolt`)
 | Action | Coins | Source |
@@ -117,13 +104,12 @@ Other games, per player, a normal team and a top team (from the values in this f
 | Course placement | Team pool: 500, 400, 320, 255, 200, 155, 120, 95, 75, 55 | W; A gr-2 |
 | Differences | **OURS**: rooms are placed by clear order, not by each team's own room time, and coins are paid as they happen, not on the end breakdown. MCC 16-22 paid 375 ... 60 for the course. | |
 
-### Hole in the Wall (`hitw`): current (since MCC FS)
+### Hole in the Wall (`hitw`): current (since MCC FS), **[MCC]** wall 2 (2026-12-01; was 3)
 | Action | Coins | Source |
 |---|---|---|
-| Another player falls while you stand | 2 | W [Hole_in_the_Wall](https://mcchampionship.fandom.com/wiki/Hole_in_the_Wall) (History: FS 3 → 2) |
-| Wall survived | 2 | W |
-| Placement | 1st 100, 2nd 70, 3rd 30. Tied players split the sum of the tied places. | W |
-| Note | The 2025 game card in A hitw-1 shows "+4 per player death". The wiki says 2 is current; we follow the wiki. | A hitw-1 |
+| Another player falls while you stand | 2 | W [Hole_in_the_Wall](https://mcchampionship.fandom.com/wiki/Hole_in_the_Wall); R |
+| Wall survived | 2 | W; R |
+| Placement | 1st 100, 2nd 70, 3rd 30. Tied players split the sum of the tied places. | W; R |
 
 ### Meltdown (`meltdown`): current
 | Action | Coins | Source |
@@ -134,14 +120,15 @@ Other games, per player, a normal team and a top team (from the values in this f
 | Note | MCC plays 3 rounds; our Meltdown pays these once per game. | |
 | Note (`meltdown15`) | `meltdown15` (MCC Meltdown on the 15th Anniversary facility, since 2026-12-01) plays MCC's 3 rounds. Crates and freezes are paid as they happen, and the placement table is paid **every round**, so 3 times per game. Teams still alive when a round ends tie for 1st, and teams wiped at the same moment split the sum of their places. Config `mcc15.coins` in `plugins/McmMeltdown/config.yml`. | W |
 
-### Parkour Tag (`parkourtag`): current (P24 rules)
+### Parkour Tag (`parkourtag`): current (P24 rules), **[MCC]** values (2026-12-01; the +10% pass is undone)
 | Action | Coins | Source |
 |---|---|---|
-| Hunted runner, every 10 s alive | 2 (including the 60 s mark) | W [Parkour_Tag](https://mcchampionship.fandom.com/wiki/Parkour_Tag); A pt-1 |
-| Any runner survives to 0:00 | 60 shared amongst the runners (each runner gets 60 ÷ 3, the MCC per-runner share) | W |
-| Tag | 6, decreasing by 1 every 10 s (min 1) | W |
-| Hunter tags all runners | 42, decreasing by 7 every 10 s | W |
-| Your hunter clears first | 120 team pool (30 each) | W |
+| Hunted runner, every 10 s alive | 2 | W [Parkour_Tag](https://mcchampionship.fandom.com/wiki/Parkour_Tag); R; A pt-1 |
+| Any runner survives to 0:00 | 60 shared amongst the runners (60 / 3 each) (was 66) | W; R |
+| Tag | 6, decreasing by 1 every 10 s (min 1) (was 7) | W; R |
+| Hunter tags all runners | 42, decreasing by 7 every 10 s (was 46) | W; R |
+| Your hunter clears first | 120 team pool (30 each) (was 132) | W; R |
+| Bye (odd team count) | **OURS** 120 team pool (= first clear) | OURS |
 
 ### Parkour Warrior (`parkourwarrior`): coins per challenge (OURS; replaces the medal-based Dojo scoring)
 Medals, the medal HUD and the team multiplier are removed. Each challenge pays straight away (reason string "Checkpoint N completed", "Bonus: <name>", "<Easy|Medium|Hard> ending finished"). Config `coins:` in `ParkourWarrior/src/main/resources/config.yml`.
@@ -168,13 +155,13 @@ Medals, the medal HUD and the team multiplier are removed. Each challenge pays s
 | Checkpoint reached | 100 (team pool) | W; R |
 | Emerald mined | 25 (team pool) | W |
 
-### Rocket Spleef (`rocketspleef`): **OLD** Rocket Spleef, MCC 1-13 (final values from MCC 12-13)
+### Rocket Spleef (`rocketspleef`): **OLD** Rocket Spleef game (MCC 1-13) with **[MCC]** Rocket Spleef Rush coins (2026-12-01)
 | Action | Coins | Source |
 |---|---|---|
-| Another player dies while you are alive | 3 (MCC 8+; it was 3, then 4, then 3) | W [Rocket_Spleef](https://mcchampionship.fandom.com/wiki/Rocket_Spleef) History; A rocket_spleef_old |
-| Personal elimination (last hit) | 10 (MCC 12+; it was 33, 5, 10, 30, then 10) | W History |
-| Survive the round | 100 to each survivor, only if every survivor is on one team | W; A (MCC 13 tutorial) |
-| (Rocket Spleef Rush, not built) | 3 per player outlived, 10 per elimination, placement 150 ... 65 | W Rocket_Spleef_Rush |
+| Another player dies while you are alive | 3 (was 3.8) | R (Rush) |
+| Personal elimination (last hit) | 10 (was 20) | R (Rush) |
+| Placement | 150, 125, 110, 100, 90, 85, 80, 75, 70, 65 for 1st-10th (`coins.placement`); a player's place is fixed when they fall out, survivors at round end are ranked by height | R (Rush) |
+| Survivors-all-one-team bonus | 0, off (`sole-team-survival`, was OURS 250); the old 2nd/3rd-last bonus (100/50) is removed | |
 
 ### Sands of Time (`sandsoftime`): MCC 8+ rules
 | Action | Coins | Source |
@@ -214,21 +201,22 @@ Medals, the medal HUD and the team multiplier are removed. Each challenge pays s
 | Personal elimination | 70 | W |
 | Survive the entire game | 150 | W |
 
-### Survival Games (`hungergames`): current (since MCC 19)
-| Action | Coins | Source |
+### Survival Games (`hungergames`): current, **[MCC]** values (2026-12-01)
+Values are MCC's one-game values. With `rounds: 2` and `scale-for-multi-round: true` every award (crates included) is divided by the number of rounds, so a whole game totals MCC's one game. Per round with 2 rounds: kill 32.5, outlive 1.5, crate 90, placement 325 ... 165.
+| Action | Coins (one game) | Source |
 |---|---|---|
-| Personal elimination | 65 | W [Survival_Games](https://mcchampionship.fandom.com/wiki/Survival_Games) |
-| Another player is eliminated while you are alive | 3 | W |
-| Coin crate | **OWNER 2026-12-01:** 300 team pool, not halved for 2 rounds (= 4 kills of 75); a 3×3 crate, announced with titles | OURS |
-| Team placement | 650, 600, 560, 520, 480, 450, 420, 390, 360, 330 (team pools) | W |
+| Personal elimination | 65 (was 150) | W [Survival_Games](https://mcchampionship.fandom.com/wiki/Survival_Games); R |
+| Another player is eliminated while you are alive | 3 (was 2) | W; R |
+| Coin crate | 180 team pool (was 300, not split by rounds) | R |
+| Team placement | 650, 600, 560, 520, 480, 450, 420, 390, 360, 330 (team pools) (was 250 ... 130) | W; R |
 
-### TGTTOS (`tgttos`): TGTTOSAWAF, current (since MCC Rising)
+### TGTTOS (`tgttos`): TGTTOSAWAF, **[MCC]** values (2026-12-01)
 | Action | Coins | Source |
 |---|---|---|
-| Finish (punch the chicken) | 1st finisher 40, then 1 less per placement | W [TGTTOSAWAF](https://mcchampionship.fandom.com/wiki/TGTTOSAWAF); R |
-| Top-10 bonus | 80, 75, 70, 65, 60, 55, 50, 45, 40, 35 | W |
-| First four whole teams finished | 100 / 75 / 50 / 25 (team pools) | W |
-| Line bonus (gate maps) | **OURS** medium 5, hard 15 per section, cap 75 | OURS |
+| Finish (punch the chicken) | 1st finisher 40, then 1 less per placement (was 29) | W [TGTTOSAWAF](https://mcchampionship.fandom.com/wiki/TGTTOSAWAF); R |
+| Top-10 placement | 80, 75, 70, 65, 60, 55, 50, 45, 40, 35 (was 46 ... 20) | W; R |
+| First four whole teams finished | 100 / 75 / 50 / 25 (team pools) | W; R |
+| Checkpoint, line bonus | 0, off (`checkpoint: 0`, `bonus.enabled: false`; were OURS 2 per checkpoint, cap 10, and line bonus 5/15, cap 75) | |
 
 ## Where the numbers live
 Each game reads its `coins:` section from `plugins/<Plugin>/config.yml` (Dodgebolt's is all 0). The old `points:`,
@@ -275,3 +263,13 @@ MCC 1 replayed payment by payment with the new rules (`python tools/mcc_results/
 | Build Mart | 137 | 246 | 15 per star per player, no order bonus or decay; gold 105; partial credit without wrong-block penalty |
 | Bingo | 186 | 245 | 30 items re-tiered from MCC 1 claim data (see BingoItem.java rubric) |
 | Sky Blockle | 259 | 242 | 14 min game; sudden death closes to 1 block and a height ceiling comes down |
+
+## MCC official scoring (2026-12-01)
+
+The games judged worse than MCC in `research/SCORING_VS_MCC.md` now use MCC's official values
+(`research/mcc_official_scoring_2026-12-01.md`); changed config lines are marked `# [MCC]`. Changed: Rocket Spleef (Rush coins
+with placement 1st-10th), Hole in the Wall (wall 2), Bingo, Survival Games (one MCC game split over the rounds), Ace Race,
+Build Mart (20 per star, full partial credit, Employee of the Month), Battle Box, Parkour Tag, TGTTOS. Kept ours: the short-team
+bonus, the event multipliers, team pool splitting, the Battle Box / Parkour Tag byes. Meltdown, Sky Battle, Grid Runners, Sands
+of Time and Dodgebolt already matched. Parkour Warrior keeps its per-challenge coins. The balance passes above are superseded
+for these games.

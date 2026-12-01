@@ -56,5 +56,5 @@ schedule:
 # current scoring since MCC FS (https://mcchampionship.fandom.com/wiki/Hole_in_the_Wall). See game-plugins/COINS.md.
 coins:
   outlive: 2               # MCC: every time another player falls while you are still standing
-  wall: 3                  # MCC: per wall survived
+  wall: 2                  # [MCC] per wall survived (was 3)
   placement: [100, 70, 30] # MCC: 1st / 2nd / 3rd; players tied for places split the sum of those places

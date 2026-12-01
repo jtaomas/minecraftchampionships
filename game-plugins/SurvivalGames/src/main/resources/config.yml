@@ -37,9 +37,9 @@ combat:
 
 # MCC coins (base x1.0; core applies event multiplier). Source: MCC Wiki Survival Games (MCC 19+).
 coins:
-  scale-for-multi-round: true          # Divide per-award coins across multi-round play so 2 rounds match 1 MCC event total
-  kill: 100
-  outlive: 3
-  airdrop: 180
-  placement: [490, 450, 420, 390, 360, 340, 315, 295, 270, 250]
+  scale-for-multi-round: true          # [MCC] every value below is MCC's one-game value, divided by the rounds played (2 rounds = half each)
+  kill: 65                   # [MCC] per elimination (was 150; 2 rounds -> 32.5 per kill)
+  outlive: 3                 # [MCC] each time another player is eliminated while you are alive (was 2; 2 rounds -> 1.5)
+  airdrop: 180               # [MCC] team pool per crate (was 300 unscaled; now also split by rounds -> 90 per crate in 2 rounds)
+  placement: [650, 600, 560, 520, 480, 450, 420, 390, 360, 330]   # [MCC] team placement, shared (was 250..130; 2 rounds -> 325..165 each)
 

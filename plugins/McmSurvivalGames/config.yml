@@ -35,11 +35,11 @@ combat:
   tnt-fuse-ticks: 45
 
 coins:
-  scale-for-multi-round: true
-  kill: 150                  # halved for 2 rounds -> 75 per kill (shown in chat at the start of each fight)
-  outlive: 2
-  airdrop: 300               # owner 2026-12-01: one crate = a 300 team pool (= 4 kills of 75), NOT halved for 2 rounds; announced to everyone
-  placement: [250, 230, 215, 200, 185, 175, 160, 150, 140, 130]
+  scale-for-multi-round: true          # [MCC] every value below is MCC's one-game value, divided by the rounds played (2 rounds = half each)
+  kill: 65                   # [MCC] per elimination (was 150; 2 rounds -> 32.5 per kill)
+  outlive: 3                 # [MCC] each time another player is eliminated while you are alive (was 2; 2 rounds -> 1.5)
+  airdrop: 180               # [MCC] team pool per crate (was 300 unscaled; now also split by rounds -> 90 per crate in 2 rounds)
+  placement: [650, 600, 560, 520, 480, 450, 420, 390, 360, 330]   # [MCC] team placement, shared (was 250..130; 2 rounds -> 325..165 each)
 
 # End-of-round Glowing: every living player glows once ANY condition below is met (re-applied each second, removed at round end).
 glowing:

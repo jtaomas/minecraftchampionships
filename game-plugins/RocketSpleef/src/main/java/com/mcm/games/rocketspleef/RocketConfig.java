@@ -30,7 +30,9 @@ public final class RocketConfig {
     public final long killCreditMs;
 
     public final double ptsOutlive;
-    public final int ptsElimination, ptsSoleTeamSurvival, ptsSecondPlace, ptsThirdPlace;
+    public final int ptsElimination, ptsSoleTeamSurvival;
+    /** [MCC] Rocket Spleef Rush placement per place (1st first); survivors at round end are ranked by height. */
+    public final int[] ptsPlacement;
 
     /** Launch speed (blocks/tick) that peaks at {@link #rocketJumpHeight} blocks under vanilla player gravity. */
     public final double rocketJumpVelocity;
@@ -88,11 +90,12 @@ public final class RocketConfig {
         killCreditMs = c.getLong("kill-credit-ms", 10000L);
 
         // MCC coins, old Rocket Spleef (final values MCC 12-13; base x1.0, the core applies the event multiplier). COINS.md
-        ptsOutlive = c.getDouble("coins.outlive", 3);                   // MCC 8+: another player dies while you are alive
-        ptsElimination = c.getInt("coins.elimination", 10);             // MCC 12+: personal elimination (last hit)
-        ptsSoleTeamSurvival = c.getInt("coins.sole-team-survival", 250); // MCC 3+: lasting the round, only if one team is left (OURS: raised)
-        ptsSecondPlace = c.getInt("coins.second-place", 100);            // OURS: last one out before the winner(s)
-        ptsThirdPlace = c.getInt("coins.third-place", 50);               // OURS: second-to-last one out
+        ptsOutlive = c.getDouble("coins.outlive", 3);                   // [MCC] Rush: 3 per player out-survived
+        ptsElimination = c.getInt("coins.elimination", 10);             // [MCC] Rush: 10 per elimination (last hit)
+        ptsSoleTeamSurvival = c.getInt("coins.sole-team-survival", 0);  // OURS (old game), off: MCC Rush has no survivors-one-team bonus
+        java.util.List<Integer> pl = c.getIntegerList("coins.placement");
+        if (pl.isEmpty()) pl = java.util.List.of(150, 125, 110, 100, 90, 85, 80, 75, 70, 65); // [MCC] Rush placement
+        ptsPlacement = pl.stream().mapToInt(Integer::intValue).toArray();
 
         rocketJumpVelocity = velocityForHeight(rocketJumpHeight);
     }

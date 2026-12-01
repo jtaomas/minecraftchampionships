@@ -733,11 +733,8 @@ public final class RocketSpleefGame implements McmGame, Listener {
             SpectatorGuard.makeSpectator(victim, spectatorHome());
             victim.playSound(victim.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.4f, 1.6f);
         }
-        // OURS: placement bonus for the last players out (2nd / 3rd last alive), only in rounds that started with 6+ players
-        if (startCount >= 6) {
-            if (alive.size() == 1 && cfg.ptsSecondPlace > 0) coins(victimId, cfg.ptsSecondPlace, "2nd last alive");
-            else if (alive.size() == 2 && cfg.ptsThirdPlace > 0) coins(victimId, cfg.ptsThirdPlace, "3rd last alive");
-        }
+        // [MCC] Rush placement: the player out now takes place (players still alive + 1)
+        if (phase == Phase.ACTIVE || phase == Phase.TNT_TIME) payPlacement(victimId, alive.size() + 1); // not after the round ended
         // MCC coins: every survivor outlives this player (the core keeps fractions exact)
         for (UUID s : alive) if (cfg.ptsOutlive > 0) coins(s, cfg.ptsOutlive, "Outlived a player");
         // chat wording from the MCC 13 VOD
@@ -755,6 +752,18 @@ public final class RocketSpleefGame implements McmGame, Listener {
             for (UUID id : alive) if (team.equals(ctx.teamOf(id))) { left = true; break; }
             if (!left) ctx.broadcast("§e" + team + " §7have all been eliminated!");
         }
+    }
+
+    /** [MCC] Rocket Spleef Rush placement pay (150, 125, ... 65 for 1st-10th; nothing below 10th). */
+    private void payPlacement(UUID id, int place) {
+        if (place < 1 || place > cfg.ptsPlacement.length) return;
+        int c = cfg.ptsPlacement[place - 1];
+        if (c > 0) coins(id, c, "Placed #" + place);
+    }
+
+    private double heightOf(UUID id) {
+        Player p = Bukkit.getPlayer(id);
+        return p != null && world != null && p.getWorld().equals(world) ? p.getLocation().getY() : Double.NEGATIVE_INFINITY;
     }
 
     /** MCC coins (base x1.0); logged so the bot test (and the owner) can see every award. */
@@ -776,9 +785,13 @@ public final class RocketSpleefGame implements McmGame, Listener {
         for (Rocket r : rockets) if (r.entity() != null && !r.entity().isDead()) r.entity().remove();
         rockets.clear();
         removeDropRoom();
-        // Survival bonus only when every survivor is on ONE team (W-RS coin rewards)
-        if (!alive.isEmpty() && aliveSides() == 1) {
-            for (UUID id : alive) if (cfg.ptsSoleTeamSurvival > 0) coins(id, cfg.ptsSoleTeamSurvival, "Survived the round");
+        // [MCC] Rush: survivors at round end are ranked by height (highest = 1st) and paid their placement
+        List<UUID> ranked = new ArrayList<>(alive);
+        ranked.sort((a, b) -> Double.compare(heightOf(b), heightOf(a)));
+        for (int i = 0; i < ranked.size(); i++) payPlacement(ranked.get(i), i + 1);
+        // OURS (old game), off by default: bonus only when every survivor is on ONE team
+        if (cfg.ptsSoleTeamSurvival > 0 && !alive.isEmpty() && aliveSides() == 1) {
+            for (UUID id : alive) coins(id, cfg.ptsSoleTeamSurvival, "Survived the round");
         }
         List<String> names = new ArrayList<>();
         for (UUID id : alive) { Player p = Bukkit.getPlayer(id); if (p != null) names.add(p.getName()); }
