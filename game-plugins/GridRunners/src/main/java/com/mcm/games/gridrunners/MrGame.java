@@ -79,6 +79,12 @@ public final class MrGame implements McmGame {
 
     private int gameSeconds = 720, introSeconds = 10, broadcastTop = 3;
     int assistBelow = 4;
+    // room difficulty / team scaling (mcc.rooms.*, N = active players of the lane when the room is entered)
+    int ravBase = 4, ravPer = 3, ravMax = 16, ravAlive = 12, ravHpBase = 30, ravHpPer = 12, ravGlowTicks = 400;
+    int boomBase = 4, boomPer = 2;
+    boolean sewerHint = true, pyrSoloLatch = true, houseShuffle = true, townShaftOnly = true;
+    int sawSteps = MrCourse.SAW_STEPS, sawPushback = 1, pyrHoldTicks = 100;
+    final NamespacedKey shaftKey;
     private boolean requireAll = true, payImmediate = false, rankByDuration = true;
     private final boolean[] roomOn = new boolean[9];
     private double roomFirst = 175, roomStep = 17, roomMin = 0;
@@ -92,6 +98,7 @@ public final class MrGame implements McmGame {
     public MrGame(GridRunnersPlugin plugin) {
         this.plugin = plugin;
         laneKey = new NamespacedKey(plugin, "grmcc_lane");
+        shaftKey = new NamespacedKey(plugin, "grmcc_shaft");
         build = new MrBuild(plugin);
         rooms = new MrRooms(this);
     }
@@ -143,6 +150,22 @@ public final class MrGame implements McmGame {
         assistBelow = Math.max(0, c.getInt("mcc.assist-below-players", 4));
         broadcastTop = Math.max(0, c.getInt("mcc.chat.broadcast-top", 3));
         for (int k = 1; k <= 8; k++) roomOn[k] = c.getBoolean("mcc.rooms." + MrCourse.KEYS[k] + ".enabled", true);
+        ravBase = Math.max(1, c.getInt("mcc.rooms.ravager.mobs-base", 4));
+        ravPer = Math.max(0, c.getInt("mcc.rooms.ravager.mobs-per-player", 3));
+        ravMax = Math.max(1, Math.min(40, c.getInt("mcc.rooms.ravager.mobs-max", 16)));
+        ravAlive = Math.max(3, Math.min(40, c.getInt("mcc.rooms.ravager.max-alive", 12)));
+        ravHpBase = Math.max(1, c.getInt("mcc.rooms.ravager.ravager-hp-base", 30));
+        ravHpPer = Math.max(0, c.getInt("mcc.rooms.ravager.ravager-hp-per-player", 12));
+        ravGlowTicks = 20 * Math.max(0, c.getInt("mcc.rooms.ravager.glow-after-seconds", 20));
+        boomBase = Math.max(1, c.getInt("mcc.rooms.boom.creepers-base", 4));
+        boomPer = Math.max(0, c.getInt("mcc.rooms.boom.creepers-per-player", 2));
+        sewerHint = c.getBoolean("mcc.rooms.sewer.step-hint", true);
+        sawSteps = Math.max(1, Math.min(MrCourse.SAW_TRACK_LEN, c.getInt("mcc.rooms.sawmill.steps", MrCourse.SAW_STEPS)));
+        sawPushback = Math.max(0, c.getInt("mcc.rooms.sawmill.wrong-pushback", 1));
+        pyrHoldTicks = (int) Math.round(20 * Math.max(0, c.getDouble("mcc.rooms.pyramid.hold-seconds", 5)));
+        pyrSoloLatch = c.getBoolean("mcc.rooms.pyramid.solo-latch", true);
+        houseShuffle = c.getBoolean("mcc.rooms.house.shuffle", true);
+        townShaftOnly = c.getBoolean("mcc.rooms.townhouse.shaft-only", true);
         roomFirst = c.getDouble("coins.room-first", 175);
         roomStep = c.getDouble("coins.room-step", 17);
         roomMin = c.getDouble("coins.room-minimum", 0);
@@ -280,6 +303,7 @@ public final class MrGame implements McmGame {
 
     private void beginCountdown() {
         if (ctx == null) return;
+        rooms.newGame();   // Search the House: this game's 5 items and prop spots (same for every lane)
         for (MrLane lane : lanes) resetLane(lane);
         Map<MrLane, Integer> pen = new HashMap<>();
         for (Player p : new ArrayList<>(ctx.participants())) {
@@ -447,6 +471,17 @@ public final class MrGame implements McmGame {
             case MrCourse.R_HOUSE -> {   // MCC 34: everyone gets an iron pickaxe and an iron axe in the house
                 inv.setItem(0, unbreakable(Material.IRON_PICKAXE, "§fIron Pickaxe"));
                 inv.setItem(1, unbreakable(Material.IRON_AXE, "§fIron Axe"));
+            }
+            default -> { }
+        }
+        switch (k) {
+            case MrCourse.R_HOUSE -> Msg.send(p, "§7Break the pictured items with the right tool: §fpickaxe§7 for stone and metal, §faxe§7 for wood and plants. Wrong tool or wrong item = 2.5s penalty.");
+            case MrCourse.R_TOWN -> { if (townShaftOnly) Msg.send(p, "§7Targets only count when you shoot from §finside a honey shaft§7: slide down and take the lifts back up."); }
+            case MrCourse.R_PYRAMID -> {
+                int n = activePlayers(l).size();
+                if (n <= 1 && pyrSoloLatch) Msg.send(p, "§7Solo: step on all three plates once, they stay pressed. Then climb the pistons.");
+                else Msg.send(p, "§7Each plate (§fLeft§7, §fRight§7, §fFar§7) pushes out only its own pistons and pulls the others in: the climber calls the next plate."
+                        + (n < assistBelow ? " §7A plate stays pressed §f" + (pyrHoldTicks / 20.0) + "s§7 after you step off." : ""));
             }
             default -> { }
         }
@@ -657,11 +692,25 @@ public final class MrGame implements McmGame {
         if (e instanceof Mob m) m.setCanPickupItems(false);
     }
 
-    void arrowHit(Player shooter, Block hit) {
+    void arrowHit(Player shooter, Block hit, Entity arrow) {
         MrLane l = shooter == null ? null : laneOf.get(shooter.getUniqueId());
         if (l == null || !isRunning() || hit.getType() != Material.TARGET) return;
         int k = kindOfLane(l);
+        if (k == MrCourse.R_TOWN && townShaftOnly && !arrow.getPersistentDataContainer().has(shaftKey, PersistentDataType.BYTE)) {
+            if (rooms.isUnlitTarget(l, k, hit)) {
+                GrSounds.WRONG.play(shooter);
+                Msg.bar(shooter, "§cOnly shots from inside a honey shaft count! §7Slide down and shoot.");
+            }
+            return;
+        }
         if (k == MrCourse.R_WEST || k == MrCourse.R_TOWN) rooms.arrowHit(l, k, hit);
+    }
+
+    /** Townhouse Slide: remember on the arrow whether it was fired from inside a honey shaft. */
+    void arrowLaunched(Player shooter, Entity arrow) {
+        MrLane l = laneOf.get(shooter.getUniqueId());
+        if (l == null || !isRunning() || l.finished || kindOfLane(l) != MrCourse.R_TOWN) return;
+        if (rooms.inTownShaft(shooter, l)) arrow.getPersistentDataContainer().set(shaftKey, PersistentDataType.BYTE, (byte) 1);
     }
 
     /** Right-click on a block (buttons, chest, lock). */
@@ -675,13 +724,22 @@ public final class MrGame implements McmGame {
         else rooms.click(p, l, k, bl);
     }
 
-    /** Left-click on a block: Search the House props can be picked up with either click (MCC: tools in hand). */
+    /** Left-click on a block: starting to mine a Search the House prop with the wrong tool costs the 2.5 s penalty. */
     void leftClickBlock(Player p, Block bl) {
         MrLane l = laneOf.get(p.getUniqueId());
         PData d = data.get(p.getUniqueId());
         if (l == null || d == null || d.finished || !isRunning() || l.stageClearing) return;
         if (MrCourse.laneAtZ(bl.getZ()) != l.index || kindOfLane(l) != MrCourse.R_HOUSE) return;
-        rooms.click(p, l, MrCourse.R_HOUSE, bl);
+        rooms.houseDig(p, l, bl, false);
+    }
+
+    /** A block was mined (the break itself is always cancelled): Search the House props are taken this way (MCC 34). */
+    void breakBlock(Player p, Block bl) {
+        MrLane l = laneOf.get(p.getUniqueId());
+        PData d = data.get(p.getUniqueId());
+        if (l == null || d == null || d.finished || !isRunning() || l.stageClearing) return;
+        if (MrCourse.laneAtZ(bl.getZ()) != l.index || kindOfLane(l) != MrCourse.R_HOUSE) return;
+        rooms.houseDig(p, l, bl, true);
     }
 
     private static boolean Tag_BUTTON(Block bl) { return org.bukkit.Tag.BUTTONS.isTagged(bl.getType()); }

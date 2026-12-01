@@ -89,12 +89,22 @@ final class MrCourse {
     /** Terracotta street hills {x offset, z, height}; the street targets stand on top of some of them. */
     static final int[][] WEST_HILLS = {{9, 5, 1}, {12, 13, 2}, {10, 22, 1}, {15, 28, 1}, {17, 9, 3}, {19, 17, 1}, {16, 24, 2},
             {21, 3, 1}, {7, 15, 1}, {13, 19, 1}, {20, 25, 1}, {14, 3, 2}};
+    /** Blind spots (wiki: "some targets are in a blind spot ... the other players must shoot instead"): terracotta mesa ridges
+     *  continue the booth walls into the street (x0+5..x0+11 at the booth-wall z, 4 then 3 high), and the saloon front has
+     *  porch side walls {z} (x0+19..x0+23, up to y 74) that cut it into bays. Checked with a ray-cast of the 4 booths: each
+     *  booth sees 6-8 of the 16 targets, 8 targets are visible from one booth only, every target from at least one
+     *  (GR_MCC_REPLICA.md). Teams below mcc.assist-below-players get no rails and can walk around them. */
+    static final int WEST_RIDGE_X0 = 5, WEST_RIDGE_X1 = 11;
+    static final int[] WEST_PORCH_Z = {6, 11, 13, 18, 22, 26};
+    static final int WEST_PORCH_X0 = 19, WEST_PORCH_TOP = 74;
 
     // ------------------------------------------------------------------ Sewer
     /** Channel x0+5 .. x0+26, z 8..23 (walls at z 7 / 24), water y 59..61. Stepping stones (barriers) at y 63. */
     static final int SEWER_CH_X0 = 5, SEWER_CH_X1 = 26, SEWER_CH_Z0 = 8, SEWER_CH_Z1 = 23, SEWER_STONE_Y = 63;
-    /** Glass hint deck over the channel at this y: red glass directly above every stone (MCC: "blue_stained_glass" + red). */
-    static final int SEWER_DECK_Y = 68;
+    /** Glass hint deck over the channel at this y: red glass directly above every stone (MCC: "blue_stained_glass" + red).
+     *  An opaque stone-brick ceiling ({@link #SEWER_CEIL_Y}) separates it from the channel, so the path can only be read from
+     *  the deck (wiki: "someone must communicate the direction to the crosser(s) using the path shown on the upper part"). */
+    static final int SEWER_DECK_Y = 68, SEWER_CEIL_Y = 67;
     /** Stones are on columns x0 + 6, 8, .. 26 (11), rows z 11..20 (clear of the wall pipes). */
     static final int SEWER_COLS = 11, SEWER_Z_MIN = 11, SEWER_Z_MAX = 20;
     /** Exit pad (lime, "Players Required: N") on the far ledge. */
@@ -109,34 +119,59 @@ final class MrCourse {
     static final int[][] SAW_BUTTONS = {{6, 21, 67}, {12, 12, 64}, {20, 21, 64}, {25, 12, 64}};
     static final Material[] SAW_COL = {Material.LIME_CONCRETE, Material.PINK_CONCRETE, Material.BLUE_CONCRETE, Material.RED_CONCRETE};
     static final String[] SAW_COL_NAME = {"§aLime", "§dPink", "§9Blue", "§cRed"};
-    static final int SAW_TRACK_Z0 = 15, SAW_TRACK_Z1 = 16, SAW_STEPS = 8, SAW_STEP_LEN = 3, SAW_START = 2;
+    /** Gold track: from x0 + SAW_START over SAW_TRACK_LEN blocks into the tube; mcc.rooms.sawmill.steps presses (default 12). */
+    static final int SAW_TRACK_Z0 = 15, SAW_TRACK_Z1 = 16, SAW_STEPS = 12, SAW_TRACK_LEN = 24, SAW_START = 2;
 
     // ------------------------------------------------------------------ Stone Pyramid
     /** Stepped pyramid base x0+7..x0+23, z 7..23, six 1-high tiers (top floor block y 69); a stone pillar at (15, 15) with
      *  a spiral of pistons (y 70..79) that only extend while the matching pressure plate is held; chest with the key on top. */
     static final int PYR_CX = 15, PYR_CZ = 15, PYR_PISTON_Y0 = 70, PYR_PISTONS = 10;
     static final int PYR_CHEST_X = 15, PYR_CHEST_Y = 80, PYR_CHEST_Z = 15;
-    /** Oak pressure plates {x offset, z}: plate i extends the pistons with index % 3 == i. */
+    /** Oak pressure plates {x offset, z}: plate i extends the pistons with index % 3 == i (and retracts the other groups). */
     static final int[][] PYR_PLATES = {{3, 4}, {3, 27}, {27, 27}};
+    static final String[] PYR_PLATE_NAME = {"Left", "Right", "Far"};
 
     // ------------------------------------------------------------------ Search the House
     /** Five framed slots with a hopper under each, on the red wall (z = 1) at x0 + 1 .. x0 + 9. */
     static final int HOUSE_PANEL_X = 1;
     static int houseSlotX(int i) { return HOUSE_PANEL_X + 2 * i; }
-    /** The five required items of MCC 34 (frames in the footage) and their props {x offset, y, z}. */
-    static final Material[] HOUSE_REQ = {Material.LANTERN, Material.EMERALD_BLOCK, Material.MANGROVE_PROPAGULE, Material.OAK_DOOR, Material.DISPENSER};
-    static final String[] HOUSE_REQ_NAME = {"Lantern", "Block of Emerald", "Mangrove Propagule", "Oak Door", "Dispenser"};
-    static final int[][] HOUSE_REQ_POS = {{22, 66, 4}, {14, 66, 28}, {27, 65, 13}, {19, 64, 22}, {28, 64, 27}};
-    /** Lookalikes {x, y, z} with their block (soul lantern, slime, oak sapling, spruce door, dropper, ...). */
+    /** Pool of required items: the first five are MCC 34's (frames in the footage); every game picks 5 of them
+     *  (mcc.rooms.house.shuffle). Props must be broken with the right tool: axe for wood and plants, pickaxe for the rest. */
+    static final Material[] HOUSE_POOL = {Material.LANTERN, Material.EMERALD_BLOCK, Material.MANGROVE_PROPAGULE, Material.OAK_DOOR,
+            Material.DISPENSER, Material.CRAFTING_TABLE, Material.JACK_O_LANTERN, Material.CHISELED_BOOKSHELF, Material.LODESTONE,
+            Material.GOLD_BLOCK};
+    static final String[] HOUSE_POOL_NAME = {"Lantern", "Block of Emerald", "Mangrove Propagule", "Oak Door", "Dispenser",
+            "Crafting Table", "Jack o'Lantern", "Chiseled Bookshelf", "Lodestone", "Block of Gold"};
+    /** Lookalikes of each pool item (decoys). */
+    static final Material[][] HOUSE_LOOK = {
+            {Material.SOUL_LANTERN, Material.SOUL_LANTERN}, {Material.SLIME_BLOCK, Material.MOSS_BLOCK},
+            {Material.OAK_SAPLING, Material.AZALEA}, {Material.SPRUCE_DOOR, Material.BIRCH_DOOR},
+            {Material.DROPPER, Material.OBSERVER, Material.FURNACE}, {Material.FLETCHING_TABLE, Material.CARTOGRAPHY_TABLE},
+            {Material.CARVED_PUMPKIN, Material.PUMPKIN}, {Material.LECTERN, Material.LOOM},
+            {Material.CHISELED_STONE_BRICKS, Material.CHISELED_POLISHED_BLACKSTONE}, {Material.RAW_GOLD_BLOCK, Material.HONEYCOMB_BLOCK}};
+    /** The MCC 34 layout (shuffle off): the 5 required props, then 12 decoys, in {@link #HOUSE_SPOTS} order. */
     static final Material[] HOUSE_DECOY = {Material.SOUL_LANTERN, Material.SLIME_BLOCK, Material.OAK_SAPLING, Material.SPRUCE_DOOR,
             Material.DROPPER, Material.OBSERVER, Material.SOUL_LANTERN, Material.MOSS_BLOCK, Material.AZALEA, Material.BIRCH_DOOR,
             Material.DROPPER, Material.FURNACE};
-    static final int[][] HOUSE_DECOY_POS = {{4, 66, 28}, {24, 66, 4}, {7, 65, 22}, {13, 64, 16}, {25, 64, 27}, {22, 64, 27},
-            {16, 66, 9}, {9, 66, 28}, {27, 65, 17}, {19, 64, 9}, {28, 64, 23}, {16, 66, 2}};
+    /** Every prop spot {x offset, y, z}; all of them hold a prop every game (5 required + decoys). The first 5 are MCC 34's
+     *  required spots, the next 12 its decoy spots. Doors only go on floor spots (y 64). */
+    static final int[][] HOUSE_SPOTS = {
+            {22, 66, 4}, {14, 66, 28}, {27, 65, 13}, {19, 64, 22}, {28, 64, 27},
+            {4, 66, 28}, {24, 66, 4}, {7, 65, 22}, {13, 64, 16}, {25, 64, 27}, {22, 64, 27}, {16, 66, 9}, {9, 66, 28}, {27, 65, 17},
+            {19, 64, 9}, {28, 64, 23}, {16, 66, 2},
+            {3, 66, 19}, {4, 64, 26}, {8, 64, 12}, {17, 64, 15}, {14, 65, 21}, {18, 64, 5}, {12, 64, 10}, {23, 64, 8}, {27, 65, 4},
+            {29, 67, 8}, {30, 65, 16}, {24, 65, 29}, {23, 64, 20}, {6, 64, 8}};
+
+    /** Search the House tool rule: axe for wood and plants, pickaxe for stone and metal. */
+    static boolean houseAxe(Material m) {
+        return org.bukkit.Tag.MINEABLE_AXE.isTagged(m) || org.bukkit.Tag.SAPLINGS.isTagged(m) || m == Material.MANGROVE_PROPAGULE;
+    }
 
     // ------------------------------------------------------------------ Temple of BOOM!
     static final int[][] LAVA = {{12, 8}, {20, 22}, {8, 23}};
-    static final int[][] BOOM_SPAWN = {{18, 9}, {22, 16}, {18, 28}, {9, 15}, {23, 28}, {12, 20}, {25, 5}, {28, 21}, {15, 4}, {4, 27}};
+    /** Creeper spawn points {x offset, z} (mcc.rooms.boom: creepers-base + creepers-per-player x N, cycled when more). */
+    static final int[][] BOOM_SPAWN = {{18, 9}, {22, 16}, {18, 28}, {9, 15}, {23, 28}, {12, 20}, {25, 5}, {28, 21}, {15, 4}, {4, 27},
+            {5, 10}, {17, 15}, {29, 12}, {24, 25}};
 
     // ------------------------------------------------------------------ Townhouse Slide
     /** Facade front at z 25 (building z 26..30) up to y 86; hanging targets at z 25. Top deck y 81 (stand 82) over z 1..9;
@@ -145,6 +180,8 @@ final class MrCourse {
     static final int TOWN_FACADE_Z = 26, TOWN_DECK_Y = 81;
     static final int[] TOWN_SHAFTS = {5, 10, 15, 20, 24};
     static final int[][] TOWN_LIFTS = {{1, 11}, {28, 11}};
+    /** A shot counts only when the shooter was inside a honey shaft (lane-local z from .. to, y at least) when it was fired. */
+    static final double TOWN_SHAFT_Z0 = 8, TOWN_SHAFT_Z1 = 10.9, TOWN_SHAFT_MIN_Y = 65.5;
     static int[][] townTargets() {
         int x = x0(R_TOWN), z = TOWN_FACADE_Z - 1;
         return new int[][]{{x + 4, 67, z}, {x + 11, 70, z}, {x + 18, 67, z}, {x + 26, 71, z}, {x + 7, 74, z}, {x + 15, 76, z},

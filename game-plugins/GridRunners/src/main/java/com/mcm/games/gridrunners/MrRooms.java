@@ -93,7 +93,7 @@ final class MrRooms {
         sawTrack(l, -1);
         // Stone Pyramid: pistons retracted, chest
         int xp = MrCourse.x0(MrCourse.R_PYRAMID);
-        for (int i = 0; i < MrCourse.PYR_PISTONS; i++) setPiston(l, i, false);
+        for (int i = 0; i < MrCourse.PYR_PISTONS; i++) { setPiston(l, i, false); l.pistonOut[i] = false; }
         b(l, xp + MrCourse.PYR_CHEST_X, MrCourse.PYR_CHEST_Y, MrCourse.PYR_CHEST_Z).setType(Material.CHEST, false);
         // Search the House: props, slot borders
         houseProps(l);
@@ -102,6 +102,7 @@ final class MrRooms {
     void prepare(MrLane l, int k) {
         l.spawned = false;
         l.mobs.clear();
+        l.waveQueue.clear();
         l.mobTotal = 0;
         l.wave = 0;
         switch (k) {
@@ -116,7 +117,11 @@ final class MrRooms {
                 l.keyTaken = false;
                 Arrays.fill(l.platesOn, false);
                 Arrays.fill(l.platesLatched, false);
-                for (int i = 0; i < MrCourse.PYR_PISTONS; i++) setPiston(l, i, false);
+                Arrays.fill(l.plateStand, false);
+                Arrays.fill(l.plateUntil, -1);
+                Arrays.fill(l.platePress, 0);
+                Arrays.fill(l.pistonStood, -1000);
+                for (int i = 0; i < MrCourse.PYR_PISTONS; i++) { setPiston(l, i, false); l.pistonOut[i] = false; }
                 int dx = MrCourse.door(MrCourse.R_PYRAMID);
                 fill(l, dx, 64, MrCourse.DOOR_Z0, dx, 64 + MrCourse.DOOR_H - 1, MrCourse.DOOR_Z1, Material.IRON_BLOCK);
             }
@@ -134,15 +139,22 @@ final class MrRooms {
     void enter(MrLane l, int k) {
         if (l.spawned) return;
         l.spawned = true;
+        l.roomN = Math.max(1, g.activePlayers(l).size());
         int x0 = MrCourse.x0(k);
         switch (k) {
             case MrCourse.R_RAVAGER -> nextWave(l);
-            case MrCourse.R_BOOM -> {
-                for (int[] s : MrCourse.BOOM_SPAWN) {
-                    Entity e = w().spawnEntity(new Location(w(), x0 + s[0] + 0.5, 64.1, s[1] + 0.5 + l.dz()), EntityType.CREEPER);
+            case MrCourse.R_BOOM -> {   // creepers-base + creepers-per-player x N (4 players: 12)
+                int n = g.boomBase + g.boomPer * l.roomN;
+                List<int[]> spots = new java.util.ArrayList<>(Arrays.asList(MrCourse.BOOM_SPAWN));
+                java.util.Collections.shuffle(spots, rnd);
+                for (int i = 0; i < n; i++) {
+                    int[] s = spots.get(i % spots.size());
+                    double jx = i >= spots.size() ? rnd.nextDouble() - 0.5 : 0, jz = i >= spots.size() ? rnd.nextDouble() - 0.5 : 0;
+                    Entity e = w().spawnEntity(new Location(w(), x0 + s[0] + 0.5 + jx, 64.1, s[1] + 0.5 + jz + l.dz()), EntityType.CREEPER);
                     g.setupMob(e, l);
                 }
-                l.mobTotal = MrCourse.BOOM_SPAWN.length;
+                l.mobTotal = n;
+                g.log("lane " + l.index + " Temple of BOOM: " + n + " creepers (N=" + l.roomN + ")");
             }
             case MrCourse.R_WEST -> {
                 List<Player> ps = g.activePlayers(l);
@@ -171,6 +183,7 @@ final class MrRooms {
         for (UUID u : l.entities) { Entity e = Bukkit.getEntity(u); if (e != null) e.remove(); }
         l.entities.clear();
         l.mobs.clear();
+        l.waveQueue.clear();
         if (k == MrCourse.R_WEST) {
             westRails(l, false);
             int xw = MrCourse.x0(k);
@@ -181,12 +194,12 @@ final class MrRooms {
     String progress(MrLane l, int k) {
         return switch (k) {
             case MrCourse.R_RAVAGER -> "Wave " + Math.max(1, l.wave) + "/" + MrCourse.RAVAGER_WAVES + ", "
-                    + Math.max(0, l.mobTotal - l.mobs.size()) + "/" + l.mobTotal;
+                    + Math.max(0, l.mobTotal - l.mobs.size() - l.waveQueue.size()) + "/" + l.mobTotal;
             case MrCourse.R_BOOM -> Math.max(0, l.mobTotal - l.mobs.size()) + "/" + l.mobTotal;
             case MrCourse.R_WEST -> count(l.targetLit, MrCourse.WEST_TARGETS) + "/" + MrCourse.WEST_TARGETS;
             case MrCourse.R_TOWN -> count(l.targetLit, MrCourse.townTargets().length) + "/" + MrCourse.townTargets().length;
             case MrCourse.R_SEWER -> sewerOnPad(l) + "/" + g.activePlayers(l).size();
-            case MrCourse.R_SAW -> l.sawStep + "/" + MrCourse.SAW_STEPS;
+            case MrCourse.R_SAW -> l.sawStep + "/" + g.sawSteps;
             case MrCourse.R_HOUSE -> count(l.reqDeposited) + "/5";
             default -> "";
         };
@@ -216,7 +229,7 @@ final class MrRooms {
         int t = g.gameTick;
         switch (k) {
             case MrCourse.R_RAVAGER, MrCourse.R_BOOM -> { if (t % 5 == 0 && l.spawned) mobTick(l, k); }
-            case MrCourse.R_SEWER -> { if (t % 5 == 0) sewerExit(l); }
+            case MrCourse.R_SEWER -> { if (t % 5 == 0) { sewerExit(l); sewerHint(l); } }
             case MrCourse.R_PYRAMID -> { if (t % 2 == 0) plates(l); }
             default -> { }
         }
@@ -252,7 +265,16 @@ final class MrRooms {
             if (p.getX() < x0 || p.getX() > x0 + 31 || lz < 1 || lz > 30 || p.getY() < 60)
                 e.teleport(new Location(w(), x0 + 20.5, 64.1, 15.5 + l.dz()));
         }
-        if (!l.mobs.isEmpty() || pendingCreepers.getOrDefault(l, 0) > 0) return;
+        if (k == MrCourse.R_RAVAGER) {
+            if (!l.waveQueue.isEmpty()) spawnFromQueue(l, 4);   // reinforcements as mobs die (alive cap mcc.rooms.ravager.max-alive)
+            // the stragglers of a wave glow after a while so nobody searches the balconies forever
+            if (!l.waveGlow && l.waveQueue.isEmpty() && g.ravGlowTicks > 0 && g.gameTick - l.waveStartTick >= g.ravGlowTicks && !l.mobs.isEmpty()) {
+                l.waveGlow = true;
+                for (UUID u : l.mobs) if (Bukkit.getEntity(u) instanceof LivingEntity e) e.setGlowing(true);
+                for (Player p : g.online(l)) Msg.bar(p, "§eThe last " + l.mobs.size() + " monsters are glowing now - find them!");
+            }
+        }
+        if (!l.mobs.isEmpty() || !l.waveQueue.isEmpty() || pendingCreepers.getOrDefault(l, 0) > 0) return;
         if (k == MrCourse.R_RAVAGER && l.wave < MrCourse.RAVAGER_WAVES) {
             GrSounds.STEP_DONE.play(g.online(l));
             for (Player p : g.online(l)) Msg.bar(p, "§aWave " + l.wave + " defeated! §7Here comes the next one...");
@@ -262,26 +284,50 @@ final class MrRooms {
         g.clearStage(l);
     }
 
-    /** Ravager's Temple: spawns the next of the three waves (MCC: big waves, the ravager in the last one). */
+    /**
+     * Ravager's Temple: starts the next of the three waves (MCC: big waves, the ravager in the last one). Wave size
+     * {@code mobs-base + mobs-per-player x N} (capped by mobs-max; 4 players: 16), at most max-alive at once, the rest spawn
+     * as mobs die. The ravager has {@code ravager-hp-base + ravager-hp-per-player x N} HP.
+     */
     private void nextWave(MrLane l) {
-        int x0 = MrCourse.x0(MrCourse.R_RAVAGER);
-        EntityType[] types = WAVES[Math.min(l.wave, WAVES.length - 1)];
+        EntityType[] pool = WAVES[Math.min(l.wave, WAVES.length - 1)];
         l.wave++;
-        int off = rnd.nextInt(RAVAGER_SPAWN.length);
-        for (int i = 0; i < types.length; i++) {
-            int[] s = RAVAGER_SPAWN[(off + i) % RAVAGER_SPAWN.length];
-            if (types[i] == EntityType.RAVAGER) s = new int[]{24, 64, 15};
+        int size = Math.max(1, Math.min(g.ravMax, g.ravBase + g.ravPer * Math.max(1, l.roomN)));
+        l.waveQueue.clear();
+        boolean last = l.wave >= MrCourse.RAVAGER_WAVES;
+        for (int i = 0; l.waveQueue.size() < size - (last ? 1 : 0); i++) {
+            EntityType t = pool[i % pool.length];
+            if (t != EntityType.RAVAGER) l.waveQueue.add(t);
+        }
+        java.util.Collections.shuffle(l.waveQueue, rnd);
+        if (last) l.waveQueue.add(0, EntityType.RAVAGER);   // the boss comes first
+        l.mobTotal = l.waveQueue.size();
+        l.waveStartTick = g.gameTick;
+        l.waveGlow = false;
+        l.spawnCursor = rnd.nextInt(RAVAGER_SPAWN.length);
+        spawnFromQueue(l, g.ravAlive);
+        g.log("lane " + l.index + " Ravager's Temple wave " + l.wave + ": " + l.mobTotal + " mobs (N=" + l.roomN + ")");
+        for (Player p : g.online(l)) Msg.title(p, "", "§cWave " + l.wave + "/" + MrCourse.RAVAGER_WAVES + " §7(" + l.mobTotal + ")", 0, 30, 10);
+    }
+
+    private void spawnFromQueue(MrLane l, int max) {
+        int x0 = MrCourse.x0(MrCourse.R_RAVAGER);
+        int room = Math.min(max, g.ravAlive - l.mobs.size());
+        for (int i = 0; i < room && !l.waveQueue.isEmpty(); i++) {
+            EntityType type = l.waveQueue.remove(0);
+            int[] s = RAVAGER_SPAWN[l.spawnCursor++ % RAVAGER_SPAWN.length];
+            if (type == EntityType.RAVAGER) s = new int[]{24, 64, 15};
             Location at = new Location(w(), x0 + s[0] + 0.5, s[1] + 0.1, s[2] + 0.5 + l.dz());
-            Entity e = w().spawnEntity(at, types[i]);
+            Entity e = w().spawnEntity(at, type);
             g.setupMob(e, l);
-            if (e instanceof LivingEntity le && types[i] == EntityType.RAVAGER) {
+            if (e instanceof LivingEntity le && type == EntityType.RAVAGER) {
                 var hp = le.getAttribute(Attribute.GENERIC_MAX_HEALTH);
-                if (hp != null) { hp.setBaseValue(60); le.setHealth(60); }
+                double v = g.ravHpBase + (double) g.ravHpPer * Math.max(1, l.roomN);
+                if (hp != null) { hp.setBaseValue(v); le.setHealth(v); }
             }
+            if (l.waveGlow && e instanceof LivingEntity le) le.setGlowing(true);
             w().spawnParticle(Particle.POOF, at.clone().add(0, 1, 0), 8, 0.3, 0.5, 0.3, 0.02);
         }
-        l.mobTotal = types.length;
-        for (Player p : g.online(l)) Msg.title(p, "", "§cWave " + l.wave + "/" + MrCourse.RAVAGER_WAVES, 0, 30, 10);
     }
 
     /** Per-player hooks (lava, lifts). */
@@ -368,7 +414,7 @@ final class MrRooms {
     private void restoreSewer(MrLane l, int xs) {
         fill(l, xs + MrCourse.SEWER_CH_X0 + 1, MrCourse.SEWER_STONE_Y, MrCourse.SEWER_CH_Z0, xs + MrCourse.SEWER_CH_X1, MrCourse.SEWER_STONE_Y,
                 MrCourse.SEWER_CH_Z1, Material.AIR);
-        fill(l, xs + MrCourse.SEWER_CH_X0, MrCourse.SEWER_DECK_Y, MrCourse.SEWER_CH_Z0, xs + MrCourse.SEWER_CH_X1, MrCourse.SEWER_DECK_Y,
+        fill(l, xs + MrCourse.SEWER_CH_X0 + 1, MrCourse.SEWER_DECK_Y, MrCourse.SEWER_CH_Z0, xs + MrCourse.SEWER_CH_X1, MrCourse.SEWER_DECK_Y,
                 MrCourse.SEWER_CH_Z1, Material.BLUE_STAINED_GLASS);
         fill(l, xs + MrCourse.SEWER_CH_X0 - 1, 63, MrCourse.SEWER_CH_Z0, xs + MrCourse.SEWER_CH_X0 - 1, 63, MrCourse.SEWER_CH_Z1, Material.SMOOTH_QUARTZ);
         fill(l, xs + MrCourse.SEWER_CH_X1 + 1, 63, MrCourse.SEWER_CH_Z0, xs + MrCourse.SEWER_CH_X1 + 1, 63, MrCourse.SEWER_CH_Z1, Material.SMOOTH_QUARTZ);
@@ -393,6 +439,40 @@ final class MrRooms {
             t.text(Msg.c("§fPlayers Required: §e" + Math.max(0, g.activePlayers(l).size() - on)));
     }
 
+    /** On the hint deck (above the opaque ceiling, where the red marks can be read). */
+    private boolean onSewerDeck(Player p, MrLane l) {
+        int x0 = MrCourse.x0(MrCourse.R_SEWER);
+        Location pl = p.getLocation();
+        double lz = pl.getZ() - l.dz();
+        return pl.getY() >= MrCourse.SEWER_DECK_Y + 0.9 && pl.getX() >= x0 + MrCourse.SEWER_CH_X0 - 1 && pl.getX() < x0 + MrCourse.SEWER_CH_X1 + 2
+                && lz >= MrCourse.SEWER_CH_Z0 - 1 && lz < MrCourse.SEWER_CH_Z1 + 2;
+    }
+
+    /**
+     * Small-team fallback: the path is only readable from the deck, so a team below mcc.assist-below-players whose walker has
+     * nobody up there to call it (solo, or the reader crossing last) sees a red dust mark over the next stone ahead, only
+     * for that player. Full teams get nothing (MCC: the last one crosses from memory).
+     */
+    private void sewerHint(MrLane l) {
+        if (!g.sewerHint || l.stones.isEmpty()) return;
+        List<Player> ps = g.activePlayers(l);
+        if (ps.isEmpty() || ps.size() >= g.assistBelow) return;
+        for (Player p : ps) if (onSewerDeck(p, l)) return;   // a reader is up there: they call the path
+        int xs = MrCourse.x0(MrCourse.R_SEWER);
+        Particle.DustOptions red = new Particle.DustOptions(org.bukkit.Color.RED, 1.3f);
+        for (Player p : ps) {
+            Location pl = p.getLocation();
+            double lz = pl.getZ() - l.dz();
+            if (pl.getY() > MrCourse.SEWER_CEIL_Y || pl.getX() < xs + MrCourse.SEWER_CH_X0 - 1.5 || pl.getX() > xs + MrCourse.SEWER_CH_X1 + 0.5
+                    || lz < MrCourse.SEWER_CH_Z0 || lz > MrCourse.SEWER_CH_Z1 + 1) continue;
+            for (int[] st : l.stones) {
+                if (st[0] + 0.5 <= pl.getX() + 0.6) continue;   // the first stone ahead of the player
+                p.spawnParticle(Particle.DUST, st[0] + 0.5, MrCourse.SEWER_STONE_Y + 1.15, st[1] + 0.5 + l.dz(), 6, 0.2, 0.05, 0.2, 0, red);
+                break;
+            }
+        }
+    }
+
     private void sewerExit(MrLane l) {
         List<Player> ps = g.activePlayers(l);
         if (ps.isEmpty()) return;
@@ -403,7 +483,10 @@ final class MrRooms {
 
     // ------------------------------------------------------------------ saw mill
 
-    private int goldX(int step) { return MrCourse.x0(MrCourse.R_SAW) + MrCourse.SAW_START + step * MrCourse.SAW_STEP_LEN; }
+    /** Gold x after {@code step} presses: mcc.rooms.sawmill.steps presses cover the track (12: 2 blocks each). */
+    private int goldX(int step) {
+        return MrCourse.x0(MrCourse.R_SAW) + MrCourse.SAW_START + Math.round((float) step * MrCourse.SAW_TRACK_LEN / g.sawSteps);
+    }
 
     /** Rails over the log pile; the gold block (2 wide) at {@code step} (-1 = none). */
     private void sawTrack(MrLane l, int step) {
@@ -440,12 +523,21 @@ final class MrRooms {
     private void lockOut(Player p) { lockedUntil.put(p.getUniqueId(), g.gameTick + WRONG_LOCK_TICKS); }
 
     private void pressSaw(Player p, MrLane l, int idx) {
-        if (l.sawStep >= MrCourse.SAW_STEPS) return;
+        if (l.sawStep >= g.sawSteps) return;
         if (locked(p)) return;
         if (idx != l.sawNext) {
             GrSounds.WRONG.play(p);
-            Msg.bar(p, "§cWrong colour! Press " + MrCourse.SAW_COL_NAME[l.sawNext] + " §cnext §7(2.5s penalty)");
             lockOut(p);
+            // a wrong button costs progress: the gold slides back (never below the start); the colour order stays
+            int back = Math.min(g.sawPushback, l.sawStep);
+            if (back > 0) {
+                l.sawStep -= back;
+                sawTrack(l, l.sawStep);
+                sawMarker(l);
+                w().playSound(new Location(w(), goldX(l.sawStep) + 0.5, 65.5, MrCourse.SAW_TRACK_Z1 + l.dz()), org.bukkit.Sound.BLOCK_PISTON_CONTRACT, 1f, 0.8f);
+                for (Player o : g.online(l)) if (o != p) Msg.bar(o, "§c" + p.getName() + " pressed the wrong colour - the gold slid back!");
+            }
+            Msg.bar(p, "§cWrong colour! Press " + MrCourse.SAW_COL_NAME[l.sawNext] + " §cnext §7(" + (back > 0 ? "gold pushed back, " : "") + "2.5s penalty)");
             return;
         }
         l.sawStep++;
@@ -453,9 +545,9 @@ final class MrRooms {
         sawTrack(l, l.sawStep);
         Location gl = new Location(w(), goldX(l.sawStep) + 0.5, 65.5, MrCourse.SAW_TRACK_Z1 + l.dz());
         w().playSound(gl, org.bukkit.Sound.BLOCK_PISTON_EXTEND, 1f, 1f);
-        GrSounds.ACTION.play(g.online(l), 1f, 0.8f + 0.08f * l.sawStep);
+        GrSounds.ACTION.play(g.online(l), 1f, 0.8f + 0.64f * l.sawStep / g.sawSteps);
         sawMarker(l);
-        if (l.sawStep >= MrCourse.SAW_STEPS) {
+        if (l.sawStep >= g.sawSteps) {
             int st = l.stage;
             Bukkit.getScheduler().runTaskLater(g.plugin, () -> {
                 if (l.stage != st) return;
@@ -498,35 +590,77 @@ final class MrRooms {
         } else head.setType(Material.AIR, false);
     }
 
+    /** Grace (ticks) a piston head stays out after its climber left it: time to finish the jump to the next one. */
+    private static final int HEAD_GRACE = 10;
+
+    /**
+     * Stone Pyramid plates (every 2 ticks). A plate counts while someone stands on it (teams below
+     * mcc.assist-below-players: until mcc.rooms.pyramid.hold-seconds after stepping off). Only the group of the plate that
+     * was stepped on LAST among the pressed ones is out, the other groups retract, so the climber has to call the next
+     * plate and the holders step on in turn. A head never retracts under a player standing on it (plus a short grace), so
+     * the spiral stays climbable. Solo (mcc.rooms.pyramid.solo-latch): one player cannot hold and climb, so the plates latch
+     * and all groups stay out (the old behaviour).
+     */
     private void plates(MrLane l) {
-        int x0 = MrCourse.x0(MrCourse.R_PYRAMID);
-        boolean latch = g.activePlayers(l).size() < g.assistBelow;
-        boolean[] on = new boolean[MrCourse.PYR_PLATES.length];
-        for (Player p : g.activePlayers(l)) {
+        int x0 = MrCourse.x0(MrCourse.R_PYRAMID), now = g.gameTick;
+        List<Player> ps = g.activePlayers(l);
+        int n = ps.size(), np = MrCourse.PYR_PLATES.length;
+        boolean solo = n <= 1 && g.pyrSoloLatch;
+        int hold = n < g.assistBelow ? g.pyrHoldTicks : 0;
+        boolean[] on = new boolean[np];
+        for (Player p : ps) {
             Location pl = p.getLocation();
-            for (int i = 0; i < on.length; i++) {
+            for (int i = 0; i < np; i++) {
                 int[] pp = MrCourse.PYR_PLATES[i];
                 if (pl.getBlockX() == x0 + pp[0] && pl.getBlockZ() - l.dz() == pp[1] && pl.getY() >= 63.9 && pl.getY() < 64.6) on[i] = true;
             }
+            // who stands on which extended head
+            for (int j = 0; j < MrCourse.PYR_PISTONS; j++) {
+                if (!l.pistonOut[j]) continue;
+                BlockFace f = PISTON_FACE[j % 4];
+                double hx = x0 + MrCourse.PYR_CX + f.getModX() + 0.5, hz = MrCourse.PYR_CZ + f.getModZ() + 0.5 + l.dz();
+                double top = MrCourse.PYR_PISTON_Y0 + j + 1;
+                if (Math.abs(pl.getX() - hx) < 0.8 && Math.abs(pl.getZ() - hz) < 0.8 && pl.getY() >= top - 0.05 && pl.getY() < top + 0.75)
+                    l.pistonStood[j] = now;
+            }
         }
-        for (int i = 0; i < on.length; i++) {
-            if (on[i] && latch) l.platesLatched[i] = true;
-            boolean now = on[i] || l.platesLatched[i];
-            if (now == l.platesOn[i]) continue;
-            l.platesOn[i] = now;
+        boolean[] pressed = new boolean[np];
+        for (int i = 0; i < np; i++) {
+            if (on[i] && !l.plateStand[i]) {   // stepped on: this plate's group takes over
+                l.platePress[i] = now;
+                GrSounds.CLICK.play(g.online(l));
+                if (!solo) for (Player o : g.online(l)) Msg.bar(o, "§e" + MrCourse.PYR_PLATE_NAME[i] + " plate §7pressed");
+            }
+            l.plateStand[i] = on[i];
+            if (on[i]) { l.plateUntil[i] = now + hold; if (solo) l.platesLatched[i] = true; }
+            pressed[i] = solo ? l.platesLatched[i] || on[i] : l.plateUntil[i] >= now;
+        }
+        int active = -1;
+        if (!solo) for (int i = 0; i < np; i++) if (pressed[i] && (active < 0 || l.platePress[i] > l.platePress[active])) active = i;
+        // plate visuals
+        for (int i = 0; i < np; i++) {
+            if (pressed[i] == l.platesOn[i]) continue;
+            l.platesOn[i] = pressed[i];
             int[] pp = MrCourse.PYR_PLATES[i];
             Block plate = b(l, x0 + pp[0], 64, pp[1]);
             if (plate.getBlockData() instanceof org.bukkit.block.data.AnaloguePowerable ap) {
-                ap.setPower(now ? 1 : 0);
+                ap.setPower(pressed[i] ? 1 : 0);
                 plate.setBlockData(ap, false);
             } else if (plate.getBlockData() instanceof org.bukkit.block.data.Powerable pw) {
-                pw.setPowered(now);
+                pw.setPowered(pressed[i]);
                 plate.setBlockData(pw, false);
             }
-            for (int j = 0; j < MrCourse.PYR_PISTONS; j++) if (j % on.length == i) setPiston(l, j, now);
-            Location at = plate.getLocation().add(0.5, 0.2, 0.5);
-            w().playSound(at, now ? org.bukkit.Sound.BLOCK_PISTON_EXTEND : org.bukkit.Sound.BLOCK_PISTON_CONTRACT, 0.8f, 1f);
-            if (now) GrSounds.CLICK.play(g.online(l));
+        }
+        // pistons
+        for (int j = 0; j < MrCourse.PYR_PISTONS; j++) {
+            int grp = j % np;
+            boolean want = solo ? pressed[grp] : grp == active;
+            if (!want && l.pistonOut[j] && now - l.pistonStood[j] <= HEAD_GRACE) want = true;   // never under a climber
+            if (want == l.pistonOut[j]) continue;
+            l.pistonOut[j] = want;
+            setPiston(l, j, want);
+            Location at = b(l, x0 + MrCourse.PYR_CX, MrCourse.PYR_PISTON_Y0 + j, MrCourse.PYR_CZ).getLocation().add(0.5, 0.5, 0.5);
+            w().playSound(at, want ? org.bukkit.Sound.BLOCK_PISTON_EXTEND : org.bukkit.Sound.BLOCK_PISTON_CONTRACT, 0.8f, 1f);
         }
     }
 
@@ -593,18 +727,73 @@ final class MrRooms {
         static boolean door(Material m) { return org.bukkit.Tag.DOORS.isTagged(m); }
     }
 
+    // ---- this game's house layout (picked once per game in newGame, the same for every lane)
+    /** Pool index of the 5 required items. */
+    private final int[] reqPool = new int[5];
+    /** Every prop of the house: block and spot {x offset, y, z}; the 5 required ones first (prop i = required item i). */
+    private final List<Material> propMat = new java.util.ArrayList<>();
+    private final List<int[]> propPos = new java.util.ArrayList<>();
+
+    Material houseReq(int i) { return MrCourse.HOUSE_POOL[reqPool[i]]; }
+
+    String houseReqName(int i) { return MrCourse.HOUSE_POOL_NAME[reqPool[i]]; }
+
+    /**
+     * New game: Search the House picks 5 of the {@link MrCourse#HOUSE_POOL} items and spreads them with decoys (lookalikes of
+     * the picked items first, then the 5 unpicked pool items, then other lookalikes) over all {@link MrCourse#HOUSE_SPOTS}
+     * in a random order. mcc.rooms.house.shuffle false = the fixed MCC 34 layout (its 5 items and spots, extra spots get
+     * lookalikes).
+     */
+    void newGame() {
+        int np = MrCourse.HOUSE_POOL.length, ns = MrCourse.HOUSE_SPOTS.length;
+        List<Integer> pool = new java.util.ArrayList<>();
+        for (int i = 0; i < np; i++) pool.add(i);
+        if (g.houseShuffle) java.util.Collections.shuffle(pool, rnd);
+        for (int i = 0; i < 5; i++) reqPool[i] = pool.get(i);
+        List<Material> decoys = new java.util.ArrayList<>();
+        if (!g.houseShuffle) decoys.addAll(Arrays.asList(MrCourse.HOUSE_DECOY));
+        for (int i = 0; i < 5; i++) decoys.addAll(Arrays.asList(MrCourse.HOUSE_LOOK[reqPool[i]]));
+        for (int i = 5; i < np; i++) decoys.add(MrCourse.HOUSE_POOL[pool.get(i)]);
+        for (int i = 5; i < np; i++) decoys.addAll(Arrays.asList(MrCourse.HOUSE_LOOK[pool.get(i)]));
+        List<Material> items = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) items.add(houseReq(i));
+        for (int i = 0; items.size() < ns && i < decoys.size(); i++) items.add(decoys.get(i));
+        List<int[]> spots = new java.util.ArrayList<>(Arrays.asList(MrCourse.HOUSE_SPOTS));
+        if (g.houseShuffle) java.util.Collections.shuffle(spots, rnd);
+        // doors need a floor spot: place them first, then everything else in order
+        int[][] at = new int[items.size()][];
+        boolean[] used = new boolean[spots.size()];
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < items.size(); i++) {
+                boolean door = Tagged.door(items.get(i));
+                if ((pass == 0) != door) continue;
+                for (int j = 0; j < spots.size(); j++) {
+                    if (used[j] || (door && spots.get(j)[1] != 64)) continue;
+                    used[j] = true;
+                    at[i] = spots.get(j);
+                    break;
+                }
+            }
+        propMat.clear();
+        propPos.clear();
+        for (int i = 0; i < items.size(); i++) {
+            if (at[i] == null) { if (i < 5) g.log("house: no spot for required item " + items.get(i)); continue; }
+            propMat.add(items.get(i));
+            propPos.add(at[i]);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 5; i++) sb.append(i == 0 ? "" : ", ").append(houseReqName(i));
+        g.log("Search the House: " + sb + " (" + propMat.size() + " props)");
+    }
+
     /** All props back, slot borders red. */
     private void houseProps(MrLane l) {
         int x0 = MrCourse.x0(MrCourse.R_HOUSE);
-        for (int i = 0; i < 5; i++) {
-            int[] ps = MrCourse.HOUSE_REQ_POS[i];
-            placeProp(l, x0 + ps[0], ps[1], ps[2], MrCourse.HOUSE_REQ[i]);
-            slotBorder(l, i, false);
+        for (int i = 0; i < propMat.size(); i++) {
+            int[] ps = propPos.get(i);
+            placeProp(l, x0 + ps[0], ps[1], ps[2], propMat.get(i));
         }
-        for (int i = 0; i < MrCourse.HOUSE_DECOY.length; i++) {
-            int[] ps = MrCourse.HOUSE_DECOY_POS[i];
-            placeProp(l, x0 + ps[0], ps[1], ps[2], MrCourse.HOUSE_DECOY[i]);
-        }
+        for (int i = 0; i < 5; i++) slotBorder(l, i, false);
     }
 
     private void slotBorder(MrLane l, int i, boolean done) {
@@ -614,11 +803,11 @@ final class MrRooms {
         b(l, x, 68, 1).setType(m, false);
     }
 
-    /** The five framed pictures over the hoppers (item displays on the red wall). */
+    /** The five framed pictures over the hoppers (item displays on the red wall) show this game's required items. */
     private void spawnHouseFrames(MrLane l) {
         int x0 = MrCourse.x0(MrCourse.R_HOUSE);
         for (int i = 0; i < 5; i++) {
-            final Material m = MrCourse.HOUSE_REQ[i];
+            final Material m = houseReq(i);
             Location at = new Location(w(), x0 + MrCourse.houseSlotX(i) + 0.5, 67.5, 2.05 + l.dz());
             l.slotDisplay[i] = w().spawn(at, ItemDisplay.class, d -> {
                 tag(d, l);
@@ -628,52 +817,98 @@ final class MrRooms {
         }
     }
 
+    /** Index of the prop at this lane-local block (either half of a door), or -1. */
+    private int propAt(int lx, int ly, int lz) {
+        for (int i = 0; i < propPos.size(); i++) {
+            int[] ps = propPos.get(i);
+            if (ps[0] == lx && ps[2] == lz && (ly == ps[1] || (Tagged.door(propMat.get(i)) && ly == ps[1] + 1))) return i;
+        }
+        return -1;
+    }
+
+    /** Right-click in the house: the hoppers under the frames take the items; props must be broken (houseDig). */
     private void houseClick(Player p, MrLane l, int lx, int ly, int lz) {
-        // hopper under a frame: hand in
         if (ly == 65 && lz == 2) {
             for (int i = 0; i < 5; i++) {
                 if (MrCourse.houseSlotX(i) != lx) continue;
-                if (l.reqDeposited[i]) { Msg.bar(p, "§7The " + MrCourse.HOUSE_REQ_NAME[i] + " is already in."); return; }
+                if (l.reqDeposited[i]) { Msg.bar(p, "§7The " + houseReqName(i) + " is already in."); return; }
                 PlayerInventory inv = p.getInventory();
-                if (!inv.contains(MrCourse.HOUSE_REQ[i])) {
+                if (!inv.contains(houseReq(i))) {
                     GrSounds.WRONG.play(p);
-                    Msg.bar(p, "§cThis hopper needs the §f" + MrCourse.HOUSE_REQ_NAME[i]);
+                    Msg.bar(p, "§cThis hopper needs the §f" + houseReqName(i));
                     return;
                 }
-                inv.remove(MrCourse.HOUSE_REQ[i]);
+                inv.remove(houseReq(i));
                 l.reqDeposited[i] = true;
                 slotBorder(l, i, true);
                 GrSounds.INGREDIENT.play(g.online(l));
                 int n = count(l.reqDeposited);
-                for (Player o : g.online(l)) Msg.bar(o, "§a" + MrCourse.HOUSE_REQ_NAME[i] + " handed in! §7(" + n + "/5)");
+                for (Player o : g.online(l)) Msg.bar(o, "§a" + houseReqName(i) + " handed in! §7(" + n + "/5)");
                 if (n >= 5) g.clearStage(l);
                 return;
             }
             return;
         }
+        int i = propAt(lx, ly, lz);
+        if (i >= 0 && !(i < 5 && l.reqTaken[i]))
+            Msg.bar(p, "§7Break it with the right tool: §fpickaxe §7for stone and metal, §faxe §7for wood and plants");
+    }
+
+    /**
+     * Mining a house prop. {@code broken} false = the player just started digging (left click): the wrong tool costs the
+     * 2.5 s penalty at once. {@code broken} true = the block broke (BlockBreakEvent): a required item with the right tool is
+     * taken, a decoy costs the penalty.
+     */
+    void houseDig(Player p, MrLane l, Block bl, boolean broken) {
+        int x0 = MrCourse.x0(MrCourse.R_HOUSE);
+        int i = propAt(bl.getX() - x0, bl.getY(), bl.getZ() - l.dz());
+        if (i < 0 || (i < 5 && l.reqTaken[i])) return;
         if (locked(p)) return;
-        for (int i = 0; i < 5; i++) {
-            int[] ps = MrCourse.HOUSE_REQ_POS[i];
-            boolean door = Tagged.door(MrCourse.HOUSE_REQ[i]);
-            if (ps[0] != lx || ps[2] != lz || (ly != ps[1] && !(door && ly == ps[1] + 1))) continue;
-            if (l.reqTaken[i]) return;
-            l.reqTaken[i] = true;
-            int x0 = MrCourse.x0(MrCourse.R_HOUSE);
-            b(l, x0 + ps[0], ps[1], ps[2]).setType(Material.AIR, false);
-            if (door) b(l, x0 + ps[0], ps[1] + 1, ps[2]).setType(Material.AIR, false);
-            p.getInventory().addItem(named(MrCourse.HOUSE_REQ[i], "§f" + MrCourse.HOUSE_REQ_NAME[i]));
-            GrSounds.ACTION.play(g.online(l));
-            for (Player o : g.online(l)) Msg.bar(o, "§a" + p.getName() + " found the " + MrCourse.HOUSE_REQ_NAME[i] + "! §7Put it in its hopper.");
+        Material m = propMat.get(i);
+        boolean axe = MrCourse.houseAxe(m);
+        Material held = p.getInventory().getItemInMainHand().getType();
+        boolean right = axe ? org.bukkit.Tag.ITEMS_AXES.isTagged(held) : org.bukkit.Tag.ITEMS_PICKAXES.isTagged(held);
+        if (!right) {
+            GrSounds.WRONG.play(p);
+            Msg.bar(p, "§cWrong tool! §7That needs the §f" + (axe ? "axe" : "pickaxe") + " §7(2.5s penalty)");
+            lockOut(p);
             return;
         }
-        for (int i = 0; i < MrCourse.HOUSE_DECOY.length; i++) {
-            int[] ps = MrCourse.HOUSE_DECOY_POS[i];
-            boolean door = Tagged.door(MrCourse.HOUSE_DECOY[i]);
-            if (ps[0] != lx || ps[2] != lz || (ly != ps[1] && !(door && ly == ps[1] + 1))) continue;
+        if (!broken) return;
+        if (i >= 5) {
             GrSounds.WRONG.play(p);
             Msg.bar(p, "§cThat's not one of the required items §7(2.5s penalty)");
             lockOut(p);
             return;
         }
+        l.reqTaken[i] = true;
+        int[] ps = propPos.get(i);
+        b(l, x0 + ps[0], ps[1], ps[2]).setType(Material.AIR, false);
+        if (Tagged.door(m)) b(l, x0 + ps[0], ps[1] + 1, ps[2]).setType(Material.AIR, false);
+        w().spawnParticle(Particle.BLOCK, b(l, x0 + ps[0], ps[1], ps[2]).getLocation().add(0.5, 0.5, 0.5), 20, 0.3, 0.3, 0.3, m.createBlockData());
+        p.getInventory().addItem(named(m, "§f" + houseReqName(i)));
+        GrSounds.ACTION.play(g.online(l));
+        for (Player o : g.online(l)) Msg.bar(o, "§a" + p.getName() + " found the " + houseReqName(i) + "! §7Put it in its hopper.");
+    }
+
+    // ------------------------------------------------------------------ townhouse
+
+    /** Inside one of the honey shafts, off the ground (sliding), below the deck. */
+    boolean inTownShaft(Player p, MrLane l) {
+        int x0 = MrCourse.x0(MrCourse.R_TOWN);
+        Location pl = p.getLocation();
+        double lz = pl.getZ() - l.dz();
+        if (lz < MrCourse.TOWN_SHAFT_Z0 || lz >= MrCourse.TOWN_SHAFT_Z1 || pl.getY() < MrCourse.TOWN_SHAFT_MIN_Y || pl.getY() >= MrCourse.TOWN_DECK_Y)
+            return false;
+        for (int s : MrCourse.TOWN_SHAFTS) if (pl.getX() >= x0 + s && pl.getX() < x0 + s + 2) return true;
+        return false;
+    }
+
+    /** A target of this room that is not lit yet. */
+    boolean isUnlitTarget(MrLane l, int k, Block hit) {
+        int[][] ts = k == MrCourse.R_WEST ? MrCourse.westTargets() : MrCourse.townTargets();
+        int lz = hit.getZ() - l.dz();
+        for (int i = 0; i < ts.length; i++) if (ts[i][0] == hit.getX() && ts[i][1] == hit.getY() && ts[i][2] == lz) return !l.targetLit[i];
+        return false;
     }
 }

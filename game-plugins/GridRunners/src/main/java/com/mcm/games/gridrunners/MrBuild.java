@@ -26,7 +26,7 @@ import java.util.function.Consumer;
  * {@link MrRooms#restoreAll} places them for every game.
  */
 final class MrBuild {
-    static final int VERSION = 2;
+    static final int VERSION = 3;   // 3: Wild West blind spots (ridges, saloon porch walls), Sewer ceiling under the hint deck
     private static final int X_MIN = -4, X_MAX = 350;
 
     private final Plugin plugin;
@@ -277,6 +277,19 @@ final class MrBuild {
         }
         for (int[] db : new int[][]{{7, 10}, {11, 6}, {13, 25}, {18, 4}, {20, 14}, {9, 19}, {22, 27}, {15, 16}}) c.s(x0 + db[0], 64, db[1], Material.DEAD_BUSH);
         for (int[] br : new int[][]{{22, 6}, {22, 22}, {23, 9}, {23, 24}, {6, 28}}) c.s(x0 + br[0], 64, br[1], Material.BARREL);
+        // blind spots (MCC wiki: some targets are only visible from some booths): mesa ridges continue the booth walls into
+        // the street, stepped down like the terracotta hills ...
+        for (int z : MrCourse.WEST_BOOTH_WALL_Z)
+            for (int x = MrCourse.WEST_RIDGE_X0; x <= MrCourse.WEST_RIDGE_X1; x++) {
+                int top = x <= MrCourse.WEST_RIDGE_X0 + 3 ? 67 : 66;
+                for (int y = 64; y <= top; y++) c.s(x0 + x, y, z, h(x, y + z) % 3 == 0 ? Material.ORANGE_TERRACOTTA : Material.TERRACOTTA);
+            }
+        // ... and the saloon front is cut into bays by porch side walls (spruce, a stripped-log post at the street end, slab cap)
+        for (int z : MrCourse.WEST_PORCH_Z) {
+            c.f(x0 + MrCourse.WEST_PORCH_X0 + 1, 64, z, f - 1, MrCourse.WEST_PORCH_TOP, z, Material.SPRUCE_PLANKS);
+            c.f(x0 + MrCourse.WEST_PORCH_X0, 64, z, x0 + MrCourse.WEST_PORCH_X0, MrCourse.WEST_PORCH_TOP, z, Material.STRIPPED_SPRUCE_LOG);
+            c.f(x0 + MrCourse.WEST_PORCH_X0, MrCourse.WEST_PORCH_TOP + 1, z, f - 1, MrCourse.WEST_PORCH_TOP + 1, z, Material.SPRUCE_SLAB);
+        }
     }
 
     /** Sewer (MCC 32 / 23 POV): narrow water channel between mossy stone-brick walls, orange/lime/blue pipes coming down the
@@ -317,7 +330,21 @@ final class MrBuild {
             for (int y = 59; y <= 63; y++) c.d(cx0, y, z, ladder(BlockFace.EAST, y <= 61));
         for (int z = z0; z <= z0 + 1; z++)                                   // stairs up to the hint deck
             for (int i = 0; i <= 4; i++) c.f(x0 + i, 64, z, x0 + i, 64 + i, z, Material.STONE_BRICKS);
-        c.f(cx0, MrCourse.SEWER_DECK_Y, z0, cx1, MrCourse.SEWER_DECK_Y, z1, Material.BLUE_STAINED_GLASS);
+        // opaque ceiling between the channel and the hint deck: the red marks can only be read from the deck (MCC: one player
+        // reads the path upstairs and calls it); hidden light blocks keep the tunnel lit
+        for (int x = cx0 - 1; x <= cx1 + 1; x++)
+            for (int z = z0; z <= z1; z++) c.s(x, MrCourse.SEWER_CEIL_Y, z, mossyBricks(h(x, z + 7)));
+        for (int z = z0; z <= z1; z++) {
+            c.s(cx0, MrCourse.SEWER_DECK_Y, z, Material.STONE_BRICKS);       // deck edges: no side view of the marks
+            c.s(cx1 + 1, MrCourse.SEWER_DECK_Y, z, Material.STONE_BRICKS);
+        }
+        for (int x = cx0 + 1; x <= cx1; x += 4)
+            for (int z : new int[]{z0, z1}) {
+                org.bukkit.block.data.Levelled light = (org.bukkit.block.data.Levelled) Material.LIGHT.createBlockData();
+                light.setLevel(13);
+                c.d(x, MrCourse.SEWER_CEIL_Y - 1, z, light);
+            }
+        c.f(cx0 + 1, MrCourse.SEWER_DECK_Y, z0, cx1, MrCourse.SEWER_DECK_Y, z1, Material.BLUE_STAINED_GLASS);
         c.f(cx1 + 1, MrCourse.SEWER_DECK_Y + 1, z0, cx1 + 1, MrCourse.SEWER_DECK_Y + 3, z1, Material.BLUE_STAINED_GLASS);
         c.f(cx0, MrCourse.SEWER_DECK_Y + 1, z0 + 2, cx0, MrCourse.SEWER_DECK_Y + 1, z1, Material.IRON_BARS);
         // exit pad and the arch over the exit door

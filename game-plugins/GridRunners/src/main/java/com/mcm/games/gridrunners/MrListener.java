@@ -90,6 +90,7 @@ final class MrListener implements Listener {
         if (e.getEntity() instanceof AbstractArrow a && a.getShooter() instanceof Player sp && g.isParticipant(sp)) {
             a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
             a.setPersistent(false);
+            g.arrowLaunched(sp, a);
             Bukkit.getScheduler().runTaskLater(g.plugin, () -> { if (a.isValid()) a.remove(); }, 100L);
         }
     }
@@ -98,7 +99,7 @@ final class MrListener implements Listener {
     public void onHit(ProjectileHitEvent e) {
         Projectile pr = e.getEntity();
         if (pr instanceof AbstractArrow && here(pr.getWorld())) {
-            if (e.getHitBlock() != null && pr.getShooter() instanceof Player sp && g.isParticipant(sp)) g.arrowHit(sp, e.getHitBlock());
+            if (e.getHitBlock() != null && pr.getShooter() instanceof Player sp && g.isParticipant(sp)) g.arrowHit(sp, e.getHitBlock(), pr);
             if (e.getHitEntity() == null) pr.remove();
         }
     }
@@ -158,7 +159,11 @@ final class MrListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGH)
-    public void onBreak(BlockBreakEvent e) { if (player(e.getPlayer())) e.setCancelled(true); }
+    public void onBreak(BlockBreakEvent e) {
+        if (!player(e.getPlayer())) return;
+        e.setCancelled(true);   // nothing really breaks; Search the House props are taken in code
+        if (g.isRunning()) g.breakBlock(e.getPlayer(), e.getBlock());
+    }
 
     @EventHandler
     public void onPlace(BlockPlaceEvent e) { if (player(e.getPlayer())) e.setCancelled(true); }

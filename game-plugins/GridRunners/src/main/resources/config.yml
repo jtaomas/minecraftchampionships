@@ -61,15 +61,40 @@ mcc:
   intro-seconds: 10
   finish:
     require-all: true
-  assist-below-players: 4   # teams smaller than this: Wild West pens are opened up so one player can reach every target
+  assist-below-players: 4   # teams smaller than this get the soft version of the team rooms (see each room below)
   chat:
     broadcast-top: 3
+  # N = active (online, unfinished) players of the team when it enters the room.
   rooms:
-    ravager: {enabled: true}     # Ravager's Temple (kill all monsters)
-    wildwest: {enabled: true}    # Wild West (shoot all targets, 1-1-1-1 pens)
-    sewer: {enabled: true}       # Sewer (invisible bridge, path on the wall, all on the exit pad)
-    sawmill: {enabled: true}     # Saw Mill (push the gold block into the tube)
-    pyramid: {enabled: true}     # Stone Pyramid (key from the top, unlock the exit)
-    house: {enabled: true}       # Search the House (find 5 required items)
-    boom: {enabled: true}        # Temple of BOOM! (kill the creepers, deaths cost time)
-    townhouse: {enabled: true}   # Townhouse Slide (shoot all targets from the slide)
+    ravager:                     # Ravager's Temple (kill all monsters, 3 waves; mobs hurt, a death = back to the entrance)
+      enabled: true
+      mobs-base: 4               # mobs per wave = mobs-base + mobs-per-player x N (4 players: 16), capped by mobs-max
+      mobs-per-player: 3
+      mobs-max: 16
+      max-alive: 12              # per lane at once; the rest of the wave spawns as mobs die
+      ravager-hp-base: 30        # ravager (wave 3) HP = ravager-hp-base + ravager-hp-per-player x N (4 players: 78)
+      ravager-hp-per-player: 12
+      glow-after-seconds: 20     # whatever is left of a wave glows this long after the wave started (0 = never)
+    wildwest:                    # Wild West (shoot all 16 targets, 1-1-1-1 booths). Blind spots are built in: each booth
+      enabled: true              # sees 6-8 targets, 8 only from one booth. Teams below assist-below-players get no rails.
+    sewer:                       # Sewer (invisible path; the red marks are only readable from the deck above the ceiling)
+      enabled: true
+      step-hint: true            # teams below assist-below-players: with nobody on the deck, a walker sees a red mark over the next stone
+    sawmill:                     # Saw Mill (push the gold block into the tube; buttons lime, pink, blue, red in order)
+      enabled: true
+      steps: 12                  # correct presses to push the gold into the tube
+      wrong-pushback: 1          # a wrong colour pushes the gold back this many steps (never below the start), plus the 2.5 s lockout
+    pyramid:                     # Stone Pyramid (each plate extends only its own pistons and retracts the others)
+      enabled: true
+      hold-seconds: 5            # teams below assist-below-players: a plate stays pressed this long after stepping off
+      solo-latch: true           # a team of 1: plates latch for good (one player cannot hold a plate and climb)
+    house:                       # Search the House (break 5 required items with the right tool: pickaxe stone/metal, axe wood/plants)
+      enabled: true
+      shuffle: true              # each game: 5 of 10 items, random spots, more decoys (false = the fixed MCC 34 layout)
+    boom:                        # Temple of BOOM! (kill the creepers, deaths cost time)
+      enabled: true
+      creepers-base: 4           # creepers = creepers-base + creepers-per-player x N (4 players: 12)
+      creepers-per-player: 2
+    townhouse:                   # Townhouse Slide (shoot all targets)
+      enabled: true
+      shaft-only: true           # a target only counts when the shot was fired from inside a honey shaft (sliding), not from the deck
