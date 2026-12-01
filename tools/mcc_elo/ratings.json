@@ -609,5 +609,68 @@
     }
    ]
   }
- ]
+ ],
+ "last_event_teams": {
+  "event": 1,
+  "teams": {
+   "Blue": [
+    "xXMarksCraftXx",
+    "wherewhyhow",
+    "PixelFireBall",
+    "leetdestroyer"
+   ],
+   "Lime": [
+    "ancan14",
+    "Suhji",
+    "RealBottomG",
+    "ogkd"
+   ],
+   "Yellow": [
+    "ant0511",
+    "yeetdapro",
+    "but_why_thou",
+    "DoubleARON2602"
+   ],
+   "Green": [
+    "derlinmerit",
+    "Psyquack_",
+    "shosh1n",
+    "Azenami"
+   ],
+   "Aqua": [
+    "SimiLesbian",
+    "Grenenk",
+    "BidoofForevers",
+    "Pxstellix_"
+   ],
+   "Pink": [
+    "Spookyhi",
+    "di4mydns",
+    "ausoare",
+    "aizb"
+   ],
+   "Purple": [
+    "Sskyfi",
+    "Tempest35722334",
+    "mira911"
+   ],
+   "Orange": [
+    "PineappleZeWiz",
+    "nG91HKl",
+    "anemioa",
+    "cwign"
+   ],
+   "Red": [
+    "aFein",
+    "bicycl01",
+    "upside_frown",
+    "skibertum"
+   ],
+   "Cyan": [
+    "Yugodo",
+    "aesio",
+    "Vortorix"
+   ]
+  }
+ }
 }

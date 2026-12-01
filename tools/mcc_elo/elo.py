@@ -82,7 +82,12 @@ def load_events():
             players = {u: c for u, c in pc.items() if pt.get(u)}
             games.append({'id': g['id'], 'name': g.get('name', g['id']), 'coins': players,
                           'team': {u: pt[u] for u in players}})
-        events.append({'number': d.get('number'), 'file': os.path.basename(f), 'names': names, 'games': games})
+        start = {}
+        for g in d.get('games', []):                         # teams as they started the event
+            for u, t in (g.get('playerTeams') or {}).items():
+                start.setdefault(u, t)
+        events.append({'number': d.get('number'), 'file': os.path.basename(f), 'names': names, 'games': games,
+                       'start_teams': start})
     return events
 
 
@@ -187,7 +192,15 @@ def build():
                         'provisional': games_played.get(u, 0) < MIN_GAMES_SOLID, 'history': history.get(u, [])})
     return {'model': {'min': MIN, 'max': MAX, 'new_player': NEW_PLAYER, 'D': D, 'K': K, 'K_new': K_NEW, 'cap': CAP,
                       'team_weight': TEAM_WEIGHT, 'inside_weight': L_INSIDE, 'seed_stretch': stretch},
-            'events': [e['number'] for e in events], 'players': players}
+            'events': [e['number'] for e in events], 'players': players,
+            'last_event_teams': {'event': events[-1]['number'], 'teams': last_teams(events[-1])}}
+
+
+def last_teams(ev):
+    out = {}
+    for u, t in ev['start_teams'].items():
+        out.setdefault(t, []).append(ev['names'].get(u, u[:8]))
+    return out
 
 
 # ------------------------------------------------------------------ team cap
