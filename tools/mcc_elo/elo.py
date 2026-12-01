@@ -31,7 +31,12 @@ NEW_PLAYER = 2000          # first rating of someone new (a bit below the MCC 1 
 D = 800                    # logistic scale: +800 rating = 10x the odds of out-placing someone
 K, K_NEW, CAP = 300, 500, 300
 NEW_EVENTS = 2             # events at K_NEW
-L_INSIDE = 0.5             # weight of "how you ranked inside your team"
+L_INSIDE = 0.4             # weight of "how you ranked inside your team"
+INSIDE_DOWN = 0.5          # owner 2026-12-01: scoring lowest on a strong team costs only half as much as topping a team gains
+ABSENT_PAYS, ABSENT_COINS = 2, 0.15   # in a game, at most 2 payments AND under 15% of the median player's coins = left / AFK: not counted
+DROP_WORST_FROM = 8        # owner 2026-12-01 (outliers): with 8+ counted games a player's 2 worst games are dropped,
+DROP_WORST = 2             # with 5-7 games the worst one (disconnects mid game, a crash-out, bad luck)
+RANK_BLEND = 0.5           # seeding: 0 = straight stretch of the fit, 1 = evenly spaced by rank (more spread at the bottom)
 MIN_GAMES_SOLID = 6        # fewer scored games in total = provisional
 
 # team weight per game id: 0 = individual skill, 1 = team result. Unknown ids default to 0.5.
@@ -42,6 +47,8 @@ TEAM_WEIGHT = {
     'bingo': 1.0, 'lockout': 1.0, 'buildmart': 1.0, 'gridrunners': 1.0, 'gridrunners15': 1.0, 'gridrunnersmcc': 1.0,
     'sandsoftime15': 1.0, 'sandsoftime': 1.0, 'findthebutton': 0.0,
 }
+# how much each game counts toward a rating: team results say less about one player than solo results
+GAME_WEIGHT = lambda w: 1.0 - 0.5 * w
 
 
 def logistic(diff):
@@ -73,13 +80,24 @@ def load_events():
     for f in files:
         d = json.load(open(f, encoding='utf-8'))
         names = {p['uuid']: p['name'] for p in d.get('players', [])}
-        games = []
+        pays = {}
+        for pay in d.get('payments', []):
+            pays[(pay.get('game'), pay.get('uuid'))] = pays.get((pay.get('game'), pay.get('uuid')), 0) + 1
+        games, absent = [], []
         for g in d.get('games', []):
             pc = g.get('playerCoins') or {}
             pt = g.get('playerTeams') or {}
             if not pc or sum(pc.values()) <= 0:
                 continue                                    # voided / unscored (Ace Race MCC 1, Dodgebolt)
             players = {u: c for u, c in pc.items() if pt.get(u)}
+            # owner 2026-12-01: someone who left or went AFK shows up with almost no coins. A game where a player got far
+            # fewer payments than the median player is not counted for them (it says nothing about their skill).
+            cnt = {u: pays.get((g.get('index'), u), 0) for u in players}
+            if players:
+                med = statistics.median(players.values())
+                for u in [u for u in players if cnt[u] <= ABSENT_PAYS and players[u] < ABSENT_COINS * med]:
+                    absent.append({'game': g.get('index'), 'id': g['id'], 'name': names.get(u, u[:8]), 'coins': players[u]})
+                    del players[u]
             games.append({'id': g['id'], 'name': g.get('name', g['id']), 'coins': players,
                           'team': {u: pt[u] for u in players}})
         start = {}
@@ -87,7 +105,7 @@ def load_events():
             for u, t in (g.get('playerTeams') or {}).items():
                 start.setdefault(u, t)
         events.append({'number': d.get('number'), 'file': os.path.basename(f), 'names': names, 'games': games,
-                       'start_teams': start})
+                       'start_teams': start, 'absent': absent})
     return events
 
 
@@ -122,23 +140,28 @@ def game_scores(game, R):
                 if lam > 0:
                     a_in = pct_ranks({m: coins[m] for m in mates})[u]
                     e_in = sum(logistic(R[u] - R[m]) for m in mates if m != u) / (len(mates) - 1)
-                    inside = lam * (a_in - e_in)
+                    diff = a_in - e_in
+                    inside = lam * (diff if diff > 0 else diff * INSIDE_DOWN)
             s += w * ((a_team[t] - e_team) + inside)
         out[u] = s
     return out
 
 
 def event_deltas(ev, R, k_of):
-    total, count = {}, {}
+    per, count = {}, {}
     for g in ev['games']:
+        gw = GAME_WEIGHT(TEAM_WEIGHT.get(g['id'], 0.5))
         for u, s in game_scores(g, R).items():
-            total[u] = total.get(u, 0.0) + s
+            per.setdefault(u, []).append((s, gw))
             count[u] = count.get(u, 0) + 1
     n_games = max(1, len(ev['games']))
     deltas = {}
-    for u in total:
+    for u, lst in per.items():
+        drop = DROP_WORST if len(lst) >= DROP_WORST_FROM else (1 if len(lst) >= 5 else 0)
+        lst = sorted(lst, key=lambda x: x[0])[drop:]
+        avg = sum(s * w for s, w in lst) / sum(w for _, w in lst)
         played = count[u] / n_games                       # left early = smaller change
-        d = k_of(u) * total[u] / count[u] * min(1.0, played * 1.25)
+        d = k_of(u) * avg * min(1.0, played * 1.25)
         deltas[u] = max(-CAP, min(CAP, d))
     return deltas, count
 
@@ -156,7 +179,9 @@ def seed(ev):
             R[u] += 2000 - m
     lo, hi = min(R.values()), max(R.values())
     stretch = (MAX - MIN) / (hi - lo) if hi > lo else 1.0
-    return {u: MIN + (r - lo) * stretch for u, r in R.items()}, stretch
+    rank = pct_ranks(R)
+    return {u: MIN + (MAX - MIN) * ((1 - RANK_BLEND) * (r - lo) / (hi - lo if hi > lo else 1) + RANK_BLEND * rank[u])
+            for u, r in R.items()}, stretch
 
 
 def build():
@@ -185,15 +210,28 @@ def build():
             events_played[u] = events_played.get(u, 0) + 1
             games_played[u] = games_played.get(u, 0) + counts[u]
             history.setdefault(u, []).append({'event': ev['number'], 'rating': round(R[u]), 'change': round(d)})
+    # owner's own judgement on top of the data: tools/mcc_elo/adjustments.json {"name": +200, ...}, each capped at +-300
+    adj_file = os.path.join(HERE, 'adjustments.json')
+    adjust = {}
+    if os.path.isfile(adj_file):
+        raw = json.load(open(adj_file, encoding='utf-8'))
+        by_name = {n.lower(): u for u, n in names.items()}
+        for n, v in raw.items():
+            u = by_name.get(n.lower())
+            if u in R:
+                adjust[u] = max(-300, min(300, float(v)))
+                R[u] = max(MIN, min(MAX, R[u] + adjust[u]))
     players = []
     for u, r in sorted(R.items(), key=lambda x: -x[1]):
         players.append({'uuid': u, 'name': names.get(u, u[:8]), 'rating': round(r),
                         'games': games_played.get(u, 0), 'events': events_played.get(u, 0),
-                        'provisional': games_played.get(u, 0) < MIN_GAMES_SOLID, 'history': history.get(u, [])})
+                        'provisional': games_played.get(u, 0) < MIN_GAMES_SOLID, 'history': history.get(u, []),
+                        'adjusted': round(adjust[u]) if u in adjust else None})
     return {'model': {'min': MIN, 'max': MAX, 'new_player': NEW_PLAYER, 'D': D, 'K': K, 'K_new': K_NEW, 'cap': CAP,
                       'team_weight': TEAM_WEIGHT, 'inside_weight': L_INSIDE, 'seed_stretch': stretch},
             'events': [e['number'] for e in events], 'players': players,
-            'last_event_teams': {'event': events[-1]['number'], 'teams': last_teams(events[-1])}}
+            'last_event_teams': {'event': events[-1]['number'], 'teams': last_teams(events[-1])},
+            'not_counted': [dict(a, event=e['number']) for e in events for a in e['absent']]}
 
 
 def last_teams(ev):

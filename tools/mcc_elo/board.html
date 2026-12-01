@@ -121,7 +121,7 @@ th.n{text-align:right}
 <div class="wrap">
   <div class="top">
     <a class="logo" id="home" href="index.html">MCC <b>ELO</b></a>
-    <div class="sub" id="srcLine">Ratings from MCC results</div>
+    
     <div class="spacer"></div>
     <a class="btn" id="bBack" href="index.html" hidden>Results</a>
     <button class="btn" id="bReset" type="button">Load last event's teams</button>
@@ -133,7 +133,7 @@ th.n{text-align:right}
   <div class="sum" id="sum"></div>
   <div class="scale"><div class="k"><span>Team averages on the rating scale</span><span id="scaleNote"></span></div><div class="axis" id="axis"></div></div>
 
-  <div class="sect"><h2>Teams</h2><span class="sub">Drag a player onto another team or the bench. On a phone, tap a player, then tap where they go.</span></div>
+  <div class="sect"><h2>Teams</h2></div>
   <div class="teams" id="teams"></div>
 
   <div class="sect"><h2>Bench</h2><span class="sub">Players not on a team. New players start at 2000.</span></div>
@@ -144,7 +144,7 @@ th.n{text-align:right}
     <button class="btn" type="submit">Add to bench</button>
   </form>
 
-  <div class="sect"><h2>Ratings</h2><span class="sub" id="ratSub"></span></div>
+  <div class="sect"><h2>Ratings</h2></div>
   <div class="tbl"><table><thead><tr><th>#</th><th>Player</th><th class="n">Rating</th><th></th><th>Team now</th><th class="n">Games</th><th>Note</th></tr></thead><tbody id="rows"></tbody></table></div>
 
   <div class="sect"><h2>How the numbers work</h2></div>
@@ -200,11 +200,11 @@ function render(){
   var sum=$("sum");sum.innerHTML="";
   var over=s.rows.filter(function(r){return r.avg>s.cap}), spread=s.rows.length?Math.max.apply(null,s.rows.map(function(r){return r.avg}))-Math.min.apply(null,s.rows.map(function(r){return r.avg})):0;
   function tile(k,v,h,c){var d=el("div","st");d.appendChild(el("div","k",k));d.appendChild(el("div","v"+(c?" "+c:""),v));if(h)d.appendChild(el("div","h",h));sum.appendChild(d)}
-  tile("Teams over the cap",s.rows.length?String(over.length):"–",over.length?over.map(function(r){return r.t}).join(", ")+" must change":"every team may play",over.length?"bad":"ok");
-  tile("Benchmark",s.rows.length?fmt(s.mean):"–","average of everyone on a team");
-  tile("Team cap (average)",s.rows.length?fmt(s.cap):"–","benchmark + "+fmt(margin())+", total "+fmt(s.cap*SIZE)+" for 4");
-  tile("Spread",s.rows.length?fmt(spread):"–","best team average minus worst",spread>400?"warn":"");
-  tile("Players placed",placed().length+" / "+Object.keys(team).length,(Object.keys(team).length-placed().length)+" on the bench");
+  tile("Teams over the cap",s.rows.length?String(over.length):"–",null,over.length?"bad":"ok");
+  tile("Benchmark",s.rows.length?fmt(s.mean):"–");
+  tile("Team cap (average)",s.rows.length?fmt(s.cap):"–");
+  tile("Spread",s.rows.length?fmt(spread):"–",null,spread>400?"warn":"");
+  tile("Players placed",placed().length+" / "+Object.keys(team).length);
   // axis
   var ax=$("axis");ax.innerHTML="";
   if(s.rows.length){
@@ -235,7 +235,7 @@ function render(){
     if(m.length){
       var p=el("div","pill "+(isOver?"bad":(a<s.mean-margin()*2?"low":"ok")));
       p.appendChild(el("span",null,isOver?"Over the cap by "+fmt(a-s.cap):(a<s.mean-margin()*2?"Allowed, well below field":"Allowed")));
-      p.appendChild(el("span",null,Math.round(winVsAvg(a,s.mean)*100)+"% vs avg"));
+      var dv=Math.round(a-s.mean);p.appendChild(el("span",null,(dv>=0?"+":"−")+fmt(Math.abs(dv))+" vs benchmark"));
       f.appendChild(p);
     }
     c.appendChild(f);box.appendChild(c);
@@ -255,7 +255,7 @@ function render(){
     var bc=el("td"),bar=el("div","bar"),bi=el("i");bi.style.width=((R(n)-model.min)/(model.max-model.min)*100)+"%";bar.appendChild(bi);bc.appendChild(bar);tr.appendChild(bc);
     var tc=el("td");if(team[n]){var mi=el("span","mini");mi.style.setProperty("--ti",icon(team[n]));tc.appendChild(mi);tc.appendChild(document.createTextNode(" "+team[n]))}else tc.textContent="bench";tr.appendChild(tc);
     tr.appendChild(el("td","n",p?String(p.games):"0"));
-    var nt=el("td");if(!p)nt.appendChild(el("span","tag","new, starts at "+fmt(model.new_player)));else if(p.provisional)nt.appendChild(el("span","tag","provisional"));tr.appendChild(nt);
+    var nt=el("td");if(!p)nt.appendChild(el("span","tag","new, starts at "+fmt(model.new_player)));else{if(p.provisional)nt.appendChild(el("span","tag","provisional"));if(p.adjusted)nt.appendChild(el("span","tag","adjusted "+(p.adjusted>0?"+":"")+p.adjusted))}tr.appendChild(nt);
     rows.appendChild(tr);
   });
   save();
@@ -346,10 +346,10 @@ $("addForm").addEventListener("submit",function(ev){ev.preventDefault();
 
 function howText(){
   var h=$("how");h.innerHTML="";
-  [["Rating. ","Every player has one overall rating from "+fmt(model.min)+" (worst) to "+fmt(model.max)+" (best). MCC "+eventNo+" set the first ratings: the best player there is "+fmt(model.max)+", the worst "+fmt(model.min)+". New players start at "+fmt(model.new_player)+". After each MCC a rating moves by at most 300."],
+  [["Rating. ","Every player has one overall rating from "+fmt(model.min)+" (worst) to "+fmt(model.max)+" (best). MCC "+eventNo+" set the first ratings: the best player there is "+fmt(model.max)+", the worst "+fmt(model.min)+". New players start at "+fmt(model.new_player)+". After each MCC a rating moves by at most 300. A game someone left or sat out (almost no coins) is not counted, and everyone's two worst games are dropped, so one disconnect or bad game doesn't sink a rating."],
    ["Individual games ","(TGTTOS, Hole in the Wall, Rocket Spleef, Ace Race, Parkour Warrior): your place among everyone against the place your rating predicted. Places, not raw coins, so multipliers don't matter."],
    ["Team games ","(Bingo, Build Mart, Grid Runners, Sands of Time): your team's place against the place its ratings predicted, plus how you scored inside your team against your teammates. A strong team's weakest scorer drops; a weak team that beats its prediction rises, its top scorer most. Survival Games, Sky Battle, Battle Box, Meltdown and Parkour Tag count both ways."],
-   ["Benchmark and cap. ","The benchmark is the average rating of everyone on a team. A team may play together if its average is at most the benchmark + "+fmt(margin())+": at that point it would out-place an average team 60% of the time. Teams below the cap may stay together however weak they are. The % on each card is how often that team would out-place an average team."],
+   ["Benchmark and cap. ","The benchmark is the average rating of everyone on a team. A team may play together if its average is at most the benchmark + "+fmt(margin())+": at that point it would out-place an average team 60% of the time. Teams below the cap may stay together however weak they are. The number on each card is how far the team average is above or below the benchmark."],
    ["Buttons. ","Fix over-cap teams makes the fewest one-for-one swaps that bring every team under the cap and leaves the other teams alone. Balance from scratch spreads everyone on a team (or everyone, if no one is placed) as evenly as possible. Changes stay in this browser only."]
   ].forEach(function(x){var p=el("p");p.appendChild(el("b",null,x[0]));p.appendChild(document.createTextNode(x[1]));h.appendChild(p)});
 }
@@ -359,8 +359,6 @@ fetch("ratings.json").then(function(r){return r.json()}).then(function(d){
   if(d.model){model.min=d.model.min;model.max=d.model.max;model.new_player=d.model.new_player;model.D=d.model.D}
   d.players.forEach(function(p){rating[p.name]=p.rating;info[p.name]=p;team[p.name]=""});
   lastTeams=(d.last_event_teams&&d.last_event_teams.teams)||{};eventNo=d.last_event_teams?d.last_event_teams.event:d.events[d.events.length-1];
-  $("srcLine").textContent="Ratings from MCC "+d.events.join(", ")+" · "+d.players.length+" players";
-  $("ratSub").textContent=d.players.length+" rated players, best first";
   var st=load();
   if(st&&st.team){
     Object.keys(st.extra||{}).forEach(function(n){if(st.extra[n]!=null&&rating[n]==null)rating[n]=st.extra[n];extra[n]=st.extra[n];if(team[n]===undefined)team[n]=""});
