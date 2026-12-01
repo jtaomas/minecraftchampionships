@@ -772,13 +772,13 @@ public final class BingoGame implements McmGame, Listener {
             Set<Material> held = EnumSet.noneOf(Material.class);
             boolean hasCard = false, hasFinder = false;
             for (ItemStack it : p.getInventory().getContents()) {
-                if (it == null || it.getType().isAir()) continue;
+                if (it == null || it.getType().isAir() || isAdminTool(it)) continue;
                 if (isCard(it)) { hasCard = true; continue; }
                 if (isFinder(it)) { hasFinder = true; continue; }
                 held.add(it.getType());
             }
             ItemStack cursor = p.getItemOnCursor();
-            if (cursor != null && !cursor.getType().isAir()) {
+            if (cursor != null && !cursor.getType().isAir() && !isAdminTool(cursor)) {
                 if (isCard(cursor)) hasCard = true;
                 else if (isFinder(cursor)) hasFinder = true;
                 else held.add(cursor.getType());
@@ -1704,5 +1704,12 @@ public final class BingoGame implements McmGame, Listener {
             if (resultExtra != null) d.putAll(resultExtra);
             com.mcm.api.McmApi.putResultDetail(id(), d);
         } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
+    }
+
+    /** The core's Admin Tools feather (ops only): never a game item, never counted, never put in a grave. */
+    private static boolean isAdminTool(org.bukkit.inventory.ItemStack it) {
+        if (it == null || it.getType() != org.bukkit.Material.FEATHER || !it.hasItemMeta()) return false;
+        org.bukkit.NamespacedKey k = org.bukkit.NamespacedKey.fromString("minecraftmondaycore:admin_tool");
+        return k != null && it.getItemMeta().getPersistentDataContainer().has(k, org.bukkit.persistence.PersistentDataType.BYTE);
     }
 }

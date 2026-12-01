@@ -393,7 +393,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().addDefault("finale-game", "dodgebolt");
         getConfig().addDefault("fast-test", false);
         getConfig().addDefault("admin-tools-item", true);
-        getConfig().addDefault("admin-tools-hidden-in-games", new ArrayList<>(List.of("bingo", "skyblockle")));
+        getConfig().addDefault("admin-tools-hidden-in-games", new ArrayList<>());
         getConfig().addDefault("minecraft-monday-external-games", new ArrayList<>(List.of("findthebutton")));
         getConfig().addDefault("hidden-games", new ArrayList<>(List.of("footrace", "decisiondome")));
         getConfig().addDefault("default-lobby", "mcc");
@@ -449,7 +449,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().setInlineComments("admin-tools-item", List.of(
                 "Give ops the Admin Tools feather (hotbar slot 9 + inventory slot 18) that opens /mcm tools."));
         getConfig().setInlineComments("admin-tools-hidden-in-games", List.of(
-                "Game ids during which the Admin Tools feather is removed (they scan inventories, e.g. Bingo counts feathers). Use /mcm tools then."));
+                "Game ids during which the Admin Tools feather is removed (default: none, ops always have it). Use /mcm tools then."));
         getConfig().setInlineComments("minecraft-monday-external-games", List.of(
                 "Ids of installed external games that belong to Minecraft Monday (with the 7 built-ins, MM lobby, /mcm start),",
                 "not MCC (excluded from the MCC hub list, /mcm start mcc and the Decision Dome vote)."));
@@ -1603,6 +1603,15 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         refreshTeamViews();
     }
 
+    List<String> adminAllTeams() { return Arrays.asList(TeamScoring.TEAM_NAMES); }
+    boolean adminTeamActive(String team) { return scoring.isTeamActive(team); }
+    List<UUID> adminTeamMembers(String team) {
+        List<UUID> l = new ArrayList<>(scoring.registeredMembers(team));
+        l.sort(Comparator.comparing((UUID u) -> Bukkit.getPlayer(u) == null).thenComparing(u -> String.valueOf(scoring.nameOf(u)).toLowerCase(Locale.ROOT)));
+        return l;
+    }
+    String adminNameOf(UUID id) { return scoring.nameOf(id); }
+    ChatColor adminTeamColor(String team) { return scoring.teamColor(team); }
     List<String> adminTeamOptions() { return Arrays.asList(Arrays.copyOf(TeamScoring.TEAM_NAMES, scoring.getActiveTeams())); }
     org.bukkit.Material adminTeamWool(String team) { return scoring.teamWool(team); }
     String adminTeamOf(UUID id) { return scoring.getTeam(id); }

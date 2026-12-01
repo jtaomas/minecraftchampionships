@@ -57,7 +57,7 @@ final class Graves {
         boolean any = false;
         for (int i = 0; i < contents.length && i < 45; i++) {
             ItemStack it = contents[i];
-            if (it != null && !it.getType().isAir()) { inv.setItem(i, it.clone()); any = true; }
+            if (it != null && !it.getType().isAir() && !isAdminTool(it)) { inv.setItem(i, it.clone()); any = true; }
         }
         if (!any) return true; // nothing to keep: no grave block needed
         b.setType(Material.CHEST, false);
@@ -106,4 +106,11 @@ final class Graves {
     }
 
     int count() { return graves.size(); }
+
+    /** The core's Admin Tools feather (ops only): never a game item, never counted, never put in a grave. */
+    private static boolean isAdminTool(org.bukkit.inventory.ItemStack it) {
+        if (it == null || it.getType() != org.bukkit.Material.FEATHER || !it.hasItemMeta()) return false;
+        org.bukkit.NamespacedKey k = org.bukkit.NamespacedKey.fromString("minecraftmondaycore:admin_tool");
+        return k != null && it.getItemMeta().getPersistentDataContainer().has(k, org.bukkit.persistence.PersistentDataType.BYTE);
+    }
 }

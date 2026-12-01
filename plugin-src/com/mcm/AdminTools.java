@@ -35,6 +35,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.UUID;
 import java.util.List;
 
 /**
@@ -100,19 +101,22 @@ final class AdminTools implements Listener {
     }
 
     /**
-     * Keep exactly the allowed copies for ops; strip it from everyone else. Lobby and built-in games: slot 17 +
-     * hotbar slot 8. During an external (MCC) game: slot 17 only, because the game's own right-click handlers may
-     * react to any feather (e.g. Rocket Spleef updrafts); the feather is opened by clicking it in the inventory.
-     * During games listed in admin-tools-hidden-in-games (inventory scanners such as Bingo): no copy at all.
+     * Keep exactly the allowed copies for ops; strip it from everyone else. Its own LOWEST-priority interact handler
+     * cancels the click before any game sees it. Games listed in admin-tools-hidden-in-games: no copy at all.
      */
     private void sync(Player p) {
         PlayerInventory inv = p.getInventory();
         boolean allowed = shouldHave(p) && !plugin.toolHiddenForRunningGame();
-        boolean hotbarAllowed = allowed && !plugin.externalGameRunning();
         ItemStack[] contents = inv.getContents();
+        // owner 2026-12-01: ops always have it (lobby, dome and every game). One copy in the hotbar (slot 9 if free,
+        // else any free hotbar slot) and one in the inventory (slot 18 if free, else any free storage slot); it never
+        // overwrites a game item. Copies in armour/offhand or extra copies are removed.
+        int hot = -1, store = -1;
         for (int i = 0; i < contents.length; i++) {
             if (!isTool(contents[i])) continue;
-            boolean keep = allowed && (i == INV_SLOT || (i == HOTBAR_SLOT && hotbarAllowed));
+            boolean keep = false;
+            if (allowed && i < 9 && hot < 0) { hot = i; keep = true; }
+            else if (allowed && i >= 9 && i < 36 && store < 0) { store = i; keep = true; }
             if (!keep) inv.setItem(i, null);
             else if (contents[i].getAmount() != 1) contents[i].setAmount(1);
         }
@@ -120,9 +124,19 @@ final class AdminTools implements Listener {
             p.setItemOnCursor(null);
         }
         if (!allowed) return;
-        // only ever fill an EMPTY slot (never overwrite a game item)
-        if (isEmpty(inv.getItem(INV_SLOT))) inv.setItem(INV_SLOT, makeTool());
-        if (hotbarAllowed && isEmpty(inv.getItem(HOTBAR_SLOT))) inv.setItem(HOTBAR_SLOT, makeTool());
+        if (hot < 0) {
+            int slot = isEmpty(inv.getItem(HOTBAR_SLOT)) ? HOTBAR_SLOT : firstEmpty(inv, 0, 9);
+            if (slot >= 0) inv.setItem(slot, makeTool());
+        }
+        if (store < 0) {
+            int slot = isEmpty(inv.getItem(INV_SLOT)) ? INV_SLOT : firstEmpty(inv, 9, 36);
+            if (slot >= 0) inv.setItem(slot, makeTool());
+        }
+    }
+
+    private static int firstEmpty(PlayerInventory inv, int from, int to) {
+        for (int i = to - 1; i >= from; i--) if (isEmpty(inv.getItem(i))) return i;   // from the right end: away from game items
+        return -1;
     }
 
     private static boolean isEmpty(ItemStack is) { return is == null || is.getType() == Material.AIR || is.getAmount() <= 0; }
@@ -215,12 +229,13 @@ final class AdminTools implements Listener {
 
     // ------------------------------------------------------------------ menus
 
-    private enum Kind { MAIN, START_PICK, MAP_GAME_PICK, MAPS, MOVE_PLAYER, MOVE_TEAM }
+    private enum Kind { MAIN, START_PICK, MAP_GAME_PICK, MAPS, MOVE_PLAYER, MOVE_UNTEAMED, MOVE_TEAM }
 
     private static final class Menu implements InventoryHolder {
         final Kind kind;
         final String gameId;
         final List<String> ids = new ArrayList<>();
+        final java.util.Map<Integer, String> slots = new java.util.HashMap<>();   // slot -> player name / team id
         Inventory inv;
         Menu(Kind kind, String gameId) { this.kind = kind; this.gameId = gameId; }
         @Override public Inventory getInventory() { return inv; }
@@ -311,8 +326,10 @@ final class AdminTools implements Listener {
         inv.setItem(31, button(Material.REPEATER, ChatColor.AQUA + "" + ChatColor.BOLD + "Team size: " + ChatColor.YELLOW + plugin.adminTeamSizeLabel(),
                 ChatColor.GRAY + "Players per full team (1-5).",
                 ChatColor.YELLOW + "Left-click: +1   Right-click: -1" + ChatColor.DARK_GRAY + "  (/mcm teamsize)", lock));
-        inv.setItem(35, button(Material.LEAD, ChatColor.GOLD + "" + ChatColor.BOLD + "Move player",
-                ChatColor.GRAY + "Put an online player on any team (or none).",
+        inv.setItem(35, button(Material.LEAD, ChatColor.GOLD + "" + ChatColor.BOLD + "Team swap",
+                ChatColor.GRAY + "Every team with its players (online or not).",
+                ChatColor.GRAY + "Click a player, then the team to move them to.",
+                ChatColor.GRAY + "Their coins so far stay with their old team.",
                 ChatColor.GRAY + "Works while the championship runs; ignores", ChatColor.GRAY + "the team size. Players cannot switch themselves.",
                 ChatColor.DARK_GRAY + "/mcm team set <player> <team|none> force"));
         inv.setItem(33, button(Material.RED_WOOL, ChatColor.GREEN + "" + ChatColor.BOLD + "Auto-balance teams",
@@ -342,39 +359,141 @@ final class AdminTools implements Listener {
         p.openInventory(inv);
     }
 
+    /**
+     * Team swap board (owner 2026-12-01): one column per team, the team's wool on top and its players' heads below
+     * (online first, logged-out greyed). A chest is 9 wide, so teams 1-9 are columns and team 10 runs along the bottom
+     * row. Click a head to choose that player's new team.
+     */
     private void openMovePlayer(Player p) {
         Menu m = new Menu(Kind.MOVE_PLAYER, null);
-        Inventory inv = Bukkit.createInventory(m, 54, ChatColor.DARK_RED + "Admin Tools " + ChatColor.DARK_GRAY + "- Move player");
+        Inventory inv = Bukkit.createInventory(m, 54, ChatColor.DARK_RED + "Team swap " + ChatColor.DARK_GRAY + "- click a player");
+        m.inv = inv;
+        List<String> teams = plugin.adminAllTeams();
+        int size = plugin.adminTeamSize();
+        for (int ti = 0; ti < teams.size() && ti < 10; ti++) {
+            String t = teams.get(ti);
+            List<UUID> mem = plugin.adminTeamMembers(t);
+            int header = ti < 9 ? ti : 45;
+            ItemStack hd = teamItem(t, mem, size, null);
+            if (mem.size() > 4) {
+                ItemMeta im = hd.getItemMeta();
+                List<String> lore = new ArrayList<>(im.getLore() == null ? List.of() : im.getLore());
+                lore.add(ChatColor.RED + "+" + (mem.size() - 4) + " more not shown: use /mcm team set");
+                im.setLore(lore);
+                hd.setItemMeta(im);
+            }
+            inv.setItem(header, hd);
+            for (int k = 0; k < mem.size() && k < 4; k++) {
+                int slot = ti < 9 ? ti + 9 * (k + 1) : 46 + k;
+                UUID u = mem.get(k);
+                String name = plugin.adminNameOf(u);
+                m.slots.put(slot, name);
+                inv.setItem(slot, headItem(u, name, t, "Click to move to another team"));
+            }
+        }
+        inv.setItem(51, button(Material.BARRIER, ChatColor.YELLOW + "" + ChatColor.BOLD + "Players without a team",
+                ChatColor.GRAY + "Online players on no team.", ChatColor.YELLOW + "Click to list them"));
+        inv.setItem(53, button(Material.OAK_DOOR, ChatColor.WHITE + "Back"));
+        p.openInventory(inv);
+    }
+
+    private void openUnteamed(Player p) {
+        Menu m = new Menu(Kind.MOVE_UNTEAMED, null);
+        Inventory inv = Bukkit.createInventory(m, 54, ChatColor.DARK_RED + "Team swap " + ChatColor.DARK_GRAY + "- no team");
         m.inv = inv;
         int i = 0;
         for (Player t : Bukkit.getOnlinePlayers()) {
             if (i >= 45) break;
-            m.ids.add(t.getName());
-            String team = plugin.adminTeamOf(t.getUniqueId());
-            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
-            if (head.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta sm) {
-                sm.setOwningPlayer(t);
-                sm.setDisplayName(ChatColor.YELLOW + "" + ChatColor.BOLD + t.getName());
-                sm.setLore(List.of(ChatColor.GRAY + "Team: " + ChatColor.WHITE + (team == null ? "none" : team), ChatColor.YELLOW + "Click to choose a team"));
-                head.setItemMeta(sm);
-            }
-            inv.setItem(i++, head);
+            if (plugin.adminTeamOf(t.getUniqueId()) != null) continue;
+            m.slots.put(i, t.getName());
+            inv.setItem(i++, headItem(t.getUniqueId(), t.getName(), null, "Click to choose a team"));
         }
         inv.setItem(BACK_SLOT, button(Material.OAK_DOOR, ChatColor.WHITE + "Back"));
         p.openInventory(inv);
     }
 
+    private ItemStack headItem(UUID u, String name, String team, String action) {
+        Player on = Bukkit.getPlayer(u);
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        if (head.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta sm) {
+            sm.setOwningPlayer(on != null ? on : Bukkit.getOfflinePlayer(u));
+            ChatColor c = team == null ? ChatColor.WHITE : plugin.adminTeamColor(team);
+            sm.setDisplayName(on != null ? c + "" + ChatColor.BOLD + name
+                    : ChatColor.GRAY + name + ChatColor.DARK_GRAY + " (logged out)");
+            sm.setLore(List.of(ChatColor.GRAY + "Team: " + (team == null ? ChatColor.WHITE + "none" : c + team),
+                    on != null ? ChatColor.GREEN + "Online" : ChatColor.RED + "Logged out",
+                    ChatColor.YELLOW + action));
+            head.setItemMeta(sm);
+        }
+        return head;
+    }
+
+    /**
+     * A team's wool with its roster. Highlighted (glint) when it is short: fewer registered players than the team size
+     * ("NEEDS PLAYERS"), or full on paper but someone is logged out ("OFFLINE": they may not come back).
+     */
+    private ItemStack teamItem(String t, List<UUID> mem, int size, String movingName) {
+        int online = 0;
+        for (UUID u : mem) if (Bukkit.getPlayer(u) != null) online++;
+        boolean active = plugin.adminTeamActive(t);
+        boolean shortReg = mem.size() < size;
+        boolean shortOnline = !shortReg && online < mem.size();
+        ChatColor c = plugin.adminTeamColor(t);
+        int need = size - mem.size(), off = mem.size() - online;
+        String tag = !active ? ChatColor.DARK_GRAY + "  (not in use)"
+                : shortReg ? ChatColor.GREEN + "  NEEDS " + need + (need == 1 ? " PLAYER" : " PLAYERS")
+                : shortOnline ? ChatColor.GOLD + "  " + off + " OFFLINE" : "";
+        List<String> lore = new ArrayList<>();
+        lore.add(ChatColor.GRAY + "" + mem.size() + "/" + size + " players, " + ChatColor.WHITE + online + ChatColor.GRAY + " online");
+        for (UUID u : mem) {
+            boolean on = Bukkit.getPlayer(u) != null;
+            lore.add((on ? ChatColor.GREEN + " + " + ChatColor.WHITE : ChatColor.RED + " - " + ChatColor.GRAY)
+                    + plugin.adminNameOf(u) + (on ? "" : ChatColor.DARK_GRAY + " (logged out)"));
+        }
+        if (active && shortReg) lore.add(ChatColor.GREEN + "Short team: only " + mem.size() + " registered.");
+        if (active && shortOnline) lore.add(ChatColor.GOLD + "Full, but " + off + " logged out (may not return).");
+        if (!active) lore.add(ChatColor.DARK_GRAY + "Not one of this event's teams.");
+        if (movingName != null) lore.add(ChatColor.YELLOW + "Click to move " + movingName + " here");
+        ItemStack is = button(plugin.adminTeamWool(t), c + "" + ChatColor.BOLD + t + " Team" + tag, lore.toArray(new String[0]));
+        if (active && (shortReg || shortOnline)) {
+            ItemMeta im = is.getItemMeta();
+            im.addEnchant(org.bukkit.enchantments.Enchantment.UNBREAKING, 1, true);
+            im.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+            is.setItemMeta(im);
+        }
+        return is;
+    }
+
+    /** Target team for one player: all 10 teams (2 rows of 5); short teams glow; the player's own team is marked. */
     private void openMoveTeam(Player p, String playerName) {
         Menu m = new Menu(Kind.MOVE_TEAM, playerName);
         Inventory inv = Bukkit.createInventory(m, 54, ChatColor.DARK_RED + "Move " + ChatColor.DARK_GRAY + playerName + " to...");
         m.inv = inv;
-        int i = 0;
-        for (String t : plugin.adminTeamOptions()) {
-            m.ids.add(t);
-            inv.setItem(i++, button(plugin.adminTeamWool(t), ChatColor.BOLD + t + " Team", ChatColor.YELLOW + "Click to move " + playerName + " here"));
+        List<String> teams = plugin.adminAllTeams();
+        int size = plugin.adminTeamSize();
+        String cur = null;
+        for (String t : teams) for (UUID u : plugin.adminTeamMembers(t)) if (playerName.equalsIgnoreCase(plugin.adminNameOf(u))) cur = t;
+        int[] layout = {11, 12, 13, 14, 15, 20, 21, 22, 23, 24};
+        for (int i = 0; i < teams.size() && i < layout.length; i++) {
+            String t = teams.get(i);
+            boolean mine = t.equals(cur);
+            ItemStack it = teamItem(t, plugin.adminTeamMembers(t), size, mine ? null : playerName);
+            if (mine) {
+                ItemMeta im = it.getItemMeta();
+                List<String> lore = new ArrayList<>(im.getLore() == null ? List.of() : im.getLore());
+                lore.add(ChatColor.AQUA + "" + ChatColor.BOLD + playerName + "'s current team");
+                im.setLore(lore);
+                it.setItemMeta(im);
+            } else {
+                m.slots.put(layout[i], t);
+            }
+            inv.setItem(layout[i], it);
         }
-        m.ids.add("none");
-        inv.setItem(i, button(Material.BARRIER, ChatColor.RED + "" + ChatColor.BOLD + "No team", ChatColor.GRAY + "Remove " + playerName + " from their team"));
+        inv.setItem(31, button(Material.GLOWSTONE_DUST, ChatColor.YELLOW + "Glowing = short team",
+                ChatColor.GREEN + "NEEDS PLAYERS" + ChatColor.GRAY + ": fewer registered than the team size",
+                ChatColor.GOLD + "OFFLINE" + ChatColor.GRAY + ": full, but someone is logged out"));
+        m.slots.put(40, "none");
+        inv.setItem(40, button(Material.BARRIER, ChatColor.RED + "" + ChatColor.BOLD + "No team", ChatColor.GRAY + "Remove " + playerName + " from their team"));
         inv.setItem(BACK_SLOT, button(Material.OAK_DOOR, ChatColor.WHITE + "Back"));
         p.openInventory(inv);
     }
@@ -441,16 +560,23 @@ final class AdminTools implements Listener {
                 else openMaps(p, id);
             }
             case MOVE_PLAYER -> {
-                if (slot == BACK_SLOT) { openMain(p); return; }
-                if (slot < 0 || slot >= m.ids.size()) return;
-                openMoveTeam(p, m.ids.get(slot));
+                if (slot == 53) { openMain(p); return; }
+                if (slot == 51) { openUnteamed(p); return; }
+                String name = m.slots.get(slot);
+                if (name != null) openMoveTeam(p, name);
+            }
+            case MOVE_UNTEAMED -> {
+                if (slot == BACK_SLOT) { openMovePlayer(p); return; }
+                String name = m.slots.get(slot);
+                if (name != null) openMoveTeam(p, name);
             }
             case MOVE_TEAM -> {
                 if (slot == BACK_SLOT) { openMovePlayer(p); return; }
-                if (slot < 0 || slot >= m.ids.size()) return;
-                String t = m.ids.get(slot);
+                String t = m.slots.get(slot);
+                if (t == null) return;
                 p.closeInventory();
                 plugin.adminMoveTeam(p, m.gameId, t.equals("none") ? null : t);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) openMovePlayer(p); }, 2L);
             }
             case MAPS -> {
                 if (slot == BACK_SLOT) {
