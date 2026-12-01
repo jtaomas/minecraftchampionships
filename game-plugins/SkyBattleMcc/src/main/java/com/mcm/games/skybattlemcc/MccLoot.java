@@ -50,7 +50,12 @@ final class MccLoot {
     void remove(Block b) { barrels.remove(key(b.getX(), b.getY(), b.getZ())); }
 
     /** After the map is placed: turn every chest spot into a barrel. */
+    private int generation;
+    /** Bumped each time the barrels are placed again (a new round's map), so per-player opens reset. */
+    int generation() { return generation; }
+
     void onBuilt(World w, int baseY, MapModel m, Random rnd) {
+        generation++;
         barrels.clear();
         counts.clear();
         for (MapModel.ChestSpot c : m.chests) {

@@ -265,6 +265,7 @@ final class GameListener implements Listener {
     public void onPlaced(BlockPlaceEvent e) {
         if (!ours(e.getBlock().getWorld())) return;
         game.map.markDirty(e.getBlock());
+        game.map.placed.add(MapWorld.blockKey(e.getBlock()));
         if (e instanceof BlockMultiPlaceEvent mp) for (BlockState s : mp.getReplacedBlockStates()) game.map.markDirty(s.getBlock());
     }
 
@@ -273,7 +274,12 @@ final class GameListener implements Listener {
         if (!active(e.getBlock().getWorld())) return;
         if (!mayBuild(e.getPlayer())) { e.setCancelled(true); return; }
         if (game.loot.isBarrel(e.getBlock())) { e.setCancelled(true); return; }   // barrels are opened, not broken
-        game.skymart.onBreak(e);
+        if (game.skymart.onBreak(e)) return;                                      // gold / diamond nodes pay currency
+        // owner 2026-12-01: the map can be mined as normal; blocks players placed (team concrete etc.) drop nothing
+        if (game.map.placed.remove(MapWorld.blockKey(e.getBlock()))) {
+            e.setDropItems(false);
+            e.setExpToDrop(0);
+        }
     }
 
     /** Right-click a loot barrel: the whole team gets the loot. Right-click the Skymart item: shop. */
@@ -307,7 +313,11 @@ final class GameListener implements Listener {
     /** The Skymart item and the kit armour stay on the player. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDrop(org.bukkit.event.player.PlayerDropItemEvent e) {
-        if (active(e.getPlayer().getWorld()) && game.skymart.isMenuItem(e.getItemDrop().getItemStack())) e.setCancelled(true);
+        if (!active(e.getPlayer().getWorld())) return;
+        org.bukkit.inventory.ItemStack it = e.getItemDrop().getItemStack();
+        // owner 2026-12-01: the Skymart item, pickaxes and your block stack cannot be dropped
+        if (game.skymart.isMenuItem(it) || it.getType().name().endsWith("_PICKAXE") || it.getType() == game.blockMaterial(e.getPlayer().getUniqueId()))
+            e.setCancelled(true);
     }
 
     /** Barrels survive explosions. */
@@ -340,9 +350,24 @@ final class GameListener implements Listener {
         if (game.isAlive(e.getPlayer().getUniqueId()) && !live()) e.setCancelled(true);
     }
 
+    /** Only spawn eggs (and plugin spawns) make mobs in Sky Battle; nothing spawns naturally. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMobSpawn(org.bukkit.event.entity.CreatureSpawnEvent e) {
+        if (!ours(e.getLocation().getWorld())) return;
+        switch (e.getSpawnReason()) {
+            case SPAWNER_EGG, CUSTOM, DEFAULT, COMMAND, DISPENSE_EGG -> { }
+            default -> e.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onFood(FoodLevelChangeEvent e) {
-        if (e.getEntity() instanceof Player p && active(p.getWorld())) e.setCancelled(true);
+        // owner 2026-12-01: never hungry in Sky Battle (full food and saturation)
+        if (e.getEntity() instanceof Player p && ours(p.getWorld())) {
+            e.setCancelled(true);
+            p.setFoodLevel(20);
+            p.setSaturation(20f);
+        }
     }
 
     // ---------------------------------------------------------------- world protection & change tracking

@@ -20,15 +20,30 @@ final class Mcc15Course {
     /** Lanes pre-built in the converted world. */
     static final int MAX_LANES = 12;
 
-    /** Room numbers: 0 = start pens and water slide, 1..3 = challenge rooms, 4 = sprint. */
-    static final int ROOM_BEASTS = 1, ROOM_PAINT = 2, ROOM_CAKE = 3, ROOM_SPRINT = 4;
-    static final String[] ROOM_TITLE = {"Start", "Defeat the Beasts!", "Copy the Painting!", "Bake some Cakes!", "Sprint!"};
+    /**
+     * Room kinds: 0 = start pens and water slide, 1..3 = the original challenge rooms (along +x), 4..8 = the annex rooms
+     * (original designs, built by code beside each lane, see {@link Mcc15Annex}), 9 = sprint hall and finish.
+     * A lane's progress is a STAGE (0 = start, 1..N = the active rooms in order, N+1 = sprint), see Mcc15Game.
+     */
+    static final int ROOM_BEASTS = 1, ROOM_PAINT = 2, ROOM_CAKE = 3, ROOM_TARGETS = 4, ROOM_BRIDGE = 5, ROOM_CLIMB = 6,
+            ROOM_CODE = 7, ROOM_DIGITS = 8, ROOM_SPRINT = 9;
+    static final String[] ROOM_TITLE = {"Start", "Defeat the Beasts!", "Copy the Painting!", "Bake some Cakes!", "Target Booths!",
+            "Hold the Bridge!", "Beacon Climb!", "Code Wall!", "Secret Digits!", "Race to the Finish!"};
     static final String[] ROOM_TEXT = {
             "",
-            "Defeat as many monsters as you can before the timer ends!",
+            "Defeat all the monsters to continue!",
             "Use the colored paint pots and copy the paintings!",
             "Gather ingredients for cake and deposit them at the center!",
-            "Get to the finish line!"};
+            "Shoot all 12 targets. Each lane only sees its own three!",
+            "Stand on the plates at the end of a bridge to hold it up for your team, then everyone to the exit pad!",
+            "Climb the pillars and step on every lamp to light it!",
+            "Read the colour code on the north wall, press it on the south wall!",
+            "Each of you has a secret digit. Press the digits in ascending order, each by its owner!",
+            "Race to the finish line!"};
+    /** Short objective for the action bar; {n} is replaced by the progress "x/y". */
+    static final String[] ROOM_BAR = {"", "Defeat all monsters to continue ({n})", "Copy the painting to continue ({n})", "Bake cakes to continue ({n})",
+            "Shoot the targets to continue ({n})", "Get all players to the exit pad", "Light every lamp to continue ({n})",
+            "Repeat the colour code to continue ({n})", "Enter the digits in order ({n})", "Race to the Finish!"};
 
     // ---- start pens: four per lane, a glass gate in front, TNT behind (the TNT launch at GO)
     static final double[][] STARTS = {{2104.5, 73.13, 4266.5}, {2104.5, 73.13, 4259.5}, {2104.5, 73.13, 4252.5}, {2104.5, 73.13, 4245.5}};
@@ -40,13 +55,18 @@ final class Mcc15Course {
     static final int[] DOOR_X = {2159, 2191, 2223, 2255};
     static final int DOOR_Y0 = 64, DOOR_Z0 = 4255, DOOR_Z1 = 4256;
 
-    /** Where room n's stragglers are teleported (and its spawn after a defeat / fall). Faces +x. */
+    /** Where a room kind's team spawns after a fall or a transit. Faces +x. Index = room kind (0 start ... 9 sprint). */
     static final double[][] ROOM_SPAWN = {
             {2104.5, 73.13, 4256.5},
             {2164.14, 61.0, 4256.07},
             {2195.71, 64.0, 4255.96},
             {2228.08, 64.0, 4256.02},
-            {2259.28, 62.2, 4255.88}};
+            {2162.5, 64.0, 4309.0},     // targets: behind the shooting lanes
+            {2194.5, 64.0, 4309.0},     // bridge: west ledge
+            {2227.5, 64.0, 4309.0},     // climb
+            {2257.5, 64.0, 4309.0},     // code wall: lobby
+            {2291.5, 64.0, 4309.0},     // digits
+            {2259.28, 62.2, 4255.88}};  // sprint
 
     // ---- room 1: Beasts
     static final double[][] MOB_SPAWNS = {{2176.06, 61.0, 4256.09}, {2173.36, 61.0, 4258.58}, {2178.67, 61.0, 4258.56},
@@ -87,8 +107,17 @@ final class Mcc15Course {
     static final double[] OVERVIEW = {2176.5, 79.0, 4256.5};
     /** Whole lane incl. start building and finish stage (for spectators and void checks). */
     static final BoundingBox LANE_BOX = new BoundingBox(2078, 40, 4232, 2342, 100, 4292);
+    /** The annex strip (z 4293..4324 of lane 0 is the only empty band in the lane's 128-block slot; the map's scenery is at z >= 4325). */
+    static final int ANNEX_Z0 = 4293, ANNEX_Z1 = 4324, ANNEX_X0 = 2159;
+    static final BoundingBox ANNEX_BOX = new BoundingBox(2150, 55, 4290, 2330, 100, 4330);
+    /** Main lane plus annex: where a team's players must stay (void and out-of-bounds check). */
+    static final BoundingBox LANE_ALL = new BoundingBox(2078, 40, 4232, 2342, 100, 4330);
+    /** Annex room k (kind 4..8) spans x annexX0(k) .. annexX0(k) + 30; its east wall column / exit door is at annexDoorX(k). */
+    static int annexX0(int kind) { return 2160 + 32 * (kind - 4); }
+    static int annexDoorX(int kind) { return 2191 + 32 * (kind - 4); }
+    static final int ANNEX_DOOR_Z0 = 4308, ANNEX_DOOR_Z1 = 4309;
     /** Chunks a lane keeps loaded while a game runs (cx, cz ranges of lane 0). */
-    static final int TICKET_CX0 = 130, TICKET_CX1 = 145, TICKET_CZ0 = 265, TICKET_CZ1 = 267;
+    static final int TICKET_CX0 = 130, TICKET_CX1 = 145, TICKET_CZ0 = 265, TICKET_CZ1 = 270;
 
     static Location loc(World w, double[] p, int lane) {
         return new Location(w, p[0], p[1], p[2] + (double) lane * LANE_DZ, -90f, 0f);
@@ -104,13 +133,16 @@ final class Mcc15Course {
 
     static BoundingBox shift(BoundingBox b, int lane) { return b.clone().shift(0, 0, (double) lane * LANE_DZ); }
 
-    /** Lane index from a z coordinate (nearest lane centre), or -1 if outside every lane. */
+    /** Lane index from a z coordinate (main lane or its annex), or -1 if outside every lane. */
     static int laneAtZ(double z) {
-        int k = (int) Math.round((z - 4256.0) / LANE_DZ);
+        int k = (int) Math.floor((z - LANE_ALL.getMinZ()) / LANE_DZ);
         if (k < 0 || k >= MAX_LANES) return -1;
         double local = z - (double) k * LANE_DZ;
-        return local >= LANE_BOX.getMinZ() && local <= LANE_BOX.getMaxZ() ? k : -1;
+        return local >= LANE_ALL.getMinZ() && local <= LANE_ALL.getMaxZ() ? k : -1;
     }
+
+    /** True if a lane-local z is in the annex strip. */
+    static boolean inAnnexZ(double localZ) { return localZ >= ANNEX_Z0 - 0.5; }
 
     /** Room area of an x coordinate: 0 before door 0, n after door n-1. */
     static int areaAtX(double x) {

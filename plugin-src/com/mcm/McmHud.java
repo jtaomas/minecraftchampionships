@@ -402,10 +402,16 @@ final class McmHud {
         p.playerListName(teamIcon(t, true).append(Component.space()).append(Component.text(p.getName(), color(scoring.teamColor(t)))));
     }
 
-    /** Name tags above heads: on this viewer's board, a scoreboard team per MCC team (colour + icon prefix). Never throws. */
+    /**
+     * Name tags above heads: on this viewer's current board (the core's, or a game's own board), a scoreboard team per
+     * MCC team with the team colour and the team icon in front of the name. owner 2026-12-01: in every game mode.
+     * A game team that only exists for no-collision (Race/TGTTOS) is taken over (ours never collide either); a game
+     * team that holds one MCC team only gets our colour + icon; a mixed game team (ghost/karma) is left alone. Never throws.
+     */
     void nametags(Player viewer) {
         try {
-            Scoreboard sb = boards.get(viewer.getUniqueId());
+            Scoreboard sb = viewer.getScoreboard();
+            if (sb == null || sb == Bukkit.getScoreboardManager().getMainScoreboard()) sb = boards.get(viewer.getUniqueId());
             if (sb == null) return;
             for (Player o : Bukkit.getOnlinePlayers()) {
                 String t = scoring.getTeam(o.getUniqueId());
@@ -416,17 +422,39 @@ final class McmHud {
                     team.prefix(teamIcon(t, true).append(Component.space()));
                     team.color(NamedTextColor.nearestTo(color(scoring.teamColor(t))));
                     team.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+                    team.setAllowFriendlyFire(false);
                 }
-                // A game that put this player in its own team on this board (Race/TGTTOS no-collision, glow colours)
-                // owns them: an entry can only be in one team, so leave it alone until the game lets go.
                 org.bukkit.scoreboard.Team owner = sb.getEntryTeam(o.getName());
-                if (owner != null && !owner.getName().startsWith("mcmn_")) continue;
+                if (owner != null && !owner.getName().startsWith("mcmn_")) {
+                    boolean collisionOnly = owner.getName().equals("tg_nc");   // Race / TGTTOS no-collision team
+                    if (!collisionOnly) {
+                        if (sameMccTeam(owner)) {
+                            owner.prefix(teamIcon(t, true).append(Component.space()));
+                            if (!owner.hasColor()) owner.color(NamedTextColor.nearestTo(color(scoring.teamColor(t))));
+                        }
+                        continue;
+                    }
+                    owner.removeEntry(o.getName());
+                }
                 if (!team.hasEntry(o.getName())) {
                     for (org.bukkit.scoreboard.Team other : sb.getTeams()) if (other != team && other.getName().startsWith("mcmn_")) other.removeEntry(o.getName());
                     team.addEntry(o.getName());
                 }
             }
         } catch (RuntimeException ignored) { }
+    }
+
+    /** True when every online entry of this team is on the same MCC team. */
+    private boolean sameMccTeam(org.bukkit.scoreboard.Team team) {
+        String first = null;
+        for (String e : team.getEntries()) {
+            Player p = Bukkit.getPlayerExact(e);
+            if (p == null) continue;
+            String t = scoring.getTeam(p.getUniqueId());
+            if (t == null) return false;
+            if (first == null) first = t; else if (!first.equals(t)) return false;
+        }
+        return first != null;
     }
 
     Component chat(Player source, Component message, boolean viewerPack) {

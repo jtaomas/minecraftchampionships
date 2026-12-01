@@ -9,3 +9,29 @@ coins:
   outlive: 0               # MCC: nothing for outliving players
   # MCC team placement by how long the team survived: 1st 210 ... 10th 30 (later teams get the last value)
   placement: [210, 190, 170, 150, 125, 100, 80, 60, 45, 30]
+
+# Which Meltdown games this plugin registers.
+games:
+  classic: true   # "meltdown": the procedural freezing-facility game
+  mcc15: true     # "meltdown15": MCC x Minecraft 15th Anniversary Meltdown on the converted facility map
+
+# Meltdown (15th Anniversary) - id meltdown15. Needs the converted world folder <template-world> in the server root
+# (it is copied to mcc15_meltdown_run for every game, so the template is never changed).
+mcc15:
+  template-world: mcc15_meltdown
+  countdown-seconds: 10
+  first-room-seconds: 30        # start room: its door opens and it melts straight away
+  room-seconds: 105             # every other room, counted from when the first player walks in
+  melt-lead-seconds: 31         # the exit door opens and the room starts melting this many seconds before it is gone
+  warning-at-seconds: 30        # "WARNING: MELTDOWN" + alarm
+  danger-at-seconds: 15         # from here players still in the room take 1/2 heart a second
+  spawn-interval-seconds: 10    # every spawner of a sealed room spawns one monster this often
+  max-mobs-per-room: 40
+  freeze-seconds: 10            # a frozen monster thaws after this long (an unfrozen blaze next to it thaws it at once)
+  mob-damage: 3.0               # max damage per monster hit
+  hard-cap-seconds: 1500
+  pack-sounds: false            # true once the live pack has the mcc15:md.* sounds (resourcepack/staged/mcc15_meltdown)
+  coins:
+    room: 10                    # per player, for every meltdown escaped (7 doors)
+    escape: 30                  # per player, walking out of the facility exit
+    shatter: 3                  # per frozen monster punched (the original's +3)

@@ -868,6 +868,42 @@ final class RaceGame implements McmGame {
         }, 1L);
     }
 
+    private static final float[] AIM_YAW = {0, 8, -8, 16, -16, 25, -25, 35, -35, 50, -50, 70, -70, 90, -90, 120, -120, 150, -150, 180};
+    private static final float[] AIM_PITCH_DELTA = {0, -10, 10, -20};
+    private static final double AIM_RANGE = 24;
+
+    /** {yaw, pitch, clear distance}: the checkpoint's aim when 24 blocks ahead are clear, else the clearest aim near it. */
+    private double[] clearestAim(Location at, float yaw, float pitch) {
+        double best = -1e9, by = yaw, bp = pitch, bd = 0;
+        for (float dp : AIM_PITCH_DELTA)
+            for (float dy : AIM_YAW) {
+                float py = Math.max(-30f, Math.min(35f, pitch + dp));
+                double d = clearDistance(at, yaw + dy, py);
+                if (dy == 0 && dp == 0 && d >= AIM_RANGE) return new double[]{yaw, pitch, d};
+                double score = d - Math.abs(dy) * 0.04 - Math.abs(dp) * 0.05;
+                if (score > best) { best = score; by = yaw + dy; bp = py; bd = d; }
+            }
+        return new double[]{by, bp, bd};
+    }
+
+    /** Blocks a gliding racer (0.6 x 0.6) can fly from {@code at} along yaw / pitch before touching a solid block. */
+    private double clearDistance(Location at, float yaw, float pitch) {
+        Vector d = dirFromYawPitch(yaw, pitch);
+        Vector side = new Vector(-d.getZ(), 0, d.getX());
+        if (side.lengthSquared() < 1e-6) side = new Vector(1, 0, 0);
+        side.normalize().multiply(0.35);
+        World w = at.getWorld();
+        for (double t = 0.5; t <= AIM_RANGE; t += 0.5) {
+            double x = at.getX() + d.getX() * t, y = at.getY() + d.getY() * t, z = at.getZ() + d.getZ() * t;
+            for (int k = 0; k < 4; k++) {
+                double ox = k == 1 ? side.getX() : k == 2 ? -side.getX() : 0, oz = k == 1 ? side.getZ() : k == 2 ? -side.getZ() : 0;
+                double oy = k == 3 ? 0.6 : 0.1;
+                if (!w.getBlockAt((int) Math.floor(x + ox), (int) Math.floor(y + oy), (int) Math.floor(z + oz)).isPassable()) return t;
+            }
+        }
+        return AIM_RANGE;
+    }
+
     /** Unit vector of a Minecraft yaw / pitch (degrees). */
     static Vector dirFromYawPitch(float yaw, float pitch) {
         double ry = Math.toRadians(yaw), rp = Math.toRadians(pitch);
@@ -940,7 +976,16 @@ final class RaceGame implements McmGame {
             TgMapData.Spawn bs = cp.boats().isEmpty() ? sp : cp.boats().get(rnd.nextInt(cp.boats().size()));
             placeAt(p, r, sp, bs, false);
             if (cp.airSpeed() > 0 && cur.map.kit() != Kit.BOAT) {          // E2: mid-air respawn, gliding, facing the next ring
-                p.setVelocity(dirFromYawPitch(sp.yaw(), sp.pitch()).multiply(cp.airSpeed()));
+                // owner 2026-12-01 (Kite Festival): a respawn aimed at a wall launched racers straight into it again and again.
+                // Aim at the clearest direction near the checkpoint's own aim; with nothing clear, no push at all.
+                Location at = p.getLocation();
+                double[] aim = clearestAim(at, sp.yaw(), sp.pitch());
+                if ((float) aim[0] != sp.yaw() || (float) aim[1] != sp.pitch()) {
+                    at.setYaw((float) aim[0]); at.setPitch((float) aim[1]);
+                    p.teleport(at);
+                }
+                double speed = aim[2] >= 8 ? cp.airSpeed() : aim[2] >= 4 ? cp.airSpeed() * 0.35 : 0.0;
+                p.setVelocity(dirFromYawPitch((float) aim[0], (float) aim[1]).multiply(speed));
                 glideNextTick(p);
                 r.immuneUntil = tick + IMMUNE_TICKS;
             }

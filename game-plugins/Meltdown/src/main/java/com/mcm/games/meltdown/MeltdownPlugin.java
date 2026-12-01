@@ -5,12 +5,22 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class MeltdownPlugin extends JavaPlugin {
     private MeltdownGame game;
+    private com.mcm.games.meltdown.mcc15.Md15Game mcc15;
 
     @Override
     public void onEnable() {
-        game = new MeltdownGame(this);
-        getServer().getPluginManager().registerEvents(new MeltdownListener(game), this);
-        McmApi.registerGame(this, game);
+        saveDefaultConfig();
+        if (getConfig().getBoolean("games.classic", true)) {
+            game = new MeltdownGame(this);
+            getServer().getPluginManager().registerEvents(new MeltdownListener(game), this);
+            McmApi.registerGame(this, game);
+        }
+        // MCC x Minecraft 15th Anniversary Meltdown on the converted facility map (id meltdown15)
+        if (getConfig().getBoolean("games.mcc15", true)) {
+            mcc15 = new com.mcm.games.meltdown.mcc15.Md15Game(this);
+            getServer().getPluginManager().registerEvents(new com.mcm.games.meltdown.mcc15.Md15Listener(mcc15), this);
+            McmApi.registerGame(this, mcc15);
+        }
     }
 
     @Override
@@ -20,6 +30,13 @@ public final class MeltdownPlugin extends JavaPlugin {
                 game.stop();
             } catch (Throwable t) {
                 getLogger().warning("Error while stopping Meltdown: " + t);
+            }
+        }
+        if (mcc15 != null) {
+            try {
+                mcc15.stop();
+            } catch (Throwable t) {
+                getLogger().warning("Error while stopping Meltdown 15: " + t);
             }
         }
         McmApi.unregisterAll(this);

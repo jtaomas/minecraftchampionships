@@ -40,10 +40,11 @@ import java.util.List;
 
 /**
  * The ops-only "Admin Tools" feather and its chest menus (fast test, skip wait, skip round, maps, shortcuts).
- * The feather is identified only by a PersistentDataContainer tag, never by name. A light repeating task keeps it
- * in inventory slot 17 (top-right) and in hotbar slot 8 when those slots are empty, for online ops only, so it is
- * reachable during games even after they clear inventories; it never overwrites a game item. Everyone else (and
- * de-opped players) have it removed. Every button runs the same code path as the matching /mcm command.
+ * The feather is identified only by a PersistentDataContainer tag, never by name. owner 2026-12-01: ops have ONE copy,
+ * put in inventory slot 17 (top-right) when missing (it never overwrites a game item). It can be moved around the
+ * player's own inventory like any item; during a game it is kept out of the hotbar. Only right-clicking it while held
+ * opens the menu (clicking it in the inventory just picks it up). Everyone else (and de-opped players) have it removed.
+ * Every button runs the same code path as the matching /mcm command.
  */
 final class AdminTools implements Listener {
     static final int HOTBAR_SLOT = 8;   // lobby uses 0 (team wool) and 4 (compass)
@@ -85,7 +86,7 @@ final class AdminTools implements Listener {
         m.setDisplayName(ChatColor.GOLD + "" + ChatColor.BOLD + "Admin Tools " + ChatColor.GRAY + "(Right-Click)");
         m.setLore(List.of(ChatColor.GRAY + "Fast test, skip wait, skip round, maps,",
                 ChatColor.GRAY + "start/stop games, lobbies. Ops only.",
-                ChatColor.DARK_GRAY + "Also: click it in your inventory or /mcm tools"));
+                ChatColor.DARK_GRAY + "Right-click while holding it, or /mcm tools"));
         m.addItemFlags(ItemFlag.values());
         m.getPersistentDataContainer().set(KEY, PersistentDataType.BYTE, (byte) 1);
         is.setItemMeta(m);
@@ -107,31 +108,32 @@ final class AdminTools implements Listener {
     private void sync(Player p) {
         PlayerInventory inv = p.getInventory();
         boolean allowed = shouldHave(p) && !plugin.toolHiddenForRunningGame();
+        boolean ownView = p.getOpenInventory().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING;
+        // A copy on the cursor while the player is moving it in their own inventory counts as their copy.
+        boolean onCursor = isTool(p.getItemOnCursor());
+        if (onCursor && !(allowed && ownView)) { p.setItemOnCursor(null); onCursor = false; }
+        boolean inGame = plugin.anyGameRunning();
         ItemStack[] contents = inv.getContents();
-        // owner 2026-12-01: ops always have it (lobby, dome and every game). One copy in the hotbar (slot 9 if free,
-        // else any free hotbar slot) and one in the inventory (slot 18 if free, else any free storage slot); it never
-        // overwrites a game item. Copies in armour/offhand or extra copies are removed.
-        int hot = -1, store = -1;
+        int keep = -1;
+        if (!onCursor && allowed) {
+            // prefer a storage copy; a hotbar copy only outside games
+            for (int i = 9; i < 36 && keep < 0; i++) if (isTool(contents[i])) keep = i;
+            if (keep < 0 && !inGame) for (int i = 0; i < 9 && keep < 0; i++) if (isTool(contents[i])) keep = i;
+        }
+        boolean hadHotbarCopy = false;
         for (int i = 0; i < contents.length; i++) {
-            if (!isTool(contents[i])) continue;
-            boolean keep = false;
-            if (allowed && i < 9 && hot < 0) { hot = i; keep = true; }
-            else if (allowed && i >= 9 && i < 36 && store < 0) { store = i; keep = true; }
-            if (!keep) inv.setItem(i, null);
-            else if (contents[i].getAmount() != 1) contents[i].setAmount(1);
+            if (!isTool(contents[i]) || i == keep) continue;
+            if (i < 9) hadHotbarCopy = true;
+            inv.setItem(i, null);
         }
-        if (isTool(p.getItemOnCursor()) && !(p.getOpenInventory().getTopInventory().getHolder() instanceof Menu)) {
-            p.setItemOnCursor(null);
+        if (!allowed || onCursor) return;
+        if (keep >= 0) {
+            if (contents[keep].getAmount() != 1) contents[keep].setAmount(1);
+            return;
         }
-        if (!allowed) return;
-        if (hot < 0) {
-            int slot = isEmpty(inv.getItem(HOTBAR_SLOT)) ? HOTBAR_SLOT : firstEmpty(inv, 0, 9);
-            if (slot >= 0) inv.setItem(slot, makeTool());
-        }
-        if (store < 0) {
-            int slot = isEmpty(inv.getItem(INV_SLOT)) ? INV_SLOT : firstEmpty(inv, 9, 36);
-            if (slot >= 0) inv.setItem(slot, makeTool());
-        }
+        int slot = isEmpty(inv.getItem(INV_SLOT)) ? INV_SLOT : firstEmpty(inv, 9, 36);
+        if (slot >= 0) inv.setItem(slot, makeTool());
+        else if (hadHotbarCopy && !inGame) { /* no free storage slot: nothing to do */ }
     }
 
     private static int firstEmpty(PlayerInventory inv, int from, int to) {
@@ -197,7 +199,11 @@ final class AdminTools implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onDrag(InventoryDragEvent e) {
-        if (isTool(e.getOldCursor()) || isTool(e.getCursor())) e.setCancelled(true);
+        if (!isTool(e.getOldCursor()) && !isTool(e.getCursor())) return;
+        boolean ownView = e.getView().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING;
+        boolean ok = ownView;
+        for (int raw : e.getRawSlots()) if (raw < 9 || raw >= 45 || (plugin.anyGameRunning() && raw >= 36)) ok = false;
+        if (!ok) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -221,10 +227,16 @@ final class AdminTools implements Listener {
             involves = isTool(p.getInventory().getItemInOffHand());
         }
         if (!involves) return;
-        e.setCancelled(true);
-        if (isTool(e.getCurrentItem()) && e.getClickedInventory() instanceof PlayerInventory && p.isOp()) {
-            openLater(p);
-        }
+        // owner 2026-12-01: it moves like a normal item inside the player's own inventory (no menu on click).
+        // Not allowed: other containers, the crafting grid, armour/offhand slots, the offhand key, dropping.
+        boolean ownView = top.getType() == org.bukkit.event.inventory.InventoryType.CRAFTING;
+        int raw = e.getRawSlot();
+        boolean badSlot = raw < 9 || raw >= 45;   // CRAFTING view: 0-4 crafting, 5-8 armour, 45 offhand, outside = -999
+        boolean badClick = e.getClick() == ClickType.SWAP_OFFHAND || e.getClick() == ClickType.DROP
+                || e.getClick() == ClickType.CONTROL_DROP || e.getClick() == ClickType.DOUBLE_CLICK
+                || e.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY && !ownView;
+        boolean hotbarInGame = plugin.anyGameRunning() && isTool(e.getCursor()) && raw >= 36 && raw < 45;
+        if (!ownView || badSlot || badClick || hotbarInGame) e.setCancelled(true);
     }
 
     // ------------------------------------------------------------------ menus

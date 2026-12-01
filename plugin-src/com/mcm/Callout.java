@@ -65,23 +65,23 @@ final class Callout {
         }
         if (withText && stage >= FULL) {
             String t = s.title.toUpperCase(Locale.ROOT);
-            int w1 = McmHud.hudWidth(t);
+            int w1 = com.mcm.api.McmFx.calloutWidth(t);
             pen.moveTo(-w1 / 2);
             pen.text(LINE1, t, s.titleColor, w1);
             String name = fit(s.line2.toUpperCase(Locale.ROOT), s.team == -2 ? MAX_LINE : MAX_LINE - TEAM_ADV);
-            int w2 = McmHud.hudWidth(name) + (s.team == -2 ? 0 : TEAM_ADV);
+            int w2 = com.mcm.api.McmFx.calloutWidth(name) + (s.team == -2 ? 0 : TEAM_ADV);
             pen.moveTo(-w2 / 2);
             if (s.team != -2) pen.glyph(LINE2, s.team >= 0 ? (char) (TEAM_BASE + s.team) : NO_TEAM, TEAM_ADV);
-            pen.text(LINE2, name, NamedTextColor.WHITE, McmHud.hudWidth(name));
+            pen.text(LINE2, name, NamedTextColor.WHITE, com.mcm.api.McmFx.calloutWidth(name));
         }
         pen.moveTo(0);
         return Component.empty().children(pen.parts);
     }
 
     private static String fit(String s, int max) {
-        if (McmHud.hudWidth(s) <= max) return s;
+        if (com.mcm.api.McmFx.calloutWidth(s) <= max) return s;
         String cut = s;
-        while (cut.length() > 1 && McmHud.hudWidth(cut + "...") > max) cut = cut.substring(0, cut.length() - 1);
+        while (cut.length() > 1 && com.mcm.api.McmFx.calloutWidth(cut + "...") > max) cut = cut.substring(0, cut.length() - 1);
         return cut + "...";
     }
 

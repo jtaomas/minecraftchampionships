@@ -61,9 +61,9 @@ coins:
   main: 12
   stage-scale: 0.15
   bonus:
-    bronze: 12
-    silver: 18
-    gold: 24
+    bronze: 10
+    silver: 15
+    gold: 20
   ending:
     easy: 30
     medium: 60

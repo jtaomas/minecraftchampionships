@@ -7,8 +7,9 @@
 Restart the server after switching. What changes (owner 2026-12-01):
   * Ace Race / Race / TGTTOS maps parked in a `disabled/` folder are moved in (testing) or back out (event).
   * Core `hidden-games`: testing hides only the Decision Dome, so Wizard Battle, Sky Battle, Grid Runners, Sands of
-    Time, Foot Race, Dodgebolt and the MCC 15 variants are all in the menus and map picker.
+    Time, Dodgebolt and the MCC 15 variants are all in the menus and map picker.
   * Parkour Warrior pool: testing = every imported course.
+  * Core short-team-bonus: off in testing (solo testers would get x4), restored for the event.
   * Hunger Games keeps the 3 chosen maps in both profiles; Battle Box always rotates every arena (procedural + imported).
 The event values are restored exactly from tools/map_profiles/event_state.json (written when switching to testing).
 """
@@ -28,6 +29,7 @@ PW = 'McmParkourWarrior/config.yml'
 TEST_HIDDEN = ['decisiondome']
 HIDDEN_RE = re.compile(r'(?m)^hidden-games:[^\n]*\n((?:  - [^\n]*\n)*)')
 POOL_RE = re.compile(r'(?m)^(  pool: )([^\n]*)$')
+STB_RE = re.compile(r'(?m)^(  short-team-bonus: )(true|false)')
 
 
 def rd(rel):
@@ -73,6 +75,12 @@ def to_testing():
     s = s[:m.start(2)] + '[' + ', '.join(maps) + ']   # TESTING profile (tools/map_profile.py event restores the event pool)' + s[m.end(2):]
     wr(PW, s)
     print('Parkour Warrior pool:', maps)
+    s = rd(CORE)  # owner 2026-12-01: no short-team bonus while testing (a solo tester would get x4)
+    m = STB_RE.search(s)
+    if m:
+        state['short_team_bonus'] = m.group(2)
+        wr(CORE, s[:m.start(2)] + 'false' + s[m.end(2):])
+        print('short-team-bonus: false')
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     json.dump(state, open(STATE, 'w', encoding='utf-8'), indent=1)
     print('TESTING profile on. Restart the server.')
@@ -94,6 +102,10 @@ def to_event():
     s = rd(PW)
     m = POOL_RE.search(s)
     wr(PW, s[:m.start(2)] + state['pool'] + s[m.end(2):])
+    if state.get('short_team_bonus'):
+        s = rd(CORE)
+        m = STB_RE.search(s)
+        if m: wr(CORE, s[:m.start(2)] + state['short_team_bonus'] + s[m.end(2):])
     json.dump({'profile': 'event'}, open(STATE, 'w', encoding='utf-8'), indent=1)
     print('EVENT profile on. Restart the server.')
 

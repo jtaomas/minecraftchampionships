@@ -25,8 +25,8 @@ start:
   drop-floor: [[11, 193, 14, 21, 193, 22]]
 crash-kills: true
 course:
-  mandatory: true
-  strict-gates: true
+  mandatory: false      # owner 2026-12-01: TSF has several real routes, so gates are not forced (checkpoints still set the respawn)
+  strict-gates: false
   missed-title: "MISSED GATE"
   lap-line: {"at": [17.5, 1355.5], "dir": [0.0, 1.0], "width": 53.0, "depth": 3.0, "y": [-11.0, 32.0]}
 checkpoints:

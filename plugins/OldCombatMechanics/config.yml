@@ -94,7 +94,6 @@ worlds:
   mcc_buildmart: [ "vanilla" ]
   mcc_dome: [ "vanilla" ]
   mcc_lobby: [ "vanilla" ]
-  mcc_footrace: [ "vanilla" ]
   mcc_hitw: [ "vanilla" ]
   mcc_meltdown: [ "vanilla" ]
   mcc_parkourtag: [ "vanilla" ]

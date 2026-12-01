@@ -98,6 +98,7 @@ public final class Md15Game implements McmGame {
     private double mobDamage = 3.0;
     private int hardCapSeconds = 1500;
     private boolean packSounds = false;
+    private boolean debug = false;
     double coinsRoom = 10, coinsEscape = 30, coinsShatter = 3;
 
     // ---- state
@@ -241,6 +242,7 @@ public final class Md15Game implements McmGame {
         mobDamage = Math.max(0, c.getDouble("mob-damage", mobDamage));
         hardCapSeconds = Math.max(120, c.getInt("hard-cap-seconds", hardCapSeconds));
         packSounds = c.getBoolean("pack-sounds", packSounds);
+        debug = c.getBoolean("debug", false);
         coinsRoom = Math.max(0, c.getDouble("coins.room", coinsRoom));
         coinsEscape = Math.max(0, c.getDouble("coins.escape", coinsEscape));
         coinsShatter = Math.max(0, c.getDouble("coins.shatter", coinsShatter));
@@ -529,11 +531,18 @@ public final class Md15Game implements McmGame {
             // falling into the lava sea (or out of the map)
             Material at = l.getBlock().getType();
             if (at == Material.LAVA || l.getY() < 58) { eliminate(id, "melted in the lava", false); continue; }
+            if (debug) plugin.getLogger().info("[md15 dbg] " + p.getName() + " at " + bx + "," + by + "," + bz + " room " + cur + " state " + rooms[Math.min(cur, rooms.length - 1)].state);
             for (int d = cur; d < Md15Map.DOORS.size() && d <= cur; d++) {
                 Md15Room r = rooms[d];
                 if (r.state != Md15Room.State.MELTING) continue;
                 Md15Map.Box door = Md15Map.DOORS.get(d);
-                if (!door.contains(bx, by, bz) && !door.contains(bx, by + 1, bz)) continue;
+                boolean through = door.contains(bx, by, bz) || door.contains(bx, by + 1, bz);
+                // fallback for lag spikes: already standing inside the next room while this door is open
+                if (!through && d + 1 < Md15Map.ROOM_COUNT && Md15Map.ROOMS.get(d + 1).contains(bx, by, bz)) through = true;
+                // ... or already just outside the facility exit (it opens to the south, +z)
+                if (!through && d == Md15Map.DOORS.size() - 1 && bx >= door.x1() - 1 && bx <= door.x2() + 1
+                        && by >= door.y1() - 1 && by <= door.y2() + 1 && bz > door.z2() && bz <= door.z2() + 4) through = true;
+                if (!through) continue;
                 if (d == Md15Map.DOORS.size() - 1) escape(p);
                 else enterRoom(p, d + 1);
             }
@@ -736,7 +745,7 @@ public final class Md15Game implements McmGame {
         resetHealth(p);
         p.setFireTicks(0);
         McmFx.title(p, "", "§6§l" + room + "/" + Md15Map.ESCAPABLE + " Meltdowns Escaped", 5, 40, 10);
-        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
+        if (!packSound(p, "md.room_clear")) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
         award(id, coinsRoom, "Escaped meltdown " + room + "/" + Md15Map.ESCAPABLE, "MELTDOWN ESCAPED");
     }
 
@@ -765,7 +774,8 @@ public final class Md15Game implements McmGame {
                 Location view = p.getLocation().clone();
                 if (view.getY() < 66) view.setY(80);
                 McmSpectator.makeSpectator(p, view);
-                McmFx.title(p, "§c§lMELTED!", "§7You " + why + ".", 5, 50, 15);
+                McmFx.title(p, "§c§lMELTED!", "§7" + Math.min(room, Md15Map.ESCAPABLE) + "/" + Md15Map.ESCAPABLE + " Meltdowns Escaped", 5, 50, 15);
+                p.sendMessage("§c☠ §7You " + why.replaceFirst("^was ", "were ") + ".");
                 p.playSound(p.getLocation(), Sound.ENTITY_GENERIC_BURN, 1f, 0.6f);
                 summary(p);
             }
@@ -797,9 +807,14 @@ public final class Md15Game implements McmGame {
     }
 
     private void alarm(Player p, boolean start) {
-        if (packSounds && McmFx.packSound(p, start ? "mcc15:md.meltdown_alarm_start" : "mcc15:md.meltdown_alarm_loop", 1f, 1f)) return;
+        if (packSound(p, start ? "md.meltdown_alarm_start" : "md.meltdown_alarm_loop")) return;
         if (start) p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 0.5f);
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1f, start ? 0.5f : 0.7f);
+    }
+
+    /** Plays mcc15:&lt;key&gt; from the converted pack (resourcepack/staged/mcc15_meltdown) when pack-sounds is on. */
+    private boolean packSound(Player p, String key) {
+        return packSounds && p != null && McmFx.packSound(p, "mcc15:" + key, 1f, 1f);
     }
 
     // ================================================================== mobs
@@ -924,7 +939,7 @@ public final class Md15Game implements McmGame {
         frozen.put(e.getUniqueId(), new Frozen(ice, elapsed + freezeSeconds));
         world.playSound(e.getLocation(), Sound.BLOCK_GLASS_PLACE, 1f, 1.4f);
         world.spawnParticle(Particle.SNOWFLAKE, e.getLocation().add(0, h / 2, 0), 25, 0.3, 0.5, 0.3, 0.05);
-        if (by != null) by.playSound(by.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 0.6f, 1.6f);
+        if (by != null && !packSound(by, "md.freeze_bow_hit")) by.playSound(by.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 0.6f, 1.6f);
     }
 
     private void thaw(Entity e) {
@@ -946,7 +961,7 @@ public final class Md15Game implements McmGame {
         e.remove();
         world.spawnParticle(Particle.BLOCK, l, 40, 0.3, 0.5, 0.3, Material.ICE.createBlockData());
         world.spawnParticle(Particle.WAX_OFF, l, 12, 0.3, 0.4, 0.3, 0.2);
-        world.playSound(l, Sound.BLOCK_GLASS_BREAK, 1f, 1.2f);
+        if (!packSound(p, "md.enemy_shatter")) world.playSound(l, Sound.BLOCK_GLASS_BREAK, 1f, 1.2f);
         shattered.merge(id, 1, Integer::sum);
         if (coinsShatter > 0 && ctx != null) {
             coinsEarned.merge(id, coinsShatter, Double::sum);

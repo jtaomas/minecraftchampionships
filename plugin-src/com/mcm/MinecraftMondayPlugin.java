@@ -395,7 +395,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().addDefault("admin-tools-item", true);
         getConfig().addDefault("admin-tools-hidden-in-games", new ArrayList<>());
         getConfig().addDefault("minecraft-monday-external-games", new ArrayList<>(List.of("findthebutton")));
-        getConfig().addDefault("hidden-games", new ArrayList<>(List.of("footrace", "decisiondome")));
+        getConfig().addDefault("hidden-games", new ArrayList<>(List.of("decisiondome")));
         getConfig().addDefault("default-lobby", "mcc");
         getConfig().addDefault("hud.event-name", "MINECRAFT CHAMPIONSHIPS");
         getConfig().addDefault("dropper.stage-count", 5);
@@ -447,7 +447,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().setInlineComments("fast-test", List.of(
                 "Admin fast-test mode (/mcm fast on|off): every core wait (countdowns, intermissions, votes, reveals) is cut to <= 1 s."));
         getConfig().setInlineComments("admin-tools-item", List.of(
-                "Give ops the Admin Tools feather (hotbar slot 9 + inventory slot 18) that opens /mcm tools."));
+                "Give ops the Admin Tools feather (one copy, top-right inventory slot by default; right-click it to open /mcm tools)."));
         getConfig().setInlineComments("admin-tools-hidden-in-games", List.of(
                 "Game ids during which the Admin Tools feather is removed (default: none, ops always have it). Use /mcm tools then."));
         getConfig().setInlineComments("minecraft-monday-external-games", List.of(
@@ -1641,6 +1641,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     void openController(Player p) { openAdminGui(p); }
     boolean adminToolsItemEnabled() { return getConfig().getBoolean("admin-tools-item", true); }
     /** True while an MCC/external game runs (its own item handlers may react to any feather). */
+    /** True while any game (built-in or external) is running, i.e. not in the lobby. */
+    boolean anyGameRunning() { return currentGame != GameType.LOBBY; }
+
     boolean externalGameRunning() { return currentGame == GameType.EXTERNAL && activeExternal != null; }
     /** True while a game listed in admin-tools-hidden-in-games runs (it scans inventories, e.g. Bingo counts feathers). */
     boolean toolHiddenForRunningGame() {
@@ -3745,6 +3748,62 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         return (hub != null && hub.isHubWorld(w)) || "mcc_dome".equals(w.getName());
     }
 
+    /**
+     * owner 2026-12-01: no friendly fire in any game. Damage from a teammate (melee, arrows and other projectiles,
+     * TNT they lit, their potions' clouds) is cancelled; hurting yourself (wind charge, pearl, own TNT) still counts.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onFriendlyFire(EntityDamageByEntityEvent e) {
+        if (currentGame == GameType.LOBBY || !(e.getEntity() instanceof Player victim)) return;
+        Entity d = e.getDamager();
+        Player attacker = null;
+        if (d instanceof Player p) attacker = p;
+        else if (d instanceof Projectile pr && pr.getShooter() instanceof Player p) attacker = p;
+        else if (d instanceof TNTPrimed tnt && tnt.getSource() instanceof Player p) attacker = p;
+        else if (d instanceof AreaEffectCloud c && c.getSource() instanceof Player p) attacker = p;
+        if (attacker == null || attacker.getUniqueId().equals(victim.getUniqueId())) return;
+        String a = scoring.getTeam(attacker.getUniqueId()), v = scoring.getTeam(victim.getUniqueId());
+        if (a != null && a.equals(v)) e.setCancelled(true);
+    }
+
+    /** Players a game put in survival while they were still in the hub/dome: they get survival back once they leave it. */
+    private final Set<UUID> venueSurvivalPending = new HashSet<>();
+
+    /**
+     * owner 2026-12-01: once a game is picked, nobody should be in survival while still standing in the hub or the Decision
+     * Dome. A game's survival switch there becomes adventure; the player gets survival when they reach another world
+     * (the game). An op's own /gamemode command is left alone.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onVenueSurvival(org.bukkit.event.player.PlayerGameModeChangeEvent e) {
+        Player p = e.getPlayer();
+        if (e.getNewGameMode() != GameMode.SURVIVAL) { venueSurvivalPending.remove(p.getUniqueId()); return; }
+        if (e.getCause() == org.bukkit.event.player.PlayerGameModeChangeEvent.Cause.COMMAND) return;
+        World w = p.getWorld();
+        if (!((hub != null && hub.isHubWorld(w)) || "mcc_dome".equals(w.getName()))) return;
+        e.setCancelled(true);
+        venueSurvivalPending.add(p.getUniqueId());
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (!p.isOnline() || !venueSurvivalPending.contains(p.getUniqueId())) return;
+            World now = p.getWorld();
+            boolean venue = (hub != null && hub.isHubWorld(now)) || "mcc_dome".equals(now.getName());
+            if (venue) { if (p.getGameMode() != GameMode.ADVENTURE) p.setGameMode(GameMode.ADVENTURE); }
+            else { venueSurvivalPending.remove(p.getUniqueId()); p.setGameMode(GameMode.SURVIVAL); }
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onVenueSurvivalLeave(org.bukkit.event.player.PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        if (!venueSurvivalPending.remove(p.getUniqueId())) return;
+        World w = p.getWorld();
+        boolean venue = (hub != null && hub.isHubWorld(w)) || "mcc_dome".equals(w.getName());
+        if (!venue && p.getGameMode() == GameMode.ADVENTURE) p.setGameMode(GameMode.SURVIVAL);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onVenueSurvivalQuit(PlayerQuitEvent e) { venueSurvivalPending.remove(e.getPlayer().getUniqueId()); }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void onVenueBreak(BlockBreakEvent e) { if (protectedVenue(e.getBlock().getWorld(), e.getPlayer())) e.setCancelled(true); }
 
@@ -3979,11 +4038,11 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         if ((externalOwnBoard || noBar) && bossBar != null) bossBar.removeAll();
         McmHud.State state = hudState();
         float progress = lobby ? 1f : (float) Math.max(0.0, Math.min(1.0, (double) timeLeft / Math.max(1, totalDuration)));
-        boolean tabNames = (++hudTicks % 5) == 1;
+        boolean tabNames = (++hudTicks % 2) == 1;   // name tags + tab names every other HUD tick
         for (Player p : Bukkit.getOnlinePlayers()) {
             hud.tab(p, state);
             if (tabNames) hud.tabName(p);
-            if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f, null); continue; }
+            if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f, null); if (tabNames) hud.nametags(p); continue; }
             if (noBar) { hud.bossBar(p, false, "", 0, 0f, null); hud.sidebar(p, state); if (tabNames) hud.nametags(p); continue; }
             boolean pack = McmFx.hasPack(p);
             if (bossBar != null) {
@@ -4394,22 +4453,19 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         timeLeft = secs;
         final int first = 3;                                          // the game's title card is up for ~3 s
         final int per = Math.max(3, (secs - first) / list.size());
-        final int stayTicks = Waits.fast() ? 12 : Math.max(20, per * 20 - 5);
         final int[] t = {0};
-        final String[] currentLine2 = {""};
         briefingTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
             if (activeExternal != g || briefingGame != g) { cancelBriefing(); return; }
             int sec = t[0]++;
             timeLeft = Math.max(0, secs - sec);
             int k = sec - first;
-            if (k >= 0 && k % per == 0 && k / per < list.size()) {
-                int i = k / per;
-                String[] parts = splitTipLines(list.get(i));
-                currentLine2[0] = parts[1];
-                showBriefingTipCard(i + 1, list.size(), parts[0], parts[1], stayTicks);
-                McmFx.sound(Bukkit.getOnlinePlayers(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.4f);
-            } else if (k >= 0 && !currentLine2[0].isEmpty()) {
-                sendTipActionBar(currentLine2[0]);
+            if (k >= 0) {
+                // owner 2026-12-01: one line above the hotbar (gold TIP n/N + the whole tip, a gold line fills while it
+                // is up) instead of a big title + a subtitle + a second line in the action bar
+                int i = Math.min(k / per, list.size() - 1);
+                float prog = Math.min(1f, (k - i * per + 1) / (float) per);
+                sendTipCard(i + 1, list.size(), list.get(i), prog);
+                if (k % per == 0 && k / per < list.size()) McmFx.sound(Bukkit.getOnlinePlayers(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.4f);
             }
             if (sec >= secs) {
                 cancelBriefing();
@@ -4501,6 +4557,26 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         }
         if (line2 != null && !line2.isEmpty()) sendTipActionBar(line2);
         else clearTipActionBar();
+    }
+
+    /** One briefing tip as a single action-bar card: gold "TIP n/N" tag, the tip in white, a gold fill line. */
+    private void sendTipCard(int num, int total, String tip, float progress) {
+        String tag = "TIP " + num + "/" + total + "  ";
+        String body = tip == null ? "" : tip.trim().replaceAll("\s+", " ");
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (McmFx.hasPack(p)) {
+                // owner 2026-12-01: normal Minecraft font (not the pixel HUD font) for the tips
+                var c = net.kyori.adventure.text.Component.text(tag, net.kyori.adventure.text.format.NamedTextColor.GOLD,
+                                net.kyori.adventure.text.format.TextDecoration.BOLD)
+                        .append(net.kyori.adventure.text.Component.text(body, net.kyori.adventure.text.format.NamedTextColor.WHITE)
+                                .decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, false));
+                p.sendActionBar(McmFx.plate(c, defaultTextWidth(tag, true) + defaultTextWidth(body, false), net.kyori.adventure.text.format.NamedTextColor.BLACK,
+                        false, 6, progress, net.kyori.adventure.text.format.NamedTextColor.GOLD));
+            } else {
+                p.sendActionBar(net.kyori.adventure.text.Component.text(tag, net.kyori.adventure.text.format.NamedTextColor.GOLD)
+                        .append(net.kyori.adventure.text.Component.text(body, net.kyori.adventure.text.format.NamedTextColor.WHITE)));
+            }
+        }
     }
 
     private void sendTipActionBar(String line2) {

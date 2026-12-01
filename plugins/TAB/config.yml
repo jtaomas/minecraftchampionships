@@ -31,7 +31,8 @@ tablist-name-formatting:
 
 # https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Nametags
 scoreboard-teams:
-  enabled: true
+  # owner 2026-12-01: off - MinecraftMondayCore puts team colour + team icon on every name tag; TAB's own teams overrode it
+  enabled: false
   enable-collision: false
   invisible-nametags: false
   # https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Sorting-players-in-tablist

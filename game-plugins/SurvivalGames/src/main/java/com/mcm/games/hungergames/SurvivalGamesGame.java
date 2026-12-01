@@ -155,7 +155,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     );
     /** Owner 2026-12-01: no building in any Hunger Games map. Planks/cobblestone are crafting materials only; the
      *  crafting table is the one block that can be placed (tactical TNT is handled separately: it ignites at once). */
-    private static final Set<Material> PLACEABLE_BLOCKS = Set.of(Material.CRAFTING_TABLE);
+    private static final Set<Material> PLACEABLE_BLOCKS = Set.of(Material.CRAFTING_TABLE, Material.CAKE);   // owner 2026-12-01: cakes too
     private static final Set<PotionEffectType> HARMFUL_POTION_EFFECTS = Set.of(
             PotionEffectType.INSTANT_DAMAGE,
             PotionEffectType.POISON,
@@ -636,6 +636,12 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 }
                 plugin.getLogger().info("Prepared imported SG map '" + imp.id() + "': " + importedChests.size() + " chests (centre "
                         + nc + ", good " + ng + ", normal " + nn + (hasPlan ? ", " + unplanned[0] + " not in the plan" : ", no plan: radius rule") + ").");
+                // owner 2026-12-01: glowing teammates must be visible across the map, not just within the server's
+                // default 8-chunk view distance. Players are only drawn in loaded chunks, so widen this world's view.
+                try {
+                    int vd = plugin.getConfig().getInt("teammate-view-distance", 16);
+                    if (vd > 0) { world.setViewDistance(vd); world.setSendViewDistance(vd); }
+                } catch (Throwable t) { plugin.getLogger().warning("Could not widen the view distance: " + t); }
                 onArenaBuilt();
             }
         }, 1L, 1L);
@@ -898,6 +904,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             compass.setItemMeta(meta);
         }
         p.getInventory().addItem(compass);
+        // owner 2026-12-01: everyone starts with 10 crafting tables so they can always craft
+        p.getInventory().addItem(new ItemStack(Material.CRAFTING_TABLE, 10));
         if (activeBoatRecommended()) {
             p.getInventory().addItem(new ItemStack(Material.OAK_BOAT, 1));
         }
@@ -2508,6 +2516,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private static boolean isUnsafeLegacyEntity(Entity entity) {
         if (entity == null || entity instanceof Player) return false;
+        // owner 2026-12-01: wind charges are Fireballs in the Bukkit API; they must never be purged (they did nothing)
+        if (entity instanceof org.bukkit.entity.AbstractWindCharge) return false;
         if (entity instanceof Fireball || entity instanceof Mob || entity instanceof ArmorStand) {
             return true;
         }

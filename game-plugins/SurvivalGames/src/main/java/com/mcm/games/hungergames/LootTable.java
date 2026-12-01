@@ -37,11 +37,15 @@ public final class LootTable {
 
     private record Entry(String id, int outerWeight, int goodWeight, int centreWeight,
                          java.util.function.Function<ThreadLocalRandom, ItemStack> make) {
+        /**
+         * Weights in quarter units. owner 2026-12-01: everything the centre chests can give can also turn up in the
+         * other chests, at (at least) 1/4 of its centre weight.
+         */
         int weight(Tier tier) {
             return switch (tier) {
-                case OUTER -> outerWeight;
-                case GOOD -> goodWeight;
-                case CORNUCOPIA -> centreWeight;
+                case OUTER -> Math.max(outerWeight * 4, centreWeight);
+                case GOOD -> Math.max(goodWeight * 4, centreWeight);
+                case CORNUCOPIA -> centreWeight * 4;
             };
         }
     }
@@ -181,7 +185,8 @@ public final class LootTable {
         Collections.shuffle(slots, rng);
 
         int idx = 0;
-        if (tier == Tier.CORNUCOPIA && idx < slots.size() && rng.nextDouble() < HEAVY_MACE_CHANCE) {
+        double maceChance = tier == Tier.CORNUCOPIA ? HEAVY_MACE_CHANCE : HEAVY_MACE_CHANCE / 4.0;   // 1/4 outside the centre
+        if (idx < slots.size() && rng.nextDouble() < maceChance) {
             inv.setItem(slots.get(idx++), heavyMace());
         }
         Set<String> usedIds = new HashSet<>();

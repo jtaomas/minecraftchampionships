@@ -33,9 +33,8 @@ public final class SandsOfTimePlugin extends JavaPlugin {
         Items.init(this);
         world = createWorld();
         queueTask = Bukkit.getScheduler().runTaskTimer(this, this::drainQueue, 1L, 1L);
-        game = new SandsOfTimeGame(this);
-        getServer().getPluginManager().registerEvents(game, this);
-        McmApi.registerGame(this, game);
+        // owner 2026-12-01: the original home-made Sands of Time (id sandsoftime) is removed; only the Pyramid
+        // (MCC x MC 15, id sandsoftime15) is registered. SandsOfTimeGame stays in the source but is no longer loaded.
         // Second mode: the converted MCC x Minecraft 15th Anniversary pyramid (world mcc15_sandsoftime, id sandsoftime15).
         pyramid = new PyramidGame(this);
         pyramid.loadWorld();

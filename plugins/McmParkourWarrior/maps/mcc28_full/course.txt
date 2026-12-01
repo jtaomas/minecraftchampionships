@@ -48,6 +48,10 @@ ob B5-1 entry -30.5 1.0 728.5 90.0 pad -68 0 724 -60 5 732 kill -15 area -69 723
 ob B5-2 entry -63.5 2.0 728.5 90.0 pad -101 1 724 -93 6 732 kill -14 area -102 723 -59 733 name The Crazy Forest
 ob B5-3 entry -96.5 3.0 728.5 90.0 pad -137 5 726 -137 8 730 kill -13 area -142 723 -92 733 name The Concave Twist
 fork -8.5 7.0 919.5 0.0
+# owner 2026-12-01: big signs over the three ending entrances so the fork shows which is which without climbing up
+label 25.5 18.5 940.5 {3} &a&lEASY\n&fending
+label -8.5 14.5 941.5 {3} &6&lMEDIUM\n&fending
+label -42.5 18.5 940.5 {3} &c&lHARD\n&fending
 ob E-EASY-1 entry 25.5 12.0 942.5 0.0 pad 23 28 1000 27 31 1000 kill -4 area 20 937 30 1005 name The Final Trek
 finish EASY 23 28 1000 27 31 1000
 ob E-MEDIUM-1 entry -8.5 7.0 943.5 0.0 pad -13 2 978 -5 7 986 kill -9 area -14 938 -4 987 name The Drooping Chains

@@ -27,6 +27,7 @@ import org.bukkit.scheduler.BukkitTask;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -113,7 +114,7 @@ public final class MccSkyBattleGame implements McmGame {
     @Override public String displayName() { return "Sky Battle"; }
     @Override public String currentMapTitle() { return "Sky Islands"; }
     @Override public Material icon() { return Material.FEATHER; }
-    @Override public String description() { return "MCC Sky Battle: 3 rounds of last team standing on sky islands. Infinite blocks, team barrels, closing border."; }
+    @Override public String description() { return "MCC Sky Battle: 3 rounds of last team standing on sky islands. Infinite blocks, your own barrel loot, team Skymart, closing border."; }
     @Override public boolean useCoreScoreboard() { return true; }
 
     boolean active() { return state != State.IDLE && ctx != null; }
@@ -229,6 +230,10 @@ public final class MccSkyBattleGame implements McmGame {
 
     private void applyWorldRules(World w) {
         w.setDifficulty(settings.difficulty);
+        // owner 2026-12-01: spawn eggs work (server.properties spawn-monsters=false would block monster eggs);
+        // natural mob spawning stays off (DO_MOB_SPAWNING false + the CreatureSpawn guard in GameListener)
+        w.setSpawnFlags(true, true);
+        w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
         w.setGameRule(GameRule.NATURAL_REGENERATION, settings.naturalRegen);
         w.setGameRule(GameRule.FALL_DAMAGE, settings.fallDamage);
         w.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
@@ -291,7 +296,7 @@ public final class MccSkyBattleGame implements McmGame {
         McmFx.titleCard(players, ChatColor.GOLD + "" + ChatColor.BOLD + "Round " + round,
                 ChatColor.GRAY + "Last team standing wins");
         ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Sky Battle - Round " + round + "/" + settings.rounds + ChatColor.GRAY
-                + " - last team standing. Open barrels for team loot; mine gold and diamonds for the Skymart.");
+                + " - last team standing. Open barrels for your own loot; mine gold for the team Skymart.");
         updateSidebar();
         final int myToken = token;
         final int cd = Math.max(1, FastTest.secs(settings.countdownSeconds));
@@ -855,7 +860,7 @@ public final class MccSkyBattleGame implements McmGame {
         for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
         heal(p);
         p.setFoodLevel(20);
-        p.setSaturation(5);
+        p.setSaturation(20f);
         p.setExhaustion(0);
         p.setFireTicks(0);
         p.setFallDistance(0);
@@ -889,32 +894,30 @@ public final class MccSkyBattleGame implements McmGame {
     }
 
     /** A player opened a loot barrel: every living teammate receives the loot. */
+    /** owner 2026-12-01: barrels are individual. Each living player can open each barrel once and gets their own roll;
+     *  only the opener gets the loot. The barrel stays for the others. (Skymart upgrades stay team-wide.) */
+    private final Map<Long, Set<UUID>> barrelOpeners = new HashMap<>();
+    private int barrelGen = -1;
+
     void openBarrel(Player opener, Block barrel) {
         if (state != State.LIVE || !alive.contains(opener.getUniqueId())) return;
         String tier = loot.tierOf(barrel);
         if (tier == null) return;
-        loot.remove(barrel);
-        List<ItemStack> items = loot.roll(tier, random);
-        String side = sideOf.get(opener.getUniqueId());
-        List<Player> team = new ArrayList<>();
-        if (side != null) for (UUID u : sideMembers.getOrDefault(side, List.of())) {
-            Player t = Bukkit.getPlayer(u);
-            if (t != null && alive.contains(u)) team.add(t);
+        if (barrelGen != loot.generation()) { barrelOpeners.clear(); barrelGen = loot.generation(); }
+        long k = MapWorld.blockKey(barrel);
+        if (!barrelOpeners.computeIfAbsent(k, x -> new HashSet<>()).add(opener.getUniqueId())) {
+            opener.sendActionBar(net.kyori.adventure.text.Component.text("You already looted this barrel", net.kyori.adventure.text.format.NamedTextColor.GRAY));
+            return;
         }
-        if (team.isEmpty()) team.add(opener);
-        for (Player t : team) {
-            for (ItemStack it : items) {
-                Map<Integer, ItemStack> left = t.getInventory().addItem(it.clone());
-                for (ItemStack rest : left.values()) t.getWorld().dropItemNaturally(t.getLocation(), rest);
-            }
-            t.sendMessage(ChatColor.GOLD + "You received loot from a Team Barrel opened by " + ChatColor.WHITE + opener.getName() + ChatColor.GOLD + "!");
-            McmFx.sound(t, Sound.ENTITY_ITEM_PICKUP, 1f, 1.2f);
+        for (ItemStack it : loot.roll(tier, random)) {
+            Map<Integer, ItemStack> left = opener.getInventory().addItem(it.clone());
+            for (ItemStack rest : left.values()) opener.getWorld().dropItemNaturally(opener.getLocation(), rest);
         }
+        opener.sendMessage(ChatColor.GOLD + "You looted a barrel!");
         Location at = barrel.getLocation().add(0.5, 0.5, 0.5);
-        barrel.setType(Material.AIR, false);
-        barrel.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at, 12, 0.3, 0.3, 0.3, 0.02);
-        McmFx.soundAt(at, Sound.BLOCK_BARREL_OPEN, 1f, 1f);
-        map.markDirty(barrel);
+        opener.spawnParticle(org.bukkit.Particle.CLOUD, at, 12, 0.3, 0.3, 0.3, 0.02);
+        McmFx.sound(opener, Sound.BLOCK_BARREL_OPEN, 1f, 1f);
+        McmFx.sound(opener, Sound.ENTITY_ITEM_PICKUP, 1f, 1.2f);
     }
 
     private static void heal(Player p) {

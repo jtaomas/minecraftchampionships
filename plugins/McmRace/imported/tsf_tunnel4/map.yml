@@ -26,8 +26,8 @@ start:
 # TODO(missed-ring): missed-ring handling for TSF maps is a new map.yml key (Race engine agent is adding it); add the key here once it is reported.
 crash-kills: true
 course:
-  mandatory: true
-  strict-gates: true
+  mandatory: false      # owner 2026-12-01: TSF has several real routes, so gates are not forced (checkpoints still set the respawn)
+  strict-gates: false
   missed-title: "MISSED GATE"
   lap-line: {"at": [19.5, 1354.5], "dir": [0.0, 1.0], "width": 52.0, "depth": 3.0, "y": [-16.0, 27.0]}
 checkpoints:

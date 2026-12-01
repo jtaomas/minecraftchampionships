@@ -8,26 +8,51 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** One team's copy of the course and its live room state. */
+/** One team's copy of the course and its live state (progress is per lane: stage 0 = start, 1..N = rooms, N+1 = sprint). */
 final class Mcc15Lane {
     final int index;
     final String label;
     final List<String> sideKeys = new ArrayList<>();
     final List<UUID> members = new ArrayList<>();
 
-    // room 1
+    // ---- progress (task 1/4/5)
+    int stage;
+    /** Game tick the first teammate entered the current stage's room; -1 = nobody yet. */
+    int enterTick = -1;
+    /** Per stage: duration in ticks, tick of the clear, and whether it was cleared / paid. Index = stage (1..N). */
+    final int[] roomTicks = new int[12], clearTick = new int[12];
+    final boolean[] cleared = new boolean[12], paid = new boolean[12];
+    boolean stageClearing, finished, dnf, finishPaid;
+    int finishTick, place;
+    /** Game tick at which the team is teleported to the next room (-1 = none). */
+    int transitAt = -1;
+
+    // ---- room 1
     final Set<UUID> mobs = new HashSet<>();
-    int waves;
-    // room 2
+    int waves, wavesDone;
+    // ---- room 2
     final int[] painting = {-1, -1};
     final int[] paintedCount = new int[2];
+    final boolean[] wallDone = new boolean[2];
+    int paintingsDone;
     final boolean[][][] painted = new boolean[2][Mcc15Course.PAINT_H][Mcc15Course.PAINT_W];
     final Map<UUID, Mcc15Paint> pots = new HashMap<>();   // interaction entity -> colour
-    // room 3
-    int eggs, milk, sugar, wheat;
+    // ---- room 3
+    int eggs, milk, sugar, wheat, cakesBaked;
     boolean cooking;
     UUID cakeHit, cakeText;
     final Set<UUID> animals = new HashSet<>();
+    // ---- annex rooms (see Mcc15Rooms)
+    final Set<UUID> roomEntities = new HashSet<>();
+    final boolean[] targetLit = new boolean[Mcc15Annex.TARGETS.length];
+    int bridge1Until = -1, bridge2Until = -1;
+    boolean bridge1, bridge2;
+    final boolean[] lampLit = new boolean[Mcc15Annex.CLIMB.length];
+    int codeRound, codeProgress;
+    int[] codeSeq = new int[0];
+    final int[] digits = new int[4];
+    final UUID[] digitOwner = new UUID[4];
+    int digitProgress;
 
     Mcc15Lane(int index, String label) {
         this.index = index;

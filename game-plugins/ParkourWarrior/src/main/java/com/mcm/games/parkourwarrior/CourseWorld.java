@@ -456,7 +456,13 @@ final class CourseWorld {
             String code = o.kind() == CourseModel.Kind.ENDING ? o.ending().name().charAt(0) + "-" + o.index() : o.id();
             label(o.label(), "§7[" + code + "] " + color + "§l" + o.name() + "\n" + sub);
         }
-        for (CourseModel.Label l : model.labels) label(l.pos(), ChatColor.translateAlternateColorCodes('&', l.text()));
+        for (CourseModel.Label l : model.labels) {
+            // "{3} text" = a label 3x bigger (and visible from further away), e.g. the ending signs at the fork
+            String t = l.text(); float scale = 1f;
+            java.util.regex.Matcher mm = java.util.regex.Pattern.compile("^\\{([0-9.]+)}\\s*(.*)$").matcher(t);
+            if (mm.matches()) { scale = Float.parseFloat(mm.group(1)); t = mm.group(2); }
+            label(l.pos(), ChatColor.translateAlternateColorCodes('&', t.replace("\\n", "\n")), scale);
+        }
     }
 
     private int endingParts(CourseModel.Difficulty d) {
@@ -465,7 +471,9 @@ final class CourseWorld {
         return Math.max(1, n);
     }
 
-    private void label(Pos p, String text) {
+    private void label(Pos p, String text) { label(p, text, 1f); }
+
+    private void label(Pos p, String text, float scale) {
         Location l = loc(p);
         try {
             world.spawn(l, TextDisplay.class, td -> {
@@ -476,7 +484,9 @@ final class CourseWorld {
                 td.setDefaultBackground(false);
                 td.setBackgroundColor(Color.fromARGB(96, 0, 0, 0));
                 td.setPersistent(false);
-                td.setViewRange(0.6f);
+                td.setViewRange(0.6f * Math.max(1f, scale));
+                if (scale != 1f) td.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(),
+                        new org.joml.Quaternionf(), new org.joml.Vector3f(scale, scale, scale), new org.joml.Quaternionf()));
                 td.addScoreboardTag(TAG);
             });
         } catch (Throwable t) {

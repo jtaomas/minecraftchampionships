@@ -15,4 +15,4 @@ Saved 2026-12-01 from the MCC 1 setup. `python tools/map_profile.py event` puts 
 | Rocket Spleef | Nanotube, Rings, Easter Eggs | same |
 | Sky Blockle, Bingo, Build Mart, Hole in the Wall | their one map each | same |
 | Dodgebolt | finale | also in the menus |
-| Hidden in the event | Wizard Battle, Sky Battle (both), Grid Runners (+15), Sands of Time (+15), Foot Race, Decision Dome | all shown except the Decision Dome |
+| Hidden in the event | Wizard Battle, Sky Battle (both), Grid Runners (+15), Sands of Time (+15), Decision Dome | all shown except the Decision Dome |

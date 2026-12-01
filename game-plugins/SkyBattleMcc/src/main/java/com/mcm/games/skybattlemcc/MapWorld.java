@@ -48,6 +48,9 @@ final class MapWorld {
     private int baseY = 100;
     /** Chunks that may contain non-air blocks (map footprint + anything players/physics changed). */
     private final Set<Long> dirty = new HashSet<>();
+    /** Blocks players placed this round (owner 2026-12-01: only these and the gold/diamond nodes can be mined). */
+    final Set<Long> placed = new HashSet<>();
+    static long blockKey(Block b) { return ((long) (b.getX() & 0x3FFFFFF) << 38) | ((long) (b.getZ() & 0x3FFFFFF) << 12) | (b.getY() & 0xFFF); }
     private McmBuild.BuildQueue queue;
     private BukkitTask clearTask;
     private int generation;
@@ -215,6 +218,7 @@ final class MapWorld {
         }
         q.run(() -> {
             long t0 = System.nanoTime();
+            placed.clear();
             loot.onBuilt(w, by, m, rnd);
             plugin.getLogger().info("[SBM] barrel sample: " + loot.sample());
             plugin.getLogger().info("Sky Battle: barrels placed in " + (System.nanoTime() - t0) / 1_000_000L + " ms (" + loot.counts() + ")");

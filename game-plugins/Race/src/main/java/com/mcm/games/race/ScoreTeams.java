@@ -25,6 +25,11 @@ final class ScoreTeams {
             Team n = team(sb, NORMAL, null);
             Team r = team(sb, RED, ChatColor.RED);
             for (String e : entries) {
+                // owner 2026-12-01: the core's per-MCC-team name tag teams (mcmn_*) never collide either and carry the
+                // team colour + icon, so a non-karma player already in one stays there
+                Team cur = sb.getEntryTeam(e);
+                if (!red.contains(e) && cur != null && cur.getName().startsWith("mcmn_")) continue;
+                if (!red.contains(e) && cur == r) { r.removeEntry(e); continue; }
                 Team want = red.contains(e) ? r : n;
                 if (!want.hasEntry(e)) want.addEntry(e);
             }

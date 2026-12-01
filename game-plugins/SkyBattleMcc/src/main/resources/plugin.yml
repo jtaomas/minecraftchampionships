@@ -3,7 +3,7 @@ version: 1.0.0
 main: com.mcm.games.skybattlemcc.MccSkyBattlePlugin
 api-version: '1.21'
 depend: [MinecraftMondayCore, McmSkyBattle]
-description: Sky Battle (MCC 1:1 - 3 rounds, team barrels, closing border, Skymart) on the Sky Battle islands map for the MinecraftMondayCore tournament.
+description: Sky Battle (MCC 1:1 - 3 rounds, individual barrels, closing border, team Skymart) on the Sky Battle islands map for the MinecraftMondayCore tournament.
 commands:
   sbm:
     description: Sky Battle admin helpers (map preview, info, cleanup).

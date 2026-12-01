@@ -79,6 +79,7 @@ final class TickBuilder {
             if (gen != generation) return; // cancelled from inside a job
             if (finished) jobs.pollFirst();
             ran++;
+            if (!finished) break;   // a resumable job that is not done (out of budget, or waiting for chunks) continues next tick
         }
         long spent = System.nanoTime() - start;
         ticks++;

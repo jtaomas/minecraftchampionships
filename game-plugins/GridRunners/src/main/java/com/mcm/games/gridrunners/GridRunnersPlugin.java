@@ -9,17 +9,16 @@ public final class GridRunnersPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        // Create the world now (server start), never lazily at game start: world creation stalls the main thread.
-        if (Arena.ensureWorld() == null) getLogger().severe("Could not create world " + GridRunnersGame.WORLD);
-        game = new GridRunnersGame(this);
-        getServer().getPluginManager().registerEvents(new GameListener(game), this);
-        McmApi.registerGame(this, game);
+        // owner 2026-12-01: the original home-made Grid Runners (id gridrunners) is removed; only the MCC x MC 15 course is
+        // registered. Its code stays in the source (GridRunnersGame) but is no longer loaded.
         // MCC x Minecraft 15th Anniversary Party course (converted Noxcrew map in the mcc15_gridrunners folder)
         game15 = new Mcc15Game(this);
         if (Mcc15Game.installed() && game15.ensureWorld() == null) getLogger().severe("Could not load world " + Mcc15Course.WORLD);
         if (!Mcc15Game.installed()) getLogger().warning("World folder " + Mcc15Course.WORLD + " is missing: '" + Mcc15Game.ID + "' will refuse to start.");
         getServer().getPluginManager().registerEvents(new Mcc15Listener(game15), this);
         McmApi.registerGame(this, game15);
+        // build the annex rooms of all lanes in the background (once); a game start waits for it if it is still running
+        if (Mcc15Game.installed()) getServer().getScheduler().runTaskLater(this, () -> { try { game15.prewarm(); } catch (Throwable t) { getLogger().warning("annex pre-warm: " + t); } }, 200L);
     }
 
     @Override

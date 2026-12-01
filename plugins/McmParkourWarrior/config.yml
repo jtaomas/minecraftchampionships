@@ -61,9 +61,9 @@ coins:
   main: 12
   stage-scale: 0.15
   bonus:
-    bronze: 12
-    silver: 18
-    gold: 24
+    bronze: 10   # owner 2026-12-01: bonus tracks nerfed a little (were 12/18/24) to line up with the main coins
+    silver: 15
+    gold: 20
   ending:
     easy: 30
     medium: 60

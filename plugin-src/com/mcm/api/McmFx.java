@@ -69,8 +69,28 @@ public final class McmFx {
     private static final String HUD_CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~";
     private static final int[] HUD_W = {4, 2, 4, 6, 6, 6, 6, 2, 3, 3, 4, 6, 3, 5, 2, 6, 5, 4, 5, 5, 5, 5, 5, 5, 5, 5, 2, 3, 4, 5, 4, 5, 6, 6, 6, 6, 6, 5, 5, 6, 6, 6, 6, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 3, 6, 3, 6, 5, 3, 4, 2, 4, 5};
 
-    /** Width in GUI pixels of upper-case text in the mcc:hud font (lower case is measured as its capital). @since 3.7.0 */
+    /**
+     * Width in GUI pixels of text in the mcc:hud font. owner 2026-12-01: mcc:hud now draws the normal Minecraft font
+     * (the pack's hud.ttf was hard to read), so this is the vanilla default-font advance. @since 3.7.0
+     */
     public static int hudWidth(String s) {
+        int w = 0;
+        if (s == null) return 0;
+        for (int i = 0; i < s.length(); i++) {
+            w += switch (s.charAt(i)) {
+                case '!', '\'', ',', '.', ':', ';', 'i', '|' -> 2;
+                case '`', 'l' -> 3;
+                case ' ', 'I', 't', '[', ']' -> 4;
+                case '"', '(', ')', '*', '<', '>', 'f', 'k', '{', '}' -> 5;
+                case '@', '~' -> 7;
+                default -> 6;
+            };
+        }
+        return w;
+    }
+
+    /** Width in GUI pixels of upper-case text in the callout fonts (still hud.ttf at half size x2). */
+    public static int calloutWidth(String s) {
         int w = 0;
         if (s == null) return 0;
         for (int i = 0; i < s.length(); i++) {

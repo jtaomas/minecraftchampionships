@@ -1,8 +1,11 @@
 package com.mcm.games.gridrunners;
 
 import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Chicken;
 import org.bukkit.entity.Cow;
 import org.bukkit.entity.Entity;
@@ -73,6 +76,10 @@ final class Mcc15Listener implements Listener {
         if (e.getAction() == Action.PHYSICAL) { e.setCancelled(true); return; }   // farmland trampling, plates
         Block b = e.getClickedBlock();
         if (e.getAction() == Action.RIGHT_CLICK_BLOCK && b != null && b.getType() != Material.CHEST) e.setUseInteractedBlock(Event.Result.DENY);
+        if (e.getAction() == Action.RIGHT_CLICK_BLOCK && b != null && e.getHand() == EquipmentSlot.HAND && Tag.BUTTONS.isTagged(b.getType())) {
+            if (g.isRunning()) g.pressButton(p, b);   // Code Wall / Secret Digits: the button is handled here, it never powers anything
+            return;
+        }
         if (e.getHand() != EquipmentSlot.HAND) { if (e.getAction().isRightClick()) e.setUseItemInHand(Event.Result.DENY); return; }
         ItemStack it = e.getItem();
         if (it == null || !e.getAction().isRightClick()) return;
@@ -85,7 +92,8 @@ final class Mcc15Listener implements Listener {
             Long last = lastShot.get(p.getUniqueId());
             if (last != null && now - last < 150) return;
             lastShot.put(p.getUniqueId(), now);
-            if (g.isRunning() && g.room() == Mcc15Course.ROOM_PAINT) g.shoot(p, c);
+            Mcc15Lane pl = g.laneOfPlayer(p.getUniqueId());
+            if (g.isRunning() && pl != null && g.kindOfLane(pl) == Mcc15Course.ROOM_PAINT) g.shoot(p, c);
             return;
         }
         if (it.getType() == Material.EGG || it.getType() == Material.MILK_BUCKET || it.getType() == Material.WHEAT
@@ -132,12 +140,22 @@ final class Mcc15Listener implements Listener {
     @EventHandler
     public void onLaunch(ProjectileLaunchEvent e) {
         if (!live(e.getEntity().getWorld())) return;
-        if (e.getEntity() instanceof org.bukkit.entity.Egg) e.setCancelled(true);
+        if (e.getEntity() instanceof org.bukkit.entity.Egg) { e.setCancelled(true); return; }
+        if (e.getEntity() instanceof AbstractArrow a && a.getShooter() instanceof Player sp && g.isParticipant(sp)) {
+            a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+            a.setPersistent(false);
+            Bukkit.getScheduler().runTaskLater(g.plugin, () -> { if (a.isValid()) a.remove(); }, 100L);
+        }
     }
 
     @EventHandler
     public void onHit(ProjectileHitEvent e) {
         Projectile pr = e.getEntity();
+        if (pr instanceof AbstractArrow && here(pr.getWorld())) {
+            if (e.getHitBlock() != null && pr.getShooter() instanceof Player sp && g.isParticipant(sp)) g.arrowHit(sp, e.getHitBlock());
+            pr.remove();
+            return;
+        }
         if (!(pr instanceof Snowball) || !here(pr.getWorld())) return;
         Integer c = pr.getPersistentDataContainer().get(g.paintKey, PersistentDataType.INTEGER);
         if (c == null) return;
@@ -158,14 +176,7 @@ final class Mcc15Listener implements Listener {
             if (src instanceof Projectile pr && pr.getShooter() instanceof Entity sh) src = sh;
             if (src instanceof Player) { e.setCancelled(true); return; }
         }
-        Mcc15Game.PData d = g.data.get(p.getUniqueId());
-        boolean fight = g.isRunning() && g.room() == Mcc15Course.ROOM_BEASTS && d != null && d.area == Mcc15Course.ROOM_BEASTS
-                && e.getCause() != EntityDamageEvent.DamageCause.FALL;
-        if (!fight) { e.setCancelled(true); return; }
-        if (p.getHealth() - e.getFinalDamage() <= 0) {
-            e.setCancelled(true);
-            g.respawnInRoom(p);
-        }
+        e.setCancelled(true);   // nobody can be hurt in Grid Runners (MCC): no fall, mob, fire or void damage
     }
 
     @EventHandler
