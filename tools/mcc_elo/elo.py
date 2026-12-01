@@ -16,7 +16,8 @@ Model (see README.md next to this file):
     A = actual percentile (0..1), E = expected percentile from ratings (Elo logistic, scale D).
     Strong team, team does fine, you score the least on it: the inside-team term pulls you down.
     Weak team that beats its expectation: everyone on it goes up, its best scorer the most.
-  * Event change = K * average game score (K larger for new players), capped at +-CAP per event.
+  * Event change = K * average game score, capped per event: +-CAP_FAST for a player's first FAST_EVENTS MCCs (K_NEW,
+    then K_FAST), +-CAP after that (K).
   * First event (no history): ratings are fitted to the event (repeated small updates until stable), then stretched so
     the best player sits at MAX and the worst at MIN. Later events only move ratings by the update above.
 """
@@ -29,8 +30,11 @@ RESULTS = os.path.join(ROOT, 'plugins', 'MinecraftMondayCore', 'results')
 MIN, MAX = 1000, 3000
 NEW_PLAYER = 2000          # first rating of someone new (a bit below the MCC 1 field mean 2275: unknown counts as average-minus)
 D = 800                    # logistic scale: +800 rating = 10x the odds of out-placing someone
-K, K_NEW, CAP = 600, 900, 600   # owner 2026-12-01: up to 600 a night (was 300), the 1000..3000 range is wide
-NEW_EVENTS = 2             # events at K_NEW
+# owner 2026-12-01: big moves while a rating is still a guess, then steady. A player's first FAST_EVENTS MCCs move up to
+# CAP_FAST (the first NEW_EVENTS of them at K_NEW, the rest at K_FAST); after that K and CAP (about half).
+K_NEW, K_FAST, K = 900, 600, 300
+CAP_FAST, CAP = 600, 300
+NEW_EVENTS, FAST_EVENTS = 1, 4   # a brand-new player's first MCC at K_NEW; MCC 1 players: MCC 2-4 at K_FAST, MCC 5+ at K
 L_INSIDE = 0.4             # weight of "how you ranked inside your team"
 INSIDE_DOWN = 0.5          # owner 2026-12-01: scoring lowest on a strong team costs only half as much as topping a team gains
 ABSENT_PAYS, ABSENT_COINS = 2, 0.15   # in a game, at most 2 payments AND under 15% of the median player's coins = left / AFK: not counted
@@ -174,7 +178,7 @@ def game_scores(game, R):
     return out
 
 
-def event_deltas(ev, R, k_of):
+def event_deltas(ev, R, k_of, cap_of):
     per, count = {}, {}
     for g in ev['games']:
         gw = GAME_WEIGHT(TEAM_WEIGHT.get(g['id'], 0.5))
@@ -189,7 +193,8 @@ def event_deltas(ev, R, k_of):
         avg = sum(s * w for s, w in lst) / sum(w for _, w in lst)
         played = count[u] / n_games                       # left early = smaller change
         d = k_of(u) * avg * min(1.0, played * 1.25)
-        deltas[u] = max(-CAP, min(CAP, d))
+        c = cap_of(u)
+        deltas[u] = max(-c, min(c, d))
     return deltas, count
 
 
@@ -198,7 +203,7 @@ def seed(ev):
     ps = {u for g in ev['games'] for u in g['coins']}
     R = {u: 2000.0 for u in ps}
     for _ in range(400):
-        d, _ = event_deltas(ev, R, lambda u: 40)
+        d, _ = event_deltas(ev, R, lambda u: 40, lambda u: CAP_FAST)
         for u, x in d.items():
             R[u] += x
         m = statistics.mean(R.values())
@@ -230,8 +235,10 @@ def build():
         for g in ev['games']:
             for u in g['coins']:
                 R.setdefault(u, NEW_PLAYER)
-        k_of = lambda u: K_NEW if events_played.get(u, 0) < NEW_EVENTS else K
-        deltas, counts = event_deltas(ev, R, k_of)
+        k_of = lambda u: (K_NEW if events_played.get(u, 0) < NEW_EVENTS
+                          else K_FAST if events_played.get(u, 0) < FAST_EVENTS else K)
+        cap_of = lambda u: CAP_FAST if events_played.get(u, 0) < FAST_EVENTS else CAP
+        deltas, counts = event_deltas(ev, R, k_of, cap_of)
         for u, d in deltas.items():
             R[u] = max(MIN, min(MAX, R[u] + d))
             events_played[u] = events_played.get(u, 0) + 1
@@ -254,7 +261,8 @@ def build():
                         'games': games_played.get(u, 0), 'events': events_played.get(u, 0),
                         'provisional': games_played.get(u, 0) < MIN_GAMES_SOLID, 'history': history.get(u, []),
                         'adjusted': round(adjust[u]) if u in adjust else None})
-    return {'model': {'min': MIN, 'max': MAX, 'new_player': NEW_PLAYER, 'D': D, 'K': K, 'K_new': K_NEW, 'cap': CAP,
+    return {'model': {'min': MIN, 'max': MAX, 'new_player': NEW_PLAYER, 'D': D, 'K': K, 'K_new': K_NEW, 'K_fast': K_FAST, 'cap': CAP, 'cap_fast': CAP_FAST,
+                      'fast_events': FAST_EVENTS,
                       'team_weight': TEAM_WEIGHT, 'inside_weight': L_INSIDE, 'seed_stretch': stretch},
             'events': [e['number'] for e in events], 'players': players,
             'last_event_teams': {'event': events[-1]['number'], 'teams': last_teams(events[-1])},
