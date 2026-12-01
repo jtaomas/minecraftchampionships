@@ -76,6 +76,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .hd .tt,.tt{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);background:#fff;color:rgb(34,34,34);font:400 13px/1.4 "Open Sans",sans-serif;padding:8px 21px;border-radius:3px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s ease-in-out;z-index:30}
 .hd .tt::after,.tt::after{content:"";position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:#fff}
 .hd:hover .tt{opacity:1}
+.tt.below::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:#fff}
 .rc{width:410px;flex:none;display:flex;flex-direction:column;gap:16px}
 .card{background:var(--box);border-radius:6px;padding:24px}
 .card .k{font:700 13px "Open Sans",sans-serif;color:var(--txt);margin-bottom:12px}
@@ -319,7 +320,7 @@ var DATA = /*MCC_DATA*/[];
 /* Optional photo overrides: window.MCC_PHOTOS = {"username":"https://.../photo.png"}. Order tried: that map, then photos/<username>.png next to this page, then the Minecraft skin head, then a plain coloured square. */
 var PHOTOS = window.MCC_PHOTOS || {};
 var COL = {Red:"#e53935",Orange:"#fb8c00",Yellow:"#f9c80e",Lime:"#8ed32a",Green:"#2e8b3d",Cyan:"#0e9aa7",Aqua:"#52d6e8",Blue:"#2f62e0",Purple:"#8e3bb5",Pink:"#f06fb4"};
-var ICON = {battlebox:"battle_box",tgttos:"tgttosawaf",hitw:"hole_in_the_wall",parkourwarrior:"parkour_warrior",parkourtag:"parkour_tag",rocketspleef:"rocket_spleef",skyblockle:"sky_blockle",acerace:"ace_race",bingo:"bingo_but_fast",dodgebolt:"dodge_bolt",skybattle:"sky_battle",sg:"survival_games",hungergames:"survival_games",survivalgames:"survival_games",buildmart:"big_sales_at_build_mart",gridrunners:"grid_runners",meltdown:"meltdown",railroadrush:"railroad_rush",sandsoftime:"sands_of_time"};
+var ICON = {race:"race",battlebox:"battle_box",tgttos:"tgttosawaf",hitw:"hole_in_the_wall",parkourwarrior:"parkour_warrior",parkourtag:"parkour_tag",rocketspleef:"rocket_spleef",skyblockle:"sky_blockle",acerace:"ace_race",bingo:"bingo_but_fast",dodgebolt:"dodge_bolt",skybattle:"sky_battle",sg:"survival_games",hungergames:"survival_games",survivalgames:"survival_games",buildmart:"big_sales_at_build_mart",gridrunners:"grid_runners",meltdown:"meltdown",railroadrush:"railroad_rush",sandsoftime:"sands_of_time"};
 var ANIMAL = {Red:"Rabbits",Orange:"Ocelots",Yellow:"Yaks",Lime:"Llamas",Green:"Geckos",Cyan:"Coyotes",Aqua:"Axolotls",Blue:"Bats",Purple:"Pandas",Pink:"Parrots"};
 var sel=null, game=null, prev={}, prevKey=null, lbmode="game", lastMain=null;
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -813,7 +814,7 @@ function render(){
   d.games.forEach(function(g,i){if(g.id==="lobby")return;
     var b=el("button","gb"+(game===i?" on":""));b.title="";b.setAttribute("aria-label",g.name);
     b.appendChild(icon(g));
-    var tt=el("span","tt",g.name);tt.style.bottom="auto";tt.style.top="calc(100% + 8px)";tt.style.left="50%";b.appendChild(tt);
+    var tt=el("span","tt below",g.name);tt.style.bottom="auto";tt.style.top="calc(100% + 8px)";tt.style.left="50%";b.appendChild(tt);
     tt.style.display="none";
     b.onmouseenter=function(){tt.style.display="block";requestAnimationFrame(function(){tt.style.opacity=1})};
     b.onmouseleave=function(){tt.style.opacity=0;setTimeout(function(){tt.style.display="none"},300)};
