@@ -1,0 +1,139 @@
+{
+  "hungergames": {
+    "mcc1_base_per_player": 272.3,
+    "projected_base_per_player": 258.3,
+    "projected_base_per_player_no_short_team_bonus": 246.6,
+    "participants": 37,
+    "notes": [
+      "short-team bonus kept (x1.33 / x2 for teams of 3 / 2); multiplier x1.0.",
+      "2 rounds detected; kill/outlive/placement x1/2 (scale-for-multi-round=True).",
+      "Coin Crate = flat 300 team pool per crate, not scaled (config key coins.airdrop is 300, ignored: new rule assumed)."
+    ]
+  },
+  "race": {
+    "mcc1_base_per_player": 388.5,
+    "projected_base_per_player": 300.6,
+    "projected_base_per_player_no_short_team_bonus": 290.6,
+    "participants": 38,
+    "notes": [
+      "short-team bonus kept (x1.33 / x2 for teams of 3 / 2); multiplier x1.5.",
+      "9 rounds (maps) in MCC 1 detected from the 1st-place payments. Finish = finish-first - 1/place (min 0) + top10-bonus; team pools by finish order of the teams in each round.",
+      "Line bonus recomputed from the gate list in the reason (medium/hard tiers, per-round cap).",
+      "7-map projection = 7/9 of the 9-map projection."
+    ],
+    "maps_in_mcc1": 9,
+    "projected_base_per_player_7_maps": 233.8
+  },
+  "skyblockle": {
+    "mcc1_base_per_player": 259.0,
+    "projected_base_per_player": 241.6,
+    "projected_base_per_player_no_short_team_bonus": 230.0,
+    "participants": 37,
+    "notes": [
+      "short-team bonus kept (x1.33 / x2 for teams of 3 / 2); multiplier x1.5.",
+      "Kill count taken from MCC 1 (kill-credit rules not re-simulated); death-message rows = survive-death."
+    ]
+  },
+  "hitw": {
+    "mcc1_base_per_player": 216.1,
+    "projected_base_per_player": 276.6,
+    "projected_base_per_player_no_short_team_bonus": 251.4,
+    "participants": 36,
+    "notes": [
+      "short-team bonus kept (x1.33 / x2 for teams of 3 / 2); multiplier x1.5.",
+      "Row counts (outlived/walls) are MCC 1's; ties on podium places are not split."
+    ]
+  },
+  "tgttos": {
+    "mcc1_base_per_player": 391.5,
+    "projected_base_per_player": 329.5,
+    "projected_base_per_player_no_short_team_bonus": 302.8,
+    "participants": 36,
+    "notes": [
+      "short-team bonus kept (x1.33 / x2 for teams of 3 / 2); multiplier x2.0.",
+      "9 rounds (maps) in MCC 1 detected from the 1st-place payments. Finish = finish-first - 1/place (min 0) + top10-bonus; team pools by finish order of the teams in each round.",
+      "ASSUMPTION: checkpoint coins (2 each, cap 10/round) are new, MCC 1 has no data: finishers assumed to earn 80% of the cap, non-finishers 40%.",
+      "7-map projection = 7/9 of the 9-map projection."
+    ],
+    "maps_in_mcc1": 9,
+    "projected_base_per_player_7_maps": 256.3
+  },
+  "rocketspleef": {
+    "mcc1_base_per_player": 170.4,
+    "projected_base_per_player": 256.3,
+    "projected_base_per_player_no_short_team_bonus": 242.7,
+    "participants": 35,
+    "notes": [
+      "short-team bonus kept (x1.33 / x2 for teams of 3 / 2); multiplier x2.0.",
+      "2nd/3rd place (100/50) derived from the death order in 3 rounds with 6+ players (0 too small); MCC 1 never paid them.",
+      "Outlived-row count is MCC 1's; the old 'Survived the round' rows (1 survivor per round) now pay sole-team-survival."
+    ]
+  },
+  "bingo": {
+    "mcc1_base_per_player": 185.8,
+    "projected_base_per_player": 244.8,
+    "projected_base_per_player_no_short_team_bonus": 232.5,
+    "participants": 33,
+    "notes": [
+      "short-team bonus kept (x1.33 / x2 for teams of 3 / 2); multiplier x2.0.",
+      "Square pool = tier value x placement% (order the teams claimed the item); each member row = pool / team size. Tiers read from BingoItem.java (222 items)."
+    ]
+  },
+  "battlebox": {
+    "mcc1_base_per_player": 251.2,
+    "projected_base_per_player": 275.7,
+    "projected_base_per_player_no_short_team_bonus": 251.4,
+    "participants": 33,
+    "notes": [
+      "short-team bonus kept (x1.33 / x2 for teams of 3 / 2); multiplier x2.0.",
+      "Win/bye rows re-priced as team pool / team size; row counts (wins, byes, kills) are MCC 1's."
+    ]
+  },
+  "parkourwarrior": {
+    "mcc1_base_per_player": 80.6,
+    "projected_base_per_player": 287.1,
+    "projected_base_per_player_no_short_team_bonus": 239.0,
+    "participants": 31,
+    "notes": [
+      "short-team bonus kept (x1.33 / x2 for teams of 3 / 2); multiplier x2.5.",
+      "Checkpoint values from coins.course.mcc6_full; nobody finished the course in MCC 1, so finish coins add nothing."
+    ]
+  },
+  "parkourtag": {
+    "mcc1_base_per_player": 226.6,
+    "projected_base_per_player": 245.8,
+    "projected_base_per_player_no_short_team_bonus": 238.3,
+    "participants": 31,
+    "notes": [
+      "short-team bonus kept (x1.33 / x2 for teams of 3 / 2); multiplier x2.5.",
+      "Tag values shifted by new-old start (tag 6->7, tag-all 42->46, decay unchanged); runner pool 66 split over the surviving runners as in MCC 1.",
+      "Shorter hunts (60s -> 45s, 40 -> 35s) are NOT modelled: they would lower survive/tag counts a little."
+    ]
+  },
+  "buildmart": {
+    "mcc1_base_per_player": 136.8,
+    "projected_base_per_player": 245.5,
+    "projected_base_per_player_no_short_team_bonus": 245.5,
+    "participants": 24,
+    "notes": [
+      "short-team bonus kept (x1.33 / x2 for teams of 3 / 2); multiplier x2.5.",
+      "Completed build = stars x 15 to every player of the team (no decay / order). 'Unfinished builds filled in' kept at MCC 1 value x1.79 (new/old typical build value) - approximation."
+    ]
+  },
+  "acerace": {
+    "mcc1_base_per_player": 0,
+    "projected_base_per_player": null,
+    "participants": 0,
+    "notes": [
+      "Voided in MCC 1 (0 payments); skipped."
+    ]
+  },
+  "dodgebolt": {
+    "mcc1_base_per_player": 0,
+    "projected_base_per_player": null,
+    "participants": 0,
+    "notes": [
+      "No coins by design; skipped."
+    ]
+  }
+}

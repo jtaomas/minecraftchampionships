@@ -40,7 +40,7 @@ launcher:                     # H  "rocket launchers (the shovel) with a clip si
 
 firework:                     # H  "You also have an elytra and 1 firework. You can use fireworks ONLY during elytra flight"
   count: 1
-  flight-duration: 1
+  flight-duration: 0          # owner 2026-12-01: weaker boost (was 1) so fewer players stay in the air
 
 tnt:                          # H  "Fireworks will be removed from inventories and TNT will start raining down from the sky"
   warning-seconds: 10         # H  VOD chat: "[Rocket Spleef] 10 seconds until TNT time starts"

@@ -22,6 +22,18 @@ schedule:
   overdrive-seconds: 60
   single-wall-seconds: 100   # strictly one wall at a time (no doubles, no Sandwich) before this second
   level-seconds: 35          # difficulty seconds per wall level
+  # Owner 2026-12-01: the difficulty clock is a curve, [real second, difficulty second]. It runs fast through the first
+  # 2 minutes (nothing happens there) and then plateaus, because that is where players start falling. With 35 s levels:
+  # L4 0:50, L5 1:20, L6 2:00, L7 3:15, L8 4:20, L9-10 in OVERDRIVE. Wall-type unlocks use the same clock.
+  # Remove this list to go back to the linear ramp (real time + difficulty-head-start-seconds).
+  difficulty-curve:
+    - [0, 40]
+    - [60, 130]
+    - [120, 175]
+    - [180, 200]
+    - [240, 225]
+    - [270, 240]
+    - [330, 330]
   shrink-seconds:            # platform ring shrinks (the warning comes 5 s earlier); kept away from the double-wall start
     first: 125
     second: 190

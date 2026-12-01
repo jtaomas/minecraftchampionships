@@ -169,7 +169,7 @@ public final class BingoItem {
     static final Req BADLANDS_B = biomes("Badlands", BADLANDS, ERODED_BADLANDS, WOODED_BADLANDS);
     static final Req SNOWY = biomes("Snowy biome", SNOWY_PLAINS, ICE_SPIKES, SNOWY_TAIGA, GROVE, SNOWY_SLOPES);
     static final Req POWDER = biomes("Grove (powder snow)", GROVE, SNOWY_SLOPES);
-    static final Req BERRIES = biomes("Taiga", TAIGA, SNOWY_TAIGA, OLD_GROWTH_PINE_TAIGA, OLD_GROWTH_SPRUCE_TAIGA);
+    static final Req BERRIES = biomes("Taiga (not snowy)", TAIGA, OLD_GROWTH_PINE_TAIGA, OLD_GROWTH_SPRUCE_TAIGA);
     static final Req FERNS = biomes("Taiga or jungle", TAIGA, SNOWY_TAIGA, OLD_GROWTH_PINE_TAIGA, OLD_GROWTH_SPRUCE_TAIGA,
             JUNGLE, SPARSE_JUNGLE, BAMBOO_JUNGLE);
     static final Req PLAINS_FLOWERS = biomes("Plains, meadow or flower forest", PLAINS, SUNFLOWER_PLAINS, FLOWER_FOREST, MEADOW);
@@ -234,7 +234,13 @@ public final class BingoItem {
     }
 
     static {
-        // Tiers are what a team of 4 (pooling items) needs in a 10-minute game with Speed I, Efficiency II iron tools and 64
+        // Re-tiered 2026-12-01 from MCC 1 (9 teams; how many teams got each item and when the first did). Rubric:
+        //   1 Easy: surface, wood/stone tools, about 1-3 min; most teams (7-9 of 9) get it.
+        //   2 Medium: one detour (a cave for iron/copper/mob drops, water, a lush cave, a village, a 2nd smelt/craft
+        //     chain, or a limited resource teams compete for); about 3-6 min; about half the teams.
+        //   3 Hard: a deep resource (gold, redstone, diamond) or a long chain of several resources; 6+ min; 1-3 teams.
+        //   4 Very hard: several hard steps at once (3+ diamonds, a gold block, 31 iron, a far structure).
+        // Mob drops assume MobBoost (mobs spawn in daylight). Tiers are what a team of 4 (pooling items) needs in a 10-minute game with Speed I, Efficiency II iron tools and 64
         // steak. Easy: about a player-minute, no cave, no iron, a nearby biome. Medium: one trip (a cave for iron/copper/mob
         // drops, a far biome, water, a village). Hard: gold, redstone, diamonds, lapis, multi-step or multi-resource chains,
         // a far structure. Very hard: several of those at once. dyn(): easy only if the biome is within ~220 blocks of
@@ -243,12 +249,12 @@ public final class BingoItem {
         // ======================= tier 1: easy, anywhere
         add(1, SMOOTH_STONE).g("smooth");
         add(1, CRACKED_STONE_BRICKS).g("stone_bricks");
-        add(1, POLISHED_GRANITE).g("pol_granite");
-        add(1, POLISHED_DIORITE).g("pol_diorite");
-        add(1, POLISHED_ANDESITE).g("pol_andesite");
+        add(2, POLISHED_GRANITE).g("pol_granite");
+        add(2, POLISHED_DIORITE).g("pol_diorite");
+        add(2, POLISHED_ANDESITE).g("pol_andesite");
         add(1, FLINT).g("flint");
         add(1, FLETCHING_TABLE).g("flint");
-        add(1, GRINDSTONE).g("grindstone");
+        add(2, GRINDSTONE).g("grindstone");
         add(1, CHARCOAL).g("fuel");
         add(1, TORCH).g("fuel");
         add(1, CAMPFIRE).g("fuel");
@@ -256,7 +262,7 @@ public final class BingoItem {
         add(1, SMOKER).g("furnace");
         add(1, COARSE_DIRT).g("dirt");
         add(1, COBBLESTONE_WALL).g("cobble");
-        add(1, ARMOR_STAND).g("armor_stand");
+        add(2, ARMOR_STAND).g("armor_stand");
         // wood-only crafts: at most a couple per card (owner: "about 10 items crafted from wood alone")
         add(1, CHISELED_BOOKSHELF).g("bookshelf").wood();
         add(1, COMPOSTER).g("composter").wood();
@@ -273,7 +279,7 @@ public final class BingoItem {
         add(1, CHERRY_SAPLING).g("cherry_grove").need(CHERRY).dyn();
         add(1, MANGROVE_PROPAGULE).g("mangrove").need(MANGROVE).dyn();
         add(1, PINK_PETALS).g("cherry_grove").need(CHERRY).dyn();
-        add(1, SWEET_BERRIES).g("taiga").need(BERRIES).dyn();
+        add(2, SWEET_BERRIES).g("taiga").need(BERRIES).dyn();
         add(1, COCOA_BEANS).g("jungle").need(JUNGLE_B).dyn();
         add(1, BROWN_DYE).g("jungle").need(JUNGLE_B).dyn();
         add(1, MELON_SLICE).g("jungle").need(JUNGLE_B).dyn();
@@ -367,26 +373,26 @@ public final class BingoItem {
         add(2, BROWN_MUSHROOM).g("mushroom");
         add(2, RED_MUSHROOM).g("mushroom");
         add(2, MUSHROOM_STEW).g("mushroom");
-        add(2, SUGAR_CANE).g("paper").need(WATER).dyn();
+        add(1, SUGAR_CANE).g("paper").need(WATER).dyn();
         add(2, CARTOGRAPHY_TABLE).g("paper").need(WATER).dyn();
         add(2, DRIED_KELP).g("kelp").need(KELP_B).dyn();
-        add(2, INK_SAC).g("ink").need(SQUID).dyn();
-        add(2, BLACK_DYE).g("ink").need(SQUID).dyn();
+        add(1, INK_SAC).g("ink").need(SQUID).dyn();
+        add(1, BLACK_DYE).g("ink").need(SQUID).dyn();
         add(2, COOKED_COD).g("fish").need(WATER).dyn();
         add(2, COOKED_SALMON).g("fish").need(WATER).dyn();
         add(2, BRICK).g("clay").need(CLAY).dyn();
         add(2, TERRACOTTA).g("clay").need(CLAY.or(BADLANDS_B)).dyn();
         add(2, MELON).g("jungle").n("Melon (block)").need(JUNGLE_B).dyn();
-        add(2, SCAFFOLDING).g("bamboo", "spider").need(BAMBOO_B).dyn();
+        add(3, SCAFFOLDING).g("bamboo", "spider").need(BAMBOO_B);
         add(2, CHISELED_SANDSTONE).g("sand").need(DESERT_B).dyn();
-        add(2, CHISELED_RED_SANDSTONE).g("badlands").need(BADLANDS_B).dyn();
-        add(2, CHERRY_HANGING_SIGN).g("cherry_grove", "iron_a").need(CHERRY).dyn();
-        add(2, ACACIA_HANGING_SIGN).g("savanna", "iron_a").need(ACACIA).dyn();
+        add(3, CHISELED_RED_SANDSTONE).g("badlands").need(BADLANDS_B);
+        add(3, CHERRY_HANGING_SIGN).g("cherry_grove", "iron_a").need(CHERRY);
+        add(3, ACACIA_HANGING_SIGN).g("savanna", "iron_a").need(ACACIA);
         add(2, COOKED_RABBIT).g("rabbit").need(RABBITS).dyn();
         add(2, RABBIT_HIDE).g("rabbit").need(RABBITS).dyn();
         add(2, RED_BED).g("wool").need(SHEEP).dyn();
         add(2, LIGHT_GRAY_WOOL).g("wool").need(SHEEP).dyn();
-        add(2, LIGHT_BLUE_DYE).g("swamp").need(SWAMP_B).dyn();
+        add(1, LIGHT_BLUE_DYE).g("swamp").need(SWAMP_B).dyn();
         add(2, CARROT).g("village").need(VILLAGE);
         add(2, BAKED_POTATO).g("village").need(VILLAGE);
         add(2, BEETROOT).g("village").need(VILLAGE);
@@ -394,9 +400,9 @@ public final class BingoItem {
         add(2, BELL).g("village").need(VILLAGE);
         add(2, DARK_OAK_LOG).g("outpost").need(OUTPOST.or(DARK_OAK).or(MANSION));
         add(2, BLUE_TERRACOTTA).g("temple").need(PYRAMID);
-        add(2, WHITE_CARPET).g("wool").need(IGLOO.or(SHEEP));
-        add(2, OAK_FENCE).g("fence").wood().need(MINESHAFT);
-        add(2, NETHERRACK).g("ruined_portal").need(PORTAL);
+        add(1, WHITE_CARPET).g("wool").need(SHEEP).dyn();
+        add(1, OAK_FENCE).g("fence").wood().need(OAK).dyn();   // any oak tree; MCC 1: 9/9 teams by 3:11
+        add(1, NETHERRACK).g("ruined_portal").need(PORTAL);
         add(2, NETHER_BRICK).g("ruined_portal").n("Nether Brick (item)").need(PORTAL);
         add(2, MOSS_BLOCK).g("lush_cave").need(LUSH).dyn();
         add(2, FLOWERING_AZALEA).g("lush_cave").need(LUSH).dyn();
@@ -423,16 +429,16 @@ public final class BingoItem {
         add(3, JUKEBOX).g("diamond");
         add(3, DIAMOND_SHOVEL).g("diamond");
         add(3, LAPIS_BLOCK).g("lapis");
-        add(3, LAVA_BUCKET).g("iron_c");
+        add(2, LAVA_BUCKET).g("iron_c");
         add(3, HOPPER_MINECART).g("iron_b", "iron_c");
         add(3, IRON_BLOCK).g("iron_a");
-        add(3, COPPER_BLOCK).g("copper");
+        add(2, COPPER_BLOCK).g("copper");
         add(3, CUT_COPPER).g("copper");
-        add(3, BRUSH).g("copper", "chicken").need(FARM);
-        add(3, BOOK).g("paper", "leather").need(FARM).need(WATER);
+        add(2, BRUSH).g("copper", "chicken").need(FARM);
+        add(2, BOOK).g("paper", "leather").need(FARM).need(WATER);
         add(3, BEETROOT_SOUP).g("village").need(VILLAGE);
         add(3, CARROT_ON_A_STICK).g("village", "spider").need(VILLAGE);
-        add(3, HAY_BLOCK).g("village").need(VILLAGE);
+        add(2, HAY_BLOCK).g("village").need(VILLAGE);
         add(3, COBWEB).g("mineshaft", "shearable").need(MINESHAFT);
         add(3, MOSSY_COBBLESTONE_STAIRS).g("moss").need(JUNGLE_T);
         add(3, PRISMARINE_BRICKS).g("monument").need(MONUMENT);
@@ -444,22 +450,22 @@ public final class BingoItem {
         add(3, POWDER_SNOW_BUCKET).g("snowy_biomes", "iron_c").need(POWDER);
         add(3, TROPICAL_FISH_BUCKET).g("fish", "iron_c").need(TROPICAL);
         add(3, PUFFERFISH_BUCKET).g("fish", "iron_c").need(PUFFER);
-        add(3, COD_BUCKET).g("fish", "iron_c").need(COD);
-        add(3, SALMON_BUCKET).g("fish", "iron_c").need(SALMON);
+        add(2, COD_BUCKET).g("fish", "iron_c").need(COD);
+        add(2, SALMON_BUCKET).g("fish", "iron_c").need(SALMON);
         add(3, SEA_PICKLE).g("warm_biome").need(PICKLE);
         add(3, TNT).g("gunpowder").need(SAND.or(PYRAMID));
-        add(3, BONE_BLOCK).g("skeleton_drops");
+        add(2, BONE_BLOCK).g("skeleton_drops");
         add(3, CROSSBOW).g("bow", "iron_b");
         add(3, POINTED_DRIPSTONE).g("dripstone_cave").need(DRIP);
         add(3, DRIPSTONE_BLOCK).g("dripstone_cave").need(DRIP);
         add(3, CRACKED_DEEPSLATE_BRICKS).g("deepslate");
         add(3, TUFF_BRICKS).g("deepslate");
-        add(3, MOSSY_COBBLESTONE).g("moss").need(VINES.or(LUSH));
-        add(3, MOSSY_STONE_BRICKS).g("moss").need(VINES.or(LUSH).or(STRONGHOLD));
-        add(3, FLOWER_POT).g("clay").need(CLAY);
-        add(3, DECORATED_POT).g("clay").need(CLAY);
-        add(3, SPORE_BLOSSOM).g("lush_cave").need(LUSH);
-        add(3, HANGING_ROOTS).g("lush_cave", "shearable").need(LUSH);
+        add(2, MOSSY_COBBLESTONE).g("moss").need(VINES.or(LUSH));
+        add(2, MOSSY_STONE_BRICKS).g("moss").need(VINES.or(LUSH).or(STRONGHOLD));
+        add(2, FLOWER_POT).g("clay").need(CLAY);
+        add(2, DECORATED_POT).g("clay").need(CLAY);
+        add(2, SPORE_BLOSSOM).g("lush_cave").need(LUSH).dyn();
+        add(2, HANGING_ROOTS).g("lush_cave", "shearable").need(LUSH).dyn();
 
         // ======================= tier 4: very hard (3+ diamonds, a block of gold, 31 iron)
         add(4, DIAMOND_PICKAXE).g("diamond");
@@ -467,7 +473,7 @@ public final class BingoItem {
         add(4, DIAMOND_HOE).g("diamond");
         add(4, OBSIDIAN).g("diamond");
         add(4, GOLD_BLOCK).g("gold");
-        add(4, GOLDEN_HELMET).g("gold");
+        add(3, GOLDEN_HELMET).g("gold");
         add(4, POWERED_RAIL).g("gold_redstone", "rail");
         add(4, ANVIL).g("iron_a");
         add(4, TOTEM_OF_UNDYING).g("mansion").need(MANSION);

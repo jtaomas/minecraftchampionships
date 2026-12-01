@@ -56,6 +56,9 @@ public final class SkyBlockleGame implements McmGame {
     BorderSchedule border;
     /** Time ran out with more than one side alive: the border closes to almost nothing until one side is left. */
     private boolean suddenDeath;
+    /** Sudden death height ceiling: it comes down from the build cap to just above the ground at the centre. */
+    private int suddenStart;
+    private double ceilingFrom, ceilingTo;
     int elapsed;
     private boolean finished;
     private int token;
@@ -423,10 +426,20 @@ public final class SkyBlockleGame implements McmGame {
             WorldBorder wb = w.getWorldBorder();
             wb.setSize(wb.getSize());
             wb.setSize(2 * settings.suddenDeathRadius, settings.suddenDeathShrinkSeconds);
+            // owner 2026-12-01: a height ceiling comes down too, so nobody can stay up high: from the build cap to
+            // 1 block above the highest solid block at the centre, over the same time as the border.
+            int gx = wb.getCenter().getBlockX(), gz = wb.getCenter().getBlockZ(), ground = map.minWorldY();
+            for (int y = map.maxWorldY(); y >= map.minWorldY(); y--) {
+                if (w.getBlockAt(gx, y, gz).getType().isSolid()) { ground = y; break; }
+            }
+            ceilingFrom = buildCapY();
+            ceilingTo = ground + 2.0;       // feet may be at most 1 block above the ground at the very end
         }
+        suddenStart = elapsed;
         ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH! " + ChatColor.RED + "Time is up with "
-                + aliveSides().size() + " teams alive: the border closes to the centre over " + fmt(settings.suddenDeathShrinkSeconds) + ". Last team standing wins!");
-        McmFx.title(ctx.participants(), ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH", ChatColor.RED + "The border is closing in", 5, 50, 10);
+                + aliveSides().size() + " teams alive: the border closes to ONE block at the centre and the sky comes down to the ground over "
+                + fmt(settings.suddenDeathShrinkSeconds) + ". Last team standing wins!");
+        McmFx.title(ctx.participants(), ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH", ChatColor.RED + "The border and the sky are closing in", 5, 50, 10);
         McmFx.sound(ctx.participants(), Sound.ENTITY_WITHER_SPAWN, 0.7f, 1f);
     }
 
@@ -482,7 +495,15 @@ public final class SkyBlockleGame implements McmGame {
         WorldBorder wb = w.getWorldBorder();
         Location c = wb.getCenter();
         double r = wb.getSize() / 2.0;
-        return Math.max(Math.abs(l.getX() - c.getX()), Math.abs(l.getZ() - c.getZ())) - r;
+        double side = Math.max(Math.abs(l.getX() - c.getX()), Math.abs(l.getZ() - c.getZ())) - r;
+        if (!suddenDeath) return side;
+        return Math.max(side, l.getY() - ceilingY());
+    }
+
+    /** Current sudden death ceiling (feet above it take border damage). */
+    double ceilingY() {
+        double k = Math.min(1.0, Math.max(0.0, (elapsed - suddenStart) / (double) Math.max(1, settings.suddenDeathShrinkSeconds)));
+        return ceilingFrom + (ceilingTo - ceilingFrom) * k;
     }
 
     private static final org.bukkit.Particle.DustOptions WALL_DUST =
@@ -522,6 +543,14 @@ public final class SkyBlockleGame implements McmGame {
         for (UUID u : new ArrayList<>(alive)) {
             Player p = Bukkit.getPlayer(u);
             if (p == null || p.getWorld() != map.world()) continue;
+            if (suddenDeath) {
+                double cy = ceilingY(), gap = cy - p.getLocation().getY();
+                if (gap < 8) {
+                    for (int dx = -6; dx <= 6; dx += 2)
+                        for (int dz = -6; dz <= 6; dz += 2)
+                            p.spawnParticle(org.bukkit.Particle.DUST, p.getLocation().getX() + dx, cy + 0.2, p.getLocation().getZ() + dz, 1, 0.4, 0, 0.4, 0, WALL_DUST);
+                }
+            }
             double out = settings.borderEnabled ? outsideBy(p.getLocation()) : -1e9;
             if (out > 0) {
                 McmFx.actionBar(p, ChatColor.RED + "" + ChatColor.BOLD + "⚠ OUTSIDE THE BORDER " + ChatColor.RESET + ChatColor.RED + "- get back in! ("

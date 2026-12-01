@@ -38,7 +38,7 @@ public final class DustbowlMap implements PtMap {
 
     @Override public String id() { return "dustbowl"; }
     @Override public String displayName() { return "The Dustbowl"; }
-    @Override public int roundSeconds() { return 40; } // feedback: 20 s shorter than the 60 s default
+    @Override public int roundSeconds() { return 35; } // owner 2026-12-01: 35 s (was 40; default is now 45)
     @Override public boolean finished() { return true; }
     @Override public int sizeX() { return W + 2 * M; }
     @Override public int sizeY() { return Y0 + 36; }

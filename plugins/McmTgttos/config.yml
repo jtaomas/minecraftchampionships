@@ -89,12 +89,12 @@ coins:
   finish-first: 29           # MCC: the 1st player to finish (punch the chicken)
   finish-step: 1             # MCC: 1 less per lower placement (40, 39, 38, ...)
   finish-minimum: 0
-  top10-bonus: [57, 54, 51, 46, 43, 40, 36, 32, 29, 25]   # MCC: extra for the first ten finishers
+  top10-bonus: [46, 43, 41, 37, 34, 32, 29, 26, 23, 20]   # coin audit 2026-12-01: MCC values x0.8 (was 57, 54, 51, 46, 43, 40, 36, 32, 29, 25). MCC: extra for the first ten finishers
   team-bonus: [100, 75, 50, 25]   # MCC: first four teams with every member finished; shared (MCC share = pool / 4 each)
   line-bonus-tier: [5, 15]   # OURS (owner feedback 3; MCC has no line bonus): per gate group the best tier flown pays once: medium (orange) 5, hard (red) 15
   line-bonus-cap: 75         # OURS: max per racer per round; paid only on finishing
-  checkpoint: 4              # OURS (2026-12-01, MCC 1 data: Red 2468 vs Purple 116): coins each time a racer reaches a checkpoint, first time only per round; slower players still score
-  checkpoint-cap: 20         # OURS: max checkpoint coins per racer per round (finish placement stays dominant: first 26 + top10 52 + 40-ish placement)
+  checkpoint: 2              # coin audit 2026-12-01: 2 (was 4) so TGTTOS lands near Race. OURS (2026-12-01, MCC 1 data: Red 2468 vs Purple 116): coins each time a racer reaches a checkpoint, first time only per round; slower players still score
+  checkpoint-cap: 10         # OURS: max checkpoint coins per racer per round (finish placement stays dominant: first 26 + top10 52 + 40-ish placement)
 
 bonus:                       # line bonus (maps with colour-coded gates: Kite Festival, Frozen Canal); coins under coins.line-bonus-*
   enabled: true

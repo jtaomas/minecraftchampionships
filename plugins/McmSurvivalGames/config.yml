@@ -11,10 +11,10 @@ round-maps:
 
 timings:
   countdown-seconds: 12
-  grace-seconds: 20
-  game-seconds: 448
+  grace-seconds: 25                     # owner 2026-12-01: 25 s (was 20); the timers below lost 5 s so the round still ends at the same clock
+  game-seconds: 443
   round-intermission-seconds: 8
-  refill-at-elapsed-seconds: 268        # chest refill + announcement at 5:00 round clock (12 s countdown + 20 s grace + 268 s)
+  refill-at-elapsed-seconds: 263        # MIDDLE (cornucopia) chests only, at 5:00 round clock (12 s countdown + 25 s grace + 263 s)
   crate-count: 4
   crate-drop-seconds: 16
   crate-break-seconds: 6
@@ -26,7 +26,7 @@ border:
   stages:
     # Round clock = 12 s countdown + 20 s grace + fight time. Two-step shrink so the middle of the round has fights:
     # 3:00 shrink to 55% (60 s), 4:30 warning, 5:00 chest refill + final shrink to Last Stand size, reached at 7:30 (same end as before).
-    - { wait: 148, shrink: 60, radius-percent: 55 }
+    - { wait: 143, shrink: 60, radius-percent: 55 }
     - { wait: 60, shrink: 150, radius-percent: 0 }
 
 combat:
@@ -36,9 +36,9 @@ combat:
 
 coins:
   scale-for-multi-round: true
-  kill: 150
+  kill: 150                  # halved for 2 rounds -> 75 per kill (shown in chat at the start of each fight)
   outlive: 2
-  airdrop: 180
+  airdrop: 300               # owner 2026-12-01: one crate = a 300 team pool (= 4 kills of 75), NOT halved for 2 rounds; announced to everyone
   placement: [250, 230, 215, 200, 185, 175, 160, 150, 140, 130]
 
 # End-of-round Glowing: every living player glows once ANY condition below is met (re-applied each second, removed at round end).

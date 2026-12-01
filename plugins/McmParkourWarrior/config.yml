@@ -29,7 +29,7 @@ game:
   skip:
     enabled: true
     after-falls: 8
-    after-seconds: 150
+    after-seconds: 90    # owner 2026-12-01: 90 s (was 150); skips give no coins, unlimited
     max-per-player: 0   # 0 = unlimited
   start-leash-blocks: 4            # default: how far players may wander during the countdown
 

@@ -45,6 +45,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private int OVERDRIVE_SECONDS = 60;       // extremely fast walls, then hard end
     private int SINGLE_WALL_SECONDS = 100;    // one wall at a time (no doubles, no sandwiches) until this real second
     private int LEVEL_SECONDS = 35;           // difficulty seconds per wall level
+    /** Config schedule.difficulty-curve: [real second, difficulty second] points; null = linear with the head start. */
+    private int[][] CURVE = null;
     private int SHRINK_1_SECONDS = 125, SHRINK_2_SECONDS = 190; // platform ring shrinks (warning is 5 s before)
     private int[] UNLOCK_SECONDS = {0, 45, 95, 150, 205, 255, 310}; // difficulty clock, one wall type each
     private double[] DOUBLE_CHANCE = {0, 0, 0, 0, 0.20, 0.40, 0.60, 0.80, 1.0, 1.0};  // P(2+ walls in a wave), levels 1..10
@@ -119,6 +121,20 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         SHRINK_1_SECONDS = Math.max(10, c.getInt("schedule.shrink-seconds.first", 125));
         SHRINK_2_SECONDS = Math.max(SHRINK_1_SECONDS + 10, c.getInt("schedule.shrink-seconds.second", 190));
         headStartSec = Math.max(0, Math.min(MAIN_SECONDS, c.getInt("difficulty-head-start-seconds", 40)));
+        CURVE = null;
+        List<?> cv = c.getList("schedule.difficulty-curve");
+        if (cv != null && cv.size() >= 2) {
+            int[][] pts = new int[cv.size()][];
+            boolean ok = true;
+            for (int i = 0; i < cv.size() && ok; i++) {
+                if (cv.get(i) instanceof List<?> l && l.size() == 2 && l.get(0) instanceof Number a && l.get(1) instanceof Number b) {
+                    pts[i] = new int[]{a.intValue(), b.intValue()};
+                    if (i > 0 && (pts[i][0] <= pts[i - 1][0] || pts[i][1] < pts[i - 1][1])) ok = false;
+                } else ok = false;
+            }
+            if (ok) CURVE = pts;
+            else plugin.getLogger().warning("schedule.difficulty-curve ignored: needs [real, difficulty] pairs, both increasing");
+        }
         SPACING_START = Math.max(0.05, Math.min(1.5, c.getDouble("schedule.double-spacing.start", 0.55)));
         SPACING_END = Math.max(0.05, Math.min(SPACING_START, c.getDouble("schedule.double-spacing.end", 0.20)));
         int[] iv = intList("schedule.interval-by-level", 10, 1, 12);
@@ -400,7 +416,20 @@ public final class HoleInTheWallGame implements McmGame, Listener {
      * real play time plus the configured head start. The game clock, shrinks, overdrive and scoring use real time.
      */
     private int difficultySec() {
-        return elapsedTicks / 20 + headStartSec;
+        int real = elapsedTicks / 20;
+        if (CURVE != null) {
+            // owner 2026-12-01: fast through the boring first 2 minutes, then a plateau where players start falling
+            if (real <= CURVE[0][0]) return CURVE[0][1];
+            for (int i = 1; i < CURVE.length; i++) {
+                if (real <= CURVE[i][0]) {
+                    double k = (real - CURVE[i - 1][0]) / (double) Math.max(1, CURVE[i][0] - CURVE[i - 1][0]);
+                    return (int) Math.round(CURVE[i - 1][1] + k * (CURVE[i][1] - CURVE[i - 1][1]));
+                }
+            }
+            int[] last = CURVE[CURVE.length - 1];
+            return last[1] + (real - last[0]);
+        }
+        return real + headStartSec;
     }
 
     private int level() {

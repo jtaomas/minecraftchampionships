@@ -3,7 +3,7 @@
 # then /sbl reload (takes effect next game).
 
 # ---------------------------------------------------------------- timing (confirmed: 1 round, 18 minutes)
-game-seconds: 1080
+game-seconds: 840          # owner 2026-12-01: 14 min (was 18); every border step below moved earlier to match
 # Frozen countdown on the start islands before the game clock starts.
 countdown-seconds: 10
 # grace-seconds: PvP off for this long after GO (0 = no grace). Video research: no grace announced or shown (M).
@@ -14,7 +14,7 @@ grace-seconds: 0
 sudden-death:
   max-seconds: 180
   shrink-seconds: 60
-  radius: 1.5
+  radius: 0.5               # owner 2026-12-01: the border keeps closing until it is ONE block wide, and a height ceiling comes down to the ground
   damage: 6.0
 # Victory pause before the core takes everyone back to the lobby.
 end-delay-seconds: 8
@@ -75,25 +75,25 @@ border:
   enabled: true
   points:
     - [0, map+8]
-    - [300, map+8]
-    - [330, start+10]
-    - [480, start+10]
-    - [510, fort+10]
-    - [660, fort+10]
-    - [690, brewing+8]
-    - [810, brewing+8]
-    - [840, enchanting+6]
-    - [930, enchanting+6]
-    - [960, castle+4]
-    - [1000, castle+4]
-    - [1020, arena]
+    - [235, map+8]
+    - [260, start+10]
+    - [375, start+10]
+    - [400, fort+10]
+    - [515, fort+10]
+    - [540, brewing+8]
+    - [630, brewing+8]
+    - [655, enchanting+6]
+    - [725, enchanting+6]
+    - [750, castle+4]
+    - [780, castle+4]
+    - [795, arena]
   # damage per second outside the border: [seconds after GO, damage], linear in between (PENDING_RESEARCH)
   damage:
     - [0, 1.0]
-    - [1080, 4.0]
+    - [840, 4.0]
   # "LAST STAND" phase shown in the sidebar from this time (seconds after GO) for last-stand-seconds.
   # PENDING_RESEARCH: what happens when it reaches 0 (not seen) - here nothing extra, the game runs to 18:00.
-  last-stand-at: 1000
+  last-stand-at: 780
   last-stand-seconds: 30
   # cyan particle wall at the border, drawn within this distance of each player (0 = off)
   particles-distance: 24
@@ -129,7 +129,7 @@ loot:
   random-slots: true
   # Chest refills: seconds after GO at which every map chest gets a fresh roll in its empty slots.
   # Empty list = never (video research: no refill seen, L).
-  refill-at: [420]
+  refill-at: [330]
 
 # ---------------------------------------------------------------- world rules
 world:

@@ -127,6 +127,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         /** Original block under the crate if the game had to place a base there (restored on break / cleanup). */
         Location baseLoc;
         BlockData baseOriginal;
+        /** Every block the big 3x3 crate replaced, with what was there before (restored when it is broken). */
+        final Map<Location, BlockData> parts = new HashMap<>();
 
         CoinCrate(Location loc, int dropSecondsLeft, int breakTicksTotal) {
             this.loc = loc;
@@ -955,6 +957,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void startActivePhase() {
         phase = Phase.ACTIVE;
         ctx.broadcast(ChatColor.RED + "Grace period has ended! PvP is now ENABLED!");
+        ctx.broadcast(ChatColor.GOLD + "Coins this round: " + ChatColor.YELLOW + "Kill " + scaleCoins(plugin.getConfig().getInt("coins.kill", 150))
+                + ChatColor.GRAY + " · " + ChatColor.YELLOW + "Coin Crate " + crateCoins() + ChatColor.GRAY + " (worth "
+                + Math.max(1, Math.round(crateCoins() / (float) Math.max(1, scaleCoins(plugin.getConfig().getInt("coins.kill", 150))))) + " kills)");
         for (Player p : ctx.participants()) {
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.0f);
         }
@@ -1200,9 +1205,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (refillAt > 0 && !chestsRefilled && elapsed >= refillAt) {
             chestsRefilled = true;
             refillActiveChests();
-            ctx.broadcast(ChatColor.AQUA + "[!] " + ChatColor.GRAY + "All chests have been restocked! Fresh loot, go fight for it.");
+            ctx.broadcast(ChatColor.AQUA + "[!] " + ChatColor.GRAY + "The middle chests have been restocked! Fresh loot in the centre, go fight for it.");
             for (Player p : ctx.participants()) {
-                McmFx.title(p, ChatColor.AQUA + "" + ChatColor.BOLD + "CHESTS REFILLED!", ChatColor.YELLOW + "New loot across the map", 0, 50, 15);
+                McmFx.title(p, ChatColor.AQUA + "" + ChatColor.BOLD + "MIDDLE CHESTS REFILLED!", ChatColor.YELLOW + "New loot in the centre", 0, 50, 15);
                 p.playSound(p.getLocation(), Sound.BLOCK_CHEST_OPEN, 1.0f, 1.0f);
             }
         }
@@ -1228,12 +1233,14 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         updateSidebar();
     }
 
+    /** Owner 2026-12-01: only the middle (cornucopia) chests are refilled; every other chest keeps what is left. */
     private void refillActiveChests() {
         if (activeImported == null) {
             arenaBuilder.restockChests(world);
             return;
         }
         for (ImportedChest entry : importedChests) {
+            if (entry.tier() != LootTable.Tier.CORNUCOPIA) continue;
             Block b = world.getBlockAt(entry.x(), entry.y(), entry.z());
             if (b.getState() instanceof Chest chest) {
                 LootTable.refill(chest.getBlockInventory(), entry.tier());
@@ -1317,9 +1324,15 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         CoinCrate crate = new CoinCrate(chosen, dropSeconds, breakSeconds * 20);
         activeCrates.add(crate);
 
-        ctx.broadcast(ChatColor.GOLD + "★ COIN CRATE incoming in " + dropSeconds + "s at "
+        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "★ COIN CRATE " + ChatColor.YELLOW + "worth " + crateCoins()
+                + " coins" + ChatColor.GOLD + " incoming in " + dropSeconds + "s at "
                 + ChatColor.AQUA + chosen.getBlockX() + ", " + chosen.getBlockY() + ", " + chosen.getBlockZ()
                 + ChatColor.GRAY + " (white beam, your compass points to the nearest crate)");
+        for (Player p : ctx.participants()) {
+            McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "COIN CRATE INCOMING",
+                    ChatColor.YELLOW + "" + crateCoins() + " coins for your team " + ChatColor.GRAY + "· follow the beam", 5, 50, 10);
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 0.8f);
+        }
     }
 
     private void tickIncomingCrates() {
@@ -1340,9 +1353,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             crate.baseOriginal = base.getBlockData();
             base.setType(Material.GOLD_BLOCK, false);
         }
-        Block block = world.getBlockAt(crate.loc);
-        playerPlacedBlocks.remove(block.getLocation());
-        block.setType(Material.BARREL, false);
+        buildBigCrate(crate);
 
         Firework fw = (Firework) world.spawnEntity(crate.center().add(0.0, 1.0, 0.0), EntityType.FIREWORK_ROCKET);
         FireworkMeta meta = fw.getFireworkMeta();
@@ -1350,9 +1361,49 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         meta.setPower(1);
         fw.setFireworkMeta(meta);
 
-        ctx.broadcast(ChatColor.GREEN + "★ COIN CRATE LANDED at "
+        ctx.broadcast(ChatColor.GREEN + "" + ChatColor.BOLD + "★ COIN CRATE LANDED at "
                 + ChatColor.AQUA + crate.loc.getBlockX() + ", " + crate.loc.getBlockY() + ", " + crate.loc.getBlockZ()
-                + ChatColor.GRAY + " (green beam, break it to claim " + scaleCoins(plugin.getConfig().getInt("coins.airdrop", 180)) + " team coins!)");
+                + ChatColor.GRAY + " (green beam) " + ChatColor.YELLOW + "Break it for " + crateCoins() + " team coins!");
+        for (Player p : ctx.participants()) {
+            McmFx.title(p, ChatColor.GREEN + "" + ChatColor.BOLD + "COIN CRATE LANDED",
+                    ChatColor.YELLOW + "" + crateCoins() + " coins " + ChatColor.GRAY + "· your compass points to it", 5, 50, 10);
+        }
+    }
+
+    /** Coins in one crate: a flat team pool, NOT halved in multi-round games (owner: worth 4 kills = 300). */
+    private int crateCoins() {
+        return Math.max(0, plugin.getConfig().getInt("coins.airdrop", 300));
+    }
+
+    /**
+     * The crate is a 3x3, 2-high block of barrels with gold corners so it is easy to spot (owner 2026-12-01).
+     * Only air / passable spots are used around the centre, so the map's own blocks are never overwritten, and every
+     * replaced block is remembered and put back when the crate is broken.
+     */
+    private void buildBigCrate(CoinCrate crate) {
+        int x = crate.loc.getBlockX(), y = crate.loc.getBlockY(), z = crate.loc.getBlockZ();
+        for (int dy = 0; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++) {
+                    Block b = world.getBlockAt(x + dx, y + dy, z + dz);
+                    boolean core = dx == 0 && dz == 0 && dy == 0;
+                    if (!core && (!b.isPassable() || b.isLiquid())) continue;
+                    if (!core && activeCrates.stream().anyMatch(o -> o != crate && o.parts.containsKey(b.getLocation()))) continue;
+                    boolean corner = dx != 0 && dz != 0;
+                    Material m = dy == 0 ? (corner ? Material.GOLD_BLOCK : Material.BARREL)
+                            : (dx == 0 && dz == 0 ? Material.GOLD_BLOCK : corner ? Material.AIR : Material.BARREL);
+                    if (m == Material.AIR) continue;
+                    crate.parts.put(b.getLocation(), b.getBlockData());
+                    playerPlacedBlocks.remove(b.getLocation());
+                    b.setType(m, false);
+                }
+    }
+
+    private void removeBigCrate(CoinCrate crate) {
+        for (Map.Entry<Location, BlockData> e : crate.parts.entrySet()) {
+            world.getBlockAt(e.getKey()).setBlockData(e.getValue(), false);
+        }
+        crate.parts.clear();
     }
 
     private void tickCrates5Ticks() {
@@ -1419,13 +1470,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     }
 
     private void completeCoinCrateBreak(CoinCrate crate, Player breaker) {
-        world.getBlockAt(crate.loc).setType(Material.AIR, false);
+        removeBigCrate(crate);
         restoreCrateBase(crate);
         world.playSound(crate.center(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
         world.spawnParticle(Particle.TOTEM_OF_UNDYING, crate.center(), 24, 0.4, 0.5, 0.4, 0.1);
 
         String side = sideOfPlayer.get(breaker.getUniqueId());
-        int pts = scaleCoins(plugin.getConfig().getInt("coins.airdrop", 180));
+        int pts = crateCoins();
         if (side != null) {
             if (pts > 0) ctx.addTeamCoins(side, pts, "Coin Crate");
             ctx.broadcast(ctx.sideLabel(side) + ChatColor.LIGHT_PURPLE + " broke open a Coin Crate! (+" + pts + " team coins)");
@@ -1443,6 +1494,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private CoinCrate findCrateAt(Location blockLoc) {
         for (CoinCrate c : activeCrates) {
+            for (Location l : c.parts.keySet()) {
+                if (l.getBlockX() == blockLoc.getBlockX() && l.getBlockY() == blockLoc.getBlockY() && l.getBlockZ() == blockLoc.getBlockZ()) return c;
+            }
             if (c.loc.getBlockX() == blockLoc.getBlockX()
                     && c.loc.getBlockY() == blockLoc.getBlockY()
                     && c.loc.getBlockZ() == blockLoc.getBlockZ()) {
@@ -1454,8 +1508,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private boolean isNearAnyCrate(Location blockLoc) {
         for (CoinCrate c : activeCrates) {
-            if (Math.abs(c.loc.getBlockX() - blockLoc.getBlockX()) <= 1
-                    && Math.abs(c.loc.getBlockZ() - blockLoc.getBlockZ()) <= 1
+            if (Math.abs(c.loc.getBlockX() - blockLoc.getBlockX()) <= 2
+                    && Math.abs(c.loc.getBlockZ() - blockLoc.getBlockZ()) <= 2
                     && blockLoc.getBlockY() >= c.loc.getBlockY()
                     && blockLoc.getBlockY() <= c.loc.getBlockY() + 2) {
                 return true;

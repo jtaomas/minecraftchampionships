@@ -30,6 +30,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.ExplosionPrimeEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
@@ -99,6 +100,8 @@ public final class RocketSpleefGame implements McmGame, Listener {
     private final List<int[]> dropRoom = new ArrayList<>();
     private final Set<UUID> alive = new HashSet<>();
     private final Map<UUID, Hit> lastHit = new HashMap<>();
+    /** Owner 2026-12-01: a glider hit by a rocket is knocked out of the air and cannot glide again until this time (ms). */
+    private final Map<UUID, Long> noGlideUntil = new HashMap<>();
     private final Map<UUID, Integer> ammo = new HashMap<>();
     private final Map<UUID, Integer> reloadLeft = new HashMap<>();
     private final Map<UUID, Integer> nextShotTick = new HashMap<>();
@@ -236,6 +239,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
         ourTnt.clear();
         alive.clear();
         lastHit.clear();
+        noGlideUntil.clear();
         ammo.clear();
         reloadLeft.clear();
         nextShotTick.clear();
@@ -422,6 +426,17 @@ public final class RocketSpleefGame implements McmGame, Listener {
                 && roundTick == (cfg.tntTimeAtSeconds - cfg.tntWarningSeconds) * 20) {
             ctx.broadcast("§6[Rocket Spleef] §e" + cfg.tntWarningSeconds + " seconds until TNT time starts!");
         }
+        if (phase == Phase.ACTIVE && roundTick == (cfg.tntTimeAtSeconds - 5) * 20) {
+            ctx.broadcast("§6[Rocket Spleef] §c§lElytras break in 5 seconds! §eLand now or fall.");
+            for (UUID id : alive) {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null) continue;
+                McmFx.title(p, Title.title(Component.text("Elytras break in 5s", NamedTextColor.RED, TextDecoration.BOLD),
+                        Component.text("Land on a block now!", NamedTextColor.YELLOW),
+                        Title.Times.times(Duration.ZERO, Duration.ofMillis(2000), Duration.ofMillis(400))));
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
+            }
+        }
         if (phase == Phase.ACTIVE || phase == Phase.TNT_TIME) {
             roundTick++;
             tickReload();
@@ -465,12 +480,17 @@ public final class RocketSpleefGame implements McmGame, Listener {
             Player p = Bukkit.getPlayer(id);
             if (p == null) continue;
             p.getInventory().remove(Material.FIREWORK_ROCKET);
+            // owner 2026-12-01: the elytra breaks at TNT Time, so nobody can float above the TNT any more
+            ItemStack chest = p.getInventory().getItem(EquipmentSlot.CHEST);
+            if (chest != null && chest.getType() == Material.ELYTRA) p.getInventory().setItem(EquipmentSlot.CHEST, null);
+            if (p.isGliding()) p.setGliding(false);
+            p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 0.8f);
             McmFx.title(p, Title.title(Component.text("TNT Time!", NamedTextColor.RED, TextDecoration.BOLD),
-                    Component.text("Fireworks removed", NamedTextColor.YELLOW),
+                    Component.text("Elytras broke · fireworks removed", NamedTextColor.YELLOW),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(400))));
             p.playSound(p.getLocation(), Sound.ENTITY_TNT_PRIMED, 1f, 0.8f);
         }
-        ctx.broadcast("§c§lTNT TIME! §eFireworks are gone and TNT is falling!");
+        ctx.broadcast("§c§lTNT TIME! §eElytras broke, fireworks are gone and TNT is falling!");
     }
 
     // ------------------------------------------------------------------ launcher
@@ -617,13 +637,33 @@ public final class RocketSpleefGame implements McmGame, Listener {
             else h.zero();
             double up = to.getY() >= -0.6 ? cfg.rocketJumpVelocity * scale : 0.25 * scale;  // blast below or level: lift
             Vector v = t.getVelocity();
-            t.setVelocity(new Vector(v.getX() * 0.3 + h.getX(), Math.max(v.getY(), up), v.getZ() * 0.3 + h.getZ()));
+            if (t.isGliding()) {
+                // owner 2026-12-01: a rocket knocks a glider out of the air (down, not up) and stops the glide for 0.5 s
+                t.setGliding(false);
+                noGlideUntil.put(id, now + 500L);
+                t.setVelocity(new Vector(v.getX() * 0.3 + h.getX(), Math.min(v.getY(), -0.8), v.getZ() * 0.3 + h.getZ()));
+            } else {
+                // full lift only off a block: a rocket jump in mid-air gets a third of the lift
+                if (!standingNear(t)) up /= 3.0;
+                t.setVelocity(new Vector(v.getX() * 0.3 + h.getX(), Math.max(v.getY(), up), v.getZ() * 0.3 + h.getZ()));
+            }
             t.setFallDistance(0f);
             if (shooter != null && !id.equals(shooter)) {
                 String tt = ctx.teamOf(id);
                 if (shooterTeam == null || !shooterTeam.equals(tt)) lastHit.put(id, new Hit(shooter, now));
             }
         }
+    }
+
+    /** On the ground, or a solid block within 1.5 blocks below the feet. */
+    @SuppressWarnings("deprecation")
+    private boolean standingNear(Player t) {
+        if (t.isOnGround()) return true;
+        Location f = t.getLocation();
+        for (double dy = 0.1; dy <= 1.5; dy += 0.35) {
+            if (world.getBlockAt(f.getBlockX(), (int) Math.floor(f.getY() - dy), f.getBlockZ()).getType().isSolid()) return true;
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ TNT Time
@@ -853,6 +893,13 @@ public final class RocketSpleefGame implements McmGame, Listener {
             return;
         }
         e.setCancelled(true);
+    }
+
+    @EventHandler public void onGlide(EntityToggleGlideEvent e) {
+        if (!e.isGliding() || !(e.getEntity() instanceof Player p) || !inArena(p)) return;
+        if (phase == Phase.TNT_TIME) { e.setCancelled(true); return; }
+        Long until = noGlideUntil.get(p.getUniqueId());
+        if (until != null && System.currentTimeMillis() < until) e.setCancelled(true);
     }
 
     @EventHandler public void onItemDamage(PlayerItemDamageEvent e) { if (inArena(e.getPlayer())) e.setCancelled(true); }

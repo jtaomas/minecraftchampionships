@@ -31,7 +31,7 @@ final class Settings {
     // linear-course skip (config game.skip.*): after N falls or M seconds on one section a skip item moves the runner on, unpaid
     boolean skipEnabled = true;
     int skipAfterFalls = 8;
-    int skipAfterSeconds = 150;
+    int skipAfterSeconds = 90;
     int skipMax = 0;                // 0 = unlimited skips per runner
     // daylight
     long dayStart = 0, dayEnd = 12500;

@@ -86,10 +86,10 @@ Other games, per player, a normal team and a top team (from the values in this f
 ### Build Mart (`buildmart`): old Build Mart, MCC 3-13, plus the P25 Blueprint Gallery and Gold Builds
 | Action | Coins | Source |
 |---|---|---|
-| Complete a build | 30 **to each player** of the team, minus 2 for every earlier completion of that build by any team | A build_mart/bm-1 (MCC 13 tutorial frame 021640) |
-| Complete a Gold Build | the build's value **plus** `coins.gold-bonus` (30), so 60 at the base value — **MCC 14 paid a golden build double a regular one** | W [Build_Mart](https://mcchampionship.fandom.com/wiki/Big_Sales_at_Build_Mart) History (MCC 14); A build_mart/bm-3/downloads/big_sales.wikitext |
+| Complete a build | **OWNER 2026-12-01:** stars × `coins.per-star` (15) **to each player**, the same for every team and order (no decay). `per-star: 0` = the old MCC rule: 30 minus 2 for every earlier completion | A build_mart/bm-1 (MCC 13 tutorial frame 021640) |
+| Complete a Gold Build | **OWNER 2026-12-01:** 7 stars × per-star = 105. Old rule: the build's value **plus** `coins.gold-bonus` (30), so 60 at the base value — **MCC 14 paid a golden build double a regular one** | W [Build_Mart](https://mcchampionship.fandom.com/wiki/Big_Sales_at_Build_Mart) History (MCC 14); A build_mart/bm-3/downloads/big_sales.wikitext |
 | Floor | **OURS** 10 (MCC's 10 teams bottom out at 12) | OURS |
-| Game end | Each player gets the % of each unfinished build the team filled in × that build's current value. Gold builds are excluded from the percentage. | A bm-1; W History (MCC BG) |
+| Game end | Each player gets 0.8 × the % of right blocks of each unfinished build × its value (wrong blocks no longer cancel right ones). Gold builds are excluded from the percentage. | A bm-1; W History (MCC BG) |
 | Gallery, gold timing | No coin effect of their own: the gallery only chooses which build a team works on, and a gold's 7 stars are its label (7★ = 140 only on MCC's modern per-star scale, not ours) | A bm-3 (BUILDS.md) |
 | (Current MCC, not used) | 20 per star; Employee of the Month 100/50/25 | W [Build_Mart](https://mcchampionship.fandom.com/wiki/Big_Sales_at_Build_Mart); R |
 
@@ -203,7 +203,7 @@ Medals, the medal HUD and the team multiplier are removed. Each challenge pays s
 |---|---|---|
 | Personal elimination | 65 | W [Survival_Games](https://mcchampionship.fandom.com/wiki/Survival_Games) |
 | Another player is eliminated while you are alive | 3 | W |
-| Airdrop crate | 180 team pool | W; R |
+| Coin crate | **OWNER 2026-12-01:** 300 team pool, not halved for 2 rounds (= 4 kills of 75); a 3×3 crate, announced with titles | OURS |
 | Team placement | 650, 600, 560, 520, 480, 450, 420, 390, 360, 330 (team pools) | W |
 
 ### TGTTOS (`tgttos`): TGTTOSAWAF, current (since MCC Rising)
@@ -240,3 +240,22 @@ decides how much a game matters. Projected from MCC 1's payments with the curren
 | Build Mart | 136 | 228 + partial credit | unchanged (MCC 1 under-scored: players did not know the game; per-build 50 and partial credit already in) |
 
 Race and TGTTOS are balanced for **7 maps**; at 9 maps they pay ~29% more.
+
+## Balance pass 3 (2026-12-01, owner's game changes + coin audit)
+
+MCC 1 replayed payment by payment with the new rules (`python tools/mcc_results/rebalance_sim.py`, chart in
+`tools/mcc_results/rebalance_demo.png`). Base coins per player, 9 Race/TGTTOS maps as in MCC 1:
+
+| Game | MCC 1 | New | Changes |
+|---|---|---|---|
+| TGTTOS | 392 | 330 | checkpoint 4->2, cap 20->10, top-10 bonus x0.8 (Race/TGTTOS are allowed a bit more) |
+| Race | 388 | 301 | unchanged since pass 2 |
+| Parkour Warrior | 81 | 287 | skip offered after 8 falls or 90 s (was 150), unlimited, skips pay nothing |
+| Hole in the Wall | 216 | 277 | difficulty curve: fast ramp in the first 2 min, then a plateau |
+| Battle Box | 251 | 276 | unchanged |
+| Hunger Games | 272 | 258 | only middle chests refill, crate 300 unhalved, grace 25 s |
+| Rocket Spleef | 170 | 256 | rockets knock gliders down (0.5 s no glide), mid-air rocket lift /3, firework flight 0, elytras break at TNT Time |
+| Parkour Tag | 227 | 246 | hunts 45 s (Dustbowl/Factory 35 s) |
+| Build Mart | 137 | 246 | 15 per star per player, no order bonus or decay; gold 105; partial credit without wrong-block penalty |
+| Bingo | 186 | 245 | 30 items re-tiered from MCC 1 claim data (see BingoItem.java rubric) |
+| Sky Blockle | 259 | 242 | 14 min game; sudden death closes to 1 block and a height ceiling comes down |

@@ -60,7 +60,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     static final String ENT_TAG = "bm_ent";
 
     // ---------------------------------------------------------------- config
-    private int gameSeconds, pregameSeconds, regrowTicks, coinBase, coinDecay, coinMin;
+    private int gameSeconds, pregameSeconds, regrowTicks, coinBase, coinDecay, coinMin, coinPerStar;
     private double partialShare = 0.8;
     private List<Integer> rampCaps = List.of(16, 30);   // gallery.ramp-max-blocks: size cap of the 1st, 2nd... stocking
     private int stockNo;
@@ -152,6 +152,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         coinBase = c.getInt("coins.per-build", 30);
         coinDecay = c.getInt("coins.decay-per-completion", 2);
         coinMin = c.getInt("coins.min-per-build", 10);
+        coinPerStar = Math.max(0, c.getInt("coins.per-star", 15));
         goldBonus = Math.max(0, c.getInt("coins.gold-bonus", 30));
         partialShare = Math.max(0, Math.min(1, c.getDouble("coins.partial-share", 0.8)));
         bookEnabled = c.getBoolean("shopping-list-book", true);
@@ -810,7 +811,15 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         for (Team t : teams.values()) for (int s = 0; s < 3; s++) if (t.holo[s] != null && t.holo[s].isValid()) holoText(t, s);
     }
 
-    int coinValue(BuildDef d) { return Math.max(coinMin, coinBase - coinDecay * completions.getOrDefault(d.id, 0)); }
+    /**
+     * Owner 2026-12-01: every build pays the same no matter which team finishes it first: stars x coins.per-star to each
+     * player (gold = gold.stars x per-star), so the team with the most stars has the most coins. coins.per-star 0 falls
+     * back to the old MCC value that decays with every completion.
+     */
+    int coinValue(BuildDef d) {
+        if (coinPerStar > 0) return coinPerStar * Math.max(1, d.stars);
+        return Math.max(coinMin, coinBase - coinDecay * completions.getOrDefault(d.id, 0));
+    }
 
     Progress evaluate(Team t, int s) {
         BuildDef d = t.slot[s];
@@ -846,7 +855,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         BuildDef d = t.slot[s];
         boolean gold = t.goldSlot[s];
         // MCC 14: a Golden build pays double a regular build, so it earns the build value plus coins.gold-bonus.
-        int coins = coinValue(d) + (gold ? goldBonus : 0);
+        int coins = gold && coinPerStar > 0 ? coinPerStar * goldStars : coinValue(d) + (gold ? goldBonus : 0);
         completions.merge(d.id, 1, Integer::sum);
         recordCompleted(t, s, completions.get(d.id));
         t.built++;
@@ -855,6 +864,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         // MCC (MCC 3-13): the build value is paid to EACH player of the team (30 coins per player at first)
         if (ctx != null && coins > 0) {
             String why = gold ? "Your team memorised the Golden Build " + d.name
+                    : coinPerStar > 0 ? "Your team completed " + d.name + " (" + d.stars + " stars)"
                     : "Your team was " + ordinalOf(completions.get(d.id)) + " to complete " + d.name;
             for (Player p : members) ctx.addCoins(p.getUniqueId(), coins, why);
             t.points += coins * members.size();
@@ -889,10 +899,11 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                 if (t.goldSlot[s]) continue;         // MCC (since BG): gold builds are excluded from the end-of-game %
                 Progress pr = evaluate(t, s);
                 if (pr.total == 0) continue;
-                markFilled(t, s, pr.correct - pr.wrong > 0);
+                markFilled(t, s, pr.correct > 0);
                 // Partial credit: the share of the build's value (coins.partial-share, below 1 so finishing is clearly better)
-                // times the fraction of its blocks that are right, minus wrong blocks (so spamming blocks is no free coins).
-                double frac = Math.max(0, pr.correct - pr.wrong) / (double) pr.total;
+                // times the fraction of its blocks that are right. Owner 2026-12-01: wrong blocks no longer cancel right ones
+                // (only right blocks count, so spamming blocks still earns nothing).
+                double frac = Math.max(0, pr.correct) / (double) pr.total;
                 coins += (int) Math.round(frac * partialShare * coinValue(t.slot[s]));
             }
             if (coins > 0) {

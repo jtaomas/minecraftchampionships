@@ -65,7 +65,7 @@ public final class ParkourTagGame implements McmGame, Listener {
 
     private static final int MIN_ROUNDS = 8;
     private static final int MAX_ROUNDS = 8;
-    private static final int ROUND_SECONDS = 60;
+    private static final int ROUND_SECONDS = 45;   // owner 2026-12-01: 45 s hunts (was 60)
     /** Hunt length of the current map (per-map override via PtMap.roundSeconds(), else the default). */
     private int roundSeconds() { return map != null && map.roundSeconds() > 0 ? map.roundSeconds() : ROUND_SECONDS; }
     private static final int PREP_SECONDS = 5;
