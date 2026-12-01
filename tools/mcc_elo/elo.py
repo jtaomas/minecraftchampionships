@@ -29,7 +29,7 @@ RESULTS = os.path.join(ROOT, 'plugins', 'MinecraftMondayCore', 'results')
 MIN, MAX = 1000, 3000
 NEW_PLAYER = 2000          # first rating of someone new (a bit below the MCC 1 field mean 2275: unknown counts as average-minus)
 D = 800                    # logistic scale: +800 rating = 10x the odds of out-placing someone
-K, K_NEW, CAP = 300, 500, 300
+K, K_NEW, CAP = 600, 900, 600   # owner 2026-12-01: up to 600 a night (was 300), the 1000..3000 range is wide
 NEW_EVENTS = 2             # events at K_NEW
 L_INSIDE = 0.4             # weight of "how you ranked inside your team"
 INSIDE_DOWN = 0.5          # owner 2026-12-01: scoring lowest on a strong team costs only half as much as topping a team gains

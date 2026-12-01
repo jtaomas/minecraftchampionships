@@ -7,7 +7,7 @@ prints the fewest 1-for-1 swaps that bring every team under it.
 ## Rating
 - One overall rating per player, 1000 (worst) to 3000 (best). New players start at 2000.
 - MCC 1 seeds everyone: ratings are fitted to that event, then stretched so the best player is 3000 and the worst 1000.
-- After every later MCC, each player moves by up to 300 (new players: their first 2 events count more).
+- After every later MCC, each player moves by up to 600 (new players: their first 2 events count more).
 
 ## How a game moves your rating
 Results are percentiles (your place among everyone), not raw coins, so game multipliers and coin values don't matter.
