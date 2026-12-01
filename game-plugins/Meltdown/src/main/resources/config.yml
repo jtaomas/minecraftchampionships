@@ -15,23 +15,56 @@ games:
   classic: true   # "meltdown": the procedural freezing-facility game
   mcc15: true     # "meltdown15": MCC x Minecraft 15th Anniversary Meltdown on the converted facility map
 
-# Meltdown (15th Anniversary) - id meltdown15. Needs the converted world folder <template-world> in the server root
-# (it is copied to mcc15_meltdown_run for every game, so the template is never changed).
+# Meltdown (15th Anniversary) - id meltdown15: team-based MCC Meltdown on the converted facility map
+# (game-plugins/Meltdown/PLAN_MCC_MELTDOWN.md). Needs the converted world folder <template-world> in the server root;
+# it is copied to mcc15_meltdown_run for every game and all map changes are undone between rounds, so the template is
+# never changed. Times are seconds after the release of a round.
 mcc15:
   template-world: mcc15_meltdown
-  countdown-seconds: 10
-  first-room-seconds: 30        # start room: its door opens and it melts straight away
-  room-seconds: 105             # every other room, counted from when the first player walks in
-  melt-lead-seconds: 31         # the exit door opens and the room starts melting this many seconds before it is gone
-  warning-at-seconds: 30        # "WARNING: MELTDOWN" + alarm
-  danger-at-seconds: 15         # from here players still in the room take 1/2 heart a second
-  spawn-interval-seconds: 10    # every spawner of a sealed room spawns one monster this often
-  max-mobs-per-room: 40
-  freeze-seconds: 10            # a frozen monster thaws after this long (an unfrozen blaze next to it thaws it at once)
-  mob-damage: 3.0               # max damage per monster hit
-  hard-cap-seconds: 1500
-  pack-sounds: false            # true once the live pack has the mcc15:md.* sounds (resourcepack/staged/mcc15_meltdown)
+  rounds: 3
+  first-pre-round-seconds: 30     # round 1: the 5 MCC tutorial texts + "Starting in"
+  pre-round-seconds: 15           # rounds 2-3
+  round-seconds: 300              # MCC 5:00
+  overtime-seconds: 30            # the central core melts during overtime
+  between-rounds-seconds: 10      # "NEXT ROUND IN"; the map is restored meanwhile
+  tutorial: true
+  warn-seconds: 20                # yellow on the Facility Map
+  orange-seconds: 20              # orange
+  melt-seconds: 30                # red: melting until gone
+  door-close-seconds: 10          # doors lower during the last 10 s of a melt
+  schedule:
+    # each wave: zones that get the warning at <warn>; orange +20 s, melting +40 s, gone +70 s
+    # zones: R0 (control room), R1..R7 (labs), A_E / A_W (garden / main atrium), CORE
+    waves:
+      - {warn: 30,  zones: [R1, R5, R7, R0]}
+      - {warn: 80,  zones: [R2, R3, R4, R6]}
+      - {warn: 165, zones: [A_E]}
+      - {warn: 205, zones: [A_W]}
+      - {warn: 250, zones: [CORE], hold-melt-until: 300}
+    inner-ring: 90                # D7 opens and the walls N1..N7 into the atrium are cut
+    capture-crates: 100           # the lime glass around the 4 capture stacks goes
+    core-doors: 150               # the purple display case around the core is removed
+    core-crates: 200              # the light-blue shell around the core stack goes
+    full-meltdown: 250            # every open door lowers
+  freeze:
+    thaw-seconds: 5.0             # one heater; n heaters = 5/n s (MCC value unknown)
+    heater-radius: 4.0
+    heater-seconds: 20            # MCC value unknown
+    heater-cooldown-seconds: 10   # MCC value unknown
+  telepickaxe:
+    call-cooldown-seconds: 3
+  crates:
+    per-zone: {R0: 3, R1: 6, R2: 6, R3: 6, R4: 6, R5: 6, R6: 6, R7: 6, A_E: 6, A_W: 6}
+  mobs:
+    enabled: false                # the old 15th-anniversary PvE monsters (not part of MCC Meltdown)
+    spawn-interval-seconds: 10
+    max-mobs-per-room: 40
+    freeze-seconds: 10
+    mob-damage: 3.0
+  pack-sounds: false              # true once the live pack has the mcc15:md.* sounds (resourcepack/staged/mcc15_meltdown)
+  debug: false
   coins:
-    room: 10                    # per player, for every meltdown escaped (7 doors)
-    escape: 30                  # per player, walking out of the facility exit
-    shatter: 3                  # per frozen monster punched (the original's +3)
+    crate: 10                     # MCC: team pool per coin crate
+    freeze: 25                    # MCC: per freeze, taken back if the player is thawed
+    placement: [210, 190, 170, 150, 125, 100, 80, 60, 45, 30]   # MCC team pool per round by survival order
+    shatter: 3                    # only used with mobs.enabled

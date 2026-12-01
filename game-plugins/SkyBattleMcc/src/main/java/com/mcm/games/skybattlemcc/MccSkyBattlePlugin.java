@@ -47,7 +47,7 @@ public final class MccSkyBattlePlugin extends JavaPlugin {
         }
         if (args.length == 0) {
             sender.sendMessage(ChatColor.GOLD + "Sky Battle admin: " + ChatColor.YELLOW + "/sbm build [teams] [seed]" + ChatColor.GRAY + " preview map, "
-                    + ChatColor.YELLOW + "/sbm tp, info, clear, reload");
+                    + ChatColor.YELLOW + "/sbm tp, info, map, clear, reload");
             return true;
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
@@ -89,6 +89,18 @@ public final class MccSkyBattlePlugin extends JavaPlugin {
                 if (game.active()) { sender.sendMessage(ChatColor.RED + "A game is running."); return true; }
                 game.map.wipe(() -> sender.sendMessage(ChatColor.GREEN + "Sky Battle map wiped."));
             }
+            case "map" -> {
+                if (args.length < 2) {
+                    sender.sendMessage(ChatColor.GOLD + "Sky Battle map: " + ChatColor.WHITE + getConfig().getString("map.layout", "rotate")
+                            + ChatColor.GRAY + "  (/sbm map <" + String.join("|", MapWorld.LAYOUTS) + ">)");
+                    return true;
+                }
+                String l = args[1].toLowerCase(Locale.ROOT);
+                if (!MapWorld.LAYOUTS.contains(l)) { sender.sendMessage(ChatColor.RED + "Maps: " + String.join(", ", MapWorld.LAYOUTS)); return true; }
+                getConfig().set("map.layout", l);
+                saveConfig();
+                sender.sendMessage(ChatColor.GREEN + "Sky Battle map set to " + l + ". Applies from the next game / build.");
+            }
             case "reload" -> {
                 reloadConfig();
                 sender.sendMessage(ChatColor.GREEN + "Reloaded config. Applies from the next game.");
@@ -102,7 +114,9 @@ public final class MccSkyBattlePlugin extends JavaPlugin {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1 && command.getName().equalsIgnoreCase("sbm")) {
-            for (String s : List.of("build", "tp", "info", "clear", "reload")) if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
+            for (String s : List.of("build", "tp", "info", "map", "clear", "reload")) if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
+        } else if (args.length == 2 && command.getName().equalsIgnoreCase("sbm") && args[0].equalsIgnoreCase("map")) {
+            for (String s : MapWorld.LAYOUTS) if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
         }
         return out;
     }

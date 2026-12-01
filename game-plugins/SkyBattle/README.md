@@ -1,5 +1,23 @@
 # Sky Battle (Minecraft Monday version)
 
+> ## :white_check_mark: PERMISSION - every MCC Sky Battle map by Noxcrew
+>
+> **Noxcrew (the Minecraft Championship) publicly allows recreations of EVERY Sky Battle map they built.**
+> This is not limited to one map: it covers **all** MCC Sky Battle maps Noxcrew designed, including
+> **Blizzard, Candy Land, Classic, Coral, Forest Hill, Medieval, Mesa Madness, Mesa-tanic, Mesnow, Metro,
+> Sandyland and Supercompressor.**
+>
+> This project is exactly such an existing recreation, built from the reference material in this research pack and
+> shipped as `game-plugins/SkyBattleMcc` (tonight's mccskybattle) and `game-plugins/SkyBattle`.
+>
+> **What that means for this folder:**
+> - These files, images, frames and notes may be used to rebuild any of Noxcrew's MCC Sky Battle maps.
+> - Recreating them is permitted; just **credit Noxcrew / Minecraft Championship** wherever the map is shown,
+>   named or shipped, and keep this permission notice with the files.
+> - The reference images and frames themselves stay third-party MCC material (broadcasts and the MCC wiki).
+>
+> *Permission note for the Block Showdown project, by the owner of this repository.*
+
 MCC-style Sky Battle for Block Showdown. See `SPEC_1to1.md` for the 1:1 rules spec and `FEEDBACK_1.md` for the
 playtest feedback.
 

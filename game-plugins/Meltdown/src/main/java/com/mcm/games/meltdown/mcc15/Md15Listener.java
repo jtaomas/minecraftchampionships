@@ -1,5 +1,7 @@
 package com.mcm.games.meltdown.mcc15;
 
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AbstractArrow;
@@ -14,13 +16,14 @@ import org.bukkit.event.block.*;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.hanging.HangingBreakEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.*;
-import org.bukkit.projectiles.ProjectileSource;
+import org.bukkit.inventory.EquipmentSlot;
 
 import java.util.UUID;
 
-/** Rules of the MCC15 Meltdown run world. Everything is gated on the run world, so the classic Meltdown is untouched. */
+/** Rules of the MCC15 Meltdown run world (PLAN 6.11). Everything is gated on the run world, so the classic Meltdown is untouched. */
 public final class Md15Listener implements Listener {
     private final Md15Game game;
 
@@ -29,13 +32,54 @@ public final class Md15Listener implements Listener {
     private boolean ours(Entity e) { return e != null && game.active() && game.inWorld(e); }
     private boolean oursBlock(Block b) { return game.active() && game.world != null && b.getWorld() == game.world; }
 
-    // ------------------------------------------------------------------ world protection
+    private boolean frozen(Player p) { return game.combat.isFrozen(p.getUniqueId()); }
+
+    /** Alive, unfrozen participant during a live round. */
+    private boolean canAct(Player p) { return game.live() && game.isAlive(p.getUniqueId()) && !frozen(p); }
+
+    // ------------------------------------------------------------------ blocks
 
     @EventHandler(priority = EventPriority.HIGH)
-    public void onBreak(BlockBreakEvent e) { if (oursBlock(e.getBlock())) e.setCancelled(true); }
+    public void onBreak(BlockBreakEvent e) {
+        if (!oursBlock(e.getBlock())) return;
+        e.setCancelled(true);
+        e.setDropItems(false);
+        Md15Combat.Heater h = game.combat.heaterAt(e.getBlock());
+        if (h != null) {
+            if (canAct(e.getPlayer())) game.combat.punchHeater(e.getPlayer(), h);
+            return;
+        }
+        game.crates.onBreak(e);
+    }
 
     @EventHandler(priority = EventPriority.HIGH)
-    public void onPlace(BlockPlaceEvent e) { if (oursBlock(e.getBlock())) e.setCancelled(true); }
+    public void onBlockDamage(BlockDamageEvent e) {
+        if (!oursBlock(e.getBlock())) return;
+        Player p = e.getPlayer();
+        if (frozen(p)) { e.setCancelled(true); return; }
+        Md15Combat.Heater h = game.combat.heaterAt(e.getBlock());
+        if (h != null) {
+            e.setCancelled(true);
+            if (canAct(p)) game.combat.punchHeater(p, h);
+            return;
+        }
+        if (game.crates.onDamage(e)) return;
+        e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onPlace(BlockPlaceEvent e) {
+        if (!oursBlock(e.getBlock())) return;
+        e.setCancelled(true);
+        if (!"heater".equals(game.itemId(e.getItemInHand()))) return;
+        if (!canAct(e.getPlayer())) return;
+        Block target = e.getBlockPlaced();
+        EquipmentSlot hand = e.getHand();
+        // place it ourselves one tick later (through the journal) once the cancelled vanilla placement has been reverted
+        Bukkit.getScheduler().runTask(game.plugin(), () -> {
+            if (e.getPlayer().isOnline() && canAct(e.getPlayer())) game.combat.onHeaterPlace(e.getPlayer(), target, hand);
+        });
+    }
 
     @EventHandler(ignoreCancelled = true)
     public void onFlow(BlockFromToEvent e) { if (oursBlock(e.getBlock())) e.setCancelled(true); }
@@ -70,10 +114,12 @@ public final class Md15Listener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onChangeBlock(EntityChangeBlockEvent e) { if (oursBlock(e.getBlock())) e.setCancelled(true); }
 
+    // ------------------------------------------------------------------ mobs (only with mobs.enabled)
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onSpawn(CreatureSpawnEvent e) {
         if (!ours(e.getEntity())) return;
-        if (e.getSpawnReason() != CreatureSpawnEvent.SpawnReason.CUSTOM) e.setCancelled(true);
+        if (!game.mobsEnabled || e.getSpawnReason() != CreatureSpawnEvent.SpawnReason.CUSTOM) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -81,7 +127,7 @@ public final class Md15Listener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onCombust(EntityCombustEvent e) {
-        if (ours(e.getEntity()) && Md15Game.isOurMob(e.getEntity())) e.setCancelled(true);
+        if (ours(e.getEntity()) && Md15Mobs.isOurMob(e.getEntity())) e.setCancelled(true);
     }
 
     @EventHandler
@@ -93,9 +139,8 @@ public final class Md15Listener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onTarget(EntityTargetEvent e) {
-        if (!ours(e.getEntity()) || !Md15Game.isOurMob(e.getEntity())) return;
-        if (e.getTarget() == null) return;
-        if (game.isFrozenMob(e.getEntity()) || !(e.getTarget() instanceof Player p) || !game.isAlive(p.getUniqueId())) e.setCancelled(true);
+        if (!ours(e.getEntity()) || !Md15Mobs.isOurMob(e.getEntity()) || e.getTarget() == null) return;
+        if (game.mobs.isFrozen(e.getEntity()) || !(e.getTarget() instanceof Player p) || !game.isAlive(p.getUniqueId())) e.setCancelled(true);
     }
 
     // ------------------------------------------------------------------ combat
@@ -103,7 +148,7 @@ public final class Md15Listener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onShoot(EntityShootBowEvent e) {
         if (!(e.getEntity() instanceof Player p) || !ours(p)) return;
-        if (!game.running() || !game.isAlive(p.getUniqueId())) { e.setCancelled(true); return; }
+        if (!canAct(p)) { e.setCancelled(true); return; }
         if (e.getProjectile() instanceof AbstractArrow a) a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
     }
 
@@ -113,9 +158,14 @@ public final class Md15Listener implements Listener {
         if (!ours(proj)) return;
         Entity hit = e.getHitEntity();
         if (proj.getShooter() instanceof Player shooter) {
-            e.setCancelled(true);
-            if (hit != null && Md15Game.isOurMob(hit) && game.running() && game.isAlive(shooter.getUniqueId())) game.freeze(hit, shooter);
+            e.setCancelled(true);                         // no damage, no knockback: arrows only freeze
             proj.remove();
+            if (hit instanceof Player victim && canAct(shooter) && canAct(victim)
+                    && !game.teams.sameSide(shooter.getUniqueId(), victim.getUniqueId())) {
+                game.combat.freeze(victim, shooter);      // teammates and frozen targets: nothing
+            } else if (hit != null && game.mobsEnabled && Md15Mobs.isOurMob(hit) && canAct(shooter)) {
+                game.mobs.freeze(hit);
+            }
             return;
         }
         if (proj instanceof AbstractArrow && hit == null) proj.remove();
@@ -128,49 +178,59 @@ public final class Md15Listener implements Listener {
         Entity damager = e.getDamager();
         Entity source = damager;
         if (damager instanceof Projectile pr && pr.getShooter() instanceof Entity sh) source = sh;
-
-        if (Md15Game.isOurMob(victim)) {
+        if (Md15Mobs.isOurMob(victim)) {
             e.setCancelled(true);
-            // punching a frozen monster shatters it; everything else does nothing (freeze it first)
-            if (damager instanceof Player p && game.running() && game.isAlive(p.getUniqueId()) && game.isFrozenMob(victim)) game.shatter(p, victim);
+            if (damager instanceof Player p && canAct(p) && game.mobs.isFrozen(victim)) game.mobs.shatter(p, victim);
             return;
         }
         if (victim instanceof Player) {
-            if (source instanceof Player) { e.setCancelled(true); return; }   // no PvP
-            if (Md15Game.isOurMob(source)) {
-                if (game.isFrozenMob(source)) { e.setCancelled(true); return; }
-                e.setDamage(Math.min(e.getDamage(), game.mobDamage()));
+            if (source instanceof Player) { e.setCancelled(true); return; }   // no melee/arrow damage between players
+            if (Md15Mobs.isOurMob(source)) {
+                if (!game.mobsEnabled || game.mobs.isFrozen(source)) { e.setCancelled(true); return; }
+                e.setDamage(Math.min(e.getDamage(), game.mobDamage));
+                return;
             }
+            e.setCancelled(true);
+            return;
         }
-        if (victim.getType().name().contains("DISPLAY")) e.setCancelled(true);
+        e.setCancelled(true);                             // displays and anything else
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent e) {
         Entity en = e.getEntity();
         if (!ours(en)) return;
-        if (Md15Game.isOurMob(en)) {
+        if (Md15Mobs.isOurMob(en)) {
             if (!(e instanceof EntityDamageByEntityEvent)) e.setCancelled(true);
             return;
         }
         if (!(en instanceof Player p)) return;
         UUID id = p.getUniqueId();
-        if (!game.running() || !game.isAlive(id)) { e.setCancelled(true); return; }
-        if (e.getCause() == EntityDamageEvent.DamageCause.LAVA) {
+        if (!game.live() || !game.isAlive(id)) { e.setCancelled(true); return; }
+        EntityDamageEvent.DamageCause cause = e.getCause();
+        if (cause == EntityDamageEvent.DamageCause.LAVA || cause == EntityDamageEvent.DamageCause.VOID) {
             e.setCancelled(true);
-            game.eliminate(id, "melted in the lava", false);
+            p.setFireTicks(0);
+            game.combat.eliminate(id, Md15Combat.Why.LAVA);
+            return;
+        }
+        boolean mobHit = e instanceof EntityDamageByEntityEvent by && Md15Mobs.isOurMob(by.getDamager() instanceof Projectile pr
+                && pr.getShooter() instanceof Entity sh ? sh : by.getDamager());
+        if (!mobHit || !game.mobsEnabled) {
+            e.setCancelled(true);                         // freeze, fall, fire, campfire, suffocation...: nothing hurts but the lava
+            if (cause == EntityDamageEvent.DamageCause.FIRE || cause == EntityDamageEvent.DamageCause.FIRE_TICK) p.setFireTicks(0);
             return;
         }
         if (e.getFinalDamage() >= p.getHealth()) {
             e.setCancelled(true);
-            String why = switch (e.getCause()) {
-                case FALL -> "fell to their doom";
-                case FIRE, FIRE_TICK, HOT_FLOOR -> "burned up";
-                case ENTITY_ATTACK, PROJECTILE, ENTITY_SWEEP_ATTACK -> "was overwhelmed by monsters";
-                default -> "melted";
-            };
-            game.eliminate(id, why, false);
+            game.combat.eliminate(id, Md15Combat.Why.LAVA);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onRegain(EntityRegainHealthEvent e) {
+        if (!ours(e.getEntity())) return;
+        if (e.getRegainReason() == EntityRegainHealthEvent.RegainReason.SATIATED || e.getRegainReason() == EntityRegainHealthEvent.RegainReason.REGEN) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -187,16 +247,28 @@ public final class Md15Listener implements Listener {
         e.setKeepInventory(true);
         e.getDrops().clear();
         e.setDroppedExp(0);
-        if (game.isAlive(p.getUniqueId())) game.eliminate(p.getUniqueId(), "melted", false);
+        if (game.isAlive(p.getUniqueId())) game.combat.eliminate(p.getUniqueId(), Md15Combat.Why.LAVA);
     }
 
     // ------------------------------------------------------------------ items & interaction
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent e) {
-        if (!ours(e.getPlayer())) return;
+        Player p = e.getPlayer();
+        if (!ours(p)) return;
         if (e.getAction() == org.bukkit.event.block.Action.PHYSICAL) { e.setCancelled(true); return; }
+        if (frozen(p)) { e.setCancelled(true); return; }
         if (e.getClickedBlock() != null) e.setUseInteractedBlock(Event.Result.DENY);
+        boolean right = e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_AIR || e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK;
+        if (!right || e.getHand() != EquipmentSlot.HAND) return;
+        String id = game.itemId(e.getItem());
+        if ("pick_call".equals(id)) {
+            e.setCancelled(true);
+            game.crates.onCall(p);
+        } else if ("pick".equals(id)) {
+            e.setCancelled(true);
+            p.sendMessage("§7You have your team's telepickaxe.");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -220,7 +292,12 @@ public final class Md15Listener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onInventoryClick(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player p) || !ours(p) || !game.isParticipant(p.getUniqueId())) return;
-        if (e.getSlotType() == InventoryType.SlotType.ARMOR) e.setCancelled(true);
+        if (e.getSlotType() == InventoryType.SlotType.ARMOR || frozen(p)) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInventoryDrag(InventoryDragEvent e) {
+        if (e.getWhoClicked() instanceof Player p && ours(p) && frozen(p)) e.setCancelled(true);
     }
 
     // ------------------------------------------------------------------ movement & connection
@@ -228,21 +305,42 @@ public final class Md15Listener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onMove(PlayerMoveEvent e) {
         Player p = e.getPlayer();
-        if (!ours(p) || !game.isAlive(p.getUniqueId())) return;
-        if (game.phase != Md15Game.Phase.COUNTDOWN && game.phase != Md15Game.Phase.LOADING) return;
-        if (!e.hasChangedPosition()) return;
-        Location fixed = e.getFrom().clone();
-        fixed.setYaw(e.getTo().getYaw());
-        fixed.setPitch(e.getTo().getPitch());
-        e.setTo(fixed);
+        if (!ours(p) || !game.isAlive(p.getUniqueId()) || !e.hasChangedPosition()) return;
+        if (game.phase == Md15Game.Phase.PRE_ROUND || game.phase == Md15Game.Phase.LOADING) {
+            Location fixed = e.getFrom().clone();
+            fixed.setYaw(e.getTo().getYaw());
+            fixed.setPitch(e.getTo().getPitch());
+            e.setTo(fixed);
+            return;
+        }
+        if (!game.live()) return;
+        if (frozen(p)) {
+            // frozen: no sideways movement, but they still fall when the floor melts away
+            Location to = e.getTo().clone();
+            to.setX(e.getFrom().getX());
+            to.setZ(e.getFrom().getZ());
+            if (to.getY() > e.getFrom().getY()) to.setY(e.getFrom().getY());
+            e.setTo(to);
+        }
+        Location to = e.getTo();
+        if (to.getY() < 58 || to.getBlock().getType() == org.bukkit.Material.LAVA) {
+            Bukkit.getScheduler().runTask(game.plugin(), () -> {
+                if (game.live() && game.isAlive(p.getUniqueId())) game.combat.eliminate(p.getUniqueId(), Md15Combat.Why.LAVA);
+            });
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
         if (!game.active() || !game.isParticipant(p.getUniqueId())) return;
-        if (game.isAlive(p.getUniqueId())) game.eliminate(p.getUniqueId(), "left the game", true);
-        else game.cleanupPlayer(p);
+        UUID id = p.getUniqueId();
+        if (game.isAlive(id)) {
+            if (game.live()) game.combat.eliminate(id, Md15Combat.Why.QUIT);
+            else game.teams.alive.remove(id);             // pre-round / break: just out of this round
+        }
+        game.cleanupPlayer(p);
+        if (p.getGameMode() == GameMode.SPECTATOR) p.setGameMode(GameMode.SURVIVAL);
     }
 
     /** Someone who logged out inside the run world and comes back after the game: back to the lobby. */
@@ -250,12 +348,12 @@ public final class Md15Listener implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         if (!p.getWorld().getName().equals(Md15Game.RUN_WORLD)) return;
-        org.bukkit.Bukkit.getScheduler().runTaskLater(game.plugin(), () -> {
+        Bukkit.getScheduler().runTaskLater(game.plugin(), () -> {
             if (!p.isOnline() || !p.getWorld().getName().equals(Md15Game.RUN_WORLD) || game.active()) return;
             Location lobby = game.lobbyOrSpawn();
             if (lobby != null) {
                 p.getInventory().clear();
-                p.setGameMode(org.bukkit.GameMode.SURVIVAL);
+                p.setGameMode(GameMode.SURVIVAL);
                 p.teleport(lobby);
             }
         }, 5L);

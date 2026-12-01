@@ -388,7 +388,7 @@ public final class SkyBlockleGame implements McmGame {
         int left = Math.max(0, settings.gameSeconds - elapsed);
         if (settings.graceSeconds > 0 && elapsed < settings.graceSeconds)
             ctx.setTimer(settings.graceSeconds - elapsed, settings.graceSeconds, "PVP ENABLED IN");
-        else if (suddenDeath) ctx.setTimer(Math.max(0, settings.gameSeconds + settings.suddenDeathSeconds - elapsed), settings.suddenDeathSeconds, "SUDDEN DEATH");
+        else if (suddenDeath) suddenDeathTick();
         else ctx.setTimer(left, settings.gameSeconds, McmGameContext.TIME_LEFT);
 
         if (settings.graceSeconds > 0) {
@@ -412,35 +412,52 @@ public final class SkyBlockleGame implements McmGame {
         guardPlayers();
         updateSidebar();
         if (elapsed >= settings.gameSeconds) {
-            boolean overtime = settings.suddenDeathSeconds > 0 && settings.borderEnabled && aliveSides().size() > 1
-                    && elapsed < settings.gameSeconds + settings.suddenDeathSeconds;
+            // owner 2026-12-01: no time limit on sudden death: it only ends when one team is left
+            boolean overtime = settings.borderEnabled && aliveSides().size() > 1;
             if (overtime) { if (!suddenDeath) startSuddenDeath(); }
-            else endGame(true, suddenDeath ? "Sudden death is over" : "Time is up");
+            else if (!suddenDeath) endGame(true, "Time is up");
         }
     }
 
+    /**
+     * owner 2026-12-01: sudden death = the walls are already on the main island; first the sky comes down to just
+     * above the island's highest block (no lower), the walls hold there for a while, then they close to ONE block.
+     * No time limit: it ends when one team is left.
+     */
     private void startSuddenDeath() {
         suddenDeath = true;
+        wallsClosing = false;
         World w = map.world();
         if (w != null) {
             WorldBorder wb = w.getWorldBorder();
             wb.setSize(wb.getSize());
-            wb.setSize(2 * settings.suddenDeathRadius, settings.suddenDeathShrinkSeconds);
-            // owner 2026-12-01: a height ceiling comes down too, so nobody can stay up high: from the build cap to
-            // 1 block above the highest solid block at the centre, over the same time as the border.
-            int gx = wb.getCenter().getBlockX(), gz = wb.getCenter().getBlockZ(), ground = map.minWorldY();
-            for (int y = map.maxWorldY(); y >= map.minWorldY(); y--) {
-                if (w.getBlockAt(gx, y, gz).getType().isSolid()) { ground = y; break; }
-            }
+            int cx = wb.getCenter().getBlockX(), cz = wb.getCenter().getBlockZ(), r = (int) Math.ceil(wb.getSize() / 2.0);
+            int top = map.minWorldY();
+            for (int x = cx - r; x <= cx + r; x++) for (int z = cz - r; z <= cz + r; z++) top = Math.max(top, w.getHighestBlockYAt(x, z));
             ceilingFrom = buildCapY();
-            ceilingTo = ground + 2.0;       // feet may be at most 1 block above the ground at the very end
+            ceilingTo = Math.min(ceilingFrom, top + 2.0);   // feet may stand on the highest block of the island
         }
         suddenStart = elapsed;
-        ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH! " + ChatColor.RED + "Time is up with "
-                + aliveSides().size() + " teams alive: the border closes to ONE block at the centre and the sky comes down to the ground over "
-                + fmt(settings.suddenDeathShrinkSeconds) + ". Last team standing wins!");
-        McmFx.title(ctx.participants(), ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH", ChatColor.RED + "The border and the sky are closing in", 5, 50, 10);
+        ctx.setTimerLabel("SUDDEN DEATH", false);
+        ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH! " + ChatColor.RED + aliveSides().size()
+                + " teams alive: the sky comes down to the top of the island, then the border closes to ONE block. Last team standing wins!");
+        McmFx.title(ctx.participants(), ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH", ChatColor.RED + "The sky is coming down", 5, 50, 10);
         McmFx.sound(ctx.participants(), Sound.ENTITY_WITHER_SPAWN, 0.7f, 1f);
+    }
+
+    private boolean wallsClosing;
+
+    private void suddenDeathTick() {
+        if (wallsClosing || elapsed - suddenStart < settings.suddenDeathCeilingSeconds + settings.suddenDeathHoldSeconds) return;
+        wallsClosing = true;
+        World w = map.world();
+        if (w != null) {
+            WorldBorder wb = w.getWorldBorder();
+            wb.setSize(2 * settings.suddenDeathRadius, settings.suddenDeathShrinkSeconds);
+        }
+        ctx.setTimerLabel("BORDER CLOSING IN", false);
+        ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "THE BORDER IS CLOSING IN! " + ChatColor.RED + "It closes to one block.");
+        McmFx.title(ctx.participants(), "", ChatColor.RED + "" + ChatColor.BOLD + "THE BORDER IS CLOSING IN!", 5, 40, 10);
     }
 
     private void updateBorder() {
@@ -502,7 +519,7 @@ public final class SkyBlockleGame implements McmGame {
 
     /** Current sudden death ceiling (feet above it take border damage). */
     double ceilingY() {
-        double k = Math.min(1.0, Math.max(0.0, (elapsed - suddenStart) / (double) Math.max(1, settings.suddenDeathShrinkSeconds)));
+        double k = Math.min(1.0, Math.max(0.0, (elapsed - suddenStart) / (double) Math.max(1, settings.suddenDeathCeilingSeconds)));
         return ceilingFrom + (ceilingTo - ceilingFrom) * k;
     }
 

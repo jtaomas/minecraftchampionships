@@ -1,0 +1,80 @@
+# McmMeltdown settings.
+# MCC coins (base x1.0; the core applies the event multiplier). Source: MCC wiki, Meltdown "Coins Rewards"
+# (https://mcchampionship.fandom.com/wiki/Meltdown). See game-plugins/COINS.md.
+# Team pools are shared amongst the team: each member gets the MCC per-member share (pool / 4).
+coins:
+  crate: 10                # MCC: team pool per coin crate mined
+  freeze: 25               # MCC: to the shooter for freezing a player; taken away if that player is thawed out
+  final-freeze-bonus: 0    # MCC: nothing extra when the frozen player is eliminated
+  outlive: 0               # MCC: nothing for outliving players
+  # MCC team placement by how long the team survived: 1st 210 ... 10th 30 (later teams get the last value)
+  placement: [210, 190, 170, 150, 125, 100, 80, 60, 45, 30]
+
+# Which Meltdown games this plugin registers.
+games:
+  classic: true   # "meltdown": the procedural freezing-facility game
+  mcc15: true     # "meltdown15": MCC x Minecraft 15th Anniversary Meltdown on the converted facility map
+
+# Meltdown (15th Anniversary) - id meltdown15. Needs the converted world folder <template-world> in the server root
+# (it is copied to mcc15_meltdown_run for every game, so the template is never changed).
+mcc15:
+  template-world: mcc15_meltdown
+  countdown-seconds: 10
+  first-room-seconds: 30        # start room: its door opens and it melts straight away
+  room-seconds: 105             # every other room, counted from when the first player walks in
+  melt-lead-seconds: 31         # the exit door opens and the room starts melting this many seconds before it is gone
+  warning-at-seconds: 30        # "WARNING: MELTDOWN" + alarm
+  danger-at-seconds: 15         # from here players still in the room take 1/2 heart a second
+  spawn-interval-seconds: 10    # every spawner of a sealed room spawns one monster this often
+  max-mobs-per-room: 40
+  freeze-seconds: 10            # a frozen monster thaws after this long (an unfrozen blaze next to it thaws it at once)
+  mob-damage: 3.0               # max damage per monster hit
+  hard-cap-seconds: 1500
+  pack-sounds: false            # true once the live pack has the mcc15:md.* sounds (resourcepack/staged/mcc15_meltdown)
+  # --- team-based MCC Meltdown (added 2026-12-01, PLAN_MCC_MELTDOWN.md); the keys above this line are from the old escape mode
+  rounds: 3
+  first-pre-round-seconds: 30     # round 1: the 5 MCC tutorial texts + "Starting in"
+  pre-round-seconds: 15           # rounds 2-3
+  round-seconds: 300              # MCC 5:00
+  overtime-seconds: 30            # the central core melts during overtime
+  between-rounds-seconds: 10      # "NEXT ROUND IN"; the map is restored meanwhile
+  tutorial: true
+  warn-seconds: 20                # yellow on the Facility Map
+  orange-seconds: 20              # orange
+  melt-seconds: 30                # red: melting until gone
+  door-close-seconds: 10          # doors lower during the last 10 s of a melt
+  schedule:
+    waves:
+      - {warn: 30,  zones: [R1, R5, R7, R0]}
+      - {warn: 80,  zones: [R2, R3, R4, R6]}
+      - {warn: 165, zones: [A_E]}
+      - {warn: 205, zones: [A_W]}
+      - {warn: 250, zones: [CORE], hold-melt-until: 300}
+    inner-ring: 90
+    capture-crates: 100
+    core-doors: 150
+    core-crates: 200
+    full-meltdown: 250
+  freeze:
+    thaw-seconds: 5.0
+    heater-radius: 4.0
+    heater-seconds: 20
+    heater-cooldown-seconds: 10
+  telepickaxe:
+    call-cooldown-seconds: 3
+  crates:
+    per-zone: {R0: 3, R1: 6, R2: 6, R3: 6, R4: 6, R5: 6, R6: 6, R7: 6, A_E: 6, A_W: 6}
+  mobs:
+    enabled: false                # the old PvE monsters (not part of MCC Meltdown)
+    spawn-interval-seconds: 10
+    max-mobs-per-room: 40
+    freeze-seconds: 10
+    mob-damage: 3.0
+  debug: false
+  coins:
+    crate: 10                   # MCC: team pool per coin crate
+    freeze: 25                  # MCC: per freeze, taken back if the player is thawed
+    placement: [210, 190, 170, 150, 125, 100, 80, 60, 45, 30]   # MCC team pool per round
+    room: 10                    # per player, for every meltdown escaped (7 doors)
+    escape: 30                  # per player, walking out of the facility exit
+    shatter: 3                  # per frozen monster punched (the original's +3)

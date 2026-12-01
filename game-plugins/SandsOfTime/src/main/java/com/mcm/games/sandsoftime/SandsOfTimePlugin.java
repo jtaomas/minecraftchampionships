@@ -31,13 +31,14 @@ public final class SandsOfTimePlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         Items.init(this);
-        world = createWorld();
-        queueTask = Bukkit.getScheduler().runTaskTimer(this, this::drainQueue, 1L, 1L);
         // owner 2026-12-01: the original home-made Sands of Time (id sandsoftime) is removed; only the Pyramid
-        // (MCC x MC 15, id sandsoftime15) is registered. SandsOfTimeGame stays in the source but is no longer loaded.
-        // Second mode: the converted MCC x Minecraft 15th Anniversary pyramid (world mcc15_sandsoftime, id sandsoftime15).
+        // (MCC x MC 15, id sandsoftime15) is registered. SandsOfTimeGame stays in the source but is no longer loaded,
+        // so its world (mcc_sandsoftime) is no longer created and its build queue no longer runs at enable
+        // (createWorld()/enqueue() stay in the source for it).
+        // The pyramid plays on per-team run copies of the template mcc15_sandsoftime; remove leftovers of a crash.
+        PyramidWorlds.purgeStale(this);
         pyramid = new PyramidGame(this);
-        pyramid.loadWorld();
+        pyramid.templateOk();
         getServer().getPluginManager().registerEvents(pyramid, this);
         McmApi.registerGame(this, pyramid);
     }
@@ -58,6 +59,7 @@ public final class SandsOfTimePlugin extends JavaPlugin {
                 getLogger().warning("Error while stopping Sands of Time: Pyramid: " + t);
             }
         }
+        PyramidWorlds.shutdown();
         if (queueTask != null) queueTask.cancel();
         queue.clear();
         barrier = null;

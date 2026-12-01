@@ -49,6 +49,13 @@ gridrunners15:
   - "Some rooms split the team, so talk to each other."
   - "You can't be hurt here. Falling just sends you back to the room."
 
+gridrunnersmcc:
+  - "Clear eight rooms in order, then race through the Weave to the FINISH arch. You have 12 minutes."
+  - "Your team has its own lane: doors open when YOUR team clears a room."
+  - "Faster rooms and a faster finish earn more team coins."
+  - "Some rooms split the team, so talk to each other."
+  - "You can't be hurt here, except by the creepers in the Temple of BOOM!."
+
 hitw:
   - "A wall pushes you off if you are not standing in a hole."
   - "You can't hit or push other players, and they look see-through."
@@ -59,6 +66,12 @@ meltdown:
   - "The Frost Bow freezes enemies. They shatter after 40 s unless thawed."
   - "Place a Heater to thaw teammates. Enemies can punch it out."
   - "Right-click a Hand Warmer to heal and resist the cold for 8 s."
+
+meltdown15:
+  - "Teams start in their own entrance. A Frost Bow hit freezes an enemy; a team with every living player frozen is out."
+  - "Place your Heater near frozen teammates to thaw them. Enemies break heaters with one punch."
+  - "Right-click the Telepickaxe to call your team's one pickaxe. Only it mines coin crates (10 coins, team pool)."
+  - "Rooms melt from the outside in: watch the Facility Map and the alarms. 3 rounds; lava eliminates."
 
 parkourtag:
   - "Hunters tag runners by hitting them. A tagged runner is out."
@@ -96,10 +109,10 @@ sandsoftime:
   - "Place carpets to mark your trail."
 
 sandsoftime15:
-  - "You have your own hourglass, and all pickups are yours alone."
-  - "Sand of Time gives +10 s. Keys open matching treasure chests."
-  - "Walk out the purple portal to keep all coins, or only 75% if you die."
-  - "Mobs keep spawning. Each kill gives 3 coins."
+  - "Your team has its own pyramid and one sand timer. Right-click it holding sand: +10 s."
+  - "Bank coins at the Sphinx (20% fee) or walk out the exit portal (100%, no return)."
+  - "When the sand runs out, everyone still inside is locked in and loses carried coins."
+  - "Dying entombs you under the Sphinx: a teammate frees you with 1 sand at the tomb."
 
 skyblockle:
   - "Empty start inventory: loot your start chest, tree, and cobble generator."
@@ -117,7 +130,7 @@ mccskybattle:
   - "Open the Skymart with /skymart or the slot 9 item."
   - "Mine gold and diamonds to spend. Each kill gives a diamond."
   - "Upgrades apply to your whole team, and dead teammates can still shop."
-  - "Open barrels for your own loot (once per barrel)."
+  - "Each barrel can only be looted once: the first player to open it gets the loot."
 
 hungergames:
   - "The Crate Tracker compass points to the nearest coin crate."

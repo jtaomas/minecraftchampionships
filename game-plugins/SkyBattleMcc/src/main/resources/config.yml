@@ -2,11 +2,9 @@
 # Spec: game-plugins/SkyBattle/SPEC_1to1.md. "/sbm reload" applies from the next game.
 
 rounds: 3
-round-seconds: 240            # 4:00 per round, then overtime if 2+ teams are alive
 countdown-seconds: 10         # frozen "ROUND STARTS IN" countdown on the spawn islands
 round-end-seconds: 7          # pause after a round before the map is rebuilt
 end-delay-seconds: 8          # pause after the last round before the core returns everyone to the hub
-overtime-cap-seconds: 180     # SAFETY ONLY (MCC has no known limit): after this the best team (alive, kills) wins the round
 
 kill-credit-seconds: 10
 announce-remaining: [10, 5, 3, 2]
@@ -25,15 +23,15 @@ death:
 border:
   enabled: true
   start-margin: 8             # walls start at map radius + this
-  walls-start: 30             # 3:30 left: "BORDER SHRINKING!", walls close to walls-fraction-1 of the start radius
-  walls-hold-from: 150        # walls have reached walls-fraction-1 (1:30 left)
-  walls-fraction-1: 0.45
-  vertical-start: 150         # 1:30 left: ceiling lowers and floor raises
-  vertical-end: 210
-  ceiling-end-above-centre: 22  # blocks above the mid island top
-  floor-end-below-centre: 14    # blocks below the mid island top
-  walls-final-start: 210      # 0:30 left: walls close to walls-fraction-2
-  walls-fraction-2: 0.15
+  # owner 2026-12-01: NO round time limit; the round ends when one team is left.
+  walls-start: 0              # walls start closing at GO...
+  walls-at-mid: 300           # ...and reach the mid island (+ mid-margin) 5:00 after GO
+  mid-margin: 6
+  vertical-seconds: 30        # only then the ceiling lowers (over this many seconds)...
+  ceiling-above-island-top: 2 # ...down to this many blocks above the mid island's highest block, and no further
+  floor-end-below-centre: 14  # the floor rises to this many blocks below the mid island top at the same time
+  mid-hold-seconds: 30        # walls hold on the mid island this long...
+  final-seconds: 120          # ...then close down to 1 block over this many seconds
   damage-hp: 2.0              # hp per damage tick while outside (2 hp = 1 heart)
   damage-interval-ticks: 10
   warn-distance: 10
@@ -44,7 +42,9 @@ skymart:
   diamonds-per-kill: 1
 
 map:
-  layout: islands             # islands = procedural island generator; blizzard = MCC Blizzard recreation (10 pods, map by Noxcrew / MCC)
+  layout: rotate              # rotate = Blizzard, Coral, Metro in turn (one per game); random = any of them, no repeat;
+                              # blizzard | coral | metro = always that map; islands = old procedural generator.
+                              # The three maps are MCC recreations, map by Noxcrew / Minecraft Championship. In game: /sbm map <name>
   seed: 0                     # 0 = new random seed every game (same map for all 3 rounds)
   base-y: 100
   min-wedges: 2

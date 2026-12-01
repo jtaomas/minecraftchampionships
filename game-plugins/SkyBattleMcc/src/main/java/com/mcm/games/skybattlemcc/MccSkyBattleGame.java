@@ -112,9 +112,22 @@ public final class MccSkyBattleGame implements McmGame {
 
     @Override public String id() { return "mccskybattle"; }
     @Override public String displayName() { return "Sky Battle"; }
-    @Override public String currentMapTitle() { return "Sky Islands"; }
+    /** owner 2026-12-01: pick Blizzard, Coral or Metro from the core map picker (admin menu / /mcm map). */
+    @Override public List<String> maps() { return MapWorld.RECREATED; }
+    @Override public boolean forceNextMap(String id) {
+        String l = id == null ? "" : id.toLowerCase(java.util.Locale.ROOT);
+        if (!MapWorld.RECREATED.contains(l) && !l.equals("islands")) return false;
+        map.forcedLayout = l;
+        return true;
+    }
+    @Override public String currentMap() { String c = map.currentLayout; return c == null || c.isEmpty() ? null : c; }
+    @Override public String currentMapTitle() {
+        String c = map.currentLayout;
+        if (c == null || c.isEmpty()) return "Sky Battle";
+        return c.equals("islands") ? "Sky Islands" : Character.toUpperCase(c.charAt(0)) + c.substring(1);
+    }
     @Override public Material icon() { return Material.FEATHER; }
-    @Override public String description() { return "MCC Sky Battle: 3 rounds of last team standing on sky islands. Infinite blocks, your own barrel loot, team Skymart, closing border."; }
+    @Override public String description() { return "MCC Sky Battle: 3 rounds of last team standing on sky islands. Infinite blocks, one-use loot barrels, team Skymart, closing border."; }
     @Override public boolean useCoreScoreboard() { return true; }
 
     boolean active() { return state != State.IDLE && ctx != null; }
@@ -144,6 +157,12 @@ public final class MccSkyBattleGame implements McmGame {
         this.ctx = context;
         this.finished = false;
         resetAll();
+        // owner 2026-12-01: your gold and diamonds in the sidebar (top right)
+        context.setSidebarFooter(u -> {
+            if (skymart == null) return List.of();
+            int[] w = skymart.walletOf(u);
+            return List.of(ChatColor.GOLD + "Gold: " + ChatColor.WHITE + w[0], ChatColor.AQUA + "Diamonds: " + ChatColor.WHITE + w[1]);
+        });
         settings = loadSettings();
         final int myToken = ++token;
 
@@ -254,7 +273,7 @@ public final class MccSkyBattleGame implements McmGame {
         alive.clear(); eliminatedSides.clear(); sidePlace.clear(); kills.clear(); lastDamager.clear(); lastDamageAt.clear();
         skymart.resetRound();
         MapModel m = map.model();
-        border = settings.border(map.mapRadius());
+        border = settings.border(map.mapRadius(), map.model().castleRadius);
 
         Map<Integer, Integer> nextSpawn = new HashMap<>();
         for (Map.Entry<String, List<UUID>> e : sideMembers.entrySet()) {
@@ -296,7 +315,7 @@ public final class MccSkyBattleGame implements McmGame {
         McmFx.titleCard(players, ChatColor.GOLD + "" + ChatColor.BOLD + "Round " + round,
                 ChatColor.GRAY + "Last team standing wins");
         ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Sky Battle - Round " + round + "/" + settings.rounds + ChatColor.GRAY
-                + " - last team standing. Open barrels for your own loot; mine gold for the team Skymart.");
+                + " - last team standing. Barrels can be looted once - first to open it gets it; mine gold for the team Skymart.");
         updateSidebar();
         final int myToken = token;
         final int cd = Math.max(1, FastTest.secs(settings.countdownSeconds));
@@ -339,7 +358,8 @@ public final class MccSkyBattleGame implements McmGame {
         if (settings.borderEnabled && settings.particlesDistance > 0) {
             particleTask = Bukkit.getScheduler().runTaskTimer(plugin, this::borderParticles, 10L, 10L);
         }
-        ctx.setTimer(settings.roundSeconds, settings.roundSeconds, McmGameContext.TIME_LEFT);
+        ctx.setTimer(1, 1);
+        ctx.setTimerLabel("LAST TEAM STANDING", false);   // owner 2026-12-01: no round time limit
         updateSidebar();
     }
 
@@ -414,16 +434,12 @@ public final class MccSkyBattleGame implements McmGame {
             return;
         }
         elapsed++;
-        int left = Math.max(0, settings.roundSeconds - elapsed);
-        ctx.setTimer(left, settings.roundSeconds, McmGameContext.TIME_LEFT);
         skymart.tick();
         updateBorder();
         guardPlayers();
         updateSidebar();
-        if (elapsed >= settings.roundSeconds) {
-            if (aliveSides().size() >= 2) startOvertime();
-            else endRound("Time is up", true);
-        }
+        // owner 2026-12-01: no time limit and no overtime: the round ends when one team is left (the border closes
+        // completely in the end, so it always does).
     }
 
     private void startOvertime() {
@@ -446,7 +462,7 @@ public final class MccSkyBattleGame implements McmGame {
     double ceilingY() {
         double start = map.maxWorldY() + settings.buildAbove;
         if (!settings.borderEnabled || overtime || state != State.LIVE) return start;
-        double end = map.baseY() + map.model().castleY + settings.ceilingEndAbove;
+        double end = map.baseY() + midTopY() + settings.ceilingEndAbove;
         return lerp(start, Math.min(start, end), vFrac());
     }
 
@@ -466,6 +482,22 @@ public final class MccSkyBattleGame implements McmGame {
         return (elapsed - settings.verticalStart) / (double) Math.max(1, settings.verticalEnd - settings.verticalStart);
     }
 
+    private int midTopCache = Integer.MIN_VALUE;
+    private MapModel midTopModel;
+
+    /** Highest block of the mid island (model y), where the ceiling stops. */
+    private int midTopY() {
+        MapModel m = map.model();
+        if (m != midTopModel) {
+            midTopModel = m;
+            int r = Math.max(4, m.castleRadius);
+            int[] top = {m.castleY};
+            m.blocks.forEach((x, y, z, b) -> { if (x * x + z * z <= r * r && y > top[0] && !b.contains("light")) top[0] = y; });
+            midTopCache = top[0];
+        }
+        return midTopCache;
+    }
+
     private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
 
     private void banner(String chat, String title) {
@@ -481,8 +513,10 @@ public final class MccSkyBattleGame implements McmGame {
         if (w == null || border == null) return;
         WorldBorder wb = w.getWorldBorder();
         if (!settings.borderEnabled) { wb.setSize(59_999_968); return; }
-        if (elapsed == settings.wallStart || elapsed == settings.wallFinalStart) banner("BORDER SHRINKING!", "BORDER SHRINKING!");
-        if (elapsed == settings.verticalStart) banner("BORDER SHRINKING!", "BORDER LOWERING & RAISING");
+        if (elapsed == Math.max(1, settings.wallStart)) { banner("BORDER SHRINKING!", "BORDER SHRINKING!"); ctx.setTimerLabel("BORDER SHRINKING", false); }
+        if (elapsed == settings.verticalStart) { banner("THE BORDER REACHED THE MIDDLE!", "BORDER LOWERING"); ctx.setTimerLabel("BORDER LOWERING", false); }
+        if (elapsed == settings.wallFinalStart) { banner("THE BORDER IS CLOSING IN!", "THE BORDER IS CLOSING IN!"); ctx.setTimerLabel("BORDER CLOSING IN", false); }
+        if (elapsed == settings.finalEnd) ctx.setTimerLabel("LAST TEAM STANDING", false);
         int seg = border.segmentAt(elapsed);
         if (seg == lastSegment) return;
         lastSegment = seg;
@@ -604,7 +638,6 @@ public final class MccSkyBattleGame implements McmGame {
         if (ctx == null || settings == null) return;
         List<String> lines = new ArrayList<>();
         MapModel mm = map == null ? null : map.model();
-        if (mm != null && mm.notes.containsKey("map.name")) lines.add(ChatColor.WHITE + "Map: " + ChatColor.AQUA + mm.notes.get("map.name"));
         lines.add(ChatColor.WHITE + "Rounds: " + ChatColor.YELLOW + Math.max(1, round) + ChatColor.GRAY + "/" + settings.rounds);
         lines.add(ChatColor.WHITE + "Players Remaining: " + ChatColor.YELLOW + alive.size() + ChatColor.GRAY + "/" + totalPlayers);
         lines.add(ChatColor.WHITE + "Teams Alive: " + ChatColor.YELLOW + aliveSides().size() + ChatColor.GRAY + "/" + totalSides);
@@ -893,30 +926,24 @@ public final class MccSkyBattleGame implements McmGame {
         });
     }
 
-    /** A player opened a loot barrel: every living teammate receives the loot. */
-    /** owner 2026-12-01: barrels are individual. Each living player can open each barrel once and gets their own roll;
-     *  only the opener gets the loot. The barrel stays for the others. (Skymart upgrades stay team-wide.) */
-    private final Map<Long, Set<UUID>> barrelOpeners = new HashMap<>();
-    private int barrelGen = -1;
-
+    /**
+     * owner 2026-12-01: a barrel can be looted ONCE. The opener gets the loot and the barrel vanishes (MCC: "Team
+     * Barrel", opened once). Coral and Metro got extra barrels so there is enough loot to go round.
+     */
     void openBarrel(Player opener, Block barrel) {
         if (state != State.LIVE || !alive.contains(opener.getUniqueId())) return;
         String tier = loot.tierOf(barrel);
         if (tier == null) return;
-        if (barrelGen != loot.generation()) { barrelOpeners.clear(); barrelGen = loot.generation(); }
-        long k = MapWorld.blockKey(barrel);
-        if (!barrelOpeners.computeIfAbsent(k, x -> new HashSet<>()).add(opener.getUniqueId())) {
-            opener.sendActionBar(net.kyori.adventure.text.Component.text("You already looted this barrel", net.kyori.adventure.text.format.NamedTextColor.GRAY));
-            return;
-        }
+        loot.forget(barrel);
+        Location at = barrel.getLocation().add(0.5, 0.5, 0.5);
+        barrel.setType(Material.AIR, false);
         for (ItemStack it : loot.roll(tier, random)) {
             Map<Integer, ItemStack> left = opener.getInventory().addItem(it.clone());
             for (ItemStack rest : left.values()) opener.getWorld().dropItemNaturally(opener.getLocation(), rest);
         }
         opener.sendMessage(ChatColor.GOLD + "You looted a barrel!");
-        Location at = barrel.getLocation().add(0.5, 0.5, 0.5);
-        opener.spawnParticle(org.bukkit.Particle.CLOUD, at, 12, 0.3, 0.3, 0.3, 0.02);
-        McmFx.sound(opener, Sound.BLOCK_BARREL_OPEN, 1f, 1f);
+        opener.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at, 12, 0.3, 0.3, 0.3, 0.02);
+        opener.getWorld().playSound(at, Sound.BLOCK_BARREL_OPEN, 1f, 1f);
         McmFx.sound(opener, Sound.ENTITY_ITEM_PICKUP, 1f, 1.2f);
     }
 

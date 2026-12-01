@@ -7,20 +7,43 @@ coins:
   escape-bonus: 0            # MCC: none (OURS if > 0)
   placement: []              # MCC: none (OURS: e.g. [150, 100, 50] team pools by banked coins)
 
-# Sands of Time: Pyramid (game id sandsoftime15) on the converted MCC x Minecraft 15th Anniversary map
-# (world folder mcc15_sandsoftime). Values marked R come from the map's own entities or the MCC x Minecraft
-# Reborn reconstruction (Howie114514/MCCxMinecraftReborn); D = default, not researched, adjust after playtesting.
+# Sands of Time: Pyramid (game id sandsoftime15): Java MCC team rules on the converted MCC x Minecraft 15th
+# Anniversary map (template folder mcc15_sandsoftime, never loaded or written; every team plays its own run copy
+# mcc15_sandsoftime_run_<n>, deleted after the game). W = MCC wiki, G = 2025 guide, O = footage, D = default (tune
+# after playtesting), OURS = not MCC. See game-plugins/SandsOfTime/PLAN_MCC_SANDS.md.
 pyramid:
-  start-seconds: 120          # R: hourglass at the start
-  sand-seconds: 10            # R: per Sand of Time
-  coin-stack-values: [30, 5, 20, 30]   # R: by coin stack size (small 5, medium 20, large 30)
-  chest-values: [50, 100, 200, 400]    # R: iron, gold, diamond, netherite treasure chest
-  kill-coins: 3               # R: per mob killed
-  death-penalty: 0.25         # R: dying or running out of time loses 25% (escaping keeps 100%)
-  points-per-coin: 1.0        # D: tournament coins per pyramid coin (the core applies the event multiplier)
-  hard-cap-seconds: 600       # D: the whole game ends after this; everyone still inside loses 25%
-  countdown-seconds: 10       # D
-  exit-grace-seconds: 3       # D: the exit portal ignores you for the first seconds of your run
-  mob-wave-seconds: 10        # R: a wave every 10 s (reference: 3 mobs per wave)
-  mob-life-seconds: 45        # D: reference removes mobs after 30 s; ours stay while a player is within 12 blocks
-  max-mobs: 48                # D: cap is min(max-mobs, 6 + 2 x players inside)
+  # Timer (MCC [W]): 30 s grace, then 1:50, cap 2:00, +10 s per sand.
+  grace-seconds: 30
+  start-seconds: 110
+  cap-seconds: 120
+  sand-seconds: 10
+  hold-seconds: 30            # D (MCC 90): waiting room + tutorial cards before GO
+  exit-grace-seconds: 3       # D: exit box ignored for the first seconds after GO/revive
+  hard-cap-seconds: 1200      # OURS safety cap (MCC has none; longest MCC run 17:10)
+  hud-timer: false            # MCC: no timer HUD; true = action-bar timer (testing/accessibility)
+  # Coins (base, x1.0; core applies the event multiplier)
+  coin-stack-values: [30, 5, 20, 30]   # map variant 0..3
+  chest-values: [50, 100, 200, 400]    # iron, gold, diamond, netherite
+  kill-coins: 3
+  sphinx-fee: 0.20            # MCC [W]
+  death-keep: 0.80            # MCC: -20 % on death [W]; the grave holds the rest
+  sacrifice-cost: 2           # MCC [G][O]
+  sacrifice-coins: 25         # D (MCC "a few coins")
+  revive-cost: 1              # MCC [W][G]
+  solo-auto-revive-seconds: 20  # OURS, only sides with registered size 1
+  points-per-coin: 1.0
+  # Instances
+  instances:
+    max: 12                   # more sides than this share instances (testing fallback)
+  # Mobs (per instance)
+  mob-wave-seconds: 10
+  mob-life-seconds: 45
+  max-mobs: 16
+  # Points (block coordinates, same in every copy; read from the template's blocks, verify in game)
+  points:
+    hourglass: [2160.0, 49.5, 64.0]     # pedestal centre; ring top y 49.5, hub ceiling slab y 57.5 above it
+    sphinx: [2168.5, 51.0, 51.5]
+    tomb: [[2147.5, 51.0, 49.5], [2149.5, 51.0, 49.5], [2151.5, 51.0, 49.5], [2153.5, 51.0, 49.5]]
+    sacrifice: [[2165.5, 51.0, 50.5], [2171.5, 51.0, 50.5]]
+    exit-label: [2160.0, 56.4, 85.3]    # big EXIT over the portal
+  debug: false

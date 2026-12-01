@@ -54,6 +54,26 @@ final class Items {
         return make(Material.SAND, amount, SAND, "§eSand of Time", "§7Right-click the hourglass: +10s. Also revives teammates.");
     }
 
+    static final String MARKER = "marker";
+
+    /** Pyramid Sand of Time: a carried item, deposited at the hourglass (MCC), 1 revives, 2 at a sacrifice altar. */
+    static ItemStack sandOfTime(int amount, int seconds) {
+        ItemStack st = make(Material.SAND, amount, SAND, "§eSand of Time", null);
+        ItemMeta meta = st.getItemMeta();
+        meta.lore(List.of(legacy("§7Right-click the hourglass: +" + seconds + "s"), legacy("§71 revives a teammate · 2 at an altar")));
+        st.setItemMeta(meta);
+        return st;
+    }
+
+    /** A player's unique trail marker (carpet in a per-player colour). */
+    static ItemStack marker(Material carpet, int amount) {
+        ItemStack st = make(carpet, amount, MARKER, "§fMarker", null);
+        ItemMeta meta = st.getItemMeta();
+        meta.lore(List.of(legacy("§7Right-click a floor to mark your path."), legacy("§7Each teammate has their own colour.")));
+        st.setItemMeta(meta);
+        return st;
+    }
+
     static ItemStack key(KeyColor c) {
         ItemStack st = make(Material.TRIPWIRE_HOOK, 1, KEY, c.keyName(), "§7Right-click the matching vault door.");
         ItemMeta meta = st.getItemMeta();

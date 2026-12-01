@@ -128,6 +128,8 @@ public final class McmFx {
      */
     public static Component plate(Component content, int contentWidth, net.kyori.adventure.text.format.TextColor plateColor,
                                   boolean solid, int pad, float progress, net.kyori.adventure.text.format.TextColor fill) {
+        // content without its own font would inherit mcc:bar (plate pieces only) and draw as missing-glyph boxes
+        if (content != null && content.font() == null) content = content.font(net.kyori.adventure.key.Key.key("minecraft", "default"));
         int w = Math.max(1, Math.min(511, contentWidth + 2 * pad));
         int line = progress < 0 ? 0 : Math.round(w * Math.max(0f, Math.min(1f, progress)));
         Component out = Component.text(pieces(solid ? STRIP0 : PLATE0, w) + space(-w), plateColor).font(BAR_FONT);

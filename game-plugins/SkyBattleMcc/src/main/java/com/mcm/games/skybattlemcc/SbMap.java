@@ -2,6 +2,8 @@ package com.mcm.games.skybattlemcc;
 
 import com.mcm.games.skybattle.SkyModel;
 import com.mcm.games.skybattle.map.BlizzardMap;
+import com.mcm.games.skybattle.map.CoralMap;
+import com.mcm.games.skybattle.map.MetroMap;
 import com.mcm.games.skybattle.map.SkyBattleMap;
 
 /**
@@ -10,7 +12,9 @@ import com.mcm.games.skybattle.map.SkyBattleMap;
  *
  * <p>Layouts ({@code map.layout} in config.yml): {@code islands} = the procedural island generator (default),
  * {@code blizzard} = recreation of the MCC Sky Battle map Blizzard ({@link BlizzardMap}; map by Noxcrew / Minecraft
- * Championship, recreated with Noxcrew's public permission, see game-plugins/SkyBattle/BLIZZARD_BUILD.md).
+ * Championship, recreated with Noxcrew's public permission, see game-plugins/SkyBattle/BLIZZARD_BUILD.md),
+ * {@code coral} = MCC Coral ({@link CoralMap}, CORAL_BUILD.md), {@code metro} = MCC Metro, revised
+ * ({@link MetroMap}, METRO_BUILD.md). All recreated maps: credit Noxcrew / Minecraft Championship.
  */
 final class SbMap {
     private SbMap() {}
@@ -19,14 +23,21 @@ final class SbMap {
 
     static MapModel generate(int teams, long seed, String layout) {
         long t0 = System.nanoTime();
-        boolean blizzard = "blizzard".equalsIgnoreCase(layout);
-        SkyModel sm = blizzard ? BlizzardMap.generate(Math.max(2, teams), seed) : SkyBattleMap.generate(Math.max(2, teams), seed);
+        int nt = Math.max(2, teams);
+        SkyModel sm = switch (layout == null ? "islands" : layout.toLowerCase(java.util.Locale.ROOT)) {
+            case "blizzard" -> BlizzardMap.generate(nt, seed);
+            case "coral" -> CoralMap.generate(nt, seed);
+            case "metro" -> MetroMap.generate(nt, seed);
+            default -> SkyBattleMap.generate(nt, seed);
+        };
         long genMs = (System.nanoTime() - t0) / 1_000_000L;
         MapModel m = new MapModel(sm.teams, seed);
         m.sky = sm;
         sm.blocks.forEach(m.blocks::set);
         for (SkyModel.Spawn s : sm.spawns) m.spawns.add(new MapModel.Spawn(s.team(), s.x(), s.y(), s.z(), s.yaw()));
         for (SkyModel.TeamMarker t : sm.teamMarkers) m.teamMarkers.add(new MapModel.TeamMarker(t.x(), t.y(), t.z(), t.team(), t.suffix()));
+        String lay = layout == null ? "" : layout.toLowerCase(java.util.Locale.ROOT);
+        if (lay.equals("coral") || lay.equals("metro")) extraBarrels(sm, 4 * nt + 5, seed);
         for (SkyModel.Chest c : sm.chests) {
             MapModel.IslandType type = c.table().equals("mid") ? MapModel.IslandType.MID
                     : c.table().equals("spawn") ? MapModel.IslandType.SPAWN
@@ -54,5 +65,50 @@ final class SbMap {
         m.notes.putAll(sm.notes);
         m.notes.put("gen.ms", String.valueOf(genMs));
         return m;
+    }
+
+    private static final String[] NOT_FLOOR = {"water", "lava", "leaves", "glass", "pane", "fence", "_wall", "slab", "stairs",
+            "carpet", "door", "button", "pressure_plate", "torch", "lantern", "seagrass", "coral", "kelp", "flower", "bush",
+            "rail", "ladder", "vine", "chain", "iron_bars", "sign", "barrel", "chest", "campfire", "sapling", "short_grass",
+            "tall_grass", "fern", "snow[", "head", "skull", "pot", "candle", "banner", "scaffolding", "cobweb", "bars", "rod"};
+
+    /**
+     * owner 2026-12-01: barrels vanish once looted, so Coral and Metro (27 barrels for 10 teams) get extra "outer" barrels
+     * up to {@code target}: on open floor with 2 free blocks above, at least 9 blocks from any other barrel and 12 from
+     * a team spawn, picked with the map seed.
+     */
+    static void extraBarrels(SkyModel sm, int target, long seed) {
+        int need = target - sm.chests.size();
+        if (need <= 0) return;
+        java.util.List<int[]> cand = new java.util.ArrayList<>();
+        sm.blocks.forEach((x, y, z, b) -> {
+            for (String n : NOT_FLOOR) if (b.contains(n)) return;
+            if (sm.blocks.get(x, y + 1, z) != null || sm.blocks.get(x, y + 2, z) != null) return;
+            // a little floor around it (not a 1-block pillar top)
+            int around = 0;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (sm.blocks.get(x + dx, y, z + dz) != null) around++;
+            if (around < 7) return;
+            cand.add(new int[]{x, y + 1, z});
+        });
+        java.util.Collections.shuffle(cand, new java.util.Random(seed ^ 0x5B4A11L));
+        java.util.List<int[]> taken = new java.util.ArrayList<>();
+        for (SkyModel.Chest c : sm.chests) taken.add(new int[]{c.x(), c.y(), c.z()});
+        for (int[] c : cand) {
+            if (need <= 0) break;
+            boolean ok = true;
+            for (SkyModel.Spawn sp : sm.spawns) {
+                double dx = sp.x() - c[0], dz = sp.z() - c[2];
+                if (dx * dx + dz * dz < 144) { ok = false; break; }
+            }
+            if (!ok) continue;
+            for (int[] t : taken) {
+                int dx = t[0] - c[0], dy = t[1] - c[1], dz = t[2] - c[2];
+                if (dx * dx + dy * dy + dz * dz < 81) { ok = false; break; }
+            }
+            if (!ok) continue;
+            taken.add(c);
+            sm.chests.add(new SkyModel.Chest(c[0], c[1], c[2], "outer", "outer"));
+            need--;
+        }
     }
 }

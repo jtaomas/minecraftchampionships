@@ -119,10 +119,44 @@ final class MapWorld {
 
     // ------------------------------------------------------------------ generator
 
+    /** The MCC Sky Battle recreations (maps by Noxcrew / Minecraft Championship). */
+    static final List<String> RECREATED = List.of("blizzard", "coral", "metro");
+    /** Every value map.layout accepts. */
+    static final List<String> LAYOUTS = List.of("rotate", "random", "blizzard", "coral", "metro", "islands");
+    private int rotation = new Random().nextInt(RECREATED.size());
+    private String lastLayout = "";
+    /** Set by the core map picker (/mcm map, admin menu): the next game plays this map once. */
+    volatile String forcedLayout;
+    /** The layout of the game being played (or last built). */
+    volatile String currentLayout = "";
+
+    /**
+     * map.layout: a map name, "rotate" (Blizzard, Coral, Metro in turn, one per game) or "random" (any of the three,
+     * never the same one twice in a row). Called once per game: all three rounds play the same map.
+     */
+    String resolveLayout() {
+        String l = plugin.getConfig().getString("map.layout", "rotate").toLowerCase(java.util.Locale.ROOT);
+        String pick;
+        String f = forcedLayout;
+        forcedLayout = null;
+        if (f != null) pick = f;
+        else if (l.equals("rotate")) pick = RECREATED.get(Math.floorMod(rotation++, RECREATED.size()));
+        else if (l.equals("random")) {
+            List<String> pool = new ArrayList<>(RECREATED);
+            pool.remove(lastLayout);
+            pick = pool.get(new Random().nextInt(pool.size()));
+        } else pick = l;
+        lastLayout = pick;
+        currentLayout = pick;
+        return pick;
+    }
+
     /** Generate a Sky Battle map (pure Java, safe off the main thread). Bounds are re-measured. */
     MapModel generate(int wedges, long seed, java.util.logging.Logger log) {
         long t0 = System.nanoTime();
-        MapModel m = SbMap.generate(wedges, seed, plugin.getConfig().getString("map.layout", "islands"));
+        String layout = resolveLayout();
+        log.info("Sky Battle: map layout " + layout);
+        MapModel m = SbMap.generate(wedges, seed, layout);
         measure(m, log);
         generateMs = (System.nanoTime() - t0) / 1_000_000L;
         return m;

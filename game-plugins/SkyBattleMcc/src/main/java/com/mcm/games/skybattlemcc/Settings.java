@@ -17,7 +17,8 @@ final class Settings {
     boolean borderEnabled;
     double borderStartMargin, wallFraction1, wallFraction2;
     int wallStart, wallMid, verticalStart, verticalEnd, wallFinalStart;
-    double ceilingEndAbove, floorEndBelow;
+    double ceilingEndAbove, floorEndBelow, midMargin;
+    int finalEnd;
     double borderDamageHp;
     int borderDamageTicks;
     double warnDistance;
@@ -52,14 +53,18 @@ final class Settings {
 
         s.borderEnabled = c.getBoolean("border.enabled", true);
         s.borderStartMargin = c.getDouble("border.start-margin", 8);
-        s.wallStart = c.getInt("border.walls-start", 30);
-        s.wallMid = c.getInt("border.walls-hold-from", 150);
-        s.wallFraction1 = c.getDouble("border.walls-fraction-1", 0.45);
-        s.verticalStart = c.getInt("border.vertical-start", 150);
-        s.verticalEnd = c.getInt("border.vertical-end", 210);
-        s.wallFinalStart = c.getInt("border.walls-final-start", 210);
-        s.wallFraction2 = c.getDouble("border.walls-fraction-2", 0.15);
-        s.ceilingEndAbove = c.getDouble("border.ceiling-end-above-centre", 22);
+        // owner 2026-12-01: no round time limit. The walls close onto the mid island first (5:00 after GO); only THEN
+        // does the ceiling lower (down to just above the mid island's highest block, no further). The walls hold on the
+        // mid island for mid-hold-seconds, then keep closing down to a single block.
+        s.wallStart = c.getInt("border.walls-start", 0);
+        s.wallMid = Math.max(s.wallStart + 10, c.getInt("border.walls-at-mid", 300));
+        s.midMargin = c.getDouble("border.mid-margin", 6);
+        s.verticalStart = s.wallMid;
+        s.verticalEnd = s.verticalStart + Math.max(5, c.getInt("border.vertical-seconds", 30));
+        s.wallFinalStart = s.wallMid + Math.max(0, c.getInt("border.mid-hold-seconds", 30));
+        s.finalEnd = s.wallFinalStart + Math.max(10, c.getInt("border.final-seconds", 120));
+        s.wallFraction1 = 0; s.wallFraction2 = 0;
+        s.ceilingEndAbove = c.getDouble("border.ceiling-above-island-top", 2);
         s.floorEndBelow = c.getDouble("border.floor-end-below-centre", 14);
         s.borderDamageHp = c.getDouble("border.damage-hp", 2.0);
         s.borderDamageTicks = Math.max(2, c.getInt("border.damage-interval-ticks", 10));
@@ -89,15 +94,16 @@ final class Settings {
         return s;
     }
 
-    /** Wall radius schedule for a map of radius {@code mapRadius}. */
-    BorderSchedule border(double mapRadius) {
+    /** Wall radius schedule: hold, close to the mid island (+ margin), hold while the ceiling/floor move, close to nothing. */
+    BorderSchedule border(double mapRadius, double midRadius) {
         double r0 = mapRadius + borderStartMargin;
+        double rMid = Math.min(r0, midRadius + midMargin);
         List<double[]> pts = new ArrayList<>();
         pts.add(new double[]{0, r0});
         pts.add(new double[]{wallStart, r0});
-        pts.add(new double[]{wallMid, r0 * wallFraction1});
-        pts.add(new double[]{wallFinalStart, r0 * wallFraction1});
-        pts.add(new double[]{roundSeconds, r0 * wallFraction2});
+        pts.add(new double[]{wallMid, rMid});
+        pts.add(new double[]{wallFinalStart, rMid});
+        pts.add(new double[]{finalEnd, 0.5});   // 1 block wide
         return new BorderSchedule(pts, List.of(new double[]{0, 1}));
     }
 }

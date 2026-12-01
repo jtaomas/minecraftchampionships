@@ -54,6 +54,9 @@ final class MccLoot {
     /** Bumped each time the barrels are placed again (a new round's map), so per-player opens reset. */
     int generation() { return generation; }
 
+    /** The barrel was looted (it vanishes): stop treating that spot as a barrel. */
+    void forget(org.bukkit.block.Block b) { barrels.remove(key(b.getX(), b.getY(), b.getZ())); }
+
     void onBuilt(World w, int baseY, MapModel m, Random rnd) {
         generation++;
         barrels.clear();

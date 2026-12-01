@@ -1,6 +1,7 @@
 package com.mcm.games.meltdown.mcc15;
 
 import com.mcm.api.McmBuild;
+import com.mcm.api.McmCoins;
 import com.mcm.api.McmFx;
 import com.mcm.api.McmGame;
 import com.mcm.api.McmGameContext;
@@ -16,37 +17,26 @@ import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.block.Block;
-import org.bukkit.block.data.BlockData;
-import org.bukkit.block.data.Lightable;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.Blaze;
-import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Zombie;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.inventory.meta.MapMeta;
+import org.bukkit.map.MapRenderer;
+import org.bukkit.map.MapView;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.util.Transformation;
-import org.joml.AxisAngle4f;
-import org.joml.Vector3f;
 
 import java.io.File;
 import java.io.IOException;
@@ -56,8 +46,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -66,73 +56,68 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
- * Meltdown as played in the MCC x Minecraft 15th Anniversary Party (Bedrock, 2024), on the converted facility map.
+ * MCC Meltdown on the converted MCC x Minecraft 15th Anniversary facility map (id meltdown15), team-based PvP as in
+ * MC Championship (game-plugins/Meltdown/PLAN_MCC_MELTDOWN.md).
  *
- * <p>Everyone starts in the small start room. Each room has a timer; when it gets low the room's exit door opens,
- * warning lights come on and the room melts away section by section (blocks turn to magma, then vanish into the lava
- * below). Get through the open door into the next room before your room is gone. Monsters pour out of the spawners
- * while a room is still sealed: shoot them with the bow to freeze them, then punch them to shatter them for coins.
- * Escape all 7 meltdowns and walk out of the facility exit to finish.
+ * <p>Each team waits in a glass cage at its own entrance on the outer ring and is released into the shared lab.
+ * Frost bows freeze enemies in one hit, heaters thaw your own teammates, one telepickaxe per team mines coin crates,
+ * and a team is out when all its living players are frozen. The rooms melt from the outside in (warning, orange,
+ * melting, gone) while the inner ring, the capture crates and the central core open on a timer. 3 rounds of 5:00 +
+ * overtime; the facility is restored between rounds through a block journal (the template world is never touched).
  */
 public final class Md15Game implements McmGame {
-    public enum Phase { IDLE, LOADING, COUNTDOWN, RUNNING, ENDING }
+    public enum Phase { IDLE, LOADING, PRE_ROUND, RUNNING, OVERTIME, ROUND_END, ENDING }
 
     static final String RUN_WORLD = "mcc15_meltdown_run";
-    static final String MOB_TAG = "md15_mob";
 
     private final JavaPlugin plugin;
     final NamespacedKey roomKey;
     final NamespacedKey itemKey;
 
-    // ---- config
+    // ---- config (PLAN section 7)
     private String templateName = "mcc15_meltdown";
-    private int countdownSeconds = 10;
-    private int firstRoomSeconds = 30;
-    private int roomSeconds = 105;
-    private int meltLead = 31;
-    private int warnAt = 30;
-    private int dangerAt = 15;
-    private int spawnInterval = 10;
-    private int maxMobsPerRoom = 40;
-    private int freezeSeconds = 10;
-    private double mobDamage = 3.0;
-    private int hardCapSeconds = 1500;
+    int rounds = 3;
+    private int firstPreRoundSeconds = 30, preRoundSeconds = 15;
+    int roundSeconds = 300;
+    private int overtimeSeconds = 30, betweenRoundsSeconds = 10;
+    private boolean tutorial = true;
+    int warnSeconds = 20, orangeSeconds = 20, meltSeconds = 30, doorCloseSeconds = 10;
+    final List<Md15Meltdown.Wave> waves = new ArrayList<>();
+    int innerRingAt = 90, captureAt = 100, coreDoorsAt = 150, coreCratesAt = 200, fullMeltdownAt = 250;
+    double thawSeconds = 5.0, heaterRadius = 4.0;
+    int heaterSeconds = 20, heaterCooldown = 10, pickCooldownSeconds = 3;
+    final Map<String, Integer> cratesPerZone = new LinkedHashMap<>();
+    boolean mobsEnabled = false;
+    int spawnInterval = 10, maxMobsPerRoom = 40, mobFreezeSeconds = 10;
+    double mobDamage = 3.0;
     private boolean packSounds = false;
-    private boolean debug = false;
-    double coinsRoom = 10, coinsEscape = 30, coinsShatter = 3;
+    double coinsCrate = 10, coinsFreeze = 25, coinsShatter = 3;
+    int[] placement = {210, 190, 170, 150, 125, 100, 80, 60, 45, 30};
 
     // ---- state
     McmGameContext ctx;
     Phase phase = Phase.IDLE;
     World world;
     private final Random rng = new Random();
-    private BukkitTask secondTask, fastTask, endTask;
+    private BukkitTask secondTask, fastTask, restoreTask;
     private boolean finished = true;
-    private int countdown;
-    private int elapsed;
-    final Md15Room[] rooms = new Md15Room[Md15Map.ROOM_COUNT];
-    private final List<BukkitTask> meltTasks = new ArrayList<>();
+    int round;
+    int roundClock;
+    private int preLeft, preTotal, breakLeft;
+    int initialSides;
+    private int lastAliveTotal;
+    private boolean lastTeamNotice;
+    private final Map<UUID, Integer> roundsSurvived = new HashMap<>();
+    private final Set<UUID> rejoined = new HashSet<>();
 
-    final Map<UUID, String> sideOf = new HashMap<>();
-    final Map<String, List<UUID>> sideMembers = new LinkedHashMap<>();
-    final Map<UUID, String> names = new HashMap<>();
-    /** Still inside the facility. */
-    final Set<UUID> alive = new LinkedHashSet<>();
-    final Set<UUID> escaped = new LinkedHashSet<>();
-    /** Room each player is in (0..7), by the doors they walked through. */
-    final Map<UUID, Integer> roomOf = new HashMap<>();
-    final Map<UUID, Integer> shattered = new HashMap<>();
-    final Map<UUID, Double> coinsEarned = new HashMap<>();
-    private final Map<String, Color> sideColor = new HashMap<>();
-    private int initialPlayers;
-
-    /** Frozen mob -> ice display + thaw time (elapsed tick count, in seconds). */
-    static final class Frozen {
-        final BlockDisplay ice;
-        int thawAt;
-        Frozen(BlockDisplay ice, int thawAt) { this.ice = ice; this.thawAt = thawAt; }
-    }
-    final Map<UUID, Frozen> frozen = new HashMap<>();
+    final Md15Teams teams = new Md15Teams();
+    final Md15Journal journal = new Md15Journal();
+    final Md15Meltdown meltdown = new Md15Meltdown(this);
+    final Md15Combat combat = new Md15Combat(this);
+    final Md15Crates crates = new Md15Crates(this);
+    final Md15Mobs mobs = new Md15Mobs(this);
+    private final Md15FacilityMap mapRenderer = new Md15FacilityMap(this);
+    private MapView mapView;
 
     public Md15Game(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -143,7 +128,7 @@ public final class Md15Game implements McmGame {
     @Override public String id() { return "meltdown15"; }
     @Override public String displayName() { return "Meltdown (15th Anniversary)"; }
     @Override public Material icon() { return Material.MAGMA_BLOCK; }
-    @Override public String description() { return "Escape 7 melting rooms. Freeze monsters with your bow, then punch them!"; }
+    @Override public String description() { return "MCC Meltdown: freeze enemy teams, mine coin crates, outrun the meltdown. 3 rounds."; }
     @Override public boolean useCoreScoreboard() { return true; }
     @Override public String currentMap() { return phase == Phase.IDLE ? null : "mcc15_facility"; }
     @Override public String currentMapTitle() { return phase == Phase.IDLE ? null : "MCC x Minecraft Facility"; }
@@ -156,36 +141,37 @@ public final class Md15Game implements McmGame {
         this.ctx = ctx;
         this.finished = false;
         loadConfig();
-        resetState();
+        teams.clear();
+        journal.clear();
+        combat.resetGame();
+        crates.resetGame();
+        mobs.shattered.clear();
+        roundsSurvived.clear();
+        rejoined.clear();
 
-        Map<String, List<Player>> sides = ctx.sides();
-        for (Map.Entry<String, List<Player>> e : sides.entrySet()) {
-            List<UUID> ids = new ArrayList<>();
+        for (Map.Entry<String, List<Player>> e : ctx.sides().entrySet()) {
+            Md15Teams.Side side = null;
             for (Player p : e.getValue()) {
                 if (p == null || !p.isOnline()) continue;
-                ids.add(p.getUniqueId());
-                sideOf.put(p.getUniqueId(), e.getKey());
+                if (side == null) side = new Md15Teams.Side(e.getKey(), McmFx.sideColor(ctx, e.getKey()));
+                side.members.add(p.getUniqueId());
+                teams.sideOf.put(p.getUniqueId(), e.getKey());
             }
-            if (!ids.isEmpty()) sideMembers.put(e.getKey(), ids);
+            if (side != null) teams.sides.put(side.key, side);
         }
         for (Player p : new ArrayList<>(ctx.participants())) {
-            if (sideOf.containsKey(p.getUniqueId())) continue;
+            if (teams.sideOf.containsKey(p.getUniqueId())) continue;
             String key = "SOLO:" + p.getUniqueId();
-            sideMembers.put(key, new ArrayList<>(List.of(p.getUniqueId())));
-            sideOf.put(p.getUniqueId(), key);
+            Md15Teams.Side side = new Md15Teams.Side(key, ChatColor.WHITE);
+            side.members.add(p.getUniqueId());
+            teams.sides.put(key, side);
+            teams.sideOf.put(p.getUniqueId(), key);
         }
-        for (UUID id : sideOf.keySet()) {
+        for (UUID id : teams.sideOf.keySet()) {
             Player p = Bukkit.getPlayer(id);
-            names.put(id, p == null ? "?" : p.getName());
-            alive.add(id);
-            roomOf.put(id, 0);
+            teams.names.put(id, p == null ? "?" : p.getName());
         }
-        initialPlayers = alive.size();
-        for (String side : sideMembers.keySet()) {
-            ChatColor cc = side.startsWith("TEAM:") ? ctx.teamColor(side.substring(5)) : null;
-            sideColor.put(side, cc == null ? Color.WHITE : McmFx.colorOf(cc));
-        }
-        if (initialPlayers == 0) {
+        if (teams.sideOf.isEmpty()) {
             phase = Phase.ENDING;
             Bukkit.getScheduler().runTask(plugin, () -> finishOnce("No players"));
             return;
@@ -199,15 +185,25 @@ public final class Md15Game implements McmGame {
             Bukkit.getScheduler().runTask(plugin, () -> finishOnce("Meltdown map missing"));
             return;
         }
-        for (int i = 0; i < rooms.length; i++) rooms[i] = new Md15Room(i);
-        scanLamps();
-        beginCountdown();
+        long t0 = System.currentTimeMillis();
+        meltdown.scanLamps();
+        crates.computeCandidates();
+        plugin.getLogger().info("Meltdown 15: facility scanned in " + (System.currentTimeMillis() - t0) + " ms");
+        setupMapView();
+        teams.shuffle(rng);
+        round = 1;
+        secondTask = Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
+        fastTask = Bukkit.getScheduler().runTaskTimer(plugin, this::fastTick, 2L, 2L);
+        beginPreRound();
     }
 
     @Override
     public void stop() {
         cancelTasks();
         if (phase != Phase.IDLE) cleanupPlayers();
+        combat.resetGame();
+        mobs.resetRound();
+        journal.clear();                    // the run world is thrown away; the template is never touched
         phase = Phase.IDLE;
         finished = true;
         scheduleWorldUnload();
@@ -215,52 +211,103 @@ public final class Md15Game implements McmGame {
 
     @Override
     public boolean skipWait() {
-        if (phase == Phase.COUNTDOWN && countdown > 1) { countdown = 1; return true; }
-        // skip the sealed part of the front room: open its door now
-        if (phase == Phase.RUNNING) {
-            Md15Room r = frontRoom();
-            if (r != null && r.state == Md15Room.State.ACTIVE && r.restSeconds > meltLead) { r.restSeconds = meltLead + 1; return true; }
+        switch (phase) {
+            case PRE_ROUND -> { if (preLeft > 1) { preLeft = 1; return true; } }
+            case RUNNING, OVERTIME -> {
+                int next = meltdown.nextEventAfter(roundClock);
+                if (next > roundClock + 1) { roundClock = next - 1; return true; }
+            }
+            case ROUND_END -> { if (breakLeft > 1) { breakLeft = 1; return true; } }
+            default -> { }
         }
         return false;
+    }
+
+    @Override
+    public boolean skipRound() {
+        if (phase == Phase.RUNNING || phase == Phase.OVERTIME) { endRound("Round skipped"); return true; }
+        if (phase == Phase.ROUND_END) { breakLeft = 1; return true; }
+        return false;
+    }
+
+    @Override
+    public boolean onLateJoin(Player player, McmGameContext c) {
+        UUID id = player.getUniqueId();
+        if (!teams.sideOf.containsKey(id) || phase == Phase.IDLE || world == null) return false;
+        teams.names.put(id, player.getName());
+        rejoined.add(id);
+        McmSpectator.makeSpectator(player, overview());
+        player.sendMessage("§6§lMeltdown §7» §fWelcome back! You rejoin your team at the start of the next round.");
+        return true;
     }
 
     private void loadConfig() {
         plugin.saveDefaultConfig();
         plugin.reloadConfig();
         ConfigurationSection c = plugin.getConfig().getConfigurationSection("mcc15");
-        if (c == null) return;
-        templateName = c.getString("template-world", templateName);
-        countdownSeconds = Math.max(1, c.getInt("countdown-seconds", countdownSeconds));
-        firstRoomSeconds = Math.max(5, c.getInt("first-room-seconds", firstRoomSeconds));
-        roomSeconds = Math.max(35, c.getInt("room-seconds", roomSeconds));
-        meltLead = Math.max(20, c.getInt("melt-lead-seconds", meltLead));
-        warnAt = Math.min(meltLead, c.getInt("warning-at-seconds", warnAt));
-        dangerAt = Math.max(0, c.getInt("danger-at-seconds", dangerAt));
-        spawnInterval = Math.max(2, c.getInt("spawn-interval-seconds", spawnInterval));
-        maxMobsPerRoom = Math.max(0, c.getInt("max-mobs-per-room", maxMobsPerRoom));
-        freezeSeconds = Math.max(1, c.getInt("freeze-seconds", freezeSeconds));
-        mobDamage = Math.max(0, c.getDouble("mob-damage", mobDamage));
-        hardCapSeconds = Math.max(120, c.getInt("hard-cap-seconds", hardCapSeconds));
-        packSounds = c.getBoolean("pack-sounds", packSounds);
-        debug = c.getBoolean("debug", false);
-        coinsRoom = Math.max(0, c.getDouble("coins.room", coinsRoom));
-        coinsEscape = Math.max(0, c.getDouble("coins.escape", coinsEscape));
-        coinsShatter = Math.max(0, c.getDouble("coins.shatter", coinsShatter));
-    }
-
-    private void resetState() {
-        sideOf.clear(); sideMembers.clear(); names.clear(); alive.clear(); escaped.clear(); roomOf.clear();
-        shattered.clear(); coinsEarned.clear(); sideColor.clear(); frozen.clear();
-        elapsed = 0; countdown = countdownSeconds;
-        for (int i = 0; i < rooms.length; i++) rooms[i] = null;
+        waves.clear();
+        cratesPerZone.clear();
+        if (c != null) {
+            templateName = c.getString("template-world", templateName);
+            rounds = Math.max(1, c.getInt("rounds", 3));
+            firstPreRoundSeconds = Math.max(1, c.getInt("first-pre-round-seconds", 30));
+            preRoundSeconds = Math.max(1, c.getInt("pre-round-seconds", 15));
+            roundSeconds = Math.max(30, c.getInt("round-seconds", 300));
+            overtimeSeconds = Math.max(0, c.getInt("overtime-seconds", 30));
+            betweenRoundsSeconds = Math.max(3, c.getInt("between-rounds-seconds", 10));
+            tutorial = c.getBoolean("tutorial", true);
+            warnSeconds = Math.max(1, c.getInt("warn-seconds", 20));
+            orangeSeconds = Math.max(1, c.getInt("orange-seconds", 20));
+            meltSeconds = Math.max(13, c.getInt("melt-seconds", 30));
+            doorCloseSeconds = Math.max(1, Math.min(meltSeconds, c.getInt("door-close-seconds", 10)));
+            for (Map<?, ?> m : c.getMapList("schedule.waves")) {
+                Object warn = m.get("warn"), zs = m.get("zones"), hold = m.get("hold-melt-until");
+                if (!(warn instanceof Number wn) || !(zs instanceof List<?> zl)) continue;
+                List<String> ids = new ArrayList<>();
+                for (Object o : zl) ids.add(String.valueOf(o).trim().toUpperCase());
+                waves.add(new Md15Meltdown.Wave(wn.intValue(), ids, hold instanceof Number hn ? hn.intValue() : 0));
+            }
+            innerRingAt = c.getInt("schedule.inner-ring", 90);
+            captureAt = c.getInt("schedule.capture-crates", 100);
+            coreDoorsAt = c.getInt("schedule.core-doors", 150);
+            coreCratesAt = c.getInt("schedule.core-crates", 200);
+            fullMeltdownAt = c.getInt("schedule.full-meltdown", 250);
+            thawSeconds = Math.max(0.1, c.getDouble("freeze.thaw-seconds", 5.0));
+            heaterRadius = Math.max(1, c.getDouble("freeze.heater-radius", 4.0));
+            heaterSeconds = Math.max(1, c.getInt("freeze.heater-seconds", 20));
+            heaterCooldown = Math.max(0, c.getInt("freeze.heater-cooldown-seconds", 10));
+            pickCooldownSeconds = Math.max(0, c.getInt("telepickaxe.call-cooldown-seconds", 3));
+            ConfigurationSection pz = c.getConfigurationSection("crates.per-zone");
+            if (pz != null) for (String k : pz.getKeys(false)) cratesPerZone.put(k.toUpperCase(), Math.max(0, pz.getInt(k)));
+            mobsEnabled = c.getBoolean("mobs.enabled", false);
+            spawnInterval = Math.max(2, c.getInt("mobs.spawn-interval-seconds", c.getInt("spawn-interval-seconds", 10)));
+            maxMobsPerRoom = Math.max(0, c.getInt("mobs.max-mobs-per-room", c.getInt("max-mobs-per-room", 40)));
+            mobFreezeSeconds = Math.max(1, c.getInt("mobs.freeze-seconds", c.getInt("freeze-seconds", 10)));
+            mobDamage = Math.max(0, c.getDouble("mobs.mob-damage", c.getDouble("mob-damage", 3.0)));
+            packSounds = c.getBoolean("pack-sounds", false);
+            coinsCrate = c.getDouble("coins.crate", 10);
+            coinsFreeze = c.getDouble("coins.freeze", 25);
+            coinsShatter = Math.max(0, c.getDouble("coins.shatter", 3));
+            List<Integer> pl = c.getIntegerList("coins.placement");
+            if (!pl.isEmpty()) placement = McmCoins.toIntArray(pl, placement);
+        }
+        if (waves.isEmpty()) {
+            waves.add(new Md15Meltdown.Wave(30, List.of("R1", "R5", "R7", "R0"), 0));
+            waves.add(new Md15Meltdown.Wave(80, List.of("R2", "R3", "R4", "R6"), 0));
+            waves.add(new Md15Meltdown.Wave(165, List.of("A_E"), 0));
+            waves.add(new Md15Meltdown.Wave(205, List.of("A_W"), 0));
+            waves.add(new Md15Meltdown.Wave(250, List.of("CORE"), 300));
+        }
+        if (cratesPerZone.isEmpty()) {
+            for (String z : List.of("R1", "R2", "R3", "R4", "R5", "R6", "R7", "A_E", "A_W")) cratesPerZone.put(z, 6);
+            cratesPerZone.put("R0", 3);
+        }
     }
 
     private void cancelTasks() {
         if (secondTask != null) { secondTask.cancel(); secondTask = null; }
         if (fastTask != null) { fastTask.cancel(); fastTask = null; }
-        if (endTask != null) { endTask.cancel(); endTask = null; }
-        for (BukkitTask t : meltTasks) t.cancel();
-        meltTasks.clear();
+        if (restoreTask != null) { restoreTask.cancel(); restoreTask = null; }
     }
 
     private void finishOnce(String reason) {
@@ -268,6 +315,8 @@ public final class Md15Game implements McmGame {
         finished = true;
         cancelTasks();
         cleanupPlayers();
+        combat.resetGame();
+        journal.clear();
         phase = Phase.IDLE;
         McmGameContext c = ctx;
         if (c != null) c.finish(reason);
@@ -308,14 +357,16 @@ public final class Md15Game implements McmGame {
         w.setGameRule(GameRule.DO_TILE_DROPS, false);
         w.setGameRule(GameRule.DO_ENTITY_DROPS, false);
         w.setGameRule(GameRule.DO_MOB_LOOT, false);
-        w.setGameRule(GameRule.NATURAL_REGENERATION, true);
-        w.setGameRule(GameRule.FALL_DAMAGE, true);
+        w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
+        w.setGameRule(GameRule.NATURAL_REGENERATION, false);
+        w.setGameRule(GameRule.FALL_DAMAGE, false);
+        w.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
         w.setGameRule(GameRule.SHOW_DEATH_MESSAGES, false);
         w.setGameRule(GameRule.RANDOM_TICK_SPEED, 0);
         w.setGameRule(GameRule.SPECTATORS_GENERATE_CHUNKS, false);
         w.setDifficulty(Difficulty.NORMAL);
-        w.setPVP(false);
-        w.setSpawnLocation((int) Md15Map.START_X, (int) Md15Map.START_Y, (int) Md15Map.START_Z);
+        w.setPVP(true);
+        w.setSpawnLocation((int) Md15Map.OVERVIEW_X, (int) Md15Map.OVERVIEW_Y, (int) Md15Map.OVERVIEW_Z);
         Md15Map.Box a = Md15Map.ARENA;
         for (int cx = a.x1() >> 4; cx <= a.x2() >> 4; cx++)
             for (int cz = a.z1() >> 4; cz <= a.z2() >> 4; cz++) w.addPluginChunkTicket(cx, cz, plugin);
@@ -356,17 +407,22 @@ public final class Md15Game implements McmGame {
         }
     }
 
-    /** Remembers the warning lamps of each room so they can be switched on when it melts. */
-    private void scanLamps() {
-        for (Md15Room r : rooms) {
-            Md15Map.Box b = r.box;
-            for (int x = b.x1(); x <= b.x2(); x++)
-                for (int y = b.y1(); y <= b.y2(); y++)
-                    for (int z = b.z1(); z <= b.z2(); z++) {
-                        Block bl = world.getBlockAt(x, y, z);
-                        if (bl.getType() == Material.REDSTONE_LAMP) r.lamps.add(bl);
-                    }
-        }
+    private void setupMapView() {
+        if (mapView == null) mapView = Bukkit.createMap(world);
+        for (MapRenderer r : new ArrayList<>(mapView.getRenderers())) mapView.removeRenderer(r);
+        mapView.setWorld(world);
+        mapView.setTrackingPosition(false);
+        mapView.setUnlimitedTracking(false);
+        mapView.setCenterX(Md15Map.MAP_ORIGIN_X + 64);
+        mapView.setCenterZ(Md15Map.MAP_ORIGIN_Z + 64);
+        mapView.setScale(MapView.Scale.CLOSEST);
+        mapRenderer.reset();
+        mapView.addRenderer(mapRenderer);
+    }
+
+    private void removeFx() {
+        if (world == null) return;
+        for (Entity e : new ArrayList<>(world.getEntities())) if (!(e instanceof Player)) e.remove();
     }
 
     Location lobbyOrSpawn() {
@@ -379,30 +435,397 @@ public final class Md15Game implements McmGame {
         return null;
     }
 
-    // ================================================================== countdown & kit
-
-    private void beginCountdown() {
-        phase = Phase.COUNTDOWN;
-        countdown = countdownSeconds;
-        Location start = new Location(world, Md15Map.START_X, Md15Map.START_Y, Md15Map.START_Z, Md15Map.START_YAW, 0f);
-        for (UUID id : alive) {
-            Player p = Bukkit.getPlayer(id);
-            if (p == null) continue;
-            p.teleport(start.clone().add(rng.nextDouble() * 4 - 2, 0, rng.nextDouble() * 3 - 2));
-            cleanupPlayer(p);
-            p.setGameMode(GameMode.ADVENTURE);
-            giveKit(p);
-            p.sendMessage("§6§l[!]§r Survive in each room before it melts down! Freeze enemies with your §bbow§f, then §epunch§f them!");
-        }
-        ctx.broadcast("§6§lMeltdown §7» §fWhen a room's §cwarning lights§f come on its exit door opens. "
-                + "Get through before the floor melts into the lava!");
-        ctx.setTimer(countdown, countdownSeconds, McmGameContext.GAME_STARTING_IN);
-        updateSidebar();
-        secondTask = Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
-        fastTask = Bukkit.getScheduler().runTaskTimer(plugin, this::fastTick, 2L, 2L);
+    Location overview() {
+        return new Location(world, Md15Map.OVERVIEW_X, Md15Map.OVERVIEW_Y, Md15Map.OVERVIEW_Z, Md15Map.OVERVIEW_YAW, Md15Map.OVERVIEW_PITCH);
     }
 
-    private ItemStack tagged(Material m, String id, String name, String... lore) {
+    // ================================================================== rounds
+
+    private void beginPreRound() {
+        if (restoreTask != null) { restoreTask.cancel(); restoreTask = null; }
+        if (journal.size() > 0) {
+            int n = journal.size();
+            journal.restoreSome(Integer.MAX_VALUE);
+            plugin.getLogger().info("Meltdown 15: restored the last " + n + " blocks before round " + round);
+        }
+        removeFx();
+        combat.resetRound();
+        mobs.resetRound();
+        meltdown.resetRound();
+        phase = Phase.PRE_ROUND;
+        roundClock = 0;
+        lastTeamNotice = false;
+
+        Set<UUID> present = new HashSet<>();
+        for (Player p : ctx.participants()) present.add(p.getUniqueId());
+        teams.alive.clear();
+        List<Md15Teams.Side> playing = new ArrayList<>();
+        for (String key : teams.order) {
+            Md15Teams.Side s = teams.sides.get(key);
+            s.eliminated = false;
+            s.place = 0;
+            s.pickHolder = null;
+            s.pickCooldownUntil = 0;
+            s.spawnId = null;
+            s.cage.clear();
+            for (UUID m : s.members) {
+                Player p = Bukkit.getPlayer(m);
+                if (p != null && p.isOnline() && present.contains(m)) teams.alive.add(m);
+            }
+            s.playing = teams.hasAlive(s);
+            if (s.playing) playing.add(s);
+        }
+        rejoined.clear();
+        teams.assignSpawns(round, playing, plugin.getLogger());
+        for (Md15Teams.Side s : playing) teams.buildCage(world, journal, s);
+        crates.setupRound();
+
+        for (Md15Teams.Side s : playing) {
+            int slot = 0;
+            for (UUID m : s.members) {
+                if (!teams.alive.contains(m)) continue;
+                Player p = Bukkit.getPlayer(m);
+                if (p == null) continue;
+                cleanupPlayer(p);
+                p.setGameMode(GameMode.ADVENTURE);
+                p.teleport(teams.cageSpot(world, s, slot++ % 9));
+                giveKit(p);
+            }
+        }
+        // everyone else in the run world (eliminated last round, late joiners) watches from the overview
+        for (UUID id : teams.sideOf.keySet()) {
+            if (teams.alive.contains(id)) continue;
+            Player p = Bukkit.getPlayer(id);
+            if (p != null && p.getWorld() == world && p.getGameMode() != GameMode.SPECTATOR) McmSpectator.makeSpectator(p, overview());
+        }
+        preTotal = round == 1 ? firstPreRoundSeconds : preRoundSeconds;
+        preLeft = preTotal;
+        ctx.setTimer(preLeft, preTotal, round == 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN);
+        if (round > 1) ctx.broadcast("§6§lMeltdown §7» §fRound §a" + round + "§7/" + rounds + " §fis about to begin. Your team has a new entrance.");
+        preRoundTick();
+        updateHud();
+    }
+
+    private static final String[][] TUTORIAL = {
+            {"§f§lBows will freeze enemies in one-shot.", "§fTo eliminate a team, all members must be frozen at once. However, players can unfreeze their own teammates using the heater."},
+            {"§e§lThe central areas of the lab contain large capture points of coin crates.", "§7Use the map to navigate to these.", "§fAs the game progresses, more of the inner labs will open, leading to the central core."},
+            {"§c§lGradually, rooms of the labs will begin to meltdown. An alarm will warn you.", "§fBecause of this, it's best to keep moving, as falling into the lava will eliminate you with no chance of saviour."},
+            {"§e§lExtra tips:", "§f• The map shows you coin crate rooms, as well as the state of the meltdown.", "§f• Enemy heaters can be broken with a punch.", "§f• Orange girders on the walls show you all the exits of a room."},
+            {"§e§lHow coins are scored in Meltdown:", "§f• Capturing coin crates", "§f• Freezing enemy players", "§c• Coins are deducted if the player unfreezes"}};
+
+    /** Pre-round second: round-1 tutorial texts (one every 5 s), "Starting in" for the last 5. */
+    private void preRoundTick() {
+        int elapsed = preTotal - preLeft;
+        if (round == 1 && tutorial) {
+            int step = Math.max(1, Math.min(5, (preTotal - 5) / TUTORIAL.length));
+            if (elapsed % step == 0 && elapsed / step < TUTORIAL.length) {
+                ctx.broadcast(" ");
+                for (String line : TUTORIAL[elapsed / step]) ctx.broadcast(line);
+                ctx.broadcast(" ");
+            }
+        }
+        if (preLeft <= 5 && preLeft > 0) {
+            List<Player> ps = onlineAlive();
+            McmFx.countdownTitle(ps, "Starting in", preLeft);
+            for (Player p : ps) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f);
+        }
+    }
+
+    private void startRound() {
+        for (Md15Teams.Side s : teams.sides.values()) teams.removeCage(world, journal, s);
+        meltdown.release();
+        phase = Phase.RUNNING;
+        roundClock = 0;
+        initialSides = 0;
+        for (Md15Teams.Side s : teams.sides.values()) {
+            s.playing = s.playing && teams.hasAlive(s);
+            if (s.playing) initialSides++;
+        }
+        lastAliveTotal = teams.alive.size();
+        for (Player p : onlineAlive()) {
+            p.clearTitle();
+            p.setGameMode(GameMode.SURVIVAL);           // survival: punching heaters and mining crates (all other breaks are cancelled)
+            if (!packSound(p, "md.meltdown_entrance")) p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.6f);
+        }
+        ctx.setTimer(roundSeconds, roundSeconds, McmGameContext.TIME_LEFT);
+        updateHud();
+        checkRoundEnd();
+    }
+
+    void checkRoundEnd() {
+        if ((phase != Phase.RUNNING && phase != Phase.OVERTIME) || combat.busy()) return;
+        List<Md15Teams.Side> aliveSides = teams.aliveSides();
+        Md15Zone core = meltdown.byId.get("CORE");
+        if (core.gone()) { endRound("The facility has melted down"); return; }
+        if (initialSides >= 2) {
+            if (aliveSides.size() > 1) return;
+            if (aliveSides.size() == 1 && meltdown.coreCratesOpen && crates.remaining("CORE") > 0 && !core.gone()) {
+                if (!lastTeamNotice) {
+                    lastTeamNotice = true;
+                    ctx.broadcast("§e[▶] " + ctx.sideLabel(aliveSides.get(0).key) + " §fis the last team standing, but core crates remain!");
+                }
+                return;
+            }
+            endRound(aliveSides.isEmpty() ? "Nobody survived" : "Last team standing");
+        } else if (aliveSides.isEmpty()) {
+            endRound("Round over");
+        }
+    }
+
+    /** Called by the meltdown when a zone is gone; the core going means everyone left falls into the lava. */
+    void onZoneGone(Md15Zone z) {
+        if (!"CORE".equals(z.id) || (phase != Phase.RUNNING && phase != Phase.OVERTIME)) return;
+        combat.beginBatch();
+        try {
+            for (UUID id : new ArrayList<>(teams.alive)) combat.eliminate(id, Md15Combat.Why.GONE);
+        } finally {
+            combat.endBatch();
+        }
+        checkRoundEnd();
+    }
+
+    private void endRound(String reason) {
+        if (phase != Phase.RUNNING && phase != Phase.OVERTIME) return;
+        phase = Phase.ROUND_END;
+        List<Md15Teams.Side> aliveSides = teams.aliveSides();
+        double pool = McmCoins.tiedShare(placement, 1, aliveSides.size());
+        for (Md15Teams.Side s : aliveSides) {
+            s.place = 1;
+            awardPlacement(s, pool, 1);
+        }
+        List<String> survivors = new ArrayList<>();
+        for (UUID id : teams.alive) {
+            survivors.add(teams.coloredName(id));
+            roundsSurvived.merge(id, 1, Integer::sum);
+        }
+        ctx.broadcast(" ");
+        if (survivors.isEmpty()) ctx.broadcast("§6[Meltdown]§f: Nobody survived this round.");
+        else ctx.broadcast("§6[Meltdown]§f: The survivors of this round are " + joinNames(survivors) + "§f!");
+        ctx.broadcast("§f§lTeam placements:");
+        List<Md15Teams.Side> placed = new ArrayList<>();
+        for (Md15Teams.Side s : teams.sides.values()) if (s.playing) placed.add(s);
+        placed.sort(Comparator.comparingInt(s -> s.place <= 0 ? Integer.MAX_VALUE : s.place));
+        for (Md15Teams.Side s : placed) ctx.broadcast("§f" + (s.place <= 0 ? "-" : s.place) + ". " + ctx.sideLabel(s.key));
+
+        for (UUID id : teams.sideOf.keySet()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null) continue;
+            McmFx.title(p, "§6§lROUND OVER", "§f" + reason, 5, 50, 15);
+            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
+        }
+        combat.resetRound();
+        mobs.resetRound();
+        for (UUID id : new ArrayList<>(teams.alive)) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) { p.setGlowing(false); p.setFreezeTicks(0); McmSpectator.makeSpectator(p, overview()); }
+        }
+        teams.alive.clear();
+        removeFx();
+        breakLeft = betweenRoundsSeconds;
+        boolean last = round >= rounds;
+        ctx.setTimer(breakLeft, betweenRoundsSeconds, last ? McmGameContext.BACK_TO_HUB_IN : McmGameContext.NEXT_ROUND_IN);
+        if (last) finalSummary();
+        else startRestore();
+        updateHud();
+    }
+
+    private static String joinNames(List<String> names) {
+        if (names.size() == 1) return names.get(0);
+        return String.join("§f, ", names.subList(0, names.size() - 1)) + " §fand " + names.get(names.size() - 1);
+    }
+
+    /** Puts the facility back while the "NEXT ROUND IN" timer runs (25k blocks a tick, forced after 8 s). */
+    private void startRestore() {
+        if (restoreTask != null) restoreTask.cancel();
+        final int[] ticks = {0};
+        restoreTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            ticks[0]++;
+            boolean done = journal.restoreSome(25_000);
+            if (!done && ticks[0] >= 160) {
+                int n = journal.size();
+                journal.restoreSome(Integer.MAX_VALUE);
+                plugin.getLogger().warning("Meltdown 15: map restore forced synchronously (" + n + " blocks left)");
+                done = true;
+            }
+            if (done) {
+                removeFx();
+                if (restoreTask != null) { restoreTask.cancel(); restoreTask = null; }
+            }
+        }, 1L, 1L);
+    }
+
+    private void finalSummary() {
+        for (UUID id : teams.sideOf.keySet()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null) continue;
+            p.sendMessage("§6§lMeltdown §7» §fCrates: §e" + crates.mined.getOrDefault(id, 0) + " §8| §fFreezes: §b"
+                    + combat.freezes.getOrDefault(id, 0) + " §8| §fRounds survived: §a" + roundsSurvived.getOrDefault(id, 0) + "/" + rounds);
+        }
+    }
+
+    /** Pays a placement pool to a side: each online member gets the core's per-member share. */
+    void awardPlacement(Md15Teams.Side side, double pool, int place) {
+        if (pool <= 0) return;
+        List<UUID> on = new ArrayList<>();
+        for (UUID m : side.members) if (Bukkit.getPlayer(m) != null) on.add(m);
+        if (on.isEmpty()) return;
+        double each = ctx.teamShare(pool, on.size());
+        for (UUID m : on) if (each > 0) ctx.addCoins(m, each, "Placed #" + place);
+    }
+
+    // ================================================================== ticking
+
+    private void second() {
+        if (ctx == null || world == null) return;
+        switch (phase) {
+            case PRE_ROUND -> {
+                preLeft--;
+                ctx.setTimer(Math.max(0, preLeft), preTotal, round == 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.ROUND_STARTS_IN);
+                if (preLeft <= 0) startRound();
+                else preRoundTick();
+                updateHud();
+            }
+            case RUNNING, OVERTIME -> runningSecond();
+            case ROUND_END -> {
+                breakLeft--;
+                boolean last = round >= rounds;
+                ctx.setTimer(Math.max(0, breakLeft), betweenRoundsSeconds, last ? McmGameContext.BACK_TO_HUB_IN : McmGameContext.NEXT_ROUND_IN);
+                if (breakLeft > 0) { keepSpectators(); return; }
+                if (last) {
+                    phase = Phase.ENDING;
+                    finishOnce("Meltdown over");
+                } else {
+                    round++;
+                    beginPreRound();
+                }
+            }
+            default -> { }
+        }
+    }
+
+    private void runningSecond() {
+        combat.beginBatch();
+        try {
+            roundClock++;
+            for (UUID id : new ArrayList<>(teams.alive)) {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null || !p.isOnline() || p.getWorld() != world) combat.eliminate(id, Md15Combat.Why.QUIT);
+            }
+            if (phase == Phase.RUNNING && roundClock >= roundSeconds) {
+                phase = Phase.OVERTIME;
+                ctx.broadcast("§e[▶] §c§lOVERTIME! §fThe central core is melting down.");
+            }
+            meltdown.second(roundClock);
+            if (phase != Phase.RUNNING && phase != Phase.OVERTIME) return;
+            combat.second();
+            mobs.second(roundClock);
+        } finally {
+            combat.endBatch();
+        }
+        if (phase != Phase.RUNNING && phase != Phase.OVERTIME) return;
+        if (phase == Phase.OVERTIME) {
+            ctx.setTimer(0, roundSeconds);
+            ctx.setTimerLabel("OVERTIME!", false);
+        } else {
+            ctx.setTimer(Math.max(0, roundSeconds - roundClock), roundSeconds, McmGameContext.TIME_LEFT);
+        }
+        keepSpectators();
+        updateHud();
+        checkRoundEnd();
+        if ((phase == Phase.RUNNING || phase == Phase.OVERTIME) && roundClock >= roundSeconds + overtimeSeconds + 15) endRound("Time up");
+    }
+
+    private void fastTick() {
+        if (phase != Phase.RUNNING && phase != Phase.OVERTIME) return;
+        combat.fastTick();
+        meltdown.fastTick();
+        combat.beginBatch();
+        try {
+            for (UUID id : new ArrayList<>(teams.alive)) {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null || p.getWorld() != world) continue;
+                p.setFoodLevel(20);
+                Location l = p.getLocation();
+                if (l.getY() < 58 || l.getBlock().getType() == Material.LAVA) combat.eliminate(id, Md15Combat.Why.LAVA);
+            }
+        } finally {
+            combat.endBatch();
+        }
+    }
+
+    /** Spectators in the run world stay inside the arena box. */
+    private void keepSpectators() {
+        Md15Map.Box a = Md15Map.ARENA;
+        for (Player p : world.getPlayers()) {
+            if (p.getGameMode() != GameMode.SPECTATOR) continue;
+            Location l = p.getLocation();
+            if (!a.contains(l.getBlockX(), Math.max(a.y1(), Math.min(a.y2(), l.getBlockY())), l.getBlockZ()) || l.getY() < a.y1() - 20 || l.getY() > a.y2() + 40)
+                p.teleport(overview());
+        }
+    }
+
+    void playersRemainCall() {
+        if (phase != Phase.RUNNING && phase != Phase.OVERTIME) return;
+        int n = teams.alive.size(), prev = lastAliveTotal;
+        lastAliveTotal = n;
+        if (n >= prev || n <= 0) return;
+        if (n <= 5) {
+            ctx.broadcast("§e[▶] §b§lOnly " + n + (n == 1 ? " player remains!" : " players remain!"));
+            return;
+        }
+        for (int m : new int[]{10, 20, 30}) {
+            if (prev > m && n <= m) { ctx.broadcast("§e[▶] §b§l" + m + " players remain!"); return; }
+        }
+    }
+
+    // ================================================================== HUD
+
+    private void updateHud() {
+        if (ctx == null) return;
+        List<String> lines = new ArrayList<>();
+        lines.add("§fRound: §a" + round + "/" + rounds);
+        int sidesAlive = phase == Phase.PRE_ROUND ? (int) teams.sides.values().stream().filter(s -> s.playing).count() : teams.aliveSides().size();
+        int sidesTotal = phase == Phase.PRE_ROUND ? sidesAlive : initialSides;
+        lines.add("§fTeams alive: §a" + sidesAlive + "§7/" + sidesTotal);
+        lines.add("§fPlayers alive: §a" + teams.alive.size());
+        if (phase == Phase.RUNNING || phase == Phase.OVERTIME) {
+            Object[] next = meltdown.nextHeadline(roundClock);
+            if (next != null) {
+                int left = (Integer) next[1] - roundClock;
+                lines.add("§fNext: §e" + next[0] + " §7" + String.format("%02d:%02d", left / 60, left % 60));
+            } else if (phase == Phase.OVERTIME) lines.add("§c§lOVERTIME");
+        }
+        ctx.setSidebarLines(lines);
+        try {
+            ctx.setSidebarFooter(id -> teams.sideOf.containsKey(id) ? List.of(teams.dots(id, combat::isFrozen)) : List.of());
+        } catch (AbstractMethodError | NoSuchMethodError ignored) {
+            // older core
+        }
+        if (phase != Phase.RUNNING && phase != Phase.OVERTIME) return;
+        for (Player p : onlineAlive()) {
+            UUID id = p.getUniqueId();
+            if (combat.isFrozen(id)) continue;           // the heat bar owns their action bar
+            Md15Zone z = meltdown.zoneOf(p);
+            StringBuilder sb = new StringBuilder("§7Room: §f").append(z == null ? "Corridor" : z.name);
+            if (z != null) {
+                sb.append(" §8| ").append(switch (z.stage) {
+                    case SAFE -> "§aSafe";
+                    case WARN -> "§e⚠ Meltdown in " + Math.max(0, z.meltAt - roundClock) + "s";
+                    case ORANGE -> "§6⚠ Meltdown in " + Math.max(0, z.meltAt - roundClock) + "s";
+                    case MELTING, GONE -> "§c§l⚠ MELTING - GET OUT";
+                });
+            }
+            Md15Teams.Side s = teams.side(id);
+            if (s != null && id.equals(s.pickHolder)) sb.append(" §8| §6Telepickaxe");
+            Integer back = combat.heaterReturnAt.get(id);
+            if (back != null) sb.append(" §8| §7Heater ").append(Math.max(0, back - roundClock)).append("s");
+            McmFx.actionBar(p, sb.toString());
+        }
+    }
+
+    // ================================================================== kit & helpers
+
+    ItemStack tagged(Material m, String id, String name, String... lore) {
         ItemStack it = new ItemStack(m);
         ItemMeta meta = it.getItemMeta();
         meta.displayName(McmFx.text(name).decoration(TextDecoration.ITALIC, false));
@@ -410,23 +833,49 @@ public final class Md15Game implements McmGame {
         for (String s : lore) l.add(McmFx.text(s).decoration(TextDecoration.ITALIC, false));
         meta.lore(l);
         meta.setUnbreakable(true);
-        meta.addItemFlags(ItemFlag.HIDE_UNBREAKABLE, ItemFlag.HIDE_ATTRIBUTES);
+        meta.addItemFlags(ItemFlag.HIDE_UNBREAKABLE, ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
         meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, id);
         it.setItemMeta(meta);
+        return it;
+    }
+
+    String itemId(ItemStack it) {
+        if (it == null || !it.hasItemMeta()) return null;
+        return it.getItemMeta().getPersistentDataContainer().get(itemKey, PersistentDataType.STRING);
+    }
+
+    boolean hasItem(Player p, String id) {
+        for (ItemStack it : p.getInventory().getContents()) if (id.equals(itemId(it))) return true;
+        return false;
+    }
+
+    ItemStack heaterItem() {
+        return tagged(Material.CAMPFIRE, "heater", "§6Heater", "§7Place it to thaw frozen teammates (4 blocks).", "§7Enemies can break it with one punch.");
+    }
+
+    private ItemStack mapItem() {
+        ItemStack it = tagged(Material.FILLED_MAP, "map", "§9Facility Map", "§7Room meltdown states and capture crates.");
+        if (mapView != null && it.getItemMeta() instanceof MapMeta mm) {
+            mm.setMapView(mapView);
+            it.setItemMeta(mm);
+        }
         return it;
     }
 
     private void giveKit(Player p) {
         PlayerInventory inv = p.getInventory();
         inv.clear();
-        ItemStack bow = tagged(Material.BOW, "bow", "§bFreezing Bow", "§7Shoot a monster to freeze it,", "§7then punch it to shatter it.");
+        ItemStack bow = tagged(Material.BOW, "bow", "§bFrost Bow", "§7One hit freezes an enemy.");
         ItemMeta bm = bow.getItemMeta();
         bm.addEnchant(Enchantment.INFINITY, 1, true);
-        bm.addEnchant(Enchantment.UNBREAKING, 3, true);
         bow.setItemMeta(bm);
         inv.setItem(0, bow);
+        inv.setItem(1, heaterItem());
+        inv.setItem(2, crates.callItem());
+        inv.setItem(3, mapItem());
         inv.setItem(9, new ItemStack(Material.ARROW));
-        Color color = sideColor.getOrDefault(sideOf.get(p.getUniqueId()), Color.WHITE);
+        Md15Teams.Side s = teams.side(p.getUniqueId());
+        Color color = s == null || s.solo() ? Color.WHITE : s.color;
         inv.setChestplate(leather(Material.LEATHER_CHESTPLATE, color));
         inv.setLeggings(leather(Material.LEATHER_LEGGINGS, color));
         inv.setBoots(leather(Material.LEATHER_BOOTS, color));
@@ -448,14 +897,16 @@ public final class Md15Game implements McmGame {
         for (PotionEffect e : new ArrayList<>(p.getActivePotionEffects())) p.removePotionEffect(e.getType());
         p.setFireTicks(0);
         p.setFreezeTicks(0);
+        p.setGlowing(false);
         p.setFallDistance(0f);
-        resetHealth(p);
+        AttributeInstance a = p.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+        p.setHealth(Math.max(1.0, a == null ? 20.0 : a.getValue()));
         p.setFoodLevel(20);
         p.setSaturation(5f);
     }
 
     private void cleanupPlayers() {
-        for (UUID id : new ArrayList<>(sideOf.keySet())) {
+        for (UUID id : new ArrayList<>(teams.sideOf.keySet())) {
             Player p = Bukkit.getPlayer(id);
             if (p != null && p.isOnline()) {
                 cleanupPlayer(p);
@@ -464,587 +915,47 @@ public final class Md15Game implements McmGame {
         }
     }
 
-    static void resetHealth(Player p) {
-        AttributeInstance a = p.getAttribute(Attribute.GENERIC_MAX_HEALTH);
-        p.setHealth(Math.max(1.0, a == null ? 20.0 : a.getValue()));
+    /** Broadcast an MCC event line ({@code [▶] ...}) with a sound for everyone in the facility. */
+    void announce(String text, Sound sound) {
+        ctx.broadcast("§e[▶] " + text);
+        if (world != null && sound != null) for (Player p : world.getPlayers()) p.playSound(p.getLocation(), sound, 0.8f, 1f);
     }
 
-    // ================================================================== ticking
-
-    private void second() {
-        if (phase == Phase.COUNTDOWN) {
-            countdown--;
-            ctx.setTimer(Math.max(0, countdown), countdownSeconds, McmGameContext.GAME_STARTING_IN);
-            List<Player> ps = onlineAlive();
-            if (countdown > 0) {
-                if (countdown <= 5) {
-                    McmFx.countdownTitle(ps, "Starting in", countdown);
-                    for (Player p : ps) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f);
-                }
-                return;
-            }
-            for (Player p : ps) {
-                p.clearTitle();
-                p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.6f);
-            }
-            phase = Phase.RUNNING;
-            setupRoom(0);
-            updateSidebar();
-            return;
-        }
-        if (phase != Phase.RUNNING) return;
-        elapsed++;
-
-        // disconnected / wandered off
-        for (UUID id : new ArrayList<>(alive)) {
-            Player p = Bukkit.getPlayer(id);
-            if (p == null || !p.isOnline() || p.getWorld() != world) eliminate(id, "left the facility", true);
-        }
-
-        for (Md15Room r : rooms) if (r.live()) tickRoom(r);
-        tickMobs();
-        for (UUID id : new ArrayList<>(alive)) {
-            Player p = Bukkit.getPlayer(id);
-            if (p != null) tickPlayer(p);
-        }
-        Md15Room front = frontRoom();
-        if (front != null && front.live()) {
-            String label = front.state == Md15Room.State.MELTING ? "ROOM " + (front.index + 1) + " MELTS IN" : "DOOR OPENS IN";
-            int left = front.state == Md15Room.State.MELTING ? front.restSeconds : front.restSeconds - meltLead;
-            int total = front.state == Md15Room.State.MELTING ? Math.min(meltLead, front.totalSeconds) : Math.max(1, front.totalSeconds - meltLead);
-            ctx.setTimer(Math.max(0, left), total, label);
-        }
-        updateSidebar();
-        if (alive.isEmpty()) endGame(escaped.isEmpty() ? "Nobody escaped the facility" : "The facility has melted down");
-        else if (elapsed >= hardCapSeconds) endGame("Time up");
-    }
-
-    /** Gates: walking through an open door moves you into the next room (or out of the facility). */
-    private void fastTick() {
-        if (phase != Phase.RUNNING) return;
-        for (UUID id : new ArrayList<>(alive)) {
-            Player p = Bukkit.getPlayer(id);
-            if (p == null || p.getWorld() != world) continue;
-            Location l = p.getLocation();
-            int bx = l.getBlockX(), by = l.getBlockY(), bz = l.getBlockZ();
-            int cur = roomOf.getOrDefault(id, 0);
-            // falling into the lava sea (or out of the map)
-            Material at = l.getBlock().getType();
-            if (at == Material.LAVA || l.getY() < 58) { eliminate(id, "melted in the lava", false); continue; }
-            if (debug) plugin.getLogger().info("[md15 dbg] " + p.getName() + " at " + bx + "," + by + "," + bz + " room " + cur + " state " + rooms[Math.min(cur, rooms.length - 1)].state);
-            for (int d = cur; d < Md15Map.DOORS.size() && d <= cur; d++) {
-                Md15Room r = rooms[d];
-                if (r.state != Md15Room.State.MELTING) continue;
-                Md15Map.Box door = Md15Map.DOORS.get(d);
-                boolean through = door.contains(bx, by, bz) || door.contains(bx, by + 1, bz);
-                // fallback for lag spikes: already standing inside the next room while this door is open
-                if (!through && d + 1 < Md15Map.ROOM_COUNT && Md15Map.ROOMS.get(d + 1).contains(bx, by, bz)) through = true;
-                // ... or already just outside the facility exit (it opens to the south, +z)
-                if (!through && d == Md15Map.DOORS.size() - 1 && bx >= door.x1() - 1 && bx <= door.x2() + 1
-                        && by >= door.y1() - 1 && by <= door.y2() + 1 && bz > door.z2() && bz <= door.z2() + 4) through = true;
-                if (!through) continue;
-                if (d == Md15Map.DOORS.size() - 1) escape(p);
-                else enterRoom(p, d + 1);
-            }
-        }
-    }
-
-    private void tickRoom(Md15Room r) {
-        r.restSeconds--;
-        if (r.state == Md15Room.State.ACTIVE) {
-            if (r.restSeconds <= meltLead) startMelt(r);
-            else if ((r.totalSeconds - r.restSeconds) % spawnInterval == 0) spawnWave(r);
-        }
-        List<Player> inside = playersIn(r.index);
-        if (r.restSeconds == warnAt) {
-            for (Player p : inside) {
-                McmFx.actionBar(p, "§c§l⚠ WARNING: MELTDOWN ⚠");
-                McmFx.title(p, "", "§6§l!§r Get to the next room!", 5, 50, 10);
-                alarm(p, true);
-            }
-        }
-        if (r.state == Md15Room.State.MELTING) {
-            int since = Math.min(meltLead, r.totalSeconds) - r.restSeconds;
-            if (since % 7 == 0) for (Player p : inside) alarm(p, false);
-            for (Block lamp : r.lamps) {
-                if ((elapsed & 1) == 0) world.spawnParticle(Particle.DUST, lamp.getLocation().add(0.5, 0.5, 0.5), 4, 0.4, 0.4, 0.4,
-                        new Particle.DustOptions(Color.RED, 1.4f));
-            }
-        }
-        if (r.restSeconds <= dangerAt && r.restSeconds > 0) {
-            for (Player p : inside) {
-                McmFx.actionBar(p, "§4§l⚠ DANGER: CRITICAL MELTDOWN ⚠");
-                if (!hurt(p, 1.0, "was caught in the meltdown")) continue;
-                p.setFireTicks(Math.max(p.getFireTicks(), 20));
-            }
-        }
-        if (r.restSeconds <= 0) expireRoom(r);
-    }
-
-    private void tickPlayer(Player p) {
-        UUID id = p.getUniqueId();
-        p.setFoodLevel(20);
-        p.setSaturation(0f);
-        int ri = roomOf.getOrDefault(id, 0);
-        Md15Room r = rooms[ri];
-        if (r == null || !r.live()) return;
-        if (r.restSeconds <= dangerAt) return; // the danger line owns the action bar
-        if (r.restSeconds <= warnAt && r.restSeconds > warnAt - 3) return;
-        String state = r.state == Md15Room.State.MELTING
-                ? "§c⚠ Melting §f" + r.restSeconds + "s §8| §aDoor open!"
-                : "§7Door opens in §f" + Math.max(0, r.restSeconds - meltLead) + "s";
-        McmFx.actionBar(p, "§6Room " + (ri + 1) + "/" + Md15Map.ROOM_COUNT + " §8| " + state
-                + " §8| §b❄ " + shattered.getOrDefault(id, 0) + " shattered");
-    }
-
-    // ================================================================== rooms
-
-    private void setupRoom(int i) {
-        Md15Room r = rooms[i];
-        if (r.state != Md15Room.State.IDLE) return;
-        r.state = Md15Room.State.ACTIVE;
-        r.totalSeconds = i == 0 ? firstRoomSeconds : roomSeconds;
-        r.restSeconds = r.totalSeconds;
-        setDoor(i, false);
-        if (r.restSeconds <= meltLead) startMelt(r);
-    }
-
-    private void startMelt(Md15Room r) {
-        if (r.state != Md15Room.State.ACTIVE) return;
-        r.state = Md15Room.State.MELTING;
-        setDoor(r.index, true);
-        for (Block lamp : r.lamps) {
-            BlockData d = lamp.getBlockData();
-            if (d instanceof Lightable lt) { lt.setLit(true); lamp.setBlockData(lt, false); }
-        }
-        Md15Map.Box door = Md15Map.DOORS.get(r.index);
-        world.playSound(new Location(world, door.cx(), door.y1() + 2, door.cz()), Sound.BLOCK_IRON_DOOR_OPEN, 2f, 0.6f);
-        for (Player p : playersIn(r.index)) {
-            McmFx.title(p, "§c§lMELTDOWN", "§fThe exit is open - get out!", 5, 40, 10);
-            alarm(p, true);
-        }
-        scheduleMelt(r);
-    }
-
-    /**
-     * The room's volume is cut into a 5x5 grid of columns. Each column turns to magma 5 or 10 s after the meltdown
-     * starts (the columns in front of the exit door last, at 20 s) and is gone 10 s after that.
-     */
-    private void scheduleMelt(Md15Room r) {
-        Md15Map.Box b = r.box;
-        Md15Map.Box exit = Md15Map.DOORS.get(r.index);
-        int spanX = b.x2() - b.x1() + 1, spanZ = b.z2() - b.z1() + 1;
-        for (int ix = 0; ix < 5; ix++) {
-            int x1 = b.x1() + ix * spanX / 5, x2 = b.x1() + (ix + 1) * spanX / 5 - 1;
-            for (int iz = 0; iz < 5; iz++) {
-                int z1 = b.z1() + iz * spanZ / 5, z2 = b.z1() + (iz + 1) * spanZ / 5 - 1;
-                boolean nearExit = exit.x2() >= x1 - 3 && exit.x1() <= x2 + 3 && exit.z2() >= z1 - 3 && exit.z1() <= z2 + 3;
-                int delay = nearExit ? 20 : (rng.nextBoolean() ? 5 : 10);
-                final int fx1 = x1, fx2 = x2, fz1 = z1, fz2 = z2;
-                meltTasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> meltSection(r, fx1, fx2, fz1, fz2), delay * 20L));
-            }
-        }
-    }
-
-    private void meltSection(Md15Room r, int x1, int x2, int z1, int z2) {
-        if (phase != Phase.RUNNING || r.state != Md15Room.State.MELTING) return;
-        Md15Map.Box b = r.box;
-        List<Block> melted = new ArrayList<>();
-        for (int x = x1; x <= x2; x++)
-            for (int z = z1; z <= z2; z++)
-                for (int y = b.y1(); y <= b.y2(); y++) {
-                    Block bl = world.getBlockAt(x, y, z);
-                    Material m = bl.getType();
-                    if (m.isAir() || m == Material.LIGHT || inAnyDoor(x, y, z)) continue;
-                    bl.setType(Material.MAGMA_BLOCK, false);
-                    melted.add(bl);
-                }
-        if (melted.isEmpty()) return;
-        Location c = new Location(world, (x1 + x2 + 1) / 2.0, b.y1() + 2, (z1 + z2 + 1) / 2.0);
-        world.playSound(c, Sound.BLOCK_LAVA_EXTINGUISH, 1.2f, 0.7f);
-        world.spawnParticle(Particle.LAVA, c, 10, (x2 - x1) / 2.0, 1, (z2 - z1) / 2.0);
-        meltTasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (phase != Phase.RUNNING) return;
-            for (Block bl : melted) if (bl.getType() == Material.MAGMA_BLOCK) bl.setType(Material.AIR, false);
-            world.playSound(c, Sound.BLOCK_FIRE_EXTINGUISH, 1.2f, 0.5f);
-            world.spawnParticle(Particle.LARGE_SMOKE, c, 20, (x2 - x1) / 2.0, 2, (z2 - z1) / 2.0, 0.01);
-        }, 200L));
-    }
-
-    private static boolean inAnyDoor(int x, int y, int z) {
-        for (Md15Map.Box d : Md15Map.DOORS) if (d.contains(x, y, z)) return true;
-        return false;
-    }
-
-    private void expireRoom(Md15Room r) {
-        r.state = Md15Room.State.DONE;
-        setDoor(r.index, false);
-        removeMobs(r.index);
-        for (UUID id : new ArrayList<>(alive)) {
-            if (roomOf.getOrDefault(id, 0) == r.index) eliminate(id, "was caught in the meltdown of room " + (r.index + 1), false);
-        }
-    }
-
-    private void setDoor(int i, boolean open) {
-        Md15Map.Box d = Md15Map.DOORS.get(i);
-        for (int x = d.x1(); x <= d.x2(); x++)
-            for (int y = d.y1(); y <= d.y2(); y++)
-                for (int z = d.z1(); z <= d.z2(); z++) {
-                    Block b = world.getBlockAt(x, y, z);
-                    if (open) { if (b.getType() == Material.IRON_BLOCK) b.setType(Material.AIR, false); }
-                    else if (b.getType().isAir()) {
-                        // never shut a door on top of a player: push them through to the side they were heading
-                        b.setType(Material.IRON_BLOCK, false);
-                    }
-                }
-        if (!open) {
-            for (Player p : world.getPlayers()) {
-                Location l = p.getLocation();
-                if (p.getGameMode() == GameMode.SPECTATOR) continue;
-                if (d.contains(l.getBlockX(), l.getBlockY(), l.getBlockZ()) || d.contains(l.getBlockX(), l.getBlockY() + 1, l.getBlockZ())) {
-                    int ri = roomOf.getOrDefault(p.getUniqueId(), 0);
-                    p.teleport(safeSpotIn(ri, l));
-                }
-            }
-        }
-    }
-
-    /** A spot just inside room {@code ri} next to its entrance door (or the start for room 0). */
-    private Location safeSpotIn(int ri, Location look) {
-        if (ri <= 0) return new Location(world, Md15Map.START_X, Md15Map.START_Y, Md15Map.START_Z, look.getYaw(), look.getPitch());
-        Md15Map.Box d = Md15Map.DOORS.get(ri - 1);
-        Md15Map.Box room = Md15Map.ROOMS.get(ri);
-        double x = d.cx(), z = d.cz();
-        if (d.x2() - d.x1() <= 1) x = room.cx() > d.cx() ? d.x2() + 1.5 : d.x1() - 0.5;
-        else z = room.cz() > d.cz() ? d.z2() + 1.5 : d.z1() - 0.5;
-        return new Location(world, x, d.y1(), z, look.getYaw(), look.getPitch());
-    }
-
-    Md15Room frontRoom() {
-        Md15Room best = null;
-        for (Md15Room r : rooms) if (r != null && r.live()) best = r;
-        return best;
-    }
-
-    private List<Player> playersIn(int room) {
-        List<Player> out = new ArrayList<>();
-        for (UUID id : alive) {
-            if (roomOf.getOrDefault(id, 0) != room) continue;
-            Player p = Bukkit.getPlayer(id);
-            if (p != null) out.add(p);
-        }
-        return out;
-    }
-
-    void enterRoom(Player p, int room) {
-        UUID id = p.getUniqueId();
-        int cur = roomOf.getOrDefault(id, 0);
-        if (room <= cur) return;
-        roomOf.put(id, room);
-        if (rooms[room].state == Md15Room.State.IDLE) setupRoom(room);
-        resetHealth(p);
-        p.setFireTicks(0);
-        McmFx.title(p, "", "§6§l" + room + "/" + Md15Map.ESCAPABLE + " Meltdowns Escaped", 5, 40, 10);
-        if (!packSound(p, "md.room_clear")) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
-        award(id, coinsRoom, "Escaped meltdown " + room + "/" + Md15Map.ESCAPABLE, "MELTDOWN ESCAPED");
-    }
-
-    private void escape(Player p) {
-        UUID id = p.getUniqueId();
-        if (!alive.remove(id)) return;
-        escaped.add(id);
-        roomOf.put(id, Md15Map.ROOM_COUNT);
-        award(id, coinsEscape, "Escaped the facility", "FACILITY ESCAPED");
-        ctx.broadcast("§a✔ " + coloredName(id) + " §7escaped the facility! §8(" + shattered.getOrDefault(id, 0) + " shattered)");
-        McmFx.title(p, "§a§lESCAPED!", "§fAll " + Md15Map.ESCAPABLE + " meltdowns survived", 5, 60, 15);
-        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
-        summary(p);
-        McmSpectator.makeSpectator(p, null);
-    }
-
-    void eliminate(UUID id, String why, boolean quit) {
-        if (!alive.remove(id)) return;
-        Player p = Bukkit.getPlayer(id);
-        int room = roomOf.getOrDefault(id, 0);
-        ctx.broadcast("§c☠ " + coloredName(id) + " §7" + why + ". §8(" + room + "/" + Md15Map.ESCAPABLE + " escaped)");
-        if (p != null && p.isOnline()) {
-            if (quit) {
-                cleanupPlayer(p);
-            } else {
-                Location view = p.getLocation().clone();
-                if (view.getY() < 66) view.setY(80);
-                McmSpectator.makeSpectator(p, view);
-                McmFx.title(p, "§c§lMELTED!", "§7" + Math.min(room, Md15Map.ESCAPABLE) + "/" + Md15Map.ESCAPABLE + " Meltdowns Escaped", 5, 50, 15);
-                p.sendMessage("§c☠ §7You " + why.replaceFirst("^was ", "were ") + ".");
-                p.playSound(p.getLocation(), Sound.ENTITY_GENERIC_BURN, 1f, 0.6f);
-                summary(p);
-            }
-        }
-    }
-
-    private void summary(Player p) {
-        UUID id = p.getUniqueId();
-        int rooms = Math.min(Md15Map.ESCAPABLE, roomOf.getOrDefault(id, 0));
-        String trophy = rooms <= 1 ? "§6Copper" : rooms <= 3 ? "§fIron" : rooms <= 5 ? "§eGold" : rooms == 6 ? "§bDiamond" : "§8Netherite";
-        p.sendMessage("§6§lMeltdown §7» §fRooms survived: §e" + rooms + "/" + Md15Map.ESCAPABLE + " §8| §fMobs shattered: §b"
-                + shattered.getOrDefault(id, 0) + " §8| §fTrophy: " + trophy + " §8| §fCoins: §6" + Math.round(coinsEarned.getOrDefault(id, 0.0)));
-    }
-
-    private void award(UUID id, double coins, String reason, String banner) {
-        if (coins <= 0 || ctx == null) return;
-        coinsEarned.merge(id, coins, Double::sum);
-        ctx.addObjectiveCoins(id, coins, banner, reason);
-    }
-
-    /** Applies cold/heat damage by hand; returns false (and eliminates) if it would kill. */
-    boolean hurt(Player p, double dmg, String why) {
-        double hp = p.getHealth() - dmg;
-        if (hp <= 0.0) { eliminate(p.getUniqueId(), why, false); return false; }
-        p.setHealth(hp);
-        p.playHurtAnimation(0f);
-        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT_ON_FIRE, 0.8f, 1f);
-        return true;
-    }
-
-    private void alarm(Player p, boolean start) {
+    void alarm(Player p, boolean start) {
         if (packSound(p, start ? "md.meltdown_alarm_start" : "md.meltdown_alarm_loop")) return;
         if (start) p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 0.5f);
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1f, start ? 0.5f : 0.7f);
     }
 
     /** Plays mcc15:&lt;key&gt; from the converted pack (resourcepack/staged/mcc15_meltdown) when pack-sounds is on. */
-    private boolean packSound(Player p, String key) {
+    boolean packSound(Player p, String key) {
         return packSounds && p != null && McmFx.packSound(p, "mcc15:" + key, 1f, 1f);
     }
 
-    // ================================================================== mobs
-
-    private void spawnWave(Md15Room r) {
-        List<EntityType> types = Md15Map.MOBS.get(r.index);
-        if (types.isEmpty()) return;
-        int have = 0;
-        for (Entity e : world.getEntities()) if (roomOfMob(e) == r.index) have++;
-        for (Md15Map.Spawner s : Md15Map.SPAWNERS.get(r.index)) {
-            if (have >= maxMobsPerRoom) break;
-            Location at = spawnSpot(s);
-            if (at == null) continue;
-            world.spawnParticle(Particle.FLAME, at.clone().add(0, 0.6, 0), 20, 0.3, 0.5, 0.3, 0.02);
-            EntityType t = types.get(rng.nextInt(types.size()));
-            Entity e = world.spawnEntity(at, t, org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.CUSTOM, en -> prepareMob(en, r.index));
-            if (e != null) have++;
-        }
-    }
-
-    private void prepareMob(Entity en, int room) {
-        en.addScoreboardTag(MOB_TAG);
-        en.getPersistentDataContainer().set(roomKey, PersistentDataType.INTEGER, room);
-        if (en instanceof Mob m) {
-            m.setRemoveWhenFarAway(false);
-            m.setCanPickupItems(false);
-            m.setPersistent(true);
-            AttributeInstance dmg = m.getAttribute(Attribute.GENERIC_ATTACK_DAMAGE);
-            if (dmg != null) dmg.setBaseValue(mobDamage);
-            AttributeInstance follow = m.getAttribute(Attribute.GENERIC_FOLLOW_RANGE);
-            if (follow != null) follow.setBaseValue(25);
-            if (m.getEquipment() != null) {
-                for (EquipmentSlot sl : EquipmentSlot.values()) m.getEquipment().setDropChance(sl, 0f);
-            }
-        }
-        if (en instanceof Zombie z) z.setAdult();
-    }
-
-    /** An air spot (2 high, standing on something) next to the spawner block, or on top of it. */
-    private Location spawnSpot(Md15Map.Spawner s) {
-        int[][] off = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}};
-        for (int[] o : off) {
-            int x = s.x() + o[0], z = s.z() + o[1];
-            for (int dy = 0; dy >= -1; dy--) {
-                int y = s.y() + dy;
-                if (passable(x, y, z) && passable(x, y + 1, z) && world.getBlockAt(x, y - 1, z).getType().isSolid())
-                    return new Location(world, x + 0.5, y, z + 0.5, rng.nextFloat() * 360f, 0f);
-            }
-        }
-        if (passable(s.x(), s.y() + 1, s.z()) && passable(s.x(), s.y() + 2, s.z()))
-            return new Location(world, s.x() + 0.5, s.y() + 1, s.z() + 0.5);
-        return null;
-    }
-
-    private boolean passable(int x, int y, int z) {
-        Block b = world.getBlockAt(x, y, z);
-        return b.isPassable() && b.getType() != Material.LAVA;
-    }
-
-    static boolean isOurMob(Entity e) { return e != null && e.getScoreboardTags().contains(MOB_TAG); }
-
-    int roomOfMob(Entity e) {
-        if (!isOurMob(e)) return -1;
-        Integer r = e.getPersistentDataContainer().get(roomKey, PersistentDataType.INTEGER);
-        return r == null ? -1 : r;
-    }
-
-    private void removeMobs(int room) {
-        for (Entity e : new ArrayList<>(world.getEntities())) {
-            if (roomOfMob(e) != room) continue;
-            unfreezeVisual(e);
-            e.remove();
-        }
-    }
-
-    private void tickMobs() {
-        List<Blaze> blazes = new ArrayList<>();
-        for (Entity e : new ArrayList<>(world.getEntities())) {
-            if (!isOurMob(e)) continue;
-            if (e.getLocation().getY() < 60 || e.getLocation().getBlock().getType() == Material.LAVA) {
-                unfreezeVisual(e);
-                e.remove();
-                continue;
-            }
-            if (e instanceof Blaze bz && !frozen.containsKey(e.getUniqueId())) blazes.add(bz);
-            Frozen f = frozen.get(e.getUniqueId());
-            if (f != null) {
-                if (elapsed >= f.thawAt) thaw(e);
-                else {
-                    e.setFreezeTicks(Math.max(e.getFreezeTicks(), 140));
-                    world.spawnParticle(Particle.SNOWFLAKE, e.getLocation().add(0, e.getHeight() / 2, 0), 3, 0.3, 0.4, 0.3, 0);
-                }
-            }
-        }
-        // a blaze that is not frozen melts frozen monsters right next to it
-        for (Blaze bz : blazes) {
-            for (Entity n : bz.getNearbyEntities(1.5, 1.5, 1.5)) {
-                if (isOurMob(n) && frozen.containsKey(n.getUniqueId())) thaw(n);
-            }
-        }
-    }
-
-    boolean isFrozenMob(Entity e) { return e != null && frozen.containsKey(e.getUniqueId()); }
-
-    void freeze(Entity e, Player by) {
-        if (!(e instanceof LivingEntity le) || frozen.containsKey(e.getUniqueId())) {
-            Frozen f = frozen.get(e.getUniqueId());
-            if (f != null) f.thawAt = elapsed + freezeSeconds;
-            return;
-        }
-        if (le instanceof Mob m) { m.setTarget(null); m.setAI(false); }
-        le.setFreezeTicks(140);
-        le.setVelocity(new org.bukkit.util.Vector());
-        float w = (float) Math.max(0.7, e.getWidth() + 0.2), h = (float) (e.getHeight() + 0.1);
-        BlockDisplay ice = world.spawn(e.getLocation().clone().add(-w / 2, 0, -w / 2).setDirection(new org.bukkit.util.Vector(0, 0, 1)), BlockDisplay.class, d -> {
-            d.setBlock(Material.ICE.createBlockData());
-            d.setTransformation(new Transformation(new Vector3f(0, 0, 0), new AxisAngle4f(), new Vector3f(w, h, w), new AxisAngle4f()));
-            d.setPersistent(false);
-            d.addScoreboardTag(MOB_TAG + "_fx");
-        });
-        ice.setRotation(0f, 0f);
-        frozen.put(e.getUniqueId(), new Frozen(ice, elapsed + freezeSeconds));
-        world.playSound(e.getLocation(), Sound.BLOCK_GLASS_PLACE, 1f, 1.4f);
-        world.spawnParticle(Particle.SNOWFLAKE, e.getLocation().add(0, h / 2, 0), 25, 0.3, 0.5, 0.3, 0.05);
-        if (by != null && !packSound(by, "md.freeze_bow_hit")) by.playSound(by.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 0.6f, 1.6f);
-    }
-
-    private void thaw(Entity e) {
-        unfreezeVisual(e);
-        if (e instanceof Mob m) m.setAI(true);
-        if (e instanceof LivingEntity le) le.setFreezeTicks(0);
-        world.playSound(e.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 0.6f, 1.4f);
-    }
-
-    private void unfreezeVisual(Entity e) {
-        Frozen f = frozen.remove(e.getUniqueId());
-        if (f != null && f.ice != null) f.ice.remove();
-    }
-
-    void shatter(Player p, Entity e) {
-        UUID id = p.getUniqueId();
-        Location l = e.getLocation().add(0, e.getHeight() / 2, 0);
-        unfreezeVisual(e);
-        e.remove();
-        world.spawnParticle(Particle.BLOCK, l, 40, 0.3, 0.5, 0.3, Material.ICE.createBlockData());
-        world.spawnParticle(Particle.WAX_OFF, l, 12, 0.3, 0.4, 0.3, 0.2);
-        if (!packSound(p, "md.enemy_shatter")) world.playSound(l, Sound.BLOCK_GLASS_BREAK, 1f, 1.2f);
-        shattered.merge(id, 1, Integer::sum);
-        if (coinsShatter > 0 && ctx != null) {
-            coinsEarned.merge(id, coinsShatter, Double::sum);
-            ctx.addCoins(id, coinsShatter, "Shattered a frozen " + e.getType().name().toLowerCase().replace('_', ' '));
-        }
-        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.3f);
-    }
-
-    // ================================================================== end
-
-    private void endGame(String reason) {
-        if (phase != Phase.RUNNING) return;
-        phase = Phase.ENDING;
-        for (BukkitTask t : meltTasks) t.cancel();
-        meltTasks.clear();
-        for (UUID id : new ArrayList<>(alive)) eliminate(id, "was still inside", false);
-        // best side: most escaped, then most rooms survived in total
-        String best = null; long bestScore = -1;
-        for (Map.Entry<String, List<UUID>> e : sideMembers.entrySet()) {
-            long score = 0;
-            for (UUID m : e.getValue()) score += (escaped.contains(m) ? 1000L : 0L) + roomOf.getOrDefault(m, 0) * 10L + shattered.getOrDefault(m, 0);
-            if (score > bestScore) { bestScore = score; best = e.getKey(); }
-        }
-        ctx.broadcast("§6§lMeltdown §7» §f" + reason + ". §a" + escaped.size() + "§7/" + initialPlayers + " escaped.");
-        List<Map.Entry<UUID, Integer>> top = new ArrayList<>(shattered.entrySet());
-        top.sort((a, b) -> b.getValue() - a.getValue());
-        for (int i = 0; i < Math.min(3, top.size()); i++) {
-            ctx.broadcast("§7 #" + (i + 1) + " " + coloredName(top.get(i).getKey()) + " §7- §b" + top.get(i).getValue() + " shattered");
-        }
-        for (UUID id : sideOf.keySet()) {
-            Player p = Bukkit.getPlayer(id);
-            if (p == null) continue;
-            McmFx.title(p, "§6§lMELTDOWN OVER", "§f" + escaped.size() + " escaped", 5, 60, 15);
-        }
-        ctx.setTimer(0, 1);
-        updateSidebar();
-        if (fastTask != null) { fastTask.cancel(); fastTask = null; }
-        if (secondTask != null) { secondTask.cancel(); secondTask = null; }
-        final String r = reason;
-        endTask = Bukkit.getScheduler().runTaskLater(plugin, () -> { endTask = null; finishOnce(r); }, 120L);
-    }
-
-    // ================================================================== HUD
-
-    private void updateSidebar() {
-        if (ctx == null) return;
-        List<String> lines = new ArrayList<>();
-        lines.add("§fIn the facility: §b" + alive.size() + "§7/" + initialPlayers);
-        lines.add("§fEscaped: §a" + escaped.size());
-        Md15Room front = frontRoom();
-        if (front != null) {
-            lines.add("§fFront room: §6" + (front.index + 1) + "§7/" + Md15Map.ROOM_COUNT);
-            lines.add(front.state == Md15Room.State.MELTING ? "§c⚠ Melting: §f" + front.restSeconds + "s" : "§fDoor opens: §e" + Math.max(0, front.restSeconds - meltLead) + "s");
-        }
-        int total = 0;
-        for (int v : shattered.values()) total += v;
-        lines.add("§fMobs shattered: §b" + total);
-        ctx.setSidebarLines(lines);
-    }
-
-    String coloredName(UUID id) {
-        String side = sideOf.get(id);
-        String name = names.getOrDefault(id, "?");
-        if (side != null && side.startsWith("TEAM:")) return ctx.teamColor(side.substring(5)) + name;
-        return "§f" + name;
+    boolean isParticipantNow(UUID id) {
+        if (ctx == null) return false;
+        for (Player p : ctx.participants()) if (p.getUniqueId().equals(id)) return true;
+        return false;
     }
 
     private List<Player> onlineAlive() {
         List<Player> list = new ArrayList<>();
-        for (UUID id : alive) {
+        for (UUID id : teams.alive) {
             Player p = Bukkit.getPlayer(id);
             if (p != null && p.isOnline()) list.add(p);
         }
         return list;
     }
 
+    Random rng() { return rng; }
+
     // ================================================================== queries for the listener
 
     boolean active() { return phase != Phase.IDLE && world != null; }
-    boolean running() { return phase == Phase.RUNNING; }
+    /** Round is being played (freezing, heaters, crates). */
+    boolean live() { return phase == Phase.RUNNING || phase == Phase.OVERTIME; }
     boolean inWorld(Entity e) { return world != null && e.getWorld() == world; }
-    boolean isAlive(UUID id) { return alive.contains(id); }
-    boolean isParticipant(UUID id) { return sideOf.containsKey(id); }
-    double mobDamage() { return mobDamage; }
+    boolean isAlive(UUID id) { return teams.alive.contains(id); }
+    boolean isParticipant(UUID id) { return teams.sideOf.containsKey(id); }
     JavaPlugin plugin() { return plugin; }
 }

@@ -1,10 +1,6 @@
 package com.mcm.games.sandsoftime;
 
 import org.bukkit.Bukkit;
-import org.bukkit.Difficulty;
-import org.bukkit.GameRule;
-import org.bukkit.World;
-import org.bukkit.WorldCreator;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -19,7 +15,7 @@ import java.util.List;
  * The converted MCC x Minecraft 15th Anniversary "Sands of Time" world ({@value #WORLD}) and its map data.
  *
  * The world folder is a pre-built map (Bedrock world converted with Chunker, custom blocks mapped to vanilla, Paper
- * 1.21.1 upgrade). It is loaded read-only: autosave is off and players are in adventure mode, so it never changes.
+ * 1.21.1 upgrade). It is a template only: it is never loaded or written; each game plays on run copies of it.
  * The collectibles and mob anchors come from {@code pyramid_map.yml} (generated from the map's own entities).
  */
 final class PyramidMap {
@@ -53,48 +49,13 @@ final class PyramidMap {
     }
 
     /**
-     * Load the staged world if its folder exists in the server root (world container). Returns null if it is missing.
-     * Generator = void, so nothing is ever generated around the 128x135 map.
+     * True if the template world folder is installed in the server root. The template is never loaded as a world any
+     * more: every game copies it to one run world per team ({@link PyramidWorlds}).
      */
-    static World load(JavaPlugin plugin) {
-        World w = Bukkit.getWorld(WORLD);
-        if (w == null) {
-            File folder = new File(Bukkit.getWorldContainer(), WORLD);
-            if (!new File(folder, "level.dat").isFile()) {
-                plugin.getLogger().warning("Sands of Time (Pyramid): world folder '" + WORLD + "' not found in "
-                        + Bukkit.getWorldContainer().getAbsolutePath() + "; the pyramid mode cannot start until it is copied there.");
-                return null;
-            }
-            w = new WorldCreator(WORLD).generator(new VoidGenerator()).environment(World.Environment.NORMAL)
-                    .generateStructures(false).createWorld();
-        }
-        if (w == null) return null;
-        w.setAutoSave(false);
-        w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
-        w.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
-        w.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
-        w.setGameRule(GameRule.DO_FIRE_TICK, false);
-        w.setGameRule(GameRule.MOB_GRIEFING, false);
-        w.setGameRule(GameRule.KEEP_INVENTORY, true);
-        w.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
-        w.setGameRule(GameRule.DO_MOB_LOOT, false);
-        w.setGameRule(GameRule.DO_TILE_DROPS, false);
-        w.setGameRule(GameRule.DO_ENTITY_DROPS, false);
-        w.setGameRule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
-        w.setGameRule(GameRule.SHOW_DEATH_MESSAGES, false);
-        w.setGameRule(GameRule.DO_PATROL_SPAWNING, false);
-        w.setGameRule(GameRule.DO_TRADER_SPAWNING, false);
-        w.setGameRule(GameRule.DO_INSOMNIA, false);
-        w.setGameRule(GameRule.DO_WARDEN_SPAWNING, false);
-        w.setGameRule(GameRule.RANDOM_TICK_SPEED, 0);
-        w.setGameRule(GameRule.SPAWN_CHUNK_RADIUS, 0);
-        w.setGameRule(GameRule.SPECTATORS_GENERATE_CHUNKS, false);
-        w.setDifficulty(Difficulty.NORMAL);
-        w.setPVP(false);
-        w.setStorm(false);
-        w.setThundering(false);
-        w.setTime(6000);
-        w.setSpawnLocation(2160, 61, 98);
-        return w;
+    static boolean templateOk(JavaPlugin plugin) {
+        if (PyramidWorlds.templateOk()) return true;
+        plugin.getLogger().warning("Sands of Time (Pyramid): world folder '" + WORLD + "' not found in "
+                + Bukkit.getWorldContainer().getAbsolutePath() + "; the pyramid mode cannot start until it is copied there.");
+        return false;
     }
 }

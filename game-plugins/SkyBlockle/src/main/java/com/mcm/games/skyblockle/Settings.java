@@ -11,7 +11,7 @@ import java.util.logging.Logger;
 /** Snapshot of config.yml taken when a game starts. PENDING_RESEARCH items are all here as data. */
 final class Settings {
     int gameSeconds, countdownSeconds, graceSeconds, endDelaySeconds;
-    int suddenDeathSeconds, suddenDeathShrinkSeconds; double suddenDeathRadius, suddenDeathDamage;
+    int suddenDeathSeconds, suddenDeathShrinkSeconds, suddenDeathCeilingSeconds, suddenDeathHoldSeconds; double suddenDeathRadius, suddenDeathDamage;
     int killPoints, surviveDeathPoints, aliveAtEndPoints, teamKillPoints;
     int killCreditSeconds;
     List<String> tiebreak = new ArrayList<>();
@@ -78,6 +78,8 @@ final class Settings {
         s.lastStandSeconds = Math.max(0, c.getInt("border.last-stand-seconds", 30));
         s.suddenDeathSeconds = Math.max(0, c.getInt("sudden-death.max-seconds", 180));
         s.suddenDeathShrinkSeconds = Math.max(5, c.getInt("sudden-death.shrink-seconds", 60));
+        s.suddenDeathCeilingSeconds = Math.max(5, c.getInt("sudden-death.ceiling-seconds", 30));
+        s.suddenDeathHoldSeconds = Math.max(0, c.getInt("sudden-death.hold-seconds", 30));
         s.suddenDeathRadius = Math.max(0.5, c.getDouble("sudden-death.radius", 1.5));
         s.suddenDeathDamage = Math.max(0, c.getDouble("sudden-death.damage", 6.0));
         s.particlesDistance = Math.max(0, c.getInt("border.particles-distance", 24));

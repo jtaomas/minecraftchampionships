@@ -132,6 +132,7 @@ Other games, per player, a normal team and a top team (from the values in this f
 | Freeze a player | 25 to the shooter, **taken back** if that player is thawed out | W |
 | Team survival placement | 210, 190, 170, 150, 125, 100, 80, 60, 45, 30 (team pools) | W |
 | Note | MCC plays 3 rounds; our Meltdown pays these once per game. | |
+| Note (`meltdown15`) | `meltdown15` (MCC Meltdown on the 15th Anniversary facility, since 2026-12-01) plays MCC's 3 rounds. Crates and freezes are paid as they happen, and the placement table is paid **every round**, so 3 times per game. Teams still alive when a round ends tie for 1st, and teams wiped at the same moment split the sum of their places. Config `mcc15.coins` in `plugins/McmMeltdown/config.yml`. | W |
 
 ### Parkour Tag (`parkourtag`): current (P24 rules)
 | Action | Coins | Source |
@@ -182,6 +183,21 @@ Medals, the medal HUD and the team multiplier are removed. Each challenge pays s
 | Game end | A team's banked coins are split evenly amongst its players (MCC 8 change) | W History |
 | Escape bonus, placement bonus | 0 (MCC has none) | W |
 | Note | Our gold values (nugget 1, ingot 5, block 25, × depth) are already on the MCC coin scale. Our death rule (lose all unbanked gold) is harsher than MCC's 20% penalty; that is gameplay, not scoring. | A sot-1 |
+
+### Sands of Time: Pyramid (`sandsoftime15`): MCC 8+ team rules on the MCC x Minecraft pyramid
+| Action | Coins (base, x1.0) | Source |
+|---|---|---|
+| Coin stack picked up | 5 / 20 / 30 carried (map stack sizes) | map entities |
+| Treasure chest (iron / gold / diamond / netherite key) | 50 / 100 / 200 / 400 carried | map entities |
+| Mob kill | 3 carried | reconstruction (R) |
+| Sand sacrifice (2 sand, once per altar per team) | 25 carried | D (MCC: "a few coins") |
+| Bank at the Sphinx | carried x 0.80 into the team bank (20 % fee) | W |
+| Walk out of the exit | carried x 1.00 into the team bank | W |
+| Death | grave holds carried x 0.80 (lava/void: nothing) | W (-20 %), G (grave) |
+| Locked in (team timer runs out) | carried coins lost; banked kept | W; O mcc_audit 000027 |
+| Game end | team bank paid once with `addTeamCoins` (split evenly: pool / 4 per online member x short-team factor); solo sides get the whole pool | W (MCC 8) |
+| Escape bonus, placement bonus | 0 (MCC has none; `coins.escape-bonus`, `coins.placement` house options) | W |
+| Note | A full clear of one copy is 2,445 base (1,395 stacks + 1,050 chests), about 611 per player of a 4-team: inside MCC's range (best MCC run about 1,100). `pyramid.points-per-coin` scales everything. | PLAN_MCC_SANDS.md |
 
 ### Sky Battle (`skybattle`): current (since MCC 30)
 | Action | Coins | Source |

@@ -1,0 +1,426 @@
+package com.mcm.games.meltdown.mcc15;
+
+import com.mcm.api.McmCoins;
+import com.mcm.api.McmFx;
+import com.mcm.api.McmSpectator;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.Campfire;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.util.Transformation;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Freezing, heaters, thawing, eliminations and team wipes (PLAN 6.4 - 6.6). */
+final class Md15Combat {
+    static final String FX_TAG = "md15_fx";
+
+    static final class Frozen {
+        final UUID shooter;
+        final ItemStack[] saved;
+        BlockDisplay ice;
+        double heat;
+        boolean heating;
+        Frozen(UUID shooter, ItemStack[] saved) { this.shooter = shooter; this.saved = saved; }
+    }
+
+    static final class Heater {
+        final Block block;
+        final String side;
+        final UUID owner;
+        final int expiresAt;
+        TextDisplay label;
+        Heater(Block block, String side, UUID owner, int expiresAt) { this.block = block; this.side = side; this.owner = owner; this.expiresAt = expiresAt; }
+    }
+
+    enum Why { LAVA, QUIT, SHATTER, GONE }
+
+    private final Md15Game g;
+    final Map<UUID, Frozen> frozen = new HashMap<>();
+    final Map<Long, Heater> heaters = new LinkedHashMap<>();
+    final Map<UUID, Heater> heaterOf = new HashMap<>();
+    /** Player -> round clock when the heater item comes back. */
+    final Map<UUID, Integer> heaterReturnAt = new HashMap<>();
+    final Map<UUID, Integer> freezes = new HashMap<>();
+
+    /** Side wipes collected during a batch so sides wiped in the same tick tie. */
+    private final List<Md15Teams.Side> pendingWipes = new ArrayList<>();
+    private int batchDepth;
+
+    Md15Combat(Md15Game g) { this.g = g; }
+
+    void resetRound() {
+        for (UUID id : new ArrayList<>(frozen.keySet())) clearFrozenVisual(id);
+        frozen.clear();
+        for (Heater h : new ArrayList<>(heaters.values())) if (h.label != null) h.label.remove();
+        heaters.clear();
+        heaterOf.clear();
+        heaterReturnAt.clear();
+        pendingWipes.clear();
+        batchDepth = 0;
+    }
+
+    void resetGame() {
+        resetRound();
+        freezes.clear();
+    }
+
+    boolean isFrozen(UUID id) { return frozen.containsKey(id); }
+
+    // ================================================================== freeze
+
+    void freeze(Player v, Player s) {
+        if (!g.live()) return;
+        UUID vid = v.getUniqueId(), sid = s.getUniqueId();
+        Md15Teams t = g.teams;
+        if (vid.equals(sid) || !t.alive.contains(vid) || !t.alive.contains(sid)) return;
+        if (frozen.containsKey(vid) || frozen.containsKey(sid)) return;
+        if (t.sameSide(vid, sid)) return;                       // teammates: nothing (the core also blocks friendly fire)
+        Md15Teams.Side side = t.side(vid);
+        if (side == null) return;
+
+        PlayerInventory inv = v.getInventory();
+        ItemStack[] saved = inv.getStorageContents();
+        for (int i = 0; i < saved.length; i++) if (saved[i] != null) saved[i] = saved[i].clone();
+        Frozen fz = new Frozen(sid, saved);
+        frozen.put(vid, fz);
+        ItemStack ice = g.tagged(Material.BLUE_ICE, "frozen", "§b❄ Frozen");
+        for (int i = 0; i < 9; i++) inv.setItem(i, ice.clone());
+        v.setGlowing(true);
+        v.setFreezeTicks(v.getMaxFreezeTicks());
+        v.setVelocity(new org.bukkit.util.Vector(0, Math.min(0, v.getVelocity().getY()), 0));
+        fz.ice = spawnIce(v.getLocation());
+        McmFx.title(v, "§b§lFROZEN", "", 0, 30, 5);
+        if (!g.packSound(v, "md.meltdown_frozen")) v.playSound(v.getLocation(), Sound.BLOCK_GLASS_BREAK, 1f, 1.5f);
+        g.world.spawnParticle(Particle.SNOWFLAKE, v.getLocation().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.05);
+        freezes.merge(sid, 1, Integer::sum);
+        String vn = t.names.getOrDefault(vid, v.getName());
+        if (g.coinsFreeze != 0) g.ctx.addKillCoins(sid, g.coinsFreeze, vid, vn, "You froze " + vn + "!");
+        else s.playSound(s.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.6f);
+        g.ctx.broadcast("§e[▶] " + t.coloredName(vid) + " §fwas frozen by " + t.coloredName(sid));
+        for (UUID mate : side.members) {
+            if (mate.equals(vid) || !t.alive.contains(mate) || frozen.containsKey(mate)) continue;
+            Player m = Bukkit.getPlayer(mate);
+            if (m != null) m.sendMessage("§c" + vn + " is frozen! §fPlace your §6Heater §fnear them.");
+        }
+        checkSideWipe(side);
+    }
+
+    private BlockDisplay spawnIce(Location at) {
+        Location l = at.clone();
+        l.setYaw(0f);
+        l.setPitch(0f);
+        return g.world.spawn(l, BlockDisplay.class, d -> {
+            d.setBlock(Material.ICE.createBlockData());
+            d.setTransformation(new Transformation(new Vector3f(-0.45f, 0f, -0.45f), new AxisAngle4f(),
+                    new Vector3f(0.9f, 1.9f, 0.9f), new AxisAngle4f()));
+            d.setPersistent(false);
+            d.setTeleportDuration(2);
+            d.addScoreboardTag(FX_TAG);
+        });
+    }
+
+    /** Fast tick: ice blocks follow their player (they still fall), vanilla powder-snow vignette stays on. */
+    void fastTick() {
+        for (Map.Entry<UUID, Frozen> e : frozen.entrySet()) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (p == null) continue;
+            p.setFreezeTicks(p.getMaxFreezeTicks());
+            Frozen f = e.getValue();
+            if (f.ice == null || !f.ice.isValid()) f.ice = spawnIce(p.getLocation());
+            else {
+                Location l = p.getLocation();
+                l.setYaw(0f);
+                l.setPitch(0f);
+                f.ice.teleport(l);
+            }
+        }
+    }
+
+    private void clearFrozenVisual(UUID id) {
+        Frozen f = frozen.get(id);
+        if (f != null && f.ice != null) f.ice.remove();
+        Player p = Bukkit.getPlayer(id);
+        if (p != null) {
+            p.setGlowing(false);
+            p.setFreezeTicks(0);
+        }
+    }
+
+    void thaw(Player p) {
+        UUID id = p.getUniqueId();
+        Frozen fz = frozen.get(id);
+        if (fz == null) return;
+        clearFrozenVisual(id);
+        frozen.remove(id);
+        PlayerInventory inv = p.getInventory();
+        inv.setStorageContents(fz.saved);
+        g.crates.fixPickSlot(p);
+        if (heaterOf.get(id) == null && !heaterReturnAt.containsKey(id) && !g.hasItem(p, "heater")) inv.setItem(1, g.heaterItem());
+        McmFx.title(p, "§6§lTHAWED", "", 0, 30, 10);
+        p.playSound(p.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 1f, 1.2f);
+        g.world.spawnParticle(Particle.CLOUD, p.getLocation().add(0, 1, 0), 20, 0.3, 0.6, 0.3, 0.02);
+        if (fz.shooter != null && g.coinsFreeze != 0 && g.isParticipantNow(fz.shooter)) {
+            g.ctx.addCoins(fz.shooter, -g.coinsFreeze, g.teams.names.getOrDefault(id, p.getName()) + " was unfrozen by their team");
+        }
+    }
+
+    // ================================================================== heaters
+
+    /** Called from BlockPlaceEvent (already cancelled by the listener); places the heater through the journal. */
+    void onHeaterPlace(Player p, Block target, org.bukkit.inventory.EquipmentSlot hand) {
+        UUID id = p.getUniqueId();
+        if (!g.live() || !g.teams.alive.contains(id) || frozen.containsKey(id)) return;
+        if (heaterOf.containsKey(id)) { McmFx.actionBar(p, "§cYou already have a heater down."); return; }
+        int x = target.getX(), y = target.getY(), z = target.getZ();
+        if (!target.getType().isAir() || Md15Map.inAnyDoor(x, y, z) || g.teams.inCage(x, y, z)) {
+            McmFx.actionBar(p, "§cYou can't place a heater there.");
+            return;
+        }
+        Md15Zone zone = g.meltdown.zoneAt(x, y, z);
+        if (zone != null && zone.gone()) return;
+        if (!target.getRelative(0, -1, 0).getType().isSolid()) { McmFx.actionBar(p, "§cPlace the heater on the floor."); return; }
+        BlockData d = Material.CAMPFIRE.createBlockData();
+        if (d instanceof Campfire c) { c.setLit(true); c.setSignalFire(false); }
+        g.journal.set(target, d);
+        ItemStack inHand = hand == org.bukkit.inventory.EquipmentSlot.OFF_HAND ? p.getInventory().getItemInOffHand() : p.getInventory().getItemInMainHand();
+        if (inHand != null && "heater".equals(g.itemId(inHand))) inHand.setAmount(inHand.getAmount() - 1);
+        Md15Teams.Side side = g.teams.side(id);
+        Heater h = new Heater(target, side.key, id, g.roundClock + g.heaterSeconds);
+        String colour = side.solo() ? "§f" : side.chat.toString();
+        h.label = g.world.spawn(target.getLocation().add(0.5, 1.2, 0.5), TextDisplay.class, t -> {
+            t.text(McmFx.text(colour + "■ §6Heater"));
+            t.setBillboard(Display.Billboard.CENTER);
+            t.setPersistent(false);
+            t.addScoreboardTag(FX_TAG);
+        });
+        heaters.put(Md15Journal.key(x, y, z), h);
+        heaterOf.put(id, h);
+        p.playSound(target.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1f, 1f);
+    }
+
+    Heater heaterAt(Block b) {
+        if (b.getWorld() != g.world) return null;
+        return heaters.get(Md15Journal.key(b.getX(), b.getY(), b.getZ()));
+    }
+
+    /** One punch: enemies smash it, the owner picks it up, teammates are refused. */
+    void punchHeater(Player p, Heater h) {
+        UUID id = p.getUniqueId();
+        if (!g.live() || !g.teams.alive.contains(id) || frozen.containsKey(id)) return;
+        if (h.owner.equals(id)) {
+            removeHeater(h, false);
+            if (!g.hasItem(p, "heater")) p.getInventory().addItem(g.heaterItem());
+            p.sendMessage("§7You picked up your heater.");
+            return;
+        }
+        if (h.side.equals(g.teams.sideOf.get(id))) { McmFx.actionBar(p, "§7That's a teammate's heater."); return; }
+        removeHeater(h, true);
+        Player owner = Bukkit.getPlayer(h.owner);
+        if (owner != null) owner.sendMessage("§cYour heater was smashed by " + p.getName() + "! §8(back in " + g.heaterCooldown + "s)");
+        p.sendMessage("§aYou smashed an enemy heater!");
+        p.playSound(h.block.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.6f, 1.6f);
+    }
+
+    /** Removes a heater; with {@code returnLater} the item comes back after the cooldown. */
+    void removeHeater(Heater h, boolean returnLater) {
+        heaters.remove(Md15Journal.key(h.block.getX(), h.block.getY(), h.block.getZ()));
+        if (heaterOf.get(h.owner) == h) heaterOf.remove(h.owner);
+        if (h.block.getType() == Material.CAMPFIRE) g.journal.set(h.block, Material.AIR);
+        if (h.label != null) h.label.remove();
+        g.world.spawnParticle(Particle.LARGE_SMOKE, h.block.getLocation().add(0.5, 0.5, 0.5), 10, 0.3, 0.3, 0.3, 0.01);
+        if (returnLater && g.teams.alive.contains(h.owner)) heaterReturnAt.put(h.owner, g.roundClock + g.heaterCooldown);
+    }
+
+    /** Each second: heater particles/expiry, item returns, thawing. */
+    void second() {
+        for (Heater h : new ArrayList<>(heaters.values())) {
+            Md15Zone z = g.meltdown.zoneAt(h.block.getX(), h.block.getY(), h.block.getZ());
+            if (h.block.getType() != Material.CAMPFIRE || g.roundClock >= h.expiresAt || (z != null && z.gone())) {
+                Player owner = Bukkit.getPlayer(h.owner);
+                if (owner != null && g.teams.alive.contains(h.owner)) owner.sendMessage("§7Your heater burned out. §8(back in " + g.heaterCooldown + "s)");
+                removeHeater(h, true);
+                continue;
+            }
+            Location c = h.block.getLocation().add(0.5, 0.3, 0.5);
+            Md15Teams.Side side = g.teams.sides.get(h.side);
+            Color col = side == null ? Color.ORANGE : side.color;
+            Particle.DustOptions dust = new Particle.DustOptions(col, 1.2f);
+            for (int i = 0; i < 24; i++) {
+                double a = i * Math.PI * 2 / 24;
+                g.world.spawnParticle(Particle.DUST, c.clone().add(Math.cos(a) * g.heaterRadius, 0, Math.sin(a) * g.heaterRadius), 1, 0, 0, 0, 0, dust);
+            }
+            g.world.spawnParticle(Particle.FLAME, c.clone().add(0, 0.5, 0), 4, 0.25, 0.3, 0.25, 0.01);
+        }
+        for (Map.Entry<UUID, Integer> e : new ArrayList<>(heaterReturnAt.entrySet())) {
+            if (g.roundClock < e.getValue()) continue;
+            UUID id = e.getKey();
+            if (!g.teams.alive.contains(id)) { heaterReturnAt.remove(id); continue; }
+            if (frozen.containsKey(id)) continue;                     // comes back once thawed
+            heaterReturnAt.remove(id);
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || g.hasItem(p, "heater")) continue;
+            ItemStack cur = p.getInventory().getItem(1);
+            if (cur == null || cur.getType().isAir()) p.getInventory().setItem(1, g.heaterItem());
+            else p.getInventory().addItem(g.heaterItem());
+            p.sendMessage("§6Your heater is ready again.");
+            p.playSound(p.getLocation(), Sound.ITEM_FIRECHARGE_USE, 0.6f, 1.4f);
+        }
+        for (UUID id : new ArrayList<>(frozen.keySet())) {
+            Player p = Bukkit.getPlayer(id);
+            Frozen f = frozen.get(id);
+            if (p == null || f == null) continue;
+            String side = g.teams.sideOf.get(id);
+            int n = heatersNear(p.getLocation(), side);
+            f.heating = n > 0;
+            if (n > 0) {
+                f.heat += n / Math.max(0.1, g.thawSeconds);
+                g.world.spawnParticle(Particle.FALLING_WATER, p.getLocation().add(0, 0.2, 0), 12, 0.5, 0.1, 0.5, 0);
+                g.world.spawnParticle(Particle.FLAME, p.getLocation().add(0, 1, 0), 3, 0.3, 0.6, 0.3, 0.01);
+            }
+            if (f.heat >= 1.0) { thaw(p); continue; }
+            McmFx.title(p, "§b§lFROZEN", "", 0, 30, 5);
+            McmFx.actionBar(p, heatBar(f.heat));
+        }
+    }
+
+    static String heatBar(double heat) {
+        int filled = (int) Math.floor(Math.max(0, Math.min(1, heat)) * 10 + 1e-9);
+        StringBuilder sb = new StringBuilder("§eHeat: ");
+        for (int i = 0; i < 10; i++) sb.append(i < filled ? "§b▮" : "§8▮");
+        return sb.append(" §f(").append((int) Math.floor(heat * 100)).append("%)").toString();
+    }
+
+    private int heatersNear(Location loc, String side) {
+        int n = 0;
+        double r2 = g.heaterRadius * g.heaterRadius;
+        for (Heater h : heaters.values()) {
+            if (!h.side.equals(side)) continue;
+            if (h.block.getLocation().add(0.5, 0.5, 0.5).distanceSquared(loc) <= r2) n++;
+        }
+        return n;
+    }
+
+    // ================================================================== elimination
+
+    void beginBatch() { batchDepth++; }
+
+    void endBatch() {
+        if (batchDepth > 0) batchDepth--;
+        if (batchDepth == 0) flushWipes();
+    }
+
+    void checkSideWipe(Md15Teams.Side side) {
+        if (side == null || side.eliminated || !side.playing || !g.live()) return;
+        for (UUID m : side.members) if (g.teams.alive.contains(m) && !frozen.containsKey(m)) return;
+        eliminateSide(side);
+    }
+
+    /** True while wipes are being collected/paid: the round must not end in the middle of it. */
+    boolean busy() { return batchDepth > 0 || !pendingWipes.isEmpty(); }
+
+    private void eliminateSide(Md15Teams.Side side) {
+        side.eliminated = true;
+        beginBatch();
+        try {
+            pendingWipes.add(side);
+            for (UUID m : new ArrayList<>(side.members)) {
+                if (g.teams.alive.contains(m)) eliminate(m, Why.SHATTER);
+            }
+            announceWipe(side);
+        } finally {
+            endBatch();
+        }
+    }
+
+    private void announceWipe(Md15Teams.Side side) {
+        g.ctx.broadcast("§c[☠☠☠] " + g.ctx.sideLabel(side.key) + " §fhave all been eliminated!");
+        for (UUID m : side.members) {
+            Player p = Bukkit.getPlayer(m);
+            if (p == null) continue;
+            McmFx.title(p, "§b§lTEAM FROZEN", "", 5, 50, 15);
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1.0f);
+            Bukkit.getScheduler().runTaskLater(g.plugin(), () -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.8f), 4L);
+            Bukkit.getScheduler().runTaskLater(g.plugin(), () -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f), 8L);
+        }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (side.members.contains(p.getUniqueId())) continue;
+            p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.4f, 1.2f);
+        }
+    }
+
+    /** Pays the sides wiped since the last flush; sides wiped together tie. */
+    private void flushWipes() {
+        if (pendingWipes.isEmpty()) return;
+        List<Md15Teams.Side> wiped = new ArrayList<>(pendingWipes);
+        pendingWipes.clear();
+        int stillAlive = g.teams.aliveSides().size();
+        int place = stillAlive + 1;
+        // solo testing (one side): placement is only paid for surviving (or for going down with the core)
+        boolean pay = g.initialSides >= 2 || g.meltdown.byId.get("CORE").gone();
+        double each = McmCoins.tiedShare(g.placement, place, wiped.size());
+        for (Md15Teams.Side s : wiped) {
+            s.place = place;
+            if (pay) g.awardPlacement(s, each, place);
+        }
+        g.checkRoundEnd();
+    }
+
+    /** Takes a player out of this round. */
+    void eliminate(UUID id, Why why) {
+        Md15Teams t = g.teams;
+        if (!t.alive.remove(id)) return;
+        boolean wasFrozen = frozen.containsKey(id);
+        clearFrozenVisual(id);
+        frozen.remove(id);                                    // the shooter keeps the 25
+        Heater h = heaterOf.get(id);
+        if (h != null) removeHeater(h, false);
+        heaterReturnAt.remove(id);
+        g.crates.releasePick(id);
+        String name = t.coloredName(id);
+        String msg = switch (why) {
+            case QUIT -> name + " §fleft the game";
+            case SHATTER -> name + " §fshattered into a thousand pieces";
+            case LAVA, GONE -> wasFrozen ? name + "§f's ice block crushed them in a fall" : name + " §ffell into molten lava";
+        };
+        g.ctx.broadcast(msg);
+        Player p = Bukkit.getPlayer(id);
+        if (g.world != null && p != null && p.getWorld() == g.world && why == Why.SHATTER) {
+            g.world.spawnParticle(Particle.BLOCK, p.getLocation().add(0, 1, 0), 40, 0.3, 0.6, 0.3, Material.ICE.createBlockData());
+            g.world.playSound(p.getLocation(), Sound.BLOCK_GLASS_BREAK, 1f, 0.8f);
+        }
+        if (p != null && p.isOnline()) {
+            p.setFireTicks(0);
+            if (why == Why.QUIT) g.cleanupPlayer(p);
+            else {
+                McmSpectator.makeSpectator(p, g.overview());
+                if (why != Why.SHATTER) {
+                    McmFx.title(p, "§c§lELIMINATED", "", 0, 40, 15);
+                    p.playSound(p.getLocation(), Sound.ENTITY_GENERIC_BURN, 1f, 0.6f);
+                }
+            }
+        }
+        g.playersRemainCall();
+        checkSideWipe(t.side(id));
+        g.checkRoundEnd();
+    }
+}
