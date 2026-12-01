@@ -102,6 +102,7 @@ public final class DodgeboltGame implements McmGame, Listener {
     private int roundsToWin, maxRounds, roundSeconds, countdownSeconds, intermissionSeconds, arrowsInPlay;
     private int shotsPerShrink, shrinkAfterThird, maxShrink, warnTicks, gapTicks, idleShrinkSeconds;
     private List<Integer> killShrinks;
+    private int shrinkFullPlayers, shotsThisShrink;
     private int ptsElim, ptsRound, ptsMatch;
     private boolean declareWinner = true;
     private boolean winByTwo, crowdInStands, glowingBolts;
@@ -188,6 +189,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         if (killShrinks.isEmpty()) killShrinks = List.of(2, 2, 1);
         shrinkAfterThird = Math.max(0, c.getInt("shrink.per-later-kill", 1));
         shotsPerShrink = Math.max(0, c.getInt("shrink.shots-per-shrink", 6));
+        shrinkFullPlayers = Math.max(1, c.getInt("shrink.shots-scale-players", 8));
         maxShrink = Math.max(0, Math.min(Arena.MAX_SHRINK, c.getInt("shrink.max-blocks", 8)));
         warnTicks = Math.max(1, c.getInt("shrink.warning-ticks", 40));
         gapTicks = Math.max(0, c.getInt("shrink.gap-ticks", 20));
@@ -455,6 +457,11 @@ public final class DodgeboltGame implements McmGame, Listener {
         state = State.LIVE;
         elapsed = 0;
         lastShrinkRequest = 0;
+        // Owner 2026-12-01: a 1v1 final shrank to the minimum in ~2 minutes, because with 2 players each always holds
+        // an arrow and "1 block per 6 shots" (tuned for MCC's 4v4) fires every few seconds. Scale it by players.
+        int players = aliveCount(0) + aliveCount(1);
+        shotsThisShrink = shotsPerShrink <= 0 ? 0
+                : shotsPerShrink * Math.max(1, Math.round(shrinkFullPlayers / (float) Math.max(1, players)));
         // MCC 22+: the side behind on score gets both arrows on their side; tied = one arrow on each side.
         if (score[0] != score[1]) {
             int loser = score[0] < score[1] ? 0 : 1;
@@ -1414,7 +1421,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         if (g == 0) roundShotsA++; else roundShotsB++;
         shotsBy.merge(p.getUniqueId(), 1, Integer::sum);
         nameOf.put(p.getUniqueId(), p.getName());
-        if (shotsPerShrink > 0 && roundShots % shotsPerShrink == 0) requestShrink(1);
+        if (shotsThisShrink > 0 && roundShots % shotsThisShrink == 0) requestShrink(1);
     }
 
     @EventHandler(priority = EventPriority.HIGH)

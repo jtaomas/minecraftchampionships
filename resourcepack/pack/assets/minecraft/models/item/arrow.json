@@ -1,14 +1,26 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "minecraft:item/arrow"
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "minecraft:item/arrow"
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "custom_model_data": 1001
+   },
+   "model": "mcmshow:item/dodgebolt_bolt"
   },
-  "overrides": [
-    {
-      "predicate": {
-        "custom_model_data": 1001
-      },
-      "model": "mcmshow:item/dodgebolt_bolt"
-    }
-  ]
+  {
+   "predicate": {
+    "custom_model_data": 7302
+   },
+   "model": "mcc:item/dodgebolt/bolt"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 7303
+   },
+   "model": "minecraft:item/arrow"
+  }
+ ]
 }

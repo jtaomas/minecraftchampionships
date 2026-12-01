@@ -14,6 +14,7 @@ shrink:
   first-kills: [2, 2, 1]  # [MCC] blocks the arena shrinks for the 1st, 2nd and 3rd elimination of a round
   per-later-kill: 1       # [MCC] blocks per elimination after the third
   shots-per-shrink: 6     # [MCC] one block for every 6 shots fired
+  shots-scale-players: 8  # [ours] the 6 is for 8 players (4v4); with fewer it scales up (1v1: 24 shots, 2v2: 12)
   max-blocks: 8           # [MCC] the arena stops shrinking after 8 blocks
   warning-ticks: 40       # [default] how long the outer ring shows red before it drops into the lava
   gap-ticks: 20           # [MCC] one second between consecutive shrinks

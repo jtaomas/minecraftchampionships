@@ -30,11 +30,7 @@ buildmart:
   - "Golden Builds have no reference copy. Memorise it, 2 minutes."
   - "Falling in a hole loses everything you are carrying."
 
-dodgebolt:
-  - "Only two arrows exist, and one hit eliminates. Make them count."
-  - "Falling in the lava eliminates you; the edges shrink into it."
-  - "After 3 minutes, the side with more players standing wins the round."
-  - "Winning Dodgebolt makes your team the event champion."
+dodgebolt: []  # owner 2026-12-01: no briefing, the game is obvious
 
 findthebutton:
   - "Right-click the one hidden button. Earlier finders get more coins."
@@ -132,14 +128,6 @@ mccskybattle:
   - "Upgrades apply to your whole team, and dead teammates can still shop."
   - "Each barrel can only be looted once: the first player to open it gets the loot."
 
-hungergames:
-  - "The Crate Tracker compass points to the nearest coin crate."
-  - "Crates give coins only, no items. Breaking one pays your team."
-  - "In Last Stand, your max health slowly drains."
-  - "Tactical TNT and the Heavy Mace can turn up in centre chests."
+hungergames: []  # owner 2026-12-01: no briefing, the game is obvious
 
-tgttos:
-  - "Punch a goal chicken in the finish row to finish."
-  - "Concrete refills endlessly and snowballs regrow every 3 s."
-  - "You take no damage. Falling or lava sends you back with a full kit."
-  - "Once half the players finish, the clock drops to 20 s."
+tgttos: []  # owner 2026-12-01: no briefing, the game is obvious
