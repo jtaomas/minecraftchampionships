@@ -1149,8 +1149,11 @@ final class PyramidGame implements McmGame, Listener {
             Run r = runs.get(id);
             Player p = Bukkit.getPlayer(id);
             if (r == null || p == null || !r.inside() || r.status == Status.OFFLINE) continue;
-            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1.2f, pitch);
-            if (s <= 10) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 0.8f);
+            if ((s == 30 || s == 20 || s == 10) && McmFx.packSound(p, "mcc.sot.timer_" + s, 1f, 1f)) { /* MCC timer cue */ }
+            else {
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1.2f, pitch);
+                if (s <= 10) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 0.8f);
+            }
             if (s == 30 || s == 10) McmFx.actionBar(p, Items.legacy("§e⌛ The sand is running low!"));
         }
     }
@@ -1211,21 +1214,23 @@ final class PyramidGame implements McmGame, Listener {
             case "coin" -> {
                 int v = coinValues[Math.max(0, Math.min(3, s.variant()))];
                 r.carried += v; r.stacks++;
-                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, v >= 20 ? 1.0f : 1.4f);
+                sfx(p, "mcc.sot.sparkle_set", Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, v >= 20 ? 1.0f : 1.4f);
                 McmFx.actionBar(p, Items.legacy("§6+" + v + " ⛃"));
             }
             case "sand" -> {
                 p.getInventory().addItem(Items.sandOfTime(1, sandSec));
                 r.sands++;
-                p.playSound(p.getLocation(), Sound.BLOCK_SAND_PLACE, 1f, 1.2f);
-                p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.4f);
+                if (!McmFx.packSound(p, "mcc.sot.sand_place", 1f, 1f)) {
+                    p.playSound(p.getLocation(), Sound.BLOCK_SAND_PLACE, 1f, 1.2f);
+                    p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.4f);
+                }
                 p.spawnParticle(Particle.FALLING_DUST, pk.at.clone().add(0, 0.6, 0), 12, 0.25, 0.25, 0.25, Material.SAND.createBlockData());
                 McmFx.actionBar(p, Items.legacy("§e+1 Sand of Time §7— deposit it at the hourglass"));
             }
             case "key" -> {
                 int v = Math.max(0, Math.min(3, s.variant()));
                 p.getInventory().addItem(keyItem(v, pk.idx));
-                p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, v == 3 ? 0.8f : 1.5f);
+                sfx(p, "mcc.sot.key_gold", Sound.ENTITY_PLAYER_LEVELUP, 1f, v == 3 ? 0.8f : 1.5f);
                 McmFx.title(p, Title.title(Items.legacy(""), Items.legacy("§7Key collected: " + KEY_NAMES[v]),
                         Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(300))));
                 teamMsg(t, "§f" + r.name + " §7found the " + KEY_NAMES[v]);
@@ -1236,7 +1241,7 @@ final class PyramidGame implements McmGame, Listener {
                 if (v == 0) inv.setChestplate(unbreakable(Material.IRON_CHESTPLATE));
                 else if (v == 1) inv.setLeggings(unbreakable(Material.IRON_LEGGINGS));
                 else inv.setBoots(unbreakable(Material.IRON_BOOTS));
-                p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 1f, 1f);
+                sfx(p, "mcc.gameplay.armor_upgrade", Sound.ITEM_ARMOR_EQUIP_IRON, 1f, 1f);
                 McmFx.title(p, Title.title(Items.legacy(""), Items.legacy("§7Armour upgraded!"),
                         Title.Times.times(Duration.ZERO, Duration.ofMillis(1000), Duration.ofMillis(300))));
             }
@@ -1247,15 +1252,17 @@ final class PyramidGame implements McmGame, Listener {
                     if (now - r.lastHint > 2500) {
                         r.lastHint = now;
                         McmFx.actionBar(p, Items.legacy("§cLocked §7— this chest needs a " + KEY_NAMES[v]));
-                        p.playSound(p.getLocation(), Sound.BLOCK_CHEST_LOCKED, 1f, 1f);
+                        sfx(p, "mcc.sot.chest_wrong", Sound.BLOCK_CHEST_LOCKED, 1f, 1f);
                     }
                     return;
                 }
                 takeKey(p, v);
                 int c = chestValues[v];
                 r.carried += c; r.chests++;   // MCC: vault coins are carried, you still have to bank them
-                p.playSound(p.getLocation(), Sound.BLOCK_CHEST_OPEN, 1f, 1f);
-                p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
+                if (!McmFx.packSound(p, "mcc.sot.chest_open", 1f, 1f)) {
+                    p.playSound(p.getLocation(), Sound.BLOCK_CHEST_OPEN, 1f, 1f);
+                    p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
+                }
                 p.spawnParticle(Particle.WAX_OFF, pk.at.clone().add(0, 0.8, 0), 20, 0.4, 0.3, 0.4, 0.5);
                 for (UUID id : t.members) {
                     Player m = Bukkit.getPlayer(id);
@@ -1325,6 +1332,11 @@ final class PyramidGame implements McmGame, Listener {
         updateGauges();
     }
 
+    /** MCC pack sound for players with the server pack (mcc.* in the minecraft namespace), vanilla otherwise. */
+    private static void sfx(Player p, String packKey, Sound fallback, float volume, float pitch) {
+        if (!McmFx.packSound(p, packKey, volume, 1f)) p.playSound(p.getLocation(), fallback, volume, pitch);
+    }
+
     private void bank(Player p, Run r) {
         PyramidTeam t = r.team;
         if (t.state == PyramidTeam.State.LOCKED) { McmFx.actionBar(p, Items.legacy("§cThe Sphinx is sealed")); return; }
@@ -1337,7 +1349,7 @@ final class PyramidGame implements McmGame, Listener {
         t.banked += add;
         r.bankedOwn += add;
         r.carried = 0;
-        p.getWorld().playSound(p.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 1f, 0.8f);
+        if (!McmFx.packSound(p, "mcc.sot.team_vault", 1f, 1f)) p.getWorld().playSound(p.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 1f, 0.8f);
         p.sendMessage("§6The Sphinx accepts your offering: §e+" + add + " banked §7(fee " + fee + ")");
         teamMsg(t, "§f" + r.name + " §7banked §6" + add + " §7at the Sphinx §8(team " + Math.round(t.banked) + ")", r.id);
         hud();

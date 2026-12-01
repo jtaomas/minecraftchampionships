@@ -222,6 +222,25 @@ final class MrRooms {
         }
     }
 
+    /** pfb #71: a creeper that blows itself up was not killed by the team; another one takes its place in the room. */
+    private final java.util.Map<MrLane, Integer> pendingCreepers = new java.util.IdentityHashMap<>();
+
+    void creeperExploded(MrLane l, Location at) {
+        if (l == null || l.finished || g.kindOfLane(l) != MrCourse.R_BOOM) return;
+        int[] s = MrCourse.BOOM_SPAWN[rnd.nextInt(MrCourse.BOOM_SPAWN.length)];
+        int x0 = MrCourse.x0(MrCourse.R_BOOM);
+        Location to = new Location(w(), x0 + s[0] + 0.5, 64.1, s[1] + 0.5 + l.dz());
+        int st = l.stage;
+        pendingCreepers.merge(l, 1, Integer::sum);   // the room must not clear before the new creeper spawns
+        Bukkit.getScheduler().runTaskLater(g.plugin, () -> {
+            pendingCreepers.merge(l, -1, Integer::sum);
+            if (l.stage != st || l.finished) return;
+            Entity e = w().spawnEntity(to, EntityType.CREEPER);
+            g.setupMob(e, l);
+            w().spawnParticle(Particle.POOF, to.clone().add(0, 1, 0), 8, 0.3, 0.5, 0.3, 0.02);
+        }, 40L);
+    }
+
     private void mobTick(MrLane l, int k) {
         int x0 = MrCourse.x0(k);
         l.mobs.removeIf(u -> !(Bukkit.getEntity(u) instanceof LivingEntity e) || e.isDead() || !e.isValid());
@@ -233,7 +252,7 @@ final class MrRooms {
             if (p.getX() < x0 || p.getX() > x0 + 31 || lz < 1 || lz > 30 || p.getY() < 60)
                 e.teleport(new Location(w(), x0 + 20.5, 64.1, 15.5 + l.dz()));
         }
-        if (!l.mobs.isEmpty()) return;
+        if (!l.mobs.isEmpty() || pendingCreepers.getOrDefault(l, 0) > 0) return;
         if (k == MrCourse.R_RAVAGER && l.wave < MrCourse.RAVAGER_WAVES) {
             GrSounds.STEP_DONE.play(g.online(l));
             for (Player p : g.online(l)) Msg.bar(p, "§aWave " + l.wave + " defeated! §7Here comes the next one...");
@@ -407,11 +426,26 @@ final class MrRooms {
         t.teleport(to);
     }
 
+    /** pfb #70: a wrong guess locks that player out for a moment, so clicking everything is not faster than looking. */
+    private static final int WRONG_LOCK_TICKS = 50;
+    private final java.util.Map<java.util.UUID, Integer> lockedUntil = new java.util.HashMap<>();
+
+    private boolean locked(Player p) {
+        Integer until = lockedUntil.get(p.getUniqueId());
+        if (until == null || g.gameTick >= until) return false;
+        Msg.bar(p, "§cWrong guess! §7Wait §f" + (int) Math.ceil((until - g.gameTick) / 20.0) + "s");
+        return true;
+    }
+
+    private void lockOut(Player p) { lockedUntil.put(p.getUniqueId(), g.gameTick + WRONG_LOCK_TICKS); }
+
     private void pressSaw(Player p, MrLane l, int idx) {
         if (l.sawStep >= MrCourse.SAW_STEPS) return;
+        if (locked(p)) return;
         if (idx != l.sawNext) {
             GrSounds.WRONG.play(p);
-            Msg.bar(p, "§cWrong colour! Press " + MrCourse.SAW_COL_NAME[l.sawNext] + " §cnext");
+            Msg.bar(p, "§cWrong colour! Press " + MrCourse.SAW_COL_NAME[l.sawNext] + " §cnext §7(2.5s penalty)");
+            lockOut(p);
             return;
         }
         l.sawStep++;
@@ -427,7 +461,9 @@ final class MrRooms {
                 if (l.stage != st) return;
                 sawTrack(l, -1);
                 int x0 = MrCourse.x0(MrCourse.R_SAW);
-                fill(l, x0 + 28, 65, MrCourse.SAW_TRACK_Z0, x0 + 28, 65, MrCourse.SAW_TRACK_Z1, Material.GOLD_BLOCK);
+                // pfb #69: the old gold block here plugged the only way out (the 2-high track tunnel through the saw block);
+                // open a 4-wide, 3-high exit in front of the door instead
+                fill(l, x0 + 27, 65, MrCourse.DOOR_Z0, x0 + 30, 67, MrCourse.DOOR_Z1, Material.AIR);
                 g.clearStage(l);
             }, 10L);
         }
@@ -615,6 +651,7 @@ final class MrRooms {
             }
             return;
         }
+        if (locked(p)) return;
         for (int i = 0; i < 5; i++) {
             int[] ps = MrCourse.HOUSE_REQ_POS[i];
             boolean door = Tagged.door(MrCourse.HOUSE_REQ[i]);
@@ -634,7 +671,8 @@ final class MrRooms {
             boolean door = Tagged.door(MrCourse.HOUSE_DECOY[i]);
             if (ps[0] != lx || ps[2] != lz || (ly != ps[1] && !(door && ly == ps[1] + 1))) continue;
             GrSounds.WRONG.play(p);
-            Msg.bar(p, "§cThat's not one of the required items");
+            Msg.bar(p, "§cThat's not one of the required items §7(2.5s penalty)");
+            lockOut(p);
             return;
         }
     }

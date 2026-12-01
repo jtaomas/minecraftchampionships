@@ -260,7 +260,10 @@ public final class Md15Listener implements Listener {
         if (!ours(p)) return;
         if (e.getAction() == org.bukkit.event.block.Action.PHYSICAL) { e.setCancelled(true); return; }
         if (frozen(p)) { e.setCancelled(true); return; }
-        if (e.getClickedBlock() != null) e.setUseInteractedBlock(Event.Result.DENY);
+        // Right-clicks only (doors, barrels, trapdoors...). Never DENY a LEFT_CLICK_BLOCK: PlayerInteractEvent.isCancelled() is
+        // "useInteractedBlock == DENY", and the server aborts the dig on a cancelled left click before BlockDamageEvent, so
+        // the telepickaxe could not mine a single coin crate and enemy heaters could not be punched (owner test 2026-12-01).
+        if (e.getClickedBlock() != null && e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) e.setUseInteractedBlock(Event.Result.DENY);
         boolean right = e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_AIR || e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK;
         if (!right || e.getHand() != EquipmentSlot.HAND) return;
         String id = game.itemId(e.getItem());

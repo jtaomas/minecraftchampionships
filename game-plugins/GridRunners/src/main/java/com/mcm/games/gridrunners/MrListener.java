@@ -134,7 +134,9 @@ final class MrListener implements Listener {
 
     @EventHandler
     public void onExplode(EntityExplodeEvent e) {
-        if (here(e.getEntity().getWorld())) e.blockList().clear();
+        if (!here(e.getEntity().getWorld())) return;
+        e.blockList().clear();
+        if (e.getEntity() instanceof Creeper c && g.isLive()) g.creeperExploded(c);
     }
 
     @EventHandler

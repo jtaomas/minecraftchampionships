@@ -688,6 +688,11 @@ public final class MrGame implements McmGame {
 
     MrLane laneByIndex(Integer i) { return i == null || i < 0 || i >= lanes.size() ? null : lanes.get(i); }
 
+    void creeperExploded(org.bukkit.entity.Creeper c) {
+        MrLane l = laneOf(c);
+        if (l != null && l.mobs.contains(c.getUniqueId())) rooms.creeperExploded(l, c.getLocation());
+    }
+
     MrLane laneOf(Entity e) { return laneByIndex(e.getPersistentDataContainer().get(laneKey, PersistentDataType.INTEGER)); }
 
     MrLane laneOfPlayer(UUID u) { return laneOf.get(u); }

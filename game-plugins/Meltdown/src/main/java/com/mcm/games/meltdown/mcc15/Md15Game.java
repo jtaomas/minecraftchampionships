@@ -478,7 +478,26 @@ public final class Md15Game implements McmGame {
         World w = McmBuild.voidWorld(RUN_WORLD);
         if (w == null) return null;
         applyRules(w);
+        if (!mobsEnabled) removeSpawners(w);
         return w;
+    }
+
+    /**
+     * The converted facility still has the Bedrock PvE "melt_spawner" machines as 57 empty vanilla mob-spawner cages.
+     * Team Meltdown has no monsters (mobs.enabled false), so they only confused players: take them out of this run
+     * copy (the template is never touched; Md15Map.SPAWNERS keeps their positions for the optional PvE mode).
+     */
+    private void removeSpawners(World w) {
+        Md15Map.Box a = layout.arena;
+        int n = 0;
+        for (int cx = a.x1() >> 4; cx <= a.x2() >> 4; cx++)
+            for (int cz = a.z1() >> 4; cz <= a.z2() >> 4; cz++)
+                for (org.bukkit.block.BlockState st : w.getChunkAt(cx, cz).getTileEntities()) {
+                    if (!(st instanceof org.bukkit.block.CreatureSpawner)) continue;
+                    st.getBlock().setType(Material.AIR, false);
+                    n++;
+                }
+        if (n > 0) plugin.getLogger().info("Meltdown 15: removed " + n + " leftover PvE spawner cages from the run world");
     }
 
     private void scheduleWorldUnload() {
@@ -657,6 +676,14 @@ public final class Md15Game implements McmGame {
             p.clearTitle();
             p.setGameMode(GameMode.SURVIVAL);           // survival: punching heaters and mining crates (all other breaks are cancelled)
             if (!packSound(p, "md.meltdown_entrance")) p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.6f);
+        }
+        // a one-player side has nobody to share the telepickaxe with: hand it over straight away
+        for (Md15Teams.Side s : teams.sides.values()) {
+            if (!s.playing || s.pickHolder != null) continue;
+            Player only = null;
+            int n = 0;
+            for (UUID m : s.members) if (teams.alive.contains(m)) { n++; only = Bukkit.getPlayer(m); }
+            if (n == 1 && only != null) crates.onCall(only);
         }
         ctx.setTimer(roundSeconds, roundSeconds, McmGameContext.TIME_LEFT);
         updateHud();
@@ -946,9 +973,14 @@ public final class Md15Game implements McmGame {
         meta.setUnbreakable(true);
         meta.addItemFlags(ItemFlag.HIDE_UNBREAKABLE, ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
         meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, id);
+        Integer cmd = PACK_MODELS.get(id);
+        if (cmd != null) meta.setCustomModelData(cmd);   // pack art (PACK_ASSETS.md); pack-less clients see the base item
         it.setItemMeta(meta);
         return it;
     }
+
+    /** custom_model_data of the kit items in the live pack (models/item/bow|campfire|diamond_pickaxe|stone_pickaxe.json). */
+    private static final Map<String, Integer> PACK_MODELS = Map.of("bow", 15101, "heater", 15102, "pick", 15103, "pick_call", 15104);
 
     String itemId(ItemStack it) {
         if (it == null || !it.hasItemMeta()) return null;

@@ -445,7 +445,9 @@ public final class Mcc15Game implements McmGame {
     }
 
     ItemStack brush(Mcc15Paint c) {
-        ItemStack it = c == null ? unbreakable(Material.BRUSH, "§fPaintbrush §7(right-click a paint pot)")
+        // pack art (GridRunners/PACK_ASSETS.md): brush models 15210 (empty) and 15211.. in Mcc15Paint order on the vanilla Brush.
+        // Pack-less clients keep the coloured dye so they can still tell the colours apart.
+        ItemStack it = c == null ? withModel(unbreakable(Material.BRUSH, "§fPaintbrush §7(right-click a paint pot)"), 15210)
                 : unbreakable(c.dye, c.code + c.nice + " Paintbrush §7(right-click to paint)");
         if (c != null) {
             ItemMeta m = it.getItemMeta();
@@ -453,6 +455,27 @@ public final class Mcc15Game implements McmGame {
             it.setItemMeta(m);
         }
         return it;
+    }
+
+    /** The coloured brush for this player: the pack's painted Brush model if they have the pack, the dye otherwise. */
+    ItemStack brush(Player p, Mcc15Paint c) {
+        ItemStack it = brush(c);
+        if (c == null || !McmFx.hasPack(p)) return it;
+        ItemStack b = it.withType(Material.BRUSH);
+        return withModel(b, 15211 + c.ordinal());
+    }
+
+    static ItemStack withModel(ItemStack it, int cmd) {
+        ItemMeta m = it.getItemMeta();
+        if (m != null) { m.setCustomModelData(cmd); it.setItemMeta(m); }
+        return it;
+    }
+
+    /** Room bow with the pack's target-room bow art (bow CMD 15201, draw states included). */
+    ItemStack roomBow() {
+        ItemStack bow = withModel(unbreakable(Material.BOW, "§fBow §7(unlimited arrows)"), 15201);
+        bow.addUnsafeEnchantment(Enchantment.INFINITY, 1);
+        return bow;
     }
 
     // ------------------------------------------------------------------ lane setup / blocks
@@ -715,15 +738,13 @@ public final class Mcc15Game implements McmGame {
         switch (k) {
             case Mcc15Course.ROOM_BEASTS -> {
                 inv.setItem(0, unbreakable(Material.IRON_SWORD, "§fSword"));
-                ItemStack bow = unbreakable(Material.BOW, "§fBow §7(unlimited arrows)");
-                bow.addUnsafeEnchantment(Enchantment.INFINITY, 1);
+                ItemStack bow = roomBow();
                 inv.setItem(1, bow);
                 inv.setItem(9, new ItemStack(Material.ARROW));
             }
             case Mcc15Course.ROOM_PAINT -> inv.setItem(0, brush(null));
             case Mcc15Course.ROOM_TARGETS -> {
-                ItemStack bow = unbreakable(Material.BOW, "§fBow §7(unlimited arrows)");
-                bow.addUnsafeEnchantment(Enchantment.INFINITY, 1);
+                ItemStack bow = roomBow();
                 inv.setItem(0, bow);
                 inv.setItem(9, new ItemStack(Material.ARROW));
             }
@@ -772,7 +793,7 @@ public final class Mcc15Game implements McmGame {
         if (t % 20 == 0)
             for (UUID u : new ArrayList<>(l.animals))
                 if (Bukkit.getEntity(u) instanceof Chicken ch && ch.isValid()) {
-                    Item egg = tagged(world.dropItem(ch.getLocation(), new ItemStack(Material.EGG)), l);
+                    Item egg = tagged(world.dropItem(ch.getLocation(), withModel(new ItemStack(Material.EGG), 15220)), l);
                     egg.setVelocity(new Vector());
                     Bukkit.getScheduler().runTaskLater(plugin, () -> { if (egg.isValid()) egg.remove(); }, 200L);
                 }
@@ -1170,7 +1191,7 @@ public final class Mcc15Game implements McmGame {
     }
 
     void pickColour(Player p, Mcc15Paint c) {
-        p.getInventory().setItemInMainHand(brush(c));
+        p.getInventory().setItemInMainHand(brush(p, c));
         GrSounds.PAINTPOT.play(p);
         Msg.bar(p, "§7Brush colour: " + c.code + "§l" + c.nice);
     }

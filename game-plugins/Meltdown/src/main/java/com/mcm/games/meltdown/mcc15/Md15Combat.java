@@ -3,6 +3,10 @@ package com.mcm.games.meltdown.mcc15;
 import com.mcm.api.McmCoins;
 import com.mcm.api.McmFx;
 import com.mcm.api.McmSpectator;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -23,6 +27,7 @@ import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -109,7 +114,7 @@ final class Md15Combat {
         v.setFreezeTicks(v.getMaxFreezeTicks());
         v.setVelocity(new org.bukkit.util.Vector(0, Math.min(0, v.getVelocity().getY()), 0));
         fz.ice = spawnIce(v.getLocation());
-        McmFx.title(v, "§b§lFROZEN", "", 0, 30, 5);
+        frozenTitle(v);
         if (!g.packSound(v, "md.meltdown_frozen")) v.playSound(v.getLocation(), Sound.BLOCK_GLASS_BREAK, 1f, 1.5f);
         g.world.spawnParticle(Particle.SNOWFLAKE, v.getLocation().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.05);
         freezes.merge(sid, 1, Integer::sum);
@@ -298,9 +303,28 @@ final class Md15Combat {
                 g.world.spawnParticle(Particle.FLAME, p.getLocation().add(0, 1, 0), 3, 0.3, 0.6, 0.3, 0.01);
             }
             if (f.heat >= 1.0) { thaw(p); continue; }
-            McmFx.title(p, "§b§lFROZEN", "", 0, 30, 5);
-            McmFx.actionBar(p, heatBar(f.heat));
+            frozenTitle(p);
+            if (McmFx.hasPack(p)) McmFx.actionBar(p, packHeatBar(f.heat));
+            else McmFx.actionBar(p, heatBar(f.heat));
         }
+    }
+
+    private static final Key MCC15_HUD = Key.key("mcc15", "hud");
+
+    /** Pack players get the drawn FROZEN banner (mcc15:hud U+EA20), everyone else the plain text. */
+    private static void frozenTitle(Player p) {
+        if (!McmFx.hasPack(p)) { McmFx.title(p, "§b§lFROZEN", "", 0, 30, 5); return; }
+        // the glyph is a child: McmFx puts the root of a title into the HUD font, which would replace mcc15:hud
+        McmFx.title(p, Title.title(Component.text("").append(Component.text("", NamedTextColor.WHITE).font(MCC15_HUD)),
+                Component.empty(), Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(250))));
+    }
+
+    /** Heat bar from the pack: one pre-drawn 82x9 bar per 5 % (U+EA00..EA14, PACK_ASSETS.md). */
+    static Component packHeatBar(double heat) {
+        double h = Math.max(0, Math.min(1, heat));
+        return Component.text("Heat: ", NamedTextColor.GOLD)
+                .append(Component.text(String.valueOf((char) (0xEA00 + (int) Math.round(h * 20))), NamedTextColor.WHITE).font(MCC15_HUD))
+                .append(Component.text(" (" + (int) Math.floor(h * 100) + "%)", NamedTextColor.WHITE));
     }
 
     static String heatBar(double heat) {
