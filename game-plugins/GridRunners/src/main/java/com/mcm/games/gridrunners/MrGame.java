@@ -545,13 +545,16 @@ public final class MrGame implements McmGame {
     }
 
     /** Temple of BOOM!: a death only costs time. */
-    void died(Player p, MrLane l) {
+    void died(Player p, MrLane l) { died(p, l, MrCourse.R_BOOM); }
+
+    /** A death in a combat room only costs time: full health, back to that room's entrance. */
+    void died(Player p, MrLane l, int kind) {
         var max = p.getAttribute(Attribute.GENERIC_MAX_HEALTH);
         p.setHealth(max == null ? 20 : max.getValue());
         p.setFireTicks(0);
         p.setFallDistance(0);
         p.setVelocity(new Vector());
-        p.teleport(MrCourse.roomSpawn(world, MrCourse.R_BOOM, l.index));
+        p.teleport(MrCourse.roomSpawn(world, kind, l.index));
         p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 50, 0, false, false));
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 6, false, false));
         Msg.title(p, "§cYou Died!", "§7Back to the entrance", 0, 40, 10);

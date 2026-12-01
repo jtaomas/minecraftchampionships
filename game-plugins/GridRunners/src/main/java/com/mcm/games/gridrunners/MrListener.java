@@ -112,10 +112,13 @@ final class MrListener implements Listener {
             Entity src = ed.getDamager();
             if (src instanceof Projectile pr && pr.getShooter() instanceof Entity sh) src = sh;
             if (src instanceof Player) { e.setCancelled(true); return; }
-            // Temple of BOOM!: creepers hurt, a death only costs time
+            // Temple of BOOM!: creepers hurt; Ravager's Temple (owner 2026-12-01): its mobs hurt too. A death only costs time.
             MrLane l = g.laneOfPlayer(p.getUniqueId());
-            if (src instanceof Creeper && l != null && !l.finished && g.kindOfLane(l) == MrCourse.R_BOOM) {
-                if (p.getHealth() - e.getFinalDamage() <= 0.5) { e.setCancelled(true); g.died(p, l); }
+            int kind = l == null || l.finished ? -1 : g.kindOfLane(l);
+            boolean hurts = (kind == MrCourse.R_BOOM && src instanceof Creeper)
+                    || (kind == MrCourse.R_RAVAGER && src instanceof org.bukkit.entity.Monster || kind == MrCourse.R_RAVAGER && src instanceof org.bukkit.entity.Ravager);
+            if (hurts) {
+                if (p.getHealth() - e.getFinalDamage() <= 0.5) { e.setCancelled(true); g.died(p, l, kind); }
                 return;
             }
         }
