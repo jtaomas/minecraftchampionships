@@ -39,9 +39,9 @@ enum WallType {
         this.stage = stage;
     }
 
-    /** The types a game can unlock (everything except Standard and Sike, which are always on). Returning is off (playtest: aFein). */
+    /** The types a game can unlock (everything except Standard and Sike, which are always on). Returning is off (playtest: aFein); Waltz and Sike are off (owner 2026-12-01). */
     static WallType[] specials() {
-        return new WallType[]{FROZEN, WALTZ, SPRINT, MORPH, ENDER, WARP, TRICK, SIDESWIPE,
+        return new WallType[]{FROZEN, SPRINT, MORPH, ENDER, WARP, TRICK, SIDESWIPE,
                 RUSH, SANDWICH, DANCE, VENGEFUL};
     }
 }

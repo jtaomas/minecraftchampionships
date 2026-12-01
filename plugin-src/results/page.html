@@ -94,6 +94,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .lbh{display:flex;align-items:center;gap:8px}
 .bdbtn{margin-left:auto;font:700 12px "Montserrat",sans-serif;letter-spacing:.03em;background:var(--acc);color:#222;padding:8px 14px;border-radius:6px;transition:filter .2s,transform .2s}
 .lbh{padding:0 18px 0 27px}.lbh .lbt,.lbh .lbe{flex:1 1 0;min-width:0}.lbh .lbe{display:flex;justify-content:flex-end}.lbh .lbe .bdbtn{margin-left:0;white-space:nowrap}.lbh .lbt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:12px}.lbh .lbe{padding-left:12px}
+/* switcher dead centre: equal side columns; the button says "Breakdown ›" when the box is too narrow for that */
+.lbh.lbg{padding:0 22px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;container-type:inline-size}.lbh.lbg .lbt,.lbh.lbg .lbe{padding:0}.lbh .bds{display:none}
+@container (max-width:800px){.lbh .bdl{display:none}.lbh .bds{display:inline}}
 /* switcher: the highlight slides from the old choice to the new one */
 .sgc{position:relative;display:inline-flex;gap:2px;background:#00000047;border-radius:11px;padding:4px;box-shadow:inset 0 0 0 1px #ffffff0b,inset 0 1px 3px #0005;flex:none}
 .sgc>button{position:relative;z-index:1;padding:7px 15px;border-radius:8px;font:700 12px "Open Sans",sans-serif;color:var(--mut);white-space:nowrap;transition:color .25s,transform .15s}
@@ -822,7 +825,7 @@ function render(){
   var cols=el("div","cols"),lb=el("div","lb"),hdr=el("div","lbh");
   hdr.appendChild(el("span","lbt",G?G.name:"Event Leaderboard"));
   if(G){hdr.appendChild(seg("lb","sgc lbsw",[["game","Game leaderboard"],["event","Event leaderboard"]],lbmode,function(v){lbmode=v;render()}));
-    var be=el("div","lbe"),bb=el("button","bdbtn","Full breakdown ›");bb.onclick=function(){view="bd";rsel=0;render();window.scrollTo(0,0)};be.appendChild(bb);hdr.appendChild(be)}
+    hdr.className+=" lbg";var be=el("div","lbe"),bb=el("button","bdbtn");bb.innerHTML='<span class="bdl">Full breakdown ›</span><span class="bds">Breakdown ›</span>';bb.onclick=function(){view="bd";rsel=0;render();window.scrollTo(0,0)};be.appendChild(bb);hdr.appendChild(be)}
   var BG=badges(d,G),TB=teamBadges(d,G);
   lb.appendChild(hdr);
   var lst=el("div","lbl"),pv=same?prev:{};var np={};

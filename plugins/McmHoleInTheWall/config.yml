@@ -6,7 +6,7 @@ rounds: 3
 # The wall difficulty ramp (wall level / speed, spacing between waves, hole count, wall-type unlocks)
 # starts as if this many seconds had already been played. 0 = the original ramp.
 # The game clock, platform shrinks, OVERDRIVE, game length, scoring and countdown use real time.
-difficulty-head-start-seconds: 40
+difficulty-head-start-seconds: 70
 
 # Log every wall's pattern and types to the console.
 debug-walls: false
@@ -20,20 +20,19 @@ debug-walls: false
 schedule:
   main-seconds: 270          # normal round length; then OVERDRIVE for overdrive-seconds, then the round ends
   overdrive-seconds: 60
-  single-wall-seconds: 100   # strictly one wall at a time (no doubles, no Sandwich) before this second
+  single-wall-seconds: 90    # strictly one wall at a time (no doubles, no Sandwich) before this second
   level-seconds: 35          # difficulty seconds per wall level
-  # Owner 2026-12-01: the difficulty clock is a curve, [real second, difficulty second]. It runs fast through the first
-  # 2 minutes (nothing happens there) and then plateaus, because that is where players start falling. With 35 s levels:
-  # L4 0:50, L5 1:20, L6 2:00, L7 3:15, L8 4:20, L9-10 in OVERDRIVE. Wall-type unlocks use the same clock.
+  # Owner 2026-12-01 (2nd pass): no Easy at all, walls start at Normal and ramp faster. With 35 s levels:
+  # L3 Normal 0:00, L4 0:22, L5 0:45, L6 1:36, L7 2:40, L8 3:40, L9-10 in OVERDRIVE. Wall-type unlocks use the same clock.
   # Remove this list to go back to the linear ramp (real time + difficulty-head-start-seconds).
   difficulty-curve:
-    - [0, 40]
-    - [60, 130]
-    - [120, 175]
-    - [180, 200]
-    - [240, 225]
-    - [270, 240]
-    - [330, 330]
+    - [0, 70]
+    - [45, 140]
+    - [100, 178]
+    - [160, 210]
+    - [220, 245]
+    - [270, 265]
+    - [330, 340]
   shrink-seconds:            # platform ring shrinks (the warning comes 5 s earlier); kept away from the double-wall start
     first: 125
     second: 190
@@ -49,8 +48,9 @@ schedule:
   double-spacing:
     start: 0.55
     end: 0.20
-  # difficulty-clock second at which each of the 7 special wall types joins
-  unlock-seconds: [0, 45, 95, 150, 205, 255, 310]
+  # difficulty-clock second at which each of the 7 special wall types joins (owner 2026-12-01: none at the start,
+  # fewer special walls overall; Sideswipe is always the 3rd or 4th; Waltz and Sike are gone)
+  unlock-seconds: [100, 150, 190, 225, 260, 300, 340]
 
 # MCC coins (base x1.0; the core applies the event multiplier). Source: MCC wiki, Hole in the Wall "Coin Rewards",
 # current scoring since MCC FS (https://mcchampionship.fandom.com/wiki/Hole_in_the_Wall). See game-plugins/COINS.md.

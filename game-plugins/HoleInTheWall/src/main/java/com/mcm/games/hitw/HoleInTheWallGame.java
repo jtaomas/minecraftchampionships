@@ -342,7 +342,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
                 lastTierBand = tierBand(lastLevel);
                 ctx.broadcast("§7Walls start at §e" + difficultyName() + "§7"
                         + (headStartSec > 0 ? " (a " + headStartSec + " s head start)" : "")
-                        + ". Wall types: §aStandard§7, §aSike§7" + (already.isEmpty() ? "" : ", " + String.join("§7, ", already)) + "§7.");
+                        + ". Wall types: §aStandard§7" + (already.isEmpty() ? "" : ", " + String.join("§7, ", already)) + "§7.");
             }
             return;
         }
@@ -382,6 +382,11 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         if (waveCooldown > 0) waveCooldown--;
         // owner: never two walls on the field at once before 2:00 of real play time
         if (waveCooldown <= 0 && walls.size() < 6 && (sec >= SINGLE_WALL_SECONDS || walls.isEmpty())) spawnWave();
+        if (sec < SINGLE_WALL_SECONDS && !overdrive && walls.size() > 1 && onSecond) {
+            StringBuilder b = new StringBuilder();
+            for (Wall x : walls) b.append(x.label()).append(x.removed ? "(gone) " : " ");
+            plugin.getLogger().warning("[walls] " + walls.size() + " walls before double walls at " + sec + " s: " + b);
+        }
 
         // walls
         for (Wall wall : new ArrayList<>(walls)) {
@@ -508,14 +513,15 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     }
 
     private EnumSet<WallType> rollTypes() {
-        if (rnd.nextDouble() < 0.10) return EnumSet.of(WallType.SIKE);
-        List<WallType> pool = unlockedTypes();
-        if (pool.isEmpty() || rnd.nextDouble() < 0.45) return EnumSet.of(WallType.STANDARD);
+        // owner 2026-12-01: no Sike, no Waltz, and far fewer special walls (65% of walls are plain Standard)
+        List<WallType> pool = new ArrayList<>(unlockedTypes());
+        if (!overdrive && elapsedTicks / 20 < SINGLE_WALL_SECONDS) pool.remove(WallType.SANDWICH); // a pair: not before doubles
+        if (pool.isEmpty() || rnd.nextDouble() < 0.65) return EnumSet.of(WallType.STANDARD);
         // the newest type shows up a bit more often, like MCC's "New Wall Type appearing"
         WallType first = rnd.nextDouble() < 0.3 ? pool.get(pool.size() - 1) : pool.get(rnd.nextInt(pool.size()));
         EnumSet<WallType> set = EnumSet.of(first);
-        Set<WallType> combinable = EnumSet.of(WallType.FROZEN, WallType.WALTZ, WallType.SPRINT, WallType.MORPH);
-        if (combinable.contains(first) && rnd.nextDouble() < 0.2) {
+        Set<WallType> combinable = EnumSet.of(WallType.FROZEN, WallType.SPRINT, WallType.MORPH);
+        if (combinable.contains(first) && rnd.nextDouble() < 0.1) {
             List<WallType> second = new ArrayList<>();
             for (WallType t : pool) if (t != first && combinable.contains(t)) second.add(t);
             if (!second.isEmpty()) set.add(second.get(rnd.nextInt(second.size())));
@@ -533,7 +539,9 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             List<WallType> ok = new ArrayList<>();
             for (WallType t : left) if (t.stage <= maxStage) ok.add(t);
             if (ok.isEmpty()) ok = left;
-            WallType pick = ok.get(rnd.nextInt(ok.size()));
+            // owner 2026-12-01: Sideswipe always shows up, as the 3rd or 4th type
+            WallType pick = (i == 2 || i == 3) && left.contains(WallType.SIDESWIPE) && (i == 3 || rnd.nextBoolean())
+                    ? WallType.SIDESWIPE : ok.get(rnd.nextInt(ok.size()));
             unlockOrder.add(pick);
             left.remove(pick);
         }
@@ -677,7 +685,18 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             case "sideswipe" -> {
                 w.spawnParticle(Particle.SWEEP_ATTACK, c, 12, wall.axisX ? 0.3 : 4, 1, wall.axisX ? 4 : 0.3, 0);
                 w.playSound(c, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 2f, 0.6f);
-                actionBarAll("§9Sideswipe! §7It now comes from the §f" + wall.fromName() + "§7!");
+                // owner 2026-12-01: show each player where it swung round to, relative to where they look
+                int sx = wall.axisX ? -wall.dir : 0, sz = wall.axisX ? 0 : -wall.dir;   // centre -> the side it now comes from
+                for (Player p : audience()) {
+                    double yaw = Math.toRadians(p.getLocation().getYaw());
+                    double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+                    double dot = sx * fx + sz * fz, right = sx * -fz + sz * fx;
+                    String where = Math.abs(dot) >= Math.abs(right) ? (dot > 0 ? "§f↑ in FRONT of you" : "§f↓ BEHIND you")
+                            : (right > 0 ? "§f→ your RIGHT" : "§f← your LEFT");
+                    McmFx.title(p, Title.title(LEGACY.deserialize("§9§lSIDESWIPE"), LEGACY.deserialize(where + " §7(" + wall.fromName() + ")"),
+                            Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(400))));
+                    McmFx.actionBar(p, LEGACY.deserialize("§9Sideswipe! §7Now coming from " + where + " §7(" + wall.fromName() + ")"));
+                }
             }
             case "sandwich" -> w.playSound(c, Sound.BLOCK_PISTON_EXTEND, 1.5f, 1.4f);
             case "dance" -> w.playSound(c, Sound.BLOCK_NOTE_BLOCK_BELL, 1.5f, 0.8f);

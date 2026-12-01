@@ -116,9 +116,9 @@ final class AdminTools implements Listener {
         ItemStack[] contents = inv.getContents();
         int keep = -1;
         if (!onCursor && allowed) {
-            // prefer a storage copy; a hotbar copy only outside games
+            // owner 2026-12-01: wherever the op put it (storage or hotbar, in games too); it only opens on a right-click
             for (int i = 9; i < 36 && keep < 0; i++) if (isTool(contents[i])) keep = i;
-            if (keep < 0 && !inGame) for (int i = 0; i < 9 && keep < 0; i++) if (isTool(contents[i])) keep = i;
+            for (int i = 0; i < 9 && keep < 0; i++) if (isTool(contents[i])) keep = i;
         }
         boolean hadHotbarCopy = false;
         for (int i = 0; i < contents.length; i++) {
@@ -202,7 +202,7 @@ final class AdminTools implements Listener {
         if (!isTool(e.getOldCursor()) && !isTool(e.getCursor())) return;
         boolean ownView = e.getView().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING;
         boolean ok = ownView;
-        for (int raw : e.getRawSlots()) if (raw < 9 || raw >= 45 || (plugin.anyGameRunning() && raw >= 36)) ok = false;
+        for (int raw : e.getRawSlots()) if (raw < 9 || raw >= 45) ok = false;
         if (!ok) e.setCancelled(true);
     }
 
@@ -235,8 +235,38 @@ final class AdminTools implements Listener {
         boolean badClick = e.getClick() == ClickType.SWAP_OFFHAND || e.getClick() == ClickType.DROP
                 || e.getClick() == ClickType.CONTROL_DROP || e.getClick() == ClickType.DOUBLE_CLICK
                 || e.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY && !ownView;
-        boolean hotbarInGame = plugin.anyGameRunning() && isTool(e.getCursor()) && raw >= 36 && raw < 45;
-        if (!ownView || badSlot || badClick || hotbarInGame) e.setCancelled(true);
+        if (!ownView || badSlot || badClick) e.setCancelled(true);
+    }
+
+    /**
+     * Owner 2026-12-01: games that lock the inventory must not pin the feather. A click in the player's own inventory
+     * that only moves the feather to or from an empty slot (or picks it up / puts it down) is allowed again.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onClickAllowTool(InventoryClickEvent e) {
+        if (!e.isCancelled() || !(e.getWhoClicked() instanceof Player p)) return;
+        Inventory top = e.getView().getTopInventory();
+        if (top.getHolder() instanceof Menu || top.getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) return;
+        int raw = e.getRawSlot();
+        if (raw < 9 || raw >= 45) return;
+        ItemStack cur = e.getCurrentItem(), cursor = e.getCursor();
+        ClickType c = e.getClick();
+        boolean ok;
+        if (c == ClickType.LEFT || c == ClickType.RIGHT) {
+            ok = (isTool(cur) && isEmpty(cursor)) || (isTool(cursor) && isEmpty(cur));
+        } else if (c == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0) {
+            ItemStack hb = p.getInventory().getItem(e.getHotbarButton());
+            ok = (isTool(cur) && isEmpty(hb)) || (isTool(hb) && isEmpty(cur));
+        } else ok = false;
+        if (ok) e.setCancelled(false);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDragAllowTool(InventoryDragEvent e) {
+        if (!e.isCancelled() || !isTool(e.getOldCursor())) return;
+        if (e.getView().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) return;
+        for (int raw : e.getRawSlots()) if (raw < 9 || raw >= 45) return;
+        if (e.getRawSlots().size() == 1) e.setCancelled(false);
     }
 
     // ------------------------------------------------------------------ menus
