@@ -77,6 +77,10 @@ public final class ParkourTagGame implements McmGame, Listener {
     private static final int BUILD_TIMEOUT_SECONDS = 30;
 
     // MCC coins (base x1.0, config coins.*; the core applies the event multiplier). See game-plugins/COINS.md.
+    /** Owner 2026-12-01 (Kevin's MCC rule): runners glow, but only in the second half of each hunt, so hiding works early. */
+    private boolean RUNNER_GLOW = true;
+    private double RUNNER_GLOW_FROM = 0.5;   // share of the hunt after which runners glow
+    private boolean runnersGlowing;
     private int PTS_SURVIVE_TICK = 2;      // MCC: 2 every 10 s a hunted runner survives
     private int PTS_SURVIVE_FULL = 0;      // MCC: nothing extra for being alive at the end (OURS if > 0)
     private int PTS_SIDE_SURVIVE = 60;     // MCC: shared amongst the runners if any runner survives to 0:00
@@ -298,6 +302,7 @@ public final class ParkourTagGame implements McmGame, Listener {
 
     /** Cancels everything and restores the arenas. Safe to call any number of times. */
     private void cleanup() {
+        try { if (ctx != null) updateRunnerGlow(false); } catch (Throwable ignored) { }
         boolean wasRunning = running;
         running = false;
         unpairAll();
@@ -781,6 +786,7 @@ public final class ParkourTagGame implements McmGame, Listener {
             case LIVE -> {
                 liveElapsed++;
                 ctx.setTimer(Math.max(0, roundSeconds() - liveElapsed), roundSeconds(), McmGameContext.TIME_LEFT);
+                updateRunnerGlow(RUNNER_GLOW && liveElapsed >= Math.round(roundSeconds() * RUNNER_GLOW_FROM));
                 if (liveElapsed % 10 == 0 && liveElapsed < roundSeconds()) awardSurvivalTick();
                 if (liveElapsed % 10 == 0 && liveElapsed < roundSeconds()) announceSurvival();
                 if (liveElapsed >= roundSeconds()) { endRound(true); return; }
@@ -1148,7 +1154,24 @@ public final class ParkourTagGame implements McmGame, Listener {
         return true;
     }
 
+    /** Glowing for every runner still running (visible to everyone) while {@code on}; off for everybody else. */
+    private void updateRunnerGlow(boolean on) {
+        if (on && !runnersGlowing) {
+            for (Player p : online()) {
+                Role r = roles.get(p.getUniqueId());
+                if (r == Role.RUNNER) { actionBar(p, "§e§lYou are glowing! §7Keep moving."); p.playSound(p.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.7f, 1.6f); }
+                else if (r == Role.HUNTER) actionBar(p, "§e§lRunners are glowing!");
+            }
+        }
+        runnersGlowing = on;
+        for (Player p : online()) {
+            boolean g = on && roles.get(p.getUniqueId()) == Role.RUNNER;
+            if (p.isGlowing() != g) p.setGlowing(g);
+        }
+    }
+
     private void endRound(boolean timeout) {
+        updateRunnerGlow(false);
         phase = Phase.INTERMISSION;
         phaseTicks = FastTest.secs(INTERMISSION_SECONDS) * 20;
         frozen.clear();
@@ -1280,6 +1303,7 @@ public final class ParkourTagGame implements McmGame, Listener {
         if (!m.alive.get(vs).remove(v)) return;
 
         roles.put(v, Role.OUT);
+        if (victim.isGlowing()) victim.setGlowing(false);
         stopVision(v);
         m.tags[hs]++;
         totalTags.merge(h, 1, Integer::sum);
@@ -1539,6 +1563,8 @@ public final class ParkourTagGame implements McmGame, Listener {
         plugin.saveDefaultConfig();
         var c = plugin.getConfig();
         PTS_SURVIVE_TICK = Math.max(0, c.getInt("coins.survive-10s", 2));
+        RUNNER_GLOW = c.getBoolean("runner-glow.enabled", true);
+        RUNNER_GLOW_FROM = Math.max(0, Math.min(1, c.getDouble("runner-glow.from-fraction", 0.5)));
         PTS_SURVIVE_FULL = Math.max(0, c.getInt("coins.survive-round", 0));
         PTS_SIDE_SURVIVE = Math.max(0, c.getInt("coins.runners-survive-pool", 60));
         PTS_TAG_BASE = Math.max(0, c.getInt("coins.tag", 6));

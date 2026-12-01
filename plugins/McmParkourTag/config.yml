@@ -17,3 +17,9 @@ coins:
 # Uneven teams: the bigger side benches (bigger - smaller) random players each match (fair rotation); they spectate their
 # own arena, are never the hunter and earn no coins. false = play uneven.
 bench-uneven-teams: true
+
+# Owner 2026-12-01 (Kevin, like real MCC): runners still being hunted glow (everyone sees them) once this share of each
+# hunt has passed, so hiding works in the first half and running matters in the second. 0.5 = the last half.
+runner-glow:
+  enabled: true
+  from-fraction: 0.5
