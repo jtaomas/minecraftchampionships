@@ -226,7 +226,7 @@ function ordinal(k){var t=k%100,s=(t>=11&&t<=13)?"th":({1:"st",2:"nd",3:"rd"}[k%
 function key(n){return String(n).toLowerCase()}
 function R(n){var k=key(n);if(srv.over[k]!=null)return srv.over[k];if(rating[n]!=null)return rating[n];if(srv.extra[k]!=null)return srv.extra[k].rating;return model.new_player}
 function margin(){return model.D*Math.log10(1.5)}
-function members(t){return (srv.teams[t]||[]).slice()}
+function members(t){return (srv.teams[t]||[]).slice().sort(function(x,y){return R(y)-R(x)})}  // highest rating first
 function avg(list){return list.length?list.reduce(function(s,n){return s+R(n)},0)/list.length:0}
 function allNames(){var seen={},out=[];Object.keys(rating).concat(Object.keys(srv.extra).map(function(k){return srv.extra[k].name})).forEach(function(n){if(!seen[key(n)]){seen[key(n)]=1;out.push(n)}});return out}
 function teamOf(n){return team[key(n)]||""}
