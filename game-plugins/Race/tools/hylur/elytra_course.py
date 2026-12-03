@@ -32,6 +32,10 @@ RET_SPACING = 64.0
 NUDGE = {(1179.0, 1143.0): (-30.0, 0.0)}
 TARGET_RINGS = 100                                         # total rings incl. the finish ring (was 70)
 MAX_LEG = 86.0                                             # longest non-dive leg before an extra ring is added
+WEAVE_U = (0.46, 0.93)                                     # part of the return leg (fraction of its length) that weaves
+WEAVE_SIDE = 22.0                                          # slalom offset either side of the planned line
+WEAVE_UP = 12.0                                            # height of the rolling dips / climbs
+LIFT_PUSH = 2.6                                            # owner 2026-12-04: rings before a climb boost harder (was 2.0, like every ring)
 LOOK = 0.8                                                 # boost look weight (Clouds 2 = 1.0: you go where you look; E1 default 0.5)
 
 
@@ -59,7 +63,20 @@ def build_course(return_leg):
     for i in range(1, n + 1):
         s = 40 + (end - 40) * i / n
         x = np.interp(s, L, P[:, 0]); z = np.interp(s, L, P[:, 2])
-        news.append({"orig": None, "c": np.array([x, prof(s / total), z]) + 0.5, "n0": None, "r": 6.2, "new": True})
+        c = np.array([x, prof(s / total), z])
+        u = s / total
+        if WEAVE_U[0] < u < WEAVE_U[1]:
+            # owner 2026-12-04: the long straight north stretch of the return leg (15 rings in a line) is now a slalom with
+            # rolling dips and climbs: alternate sides of the planned line, height wave over 4 rings, faded in and out
+            j = sum(1 for q in news if q.get("weave"))
+            fade = min(1.0, (u - WEAVE_U[0]) / 0.06, (WEAVE_U[1] - u) / 0.06)
+            a = np.interp(s, L, P[:, 0]) - np.interp(s - 6, L, P[:, 0]); b = np.interp(s, L, P[:, 2]) - np.interp(s - 6, L, P[:, 2])
+            h = math.hypot(a, b) or 1.0
+            side = 1 if j % 2 == 0 else -1
+            c = c + np.array([-b / h, 0, a / h]) * WEAVE_SIDE * side * fade + np.array([0, WEAVE_UP * math.sin(j * math.pi / 2) * fade, 0])
+            news.append({"orig": None, "c": c + 0.5, "n0": None, "r": 6.2, "new": True, "weave": True})
+            continue
+        news.append({"orig": None, "c": c + 0.5, "n0": None, "r": 6.2, "new": True})
     for rg in news:                                        # hand fixes from the swept-path clearance check (build_elytra)
         for (wx, wz), (dx, dz) in NUDGE.items():
             if math.hypot(rg["c"][0] - wx, rg["c"][2] - wz) < 8: rg["c"] = rg["c"] + np.array([dx, 0.0, dz])
@@ -121,7 +138,7 @@ def kinds(course):
         dy = nx[1] - c[1]; hd = float(np.hypot(*(nx - c)[[0, 2]]))
         rg["leg"] = hd; rg["dy"] = dy
         if rg.get("finish"): rg["kind"] = "finish"; rg["push"] = 2.0; rg["lift"] = 0.0
-        elif dy > 2.5: rg["kind"] = "lift"; rg["push"] = 2.0; rg["lift"] = round(max(0.15, min(1.3, dy / max(20.0, hd) * 1.6)), 2)
+        elif dy > 2.5: rg["kind"] = "lift"; rg["push"] = LIFT_PUSH; rg["lift"] = round(max(0.2, min(1.4, dy / max(20.0, hd) * 2.0)), 2)
         elif dy < -10 and hd > 70: rg["kind"] = "surge"; rg["push"] = 2.6; rg["lift"] = 0.0
         else: rg["kind"] = "boost"; rg["push"] = 2.0; rg["lift"] = 0.0
         rg["look"] = 1.0 if dy < -0.3 * hd else LOOK         # into a steep dive: pure look direction (Clouds 2), the pilot points down the line
