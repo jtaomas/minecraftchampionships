@@ -122,6 +122,8 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
 /* team builder (owner 2026-12-03): shared lineup for the next MCC, stored in Supabase */
 .lead{background:var(--box);border-radius:6px;padding:14px 16px;margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .lead h1{font:800 20px/1.2 var(--disp);margin:0;letter-spacing:.01em}.lead h1 b{color:var(--acc)}
+.capbox{display:flex;flex-direction:column;align-items:flex-end;gap:2px;color:var(--mut);font-size:12px}
+.capbox b{font:800 22px/1.1 var(--num);color:var(--acc);font-variant-numeric:tabular-nums}
 .lead p{margin:2px 0 0;color:var(--nm);font-weight:600;max-width:70ch}
 .live{display:inline-flex;align-items:center;gap:6px;color:var(--mut);font-size:11.5px}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #5bd17026}
@@ -166,17 +168,14 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
 <div class="wrap">
   <div class="top">
     <a class="logo" id="home" href="index.html">MCC <b>ELO</b></a>
-    <span class="live" id="live"><i></i><span>Connecting…</span></span>
     <div class="spacer"></div>
     <a class="btn" id="bBack" href="index.html" hidden>Results</a>
     <button class="btn" id="bAdmin" type="button">Admin</button>
   </div>
 
   <div class="lead">
-    <div style="flex:1;min-width:240px">
-      <h1 id="leadTitle">Choose your team for <b>MCC</b></h1>
-      <p>Click an empty team and pick its 4 players. Once a team is set it is locked: nobody can change it after that, only the admin. Every change shows up here for everyone.</p>
-    </div>
+    <h1 id="leadTitle" style="flex:1;min-width:240px">Choose your team for <b>MCC</b></h1>
+    <div class="capbox"><span>Maximum average ELO</span><b id="capV">–</b></div>
   </div>
   <div class="adm" id="admBar" hidden>
     <span>Admin mode</span>
@@ -186,7 +185,6 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
     <button class="btn" id="bLogout" type="button">Leave admin</button>
   </div>
 
-  <div class="sum" id="sum" style="margin-top:8px"></div>
   <div class="scale"><div class="k"><span>Team averages on the rating scale</span><span id="scaleNote"></span></div><div class="axis" id="axis"></div></div>
 
   <div class="sect"><h2>Teams</h2><span class="sub" id="teamsSub"></span></div>
@@ -217,6 +215,7 @@ var TEAMS=["Red","Orange","Yellow","Lime","Green","Cyan","Aqua","Blue","Purple",
 var ANIMAL={Red:"Rabbits",Orange:"Ocelots",Yellow:"Yaks",Lime:"Llamas",Green:"Geckos",Cyan:"Coyotes",Aqua:"Axolotls",Blue:"Bats",Purple:"Pandas",Pink:"Parrots"};
 var SIZE=4, NAME_RE=/^[A-Za-z0-9_]{3,16}$/;
 var lastEvent=null, model={min:1000,max:3000,new_player:2000,D:800}, rating={}, info={}, rankOf={};
+var bench0=null;   // owner 2026-12-03: the cap is fixed from the last MCC's teams (average rating of everyone on a team)
 var srv={event:null,teams:{},extra:{},over:{}}, team={}, sel=null, pass=null, online=false, dlg=null, busy=false;
 function $(id){return document.getElementById(id)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -235,7 +234,7 @@ function placed(){return allNames().filter(function(n){return teamOf(n)})}
 function stats(){
   var rows=[],all=[];
   TEAMS.forEach(function(t){var m=members(t);if(m.length){rows.push({t:t,m:m,avg:avg(m),tot:m.reduce(function(s,n){return s+R(n)},0)});all=all.concat(m)}});
-  var mean=avg(all);return {mean:mean,cap:mean+margin(),rows:rows};
+  var mean=bench0!=null?bench0:avg(all);return {mean:mean,cap:mean+margin(),rows:rows};
 }
 
 // ---------------------------------------------------------------- database
@@ -267,7 +266,7 @@ function refresh(){
     });
   }).catch(function(e){setLive(false,e)});
 }
-function setLive(ok,e){online=ok;var l=$("live");l.classList.toggle("off",!ok);l.lastChild.textContent=ok?"Live":"Offline, retrying ("+nice(e)+")"}
+function setLive(ok,e){if(!ok&&online!==false)toast("Can't reach the team list, retrying ("+nice(e)+")");online=ok}
 
 // ---------------------------------------------------------------- render
 function head(name,cls){
@@ -292,15 +291,7 @@ function render(){
   document.title="MCC ELO · Teams for MCC "+(srv.event||"");
   $("admBar").hidden=!isAdm;$("bAdmin").hidden=isAdm;$("newRating").hidden=!isAdm;
   var set=s.rows.length;$("teamsSub").textContent=set+" of "+TEAMS.length+" set"+(set?", locked":"");
-  // summary
-  var sum=$("sum");sum.innerHTML="";
-  var over=s.rows.filter(function(r){return r.avg>s.cap}), spread=s.rows.length?Math.max.apply(null,s.rows.map(function(r){return r.avg}))-Math.min.apply(null,s.rows.map(function(r){return r.avg})):0;
-  function tile(k,v,h,c){var d=el("div","st");d.appendChild(el("div","k",k));d.appendChild(el("div","v"+(c?" "+c:""),v));if(h)d.appendChild(el("div","h",h));sum.appendChild(d)}
-  tile("Teams set",set+" / "+TEAMS.length);
-  tile("Teams over the cap",set?String(over.length):"–",null,set?(over.length?"bad":"ok"):"");
-  tile("Benchmark",set?fmt(s.mean):"–","average of everyone on a team");
-  tile("Team cap (average)",set?fmt(s.cap):"–");
-  tile("Spread",set>1?fmt(spread):"–","strongest minus weakest team",spread>400?"warn":"");
+  $("capV").textContent=fmt(s.cap);
   // axis
   var ax=$("axis");ax.innerHTML="";$("scaleNote").textContent="";
   if(s.rows.length){
@@ -408,11 +399,11 @@ function openTeam(t){
     var rt=function(n){return pending[key(n)]!=null?pending[key(n)]:R(n)};
     var s=stats(), others=s.rows.filter(function(r){return r.t!==t}), all=[];others.forEach(function(r){all=all.concat(r.m.map(R))});
     var mine=chosen.map(rt), a=mine.length?mine.reduce(function(x,y){return x+y},0)/mine.length:0;
-    var mean=all.concat(mine).length?all.concat(mine).reduce(function(x,y){return x+y},0)/all.concat(mine).length:0, cap=mean+margin();
+    var mean=bench0!=null?bench0:(all.concat(mine).length?all.concat(mine).reduce(function(x,y){return x+y},0)/all.concat(mine).length:0), cap=mean+margin();
     calc.innerHTML="";
     function c2(k,v,cls){var sp=el("span");sp.appendChild(document.createTextNode(k+" "));var bb=el("b",cls||null,v);sp.appendChild(bb);calc.appendChild(sp)}
     c2("Average",mine.length?fmt(a):"–");c2("Total",mine.length?fmt(a*mine.length):"–");
-    if(chosen.length===SIZE&&others.length){c2("vs benchmark",(a>=mean?"+":"−")+fmt(Math.abs(a-mean)),a>cap?"bad":"ok");if(a>cap)c2("","Over the cap: too strong to stay together","bad")}
+    if(chosen.length===SIZE&&(others.length||bench0!=null)){c2("vs benchmark",(a>=mean?"+":"−")+fmt(Math.abs(a-mean)),a>cap?"bad":"ok");if(a>cap)c2("","Over the cap: too strong to stay together","bad")}
     ok.disabled=chosen.length!==SIZE||busy;
     // results
     res.innerHTML="";
@@ -500,7 +491,7 @@ function howText(){
    ["Rating. ","Every player has one overall rating from "+fmt(model.min)+" (worst) to "+fmt(model.max)+" (best). MCC "+lastEvent+" set the first ratings: the best player there is "+fmt(model.max)+", the worst "+fmt(model.min)+". New players start at "+fmt(model.new_player)+" until the admin sets their rating. A rating moves by up to 600 per MCC in your first 4 MCCs (while it is still a guess), then by up to 300. A game someone left or sat out (almost no coins) is not counted, and everyone's two worst games are dropped, so one disconnect or bad game doesn't sink a rating. A short team's coin bonus (a team of 3 earns x4/3) is taken back out first: it was a boost, not skill."],
    ["Individual games ","(TGTTOS, Hole in the Wall, Rocket Spleef, Ace Race, Parkour Warrior): your place among everyone against the place your rating predicted. Places, not raw coins, so multipliers don't matter."],
    ["Team games ","(Bingo, Build Mart, Grid Runners, Sands of Time): your team's place against the place its ratings predicted, plus how you scored inside your team against your teammates. A strong team's weakest scorer drops; a weak team that beats its prediction rises, its top scorer most. Survival Games, Sky Battle, Battle Box, Meltdown and Parkour Tag count both ways."],
-   ["Benchmark and cap. ","The benchmark is the average rating of everyone on a set team. A team may play together if its average is at most the benchmark + "+fmt(margin())+": at that point it would out-place an average team 60% of the time. Teams below the cap may stay together however weak they are. The number on each card is how far the team average is above or below the benchmark."]
+   ["Maximum average ELO. ","The benchmark is the average rating of everyone who played on a team at MCC "+lastEvent+" ("+fmt(bench0||0)+"). The maximum is the benchmark + "+fmt(margin())+" ("+fmt((bench0||0)+margin())+"): a team at that average would out-place an average team 60% of the time. A team above it is too strong; teams below it may stay together however weak they are. The number on each card is how far the team average is above or below the benchmark."]
   ].forEach(function(x){var p=el("p");p.appendChild(el("b",null,x[0]));p.appendChild(document.createTextNode(x[1]));h.appendChild(p)});
 }
 
@@ -510,9 +501,11 @@ fetch("ratings.json").then(function(r){return r.json()}).then(function(d){
   if(d.model){model.min=d.model.min;model.max=d.model.max;model.new_player=d.model.new_player;model.D=d.model.D}
   d.players.forEach(function(p,i){rating[p.name]=p.rating;info[p.name]=p;rankOf[p.name]=i+1});
   lastEvent=d.events&&d.events.length?d.events[d.events.length-1]:null;
+  var lt=d.last_event_teams&&d.last_event_teams.teams,all0=[];if(lt)Object.keys(lt).forEach(function(t){all0=all0.concat(lt[t])});
+  if(all0.length)bench0=all0.reduce(function(a,n){return a+(rating[n]!=null?rating[n]:model.new_player)},0)/all0.length;
   howText();render();refresh();
   setInterval(function(){if(!document.hidden&&!busy)refresh()},5000);
   document.addEventListener("visibilitychange",function(){if(!document.hidden)refresh()});
-}).catch(function(e){$("sum").textContent="Could not load ratings.json: "+e});
+}).catch(function(e){toast("Could not load ratings.json: "+e)});
 })();
 </script>
