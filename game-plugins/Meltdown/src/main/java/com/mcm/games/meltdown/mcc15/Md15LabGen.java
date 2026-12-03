@@ -17,16 +17,21 @@ import java.util.Set;
  * section 3, images/wiki_MD-Layout.png, frames rules_000113 (map), rules_000116 (door beams), rules_000122 (core),
  * rules_000125 (capture room), rules_000337 / mcc26_015505 (spawn rooms). Build log: game-plugins/Meltdown/LAB_BUILD.md.
  *
- * <p>Grid cell (r, c): row r = z (0 north), column c = x. The room's outer box is x c*P .. c*P+28, z r*P .. r*P+28
- * (walls on the edge, 27x27 inside); rooms are 3 blocks apart and joined by 5x4 doorways through the gap.
+ * <p>Grid cell (r, c): row r = z (0 north), column c = x. A room's outer box is 29x29 (walls on the edge, 27x27 inside)
+ * at {@link #originX}/{@link #originZ}; rooms are 3 blocks apart and joined by 5x4 doorways through the gap. The centre
+ * column and row are {@link #WIDEN} blocks wider on each side so the Central Core is a 45x45 hall, 30 blocks tall (MCC's
+ * core is a big multi-storey atrium: frames 015838 / 015840 / 015844, wiki Meltdown-Website.png, rules_000331); the other
+ * rooms of that column/row stay 29x29, centred, with longer doorways (owned by their zone so they melt with it).
  */
 public final class Md15LabGen {
     /** Bump after any geometry change: the plugin then deletes and rebuilds the lab world. */
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     public static final int P = 32, S = 29, IN = 27;
     public static final int BASIN = 58, LAVA_LO = 59, LAVA_HI = 60, ZONE_Y1 = 61, FLOOR = 63, WALK = 64, DOOR_TOP = 67, ROOF = 79;
-    public static final int MIN_X = -16, MAX_X = 7 * P + 16, MIN_Y = 58, MAX_Y = 81, MIN_Z = -16, MAX_Z = 7 * P + 16;
+    /** Extra width of the centre column/row on each side; the core is {@code CS} = 45 wide and {@code CORE_ROOF} high. */
+    public static final int WIDEN = 8, CS = S + 2 * WIDEN, CORE_ROOF = 93;
+    public static final int MIN_X = -16, MAX_X = 6 * P + 2 * WIDEN + S - 1 + 20, MIN_Y = 58, MAX_Y = CORE_ROOF + 2, MIN_Z = -16, MAX_Z = MAX_X;
     private static final int SX = MAX_X - MIN_X + 1, SY = MAX_Y - MIN_Y + 1, SZ = MAX_Z - MIN_Z + 1;
     /** Door width/height and the start offset of a centred door along a wall. */
     public static final int DW = 5, DH = 4, DC = 12;
@@ -42,6 +47,8 @@ public final class Md15LabGen {
         public final String id;
         public String name;
         public final int r, c, x0, z0;
+        /** Outer width (29, the core 45) and roof height. */
+        public final int size, roof;
         public final Type type;
         public Tpl tpl;
         public int rot;
@@ -59,7 +66,9 @@ public final class Md15LabGen {
         public final List<int[]> droppedCrates = new ArrayList<>();
         Room(String id, int r, int c, Type type) {
             this.id = id; this.r = r; this.c = c; this.type = type;
-            this.x0 = c * P; this.z0 = r * P;
+            this.x0 = originX(r, c); this.z0 = originZ(r, c);
+            this.size = type == Type.CORE ? CS : S;
+            this.roof = type == Type.CORE ? CORE_ROOF : ROOF;
         }
     }
 
@@ -105,6 +114,11 @@ public final class Md15LabGen {
         };
     }
 
+    /** West wall x of room (r, c): columns east of the centre move out by 2*WIDEN; centre-column rooms other than the core are centred. */
+    public static int originX(int r, int c) { return c * P + (c > 3 ? 2 * WIDEN : 0) + (c == 3 && r != 3 ? WIDEN : 0); }
+
+    public static int originZ(int r, int c) { return r * P + (r > 3 ? 2 * WIDEN : 0) + (r == 3 && c != 3 ? WIDEN : 0); }
+
     public static String id(int r, int c) { return r == 3 && c == 3 ? "CORE" : "L" + r + c; }
 
     static Type typeOf(int r, int c) {
@@ -147,7 +161,7 @@ public final class Md15LabGen {
             for (int c = 0; c < 7; c++) {
                 if (!exists(r, c)) continue;
                 Room rm = new Room(id(r, c), r, c, typeOf(r, c));
-                rm.draw = new int[]{rm.x0, ZONE_Y1, rm.z0, rm.x0 + S - 1, ROOF, rm.z0 + S - 1};
+                rm.draw = new int[]{rm.x0, ZONE_Y1, rm.z0, rm.x0 + rm.size - 1, rm.roof, rm.z0 + rm.size - 1};
                 rm.box = rm.draw.clone();
                 rooms.put(rm.id, rm);
             }
@@ -188,13 +202,23 @@ public final class Md15LabGen {
                 boolean armA = a.type == Type.ARM, armB = b.type == Type.ARM;
                 if ((a.type == Type.CORE && armB) || (b.type == Type.CORE && armA)) kind = "CORE";
                 else if (armA || armB) kind = "LOCKED";
+                // offsets count from the narrower room's wall (the core is wider than its arms)
+                int base = side == E ? (a.size <= b.size ? a.z0 : b.z0) : (a.size <= b.size ? a.x0 : b.x0);
                 for (int s : spans) {
-                    a.doors[side].add(s);
-                    b.doors[(side + 2) % 4].add(s);
+                    int w0 = base + s;
+                    a.doors[side].add(w0 - (side == E ? a.z0 : a.x0));
+                    b.doors[(side + 2) % 4].add(w0 - (side == E ? b.z0 : b.x0));
                     int[] box;
-                    if (side == E) box = new int[]{a.x0 + S - 1, WALK, a.z0 + s, b.x0, DOOR_TOP, a.z0 + s + DW - 1};
-                    else box = new int[]{a.x0 + s, WALK, a.z0 + S - 1, a.x0 + s + DW - 1, DOOR_TOP, b.z0};
+                    if (side == E) box = new int[]{a.x0 + a.size - 1, WALK, w0, b.x0, DOOR_TOP, w0 + DW - 1};
+                    else box = new int[]{w0, WALK, a.z0 + a.size - 1, w0 + DW - 1, DOOR_TOP, b.z0};
                     doors.add(new Door("D_" + a.id + "_" + b.id + (spans.size() > 1 ? (s < DC ? "a" : "b") : ""), box, a.id, b.id, kind, side == SO));
+                    // a long doorway (next to the wide centre column/row) belongs to the centre-line room's zone
+                    int gap = side == E ? b.x0 - (a.x0 + a.size) : b.z0 - (a.z0 + a.size);
+                    if (gap > P - S) {
+                        Room own = side == E ? (b.c == 3 ? b : a) : (b.r == 3 ? b : a);
+                        if (side == E) { own.box[0] = Math.min(own.box[0], a.x0 + a.size); own.box[3] = Math.max(own.box[3], b.x0 - 1); }
+                        else { own.box[2] = Math.min(own.box[2], a.z0 + a.size); own.box[5] = Math.max(own.box[5], b.z0 - 1); }
+                    }
                 }
             }
         }
@@ -220,7 +244,7 @@ public final class Md15LabGen {
             capturePoints.add(new Cp(cpIds[i], rm.x0 + 14, WALK, rm.z0 + 14, rm.id));
         }
         Room cr = rooms.get("CORE");
-        core = new Cp("CORE", cr.x0 + 14, WALK + 1, cr.z0 + 14, "CORE");
+        core = new Cp("CORE", cr.x0 + CS / 2, WALK + 1, cr.z0 + CS / 2, "CORE");
         coreShell = new int[]{core.x() - 2, core.y(), core.z() - 2, core.x() + 2, core.y() + 2, core.z() + 2};
     }
 
@@ -253,9 +277,9 @@ public final class Md15LabGen {
         int a = rm.x0, b = rm.z0;
         return switch (rm.entranceSide) {
             case N -> new int[]{a + 10, FLOOR, b - 7, a + 18, FLOOR + 6, b - 1};
-            case SO -> new int[]{a + 10, FLOOR, b + S, a + 18, FLOOR + 6, b + S + 6};
+            case SO -> new int[]{a + 10, FLOOR, b + rm.size, a + 18, FLOOR + 6, b + rm.size + 6};
             case W -> new int[]{a - 7, FLOOR, b + 10, a - 1, FLOOR + 6, b + 18};
-            default -> new int[]{a + S, FLOOR, b + 10, a + S + 6, FLOOR + 6, b + 18};
+            default -> new int[]{a + rm.size, FLOOR, b + 10, a + rm.size + 6, FLOOR + 6, b + 18};
         };
     }
 
@@ -264,20 +288,20 @@ public final class Md15LabGen {
         int a = rm.x0, b = rm.z0;
         return switch (rm.entranceSide) {
             case N -> new int[]{a + 14, b - 3};
-            case SO -> new int[]{a + 14, b + S + 2};
+            case SO -> new int[]{a + 14, b + rm.size + 2};
             case W -> new int[]{a - 3, b + 14};
-            default -> new int[]{a + S + 2, b + 14};
+            default -> new int[]{a + rm.size + 2, b + 14};
         };
     }
 
     /** The 5x4 opening in a room wall (1 thick) at the given side and start offset. */
     private static int[] wallPlane(Room rm, int side, int s) {
-        int a = rm.x0, b = rm.z0;
+        int a = rm.x0, b = rm.z0, n = rm.size;
         return switch (side) {
             case N -> new int[]{a + s, WALK, b, a + s + DW - 1, DOOR_TOP, b};
-            case SO -> new int[]{a + s, WALK, b + S - 1, a + s + DW - 1, DOOR_TOP, b + S - 1};
+            case SO -> new int[]{a + s, WALK, b + n - 1, a + s + DW - 1, DOOR_TOP, b + n - 1};
             case W -> new int[]{a, WALK, b + s, a, DOOR_TOP, b + s + DW - 1};
-            default -> new int[]{a + S - 1, WALK, b + s, a + S - 1, DOOR_TOP, b + s + DW - 1};
+            default -> new int[]{a + n - 1, WALK, b + s, a + n - 1, DOOR_TOP, b + s + DW - 1};
         };
     }
 
@@ -348,14 +372,18 @@ public final class Md15LabGen {
     private void lavaSea() {
         Set<Long> cols = new HashSet<>();
         for (Room rm : rooms.values()) {
-            for (int x = rm.x0 - 2; x <= rm.x0 + S + 1; x++)
-                for (int z = rm.z0 - 2; z <= rm.z0 + S + 1; z++) cols.add(col(x, z));
+            for (int x = rm.x0 - 2; x <= rm.x0 + rm.size + 1; x++)
+                for (int z = rm.z0 - 2; z <= rm.z0 + rm.size + 1; z++) cols.add(col(x, z));
             if (rm.type == Type.SPAWN) {
                 int[] st = stubBox(rm);
                 for (int x = st[0] - 1; x <= st[3] + 1; x++)
                     for (int z = st[2] - 1; z <= st[5] + 1; z++) cols.add(col(x, z));
             }
         }
+        // under the (long) doorways too
+        for (Door d : doors)
+            for (int x = d.box[0] - 3; x <= d.box[3] + 3; x++)
+                for (int z = d.box[2] - 3; z <= d.box[5] + 3; z++) cols.add(col(x, z));
         for (long k : cols) {
             int x = (int) (k >> 32), z = (int) k;
             set(x, BASIN, z, "blackstone");
@@ -381,32 +409,33 @@ public final class Md15LabGen {
 
     /** Floor, walls with door openings, roof with lights, door girders and alarm lamps, light blocks. */
     private void shell(Room rm) {
-        int a = rm.x0, b = rm.z0;
+        int a = rm.x0, b = rm.z0, n = rm.size, roof = rm.roof;
         // floor (tiles with darker seams every 4 blocks)
-        for (int x = 1; x < S - 1; x++)
-            for (int z = 1; z < S - 1; z++) {
+        for (int x = 1; x < n - 1; x++)
+            for (int z = 1; z < n - 1; z++) {
                 boolean seam = (x - 2) % 4 == 0 || (z - 2) % 4 == 0;
                 set(a + x, FLOOR, b + z, seam ? "light_gray_concrete" : "smooth_stone");
             }
-        // walls: x/z = 0 or 28, from the lava up to the roof
-        for (int i = 0; i < S; i++)
-            for (int y = LAVA_LO; y < ROOF; y++) {
+        // walls: x/z = 0 or n-1, from the lava up to the roof
+        for (int i = 0; i < n; i++)
+            for (int y = LAVA_LO; y < roof; y++) {
                 set(a + i, y, b, wall(rm, i, y, N));
-                set(a + i, y, b + S - 1, wall(rm, i, y, SO));
+                set(a + i, y, b + n - 1, wall(rm, i, y, SO));
                 set(a, y, b + i, wall(rm, i, y, W));
-                set(a + S - 1, y, b + i, wall(rm, i, y, E));
+                set(a + n - 1, y, b + i, wall(rm, i, y, E));
             }
         // roof: grey with a sea lantern grid, a darker rim
-        for (int x = 0; x < S; x++)
-            for (int z = 0; z < S; z++) {
-                boolean rim = x == 0 || z == 0 || x == S - 1 || z == S - 1;
+        for (int x = 0; x < n; x++)
+            for (int z = 0; z < n; z++) {
+                boolean rim = x == 0 || z == 0 || x == n - 1 || z == n - 1;
                 boolean lamp = !rim && x % 6 == 2 && z % 6 == 2;
-                set(a + x, ROOF, b + z, rim ? "gray_concrete" : lamp ? "sea_lantern" : "light_gray_concrete");
-                if (rim) set(a + x, ROOF + 1, b + z, "blue_concrete");
+                set(a + x, roof, b + z, rim ? "gray_concrete" : lamp ? "sea_lantern" : "light_gray_concrete");
+                if (rim) set(a + x, roof + 1, b + z, "blue_concrete");
             }
-        // invisible light grid (rooms are 15 blocks tall)
-        for (int x = 3; x < S - 1; x += 6)
-            for (int z = 3; z < S - 1; z += 6) set(a + x, WALK + 6, b + z, "light[level=15]");
+        // invisible light grid (every 8 blocks of height: rooms are 15 tall, the core 30)
+        for (int ly = WALK + 6; ly < roof - 2; ly += 8)
+            for (int x = 3; x < n - 1; x += 6)
+                for (int z = 3; z < n - 1; z += 6) set(a + x, ly, b + z, "light[level=15]");
         // door openings, orange girders and lamps
         for (int side = 0; side < 4; side++)
             for (int s : rm.doors[side]) {
@@ -430,7 +459,8 @@ public final class Md15LabGen {
 
     /** Wall block at position i along the wall, height y. Bands: grey base, light-grey panels, blue stripe, white, light-blue stripe. */
     private String wall(Room rm, int i, int y, int side) {
-        boolean corner = i == 0 || i == S - 1;
+        boolean corner = i == 0 || i == rm.size - 1;
+        if (rm.type == Type.CORE) return coreWall(rm, i, y, side, corner);
         if (y <= FLOOR) return "gray_concrete";
         if (corner) return y >= ROOF - 1 ? "gray_concrete" : "light_gray_concrete";
         if (rm.type == Type.CAPTURE || rm.type == Type.CORE) {
@@ -455,16 +485,42 @@ public final class Md15LabGen {
     }
 
     /**
+     * Core hall wall (45 wide, 30 tall). Lower storey: grey base and the orange/red meltdown panels (frame rules_000122);
+     * gallery storey (from y72): white with light-blue windows, light-blue band, then blue panels with grey pilasters and
+     * a red stripe under the ceiling (wiki Meltdown-Website.png, rules_000331).
+     */
+    private String coreWall(Room rm, int i, int y, int side, boolean corner) {
+        if (y <= FLOOR) return "gray_concrete";
+        if (corner) return y >= CORE_ROOF - 1 ? "gray_concrete" : "light_gray_concrete";
+        if (y == WALK) return "gray_concrete";
+        if (y <= WALK + 5) {
+            int h = hash(rm.x0 + i * 3 + side, y, rm.z0);
+            int band = (i + y + side) % 7;
+            return band < 2 ? "red_terracotta" : (h % 9 == 0 ? "black_concrete" : "orange_terracotta");
+        }
+        if (y == WALK + 6) return "gray_concrete";
+        if (y == WALK + 7) return "blue_concrete";
+        if (y <= WALK + 12) {
+            if (y >= WALK + 9 && y <= WALK + 11 && i % 8 >= 3 && i % 8 <= 5) return "light_blue_stained_glass";
+            return i % 8 == 0 ? "light_gray_concrete" : "white_concrete";
+        }
+        if (y == WALK + 13) return "light_blue_concrete";
+        if (y <= CORE_ROOF - 5) return i % 4 == 2 ? "gray_concrete" : "blue_concrete";
+        if (y == CORE_ROOF - 4) return "red_concrete";
+        return y == CORE_ROOF - 1 ? "gray_concrete" : "white_concrete";
+    }
+
+    /**
      * World-local block on a wall side: along = position along the wall (0..28), depth = blocks into the room from
      * the wall (0 = the wall itself, negative = outside).
      */
     private void setLocal(Room rm, int side, int along, int depth, int y, String st) {
-        int a = rm.x0, b = rm.z0;
+        int a = rm.x0, b = rm.z0, n = rm.size;
         switch (side) {
             case N -> set(a + along, y, b + depth, st);
-            case SO -> set(a + along, y, b + S - 1 - depth, st);
+            case SO -> set(a + along, y, b + n - 1 - depth, st);
             case W -> set(a + depth, y, b + along, st);
-            default -> set(a + S - 1 - depth, y, b + along, st);
+            default -> set(a + n - 1 - depth, y, b + along, st);
         }
     }
 
@@ -499,9 +555,15 @@ public final class Md15LabGen {
         boolean alongX = d.ns;   // the door is wide in x: rooms are north/south of each other
         if (alongX) {
             for (int z = bx[2] + 1; z < bx[5]; z++) {
+                // long doorways (next to the wide centre column/row): orange beams at both ends, a white corridor between
+                boolean end = z <= bx[2] + 2 || z >= bx[5] - 2;
+                String side = end ? "orange_concrete" : "white_concrete", top = end ? "orange_concrete" : (z - bx[2]) % 4 == 0 ? "sea_lantern" : "light_gray_concrete";
                 for (int x = bx[0] - 1; x <= bx[3] + 1; x++) set(x, FLOOR, z, x < bx[0] || x > bx[3] ? "gray_concrete" : "polished_andesite");
-                for (int y = WALK; y <= DOOR_TOP + 1; y++) { set(bx[0] - 1, y, z, "orange_concrete"); set(bx[3] + 1, y, z, "orange_concrete"); }
-                for (int x = bx[0] - 1; x <= bx[3] + 1; x++) set(x, DOOR_TOP + 1, z, "orange_concrete");
+                for (int y = WALK; y <= DOOR_TOP + 1; y++) {
+                    String st = !end && y == WALK ? "gray_concrete" : !end && y == WALK + 2 ? "blue_concrete" : side;
+                    set(bx[0] - 1, y, z, st); set(bx[3] + 1, y, z, st);
+                }
+                for (int x = bx[0] - 1; x <= bx[3] + 1; x++) set(x, DOOR_TOP + 1, z, x < bx[0] || x > bx[3] ? side : top);
                 for (int y = LAVA_LO; y < FLOOR; y++) { set(bx[0] - 1, y, z, "gray_concrete"); set(bx[3] + 1, y, z, "gray_concrete"); }
             }
             if (!d.kind.equals("RING")) {
@@ -511,9 +573,14 @@ public final class Md15LabGen {
             }
         } else {
             for (int x = bx[0] + 1; x < bx[3]; x++) {
+                boolean end = x <= bx[0] + 2 || x >= bx[3] - 2;
+                String side = end ? "orange_concrete" : "white_concrete", top = end ? "orange_concrete" : (x - bx[0]) % 4 == 0 ? "sea_lantern" : "light_gray_concrete";
                 for (int z = bx[2] - 1; z <= bx[5] + 1; z++) set(x, FLOOR, z, z < bx[2] || z > bx[5] ? "gray_concrete" : "polished_andesite");
-                for (int y = WALK; y <= DOOR_TOP + 1; y++) { set(x, y, bx[2] - 1, "orange_concrete"); set(x, y, bx[5] + 1, "orange_concrete"); }
-                for (int z = bx[2] - 1; z <= bx[5] + 1; z++) set(x, DOOR_TOP + 1, z, "orange_concrete");
+                for (int y = WALK; y <= DOOR_TOP + 1; y++) {
+                    String st = !end && y == WALK ? "gray_concrete" : !end && y == WALK + 2 ? "blue_concrete" : side;
+                    set(x, y, bx[2] - 1, st); set(x, y, bx[5] + 1, st);
+                }
+                for (int z = bx[2] - 1; z <= bx[5] + 1; z++) set(x, DOOR_TOP + 1, z, z < bx[2] || z > bx[5] ? side : top);
                 for (int y = LAVA_LO; y < FLOOR; y++) { set(x, y, bx[2] - 1, "gray_concrete"); set(x, y, bx[5] + 1, "gray_concrete"); }
             }
             if (!d.kind.equals("RING")) {
@@ -533,32 +600,36 @@ public final class Md15LabGen {
     /** Template-space writer for one room: (tx, tz) in 0..28, rotated by rm.rot about the centre; skips reserved door lanes. */
     final class T {
         final Room rm;
-        final boolean[][] reserved = new boolean[S][S];
+        /** Room width (29; the core 45). */
+        final int n;
+        final boolean[][] reserved;
         T(Room rm) {
             this.rm = rm;
+            this.n = rm.size;
+            this.reserved = new boolean[n][n];
             for (int side = 0; side < 4; side++)
                 for (int s : rm.doors[side])
                     for (int along = s - 2; along <= s + DW + 1; along++)
                         for (int depth = 1; depth <= 6; depth++) {
                             int[] wl = wlOf(side, along, depth);
-                            if (wl[0] >= 0 && wl[0] < S && wl[1] >= 0 && wl[1] < S) reserved[wl[0]][wl[1]] = true;
+                            if (wl[0] >= 0 && wl[0] < n && wl[1] >= 0 && wl[1] < n) reserved[wl[0]][wl[1]] = true;
                         }
         }
         int[] wlOf(int side, int along, int depth) {
             return switch (side) {
                 case N -> new int[]{along, depth};
-                case SO -> new int[]{along, S - 1 - depth};
+                case SO -> new int[]{along, n - 1 - depth};
                 case W -> new int[]{depth, along};
-                default -> new int[]{S - 1 - depth, along};
+                default -> new int[]{n - 1 - depth, along};
             };
         }
         /** Template -> world-local. */
         int[] wl(int tx, int tz) {
             return switch (rm.rot & 3) {
                 case 0 -> new int[]{tx, tz};
-                case 1 -> new int[]{S - 1 - tz, tx};
-                case 2 -> new int[]{S - 1 - tx, S - 1 - tz};
-                default -> new int[]{tz, S - 1 - tx};
+                case 1 -> new int[]{n - 1 - tz, tx};
+                case 2 -> new int[]{n - 1 - tx, n - 1 - tz};
+                default -> new int[]{tz, n - 1 - tx};
             };
         }
         /** True when no column of the template rectangle lies in a door lane (props are built whole or not at all). */
@@ -569,18 +640,18 @@ public final class Md15LabGen {
         }
         boolean free(int tx, int tz) {
             int[] w = wl(tx, tz);
-            return w[0] > 0 && w[0] < S - 1 && w[1] > 0 && w[1] < S - 1 && !reserved[w[0]][w[1]];
+            return w[0] > 0 && w[0] < n - 1 && w[1] > 0 && w[1] < n - 1 && !reserved[w[0]][w[1]];
         }
         void s(int tx, int y, int tz, String st) {
             if (y >= WALK && !free(tx, tz)) return;
             int[] w = wl(tx, tz);
-            if (w[0] <= 0 || w[0] >= S - 1 || w[1] <= 0 || w[1] >= S - 1) return;
+            if (w[0] <= 0 || w[0] >= n - 1 || w[1] <= 0 || w[1] >= n - 1) return;
             set(rm.x0 + w[0], y, rm.z0 + w[1], rotState(st, rm.rot));
         }
         /** Like s() but also inside door lanes. */
         void sf(int tx, int y, int tz, String st) {
             int[] w = wl(tx, tz);
-            if (w[0] <= 0 || w[0] >= S - 1 || w[1] <= 0 || w[1] >= S - 1) return;
+            if (w[0] <= 0 || w[0] >= n - 1 || w[1] <= 0 || w[1] >= n - 1) return;
             set(rm.x0 + w[0], y, rm.z0 + w[1], rotState(st, rm.rot));
         }
         void f(int x1, int y1, int z1, int x2, int y2, int z2, String st) {

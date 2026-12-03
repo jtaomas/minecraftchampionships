@@ -192,74 +192,172 @@ final class Md15LabRooms {
     // ================================================================== core
 
     /**
-     * Central core: lava pit with a 2-block ledge round the walls, 4 blue/white bridges from the doors to a raised
-     * 11x11 platform with a checker deck and 4 white pillars; the core stack sits in the middle (placed by the game)
-     * (frames rules_000122, 015838, 015844, 015902).
+     * Central Core: a 45x45 hall, 30 blocks tall - MCC's core is a big multi-storey atrium, far larger and taller than
+     * the other rooms (frames lab_vod/015838, 015844, 015902, mcc26_015840 / 015845, wiki Meltdown-Website.png,
+     * rules_000122, rules_000331):
+     * <ul>
+     * <li>a 4-block ledge round the walls (deeper landings at the 4 doors) stepping down in dark terraces to the lava sea
+     *     4 blocks below the floor;</li>
+     * <li>the hub (the "stool"): a 15x15 dark platform with cut corners, one block up, a dark deck with white squares and
+     *     the 3x3x2 core stack in the middle (placed by the game), hazard-striped mouths, quartz pillars on the corners,
+     *     a stepped dark base and a leg down into the lava (015844, rules_000122);</li>
+     * <li>4 white fan blades in a pinwheel from the hub to the ledge, lit window strips in their decks (015840 / 015844);</li>
+     * <li>an upper gallery (stand at y72) round the whole hall behind a white parapet, reached by two wall stairs (NE, SW);
+     *     dark columns on the ledge edge, an X of roof girders, a skylight, and a coolant crown hanging over the hub with
+     *     chains and lanterns (copper grate, cyan and glass: the 15th-anniversary core machine's palette).</li>
+     * </ul>
      */
     static void core(Md15LabGen g, Md15LabGen.T t) {
-        // pit
-        for (int x = 3; x <= 25; x++)
-            for (int z = 3; z <= 25; z++) {
-                t.s(x, F, z, "air");
-                t.s(x, F - 1, z, "lava");
-                t.s(x, F - 2, z, "lava");
+        int n = t.n, c = n / 2, last = n - 2, top = Md15LabGen.CORE_ROOF;
+        // --- ledge + door landings, terraces, pit
+        boolean[][] ledge = new boolean[n][n];
+        for (int x = 1; x <= last; x++)
+            for (int z = 1; z <= last; z++) ledge[x][z] = coreLedge(x, z, c, n);
+        int[][] dist = new int[n][n];
+        for (int x = 1; x <= last; x++)
+            for (int z = 1; z <= last; z++) {
+                if (ledge[x][z]) continue;
+                dist[x][z] = near(ledge, x, z) ? 1 : 3;
             }
-        // the ledge (2 wide + rim) stands on solid blocks so the pit lava is enclosed
-        for (int x = 1; x <= 27; x++)
-            for (int z = 1; z <= 27; z++)
-                if (x <= 3 || x >= 25 || z <= 3 || z >= 25) { t.sf(x, F - 1, z, "gray_concrete"); t.sf(x, F - 2, z, "gray_concrete"); }
-        // ledge rim
-        for (int i = 3; i <= 25; i++) {
-            for (int[] p : new int[][]{{i, 3}, {i, 25}, {3, i}, {25, i}}) t.s(p[0], F, p[1], "polished_andesite");
-        }
-        // bridges: deck y63 (white), blue kerbs, grey beam under
-        for (int k = 3; k <= 8; k++) {
-            for (int a = 12; a <= 16; a++) {
-                deck(t, a, k); deck(t, a, 28 - k); deck(t, k, a); deck(t, 28 - k, a);
+        for (int x = 1; x <= last; x++)
+            for (int z = 1; z <= last; z++)
+                if (dist[x][z] == 3 && nearDist1(dist, x, z)) dist[x][z] = 2;
+        for (int x = 1; x <= last; x++)
+            for (int z = 1; z <= last; z++) {
+                if (ledge[x][z]) {
+                    boolean rim = false;
+                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (!ledge[x + d[0]][z + d[1]] && x + d[0] >= 1 && x + d[0] <= last && z + d[1] >= 1 && z + d[1] <= last) rim = true;
+                    if (rim) { t.sf(x, F, z, "polished_deepslate"); t.sf(x, F - 1, z, "gray_concrete"); }
+                    continue;
+                }
+                t.sf(x, F, z, "air");
+                if (dist[x][z] == 1) { t.sf(x, F - 1, z, "deepslate_tiles"); t.sf(x, F - 2, z, "polished_deepslate"); }
+                else if (dist[x][z] == 2) t.sf(x, F - 2, z, "deepslate_tiles");
             }
-            for (int a : new int[]{11, 17}) {
-                kerb(t, a, k); kerb(t, a, 28 - k); kerb(t, k, a); kerb(t, 28 - k, a);
+        // --- the hub
+        int h = 7;
+        for (int dx = -h; dx <= h; dx++)
+            for (int dz = -h; dz <= h; dz++) {
+                int ax = Math.abs(dx), az = Math.abs(dz), m = Math.max(ax, az), sum = ax + az;
+                if (sum > 12) continue;                       // cut corners
+                int x = c + dx, z = c + dz;
+                boolean edge = m == h || sum == 12;
+                t.sf(x, F, z, "gray_concrete");
+                t.sf(x, F - 1, z, m <= h - 1 && sum <= 11 ? "polished_blackstone" : "air");
+                t.sf(x, F - 2, z, m <= h - 2 && sum <= 10 ? "polished_deepslate" : "air");
+                if (m <= 3) for (int y = Md15LabGen.LAVA_LO; y <= F - 3; y++) t.sf(x, y, z, m == 3 ? "polished_deepslate" : "gray_concrete");
+                String st;
+                if (edge) st = "polished_blackstone";
+                else if (m == h - 1) st = "light_gray_concrete";
+                else if (m <= 1) st = "black_concrete";
+                else st = (dx & 1) == 0 && (dz & 1) == 0 ? "white_concrete" : "black_concrete";
+                t.sf(x, W, z, st);
             }
-        }
-        // platform 9..19, raised one block, dark rim, checker deck
-        for (int x = 9; x <= 19; x++)
-            for (int z = 9; z <= 19; z++) {
-                t.s(x, F - 2, z, "gray_concrete");
-                t.s(x, F - 1, z, "gray_concrete");
-                t.s(x, F, z, "gray_concrete");
-                boolean rim = x == 9 || x == 19 || z == 9 || z == 19;
-                boolean mouth = rim && ((x >= 12 && x <= 16) || (z >= 12 && z <= 16));
-                String st = mouth ? (((x + z) & 1) == 0 ? "yellow_concrete" : "black_concrete")
-                        : rim ? "polished_blackstone" : (((x - 10) / 2 + (z - 10) / 2) & 1) == 0 ? "white_concrete" : "gray_concrete";
-                t.s(x, W, z, st);
+        // quartz pillars on the 4 cut corners (rules_000122)
+        for (int sx : new int[]{-1, 1})
+            for (int sz : new int[]{-1, 1}) {
+                int x = c + sx * 6, z = c + sz * 6;
+                for (int y = W + 1; y <= W + 6; y++) t.sf(x, y, z, "quartz_pillar[axis=y]");
+                t.sf(x, W + 7, z, "smooth_quartz_slab[type=bottom]");
             }
-        // ramps from the bridges onto the platform
-        for (int a = 12; a <= 16; a++) {
-            stair(t, a, W, 8, "south", "smooth_quartz");
-            stair(t, a, W, 20, "north", "smooth_quartz");
-            stair(t, 8, W, a, "east", "smooth_quartz");
-            stair(t, 20, W, a, "west", "smooth_quartz");
-        }
-        for (int[] p : new int[][]{{10, 10}, {18, 10}, {10, 18}, {18, 18}}) {
-            for (int y = W + 1; y <= W + 8; y++) t.s(p[0], y, p[1], "quartz_pillar[axis=y]");
-            t.s(p[0], W + 9, p[1], "smooth_quartz");
-        }
-        // pillars under the platform corners and bridge ends
-        for (int[] p : new int[][]{{9, 9}, {19, 9}, {9, 19}, {19, 19}})
-            for (int y = Md15LabGen.LAVA_LO; y < F; y++) t.s(p[0], y, p[1], "gray_concrete");
+        // --- 4 fan blades in a pinwheel (u = out from the centre, v = across, -7..-1)
+        String[] towards = {"south", "west", "north", "east"};
+        for (int k = 0; k < 4; k++)
+            for (int u = h + 1; u <= c - 5; u++)
+                for (int v = -h; v <= -1; v++) {
+                    int[] p = blade(k, u, v, c);
+                    boolean rim = v == -h || v == -1;
+                    boolean window = v == -4 && u >= 10 && u <= 15;
+                    t.sf(p[0], F, p[1], rim ? "smooth_quartz" : window ? "light_gray_stained_glass" : "white_concrete");
+                    t.sf(p[0], F - 1, p[1], window ? "sea_lantern" : "light_gray_concrete");
+                    t.sf(p[0], F - 2, p[1], rim ? "air" : "gray_concrete");
+                    if (u == h + 1 && v >= -5) t.sf(p[0], W, p[1], "smooth_quartz_stairs[facing=" + towards[k] + ",half=bottom,shape=straight]");
+                }
+        // hazard-striped mouths where the blades meet the hub
+        for (int k = 0; k < 4; k++)
+            for (int v = -5; v <= -1; v++) {
+                int[] p = blade(k, h, v, c);
+                t.sf(p[0], W, p[1], (v & 1) == 0 ? "yellow_concrete" : "black_concrete");
+            }
+        // --- upper gallery: floor 3 deep at y71 (stand at 72), white parapet with a quartz cap, dark band under its edge
+        int gy = W + 7;
+        for (int x = 1; x <= last; x++)
+            for (int z = 1; z <= last; z++) {
+                int d = Math.min(Math.min(x, z), Math.min(n - 1 - x, n - 1 - z));
+                if (d <= 3) t.sf(x, gy, z, ((x + z) & 3) == 0 ? "light_gray_concrete" : "smooth_stone");
+                else if (d == 4) {
+                    t.sf(x, gy - 1, z, "gray_concrete");
+                    t.sf(x, gy, z, "gray_concrete");
+                    t.sf(x, gy + 1, z, "white_concrete");
+                    t.sf(x, gy + 2, z, "smooth_quartz_slab[type=bottom]");
+                }
+            }
+        // two wall stairs up to the gallery: NE along the north wall (ascending east), SW along the south wall (ascending west)
+        for (int k = 0; k <= 7; k++)
+            for (int z : new int[]{1, 2}) {
+                int x = c + 7 + k, xs = n - 1 - x, zs = n - 1 - z;
+                for (int y = W; y < W + k; y++) { t.s(x, y, z, "light_gray_concrete"); t.s(xs, y, zs, "light_gray_concrete"); }
+                stair(t, x, W + k, z, "east", "smooth_quartz");
+                stair(t, xs, W + k, zs, "west", "smooth_quartz");
+                if (k < 7) { t.sf(x, gy, z, "air"); t.sf(xs, gy, zs, "air"); }       // headroom through the gallery floor
+            }
+        // dark columns on the ledge edge, up to the roof
+        for (int p : new int[]{4, 12, n - 13, n - 5})
+            for (int[] q : new int[][]{{p, 4}, {p, n - 5}, {4, p}, {n - 5, p}})
+                for (int y = W; y < top; y++) t.s(q[0], y, q[1], y == gy + 1 || y == gy + 2 ? "polished_deepslate" : "gray_concrete");
+        // roof: an X of dark girders, a skylight over the hub
+        for (int i = 1; i <= last; i++) { t.sf(i, top - 1, i, "gray_concrete"); t.sf(i, top - 1, n - 1 - i, "gray_concrete"); }
+        for (int dx = -4; dx <= 4; dx++)
+            for (int dz = -4; dz <= 4; dz++) {
+                int m = Math.max(Math.abs(dx), Math.abs(dz));
+                t.sf(c + dx, top, c + dz, m <= 1 ? "sea_lantern" : m == 4 ? "gray_concrete" : "light_blue_stained_glass");
+            }
+        // hanging coolant crown over the hub (bottom at y80, 14 blocks over the stack)
+        for (int y = 85; y <= top - 2; y++) t.sf(c, y, c, "chain[axis=y]");
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++) {
+                int m = Math.max(Math.abs(dx), Math.abs(dz));
+                int x = c + dx, z = c + dz;
+                t.sf(x, 84, z, "cyan_terracotta");
+                for (int y = 82; y <= 83; y++) t.sf(x, y, z, m == 2 ? "waxed_weathered_copper_grate" : m == 0 ? "sea_lantern" : "light_blue_stained_glass");
+                t.sf(x, 81, z, m == 2 ? "cyan_concrete" : m == 0 ? "sea_lantern" : "light_blue_stained_glass");
+                if (m <= 1) t.sf(x, 80, z, "cyan_terracotta");
+            }
+        // lanterns on chains over the 4 lava quadrants
+        for (int sx : new int[]{-1, 1})
+            for (int sz : new int[]{-1, 1}) {
+                int x = c + sx * 12, z = c + sz * 12;
+                for (int y = 84; y <= top - 1; y++) t.sf(x, y, z, "chain[axis=y]");
+                t.sf(x, 83, z, "lantern[hanging=true]");
+            }
     }
 
-    private static void deck(Md15LabGen.T t, int x, int z) {
-        t.s(x, F, z, "white_concrete");
-        t.s(x, F - 1, z, "gray_concrete");
-        t.s(x, F - 2, z, "gray_concrete");
+    /** Ledge: 4 blocks along every wall, 7 deep and 9 wide in front of each door (centred). */
+    private static boolean coreLedge(int x, int z, int c, int n) {
+        int d = Math.min(Math.min(x, z), Math.min(n - 1 - x, n - 1 - z));
+        if (d <= 4) return true;
+        boolean midX = x >= c - 4 && x <= c + 4, midZ = z >= c - 4 && z <= c + 4;
+        return midX && (z <= 7 || z >= n - 8) || midZ && (x <= 7 || x >= n - 8);
     }
 
-    private static void kerb(Md15LabGen.T t, int x, int z) {
-        t.s(x, F, z, "blue_concrete");
-        t.s(x, F - 1, z, "gray_concrete");
-        t.s(x, F - 2, z, "gray_concrete");
-        t.sf(x, W, z, "blue_concrete");
+    private static boolean near(boolean[][] ledge, int x, int z) {
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (ledge[x + dx][z + dz]) return true;
+        return false;
+    }
+
+    private static boolean nearDist1(int[][] dist, int x, int z) {
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dist[x + dx][z + dz] == 1) return true;
+        return false;
+    }
+
+    /** Blade k (0 north, 1 east, 2 south, 3 west) cell at distance u from the centre, v across (pinwheel offset). */
+    private static int[] blade(int k, int u, int v, int c) {
+        return switch (k) {
+            case 0 -> new int[]{c + v, c - u};
+            case 1 -> new int[]{c + u, c + v};
+            case 2 -> new int[]{c - v, c + u};
+            default -> new int[]{c - u, c - v};
+        };
     }
 
     // ================================================================== plus arms (4)

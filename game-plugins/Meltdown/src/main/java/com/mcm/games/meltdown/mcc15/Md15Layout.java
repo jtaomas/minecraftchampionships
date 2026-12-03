@@ -179,12 +179,12 @@ final class Md15Layout {
         int[] cs = g.coreShell;
         l.coreShell = Box.of(cs[0], cs[1], cs[2], cs[3], cs[4], cs[5]);
         for (int[] s : g.stubs) l.stubs.add(Box.of(s[0], Md15LabGen.FLOOR, s[1], s[2], Md15LabGen.FLOOR, s[3]));
-        double c = 3 * Md15LabGen.P + 14.5;
-        l.ovX = c; l.ovY = 125; l.ovZ = c; l.ovYaw = 0f; l.ovPitch = 90f;
+        double c = g.core.x() + 0.5;        // the middle of the (wide) core = the middle of the lab
+        l.ovX = c; l.ovY = 125; l.ovZ = g.core.z() + 0.5; l.ovYaw = 0f; l.ovPitch = 90f;
         l.arena = Box.of(Md15LabGen.MIN_X - 10, 40, Md15LabGen.MIN_Z - 10, Md15LabGen.MAX_X + 10, 150, Md15LabGen.MAX_Z + 10);
         l.mapScale = 2;
         l.mapOriginX = (int) Math.round(c) - 128;
-        l.mapOriginZ = (int) Math.round(c) - 128;
+        l.mapOriginZ = (int) Math.round(l.ovZ) - 128;
         l.deathY = Md15LabGen.LAVA_LO - 1;
         l.cages = false;
         l.gridMap = true;

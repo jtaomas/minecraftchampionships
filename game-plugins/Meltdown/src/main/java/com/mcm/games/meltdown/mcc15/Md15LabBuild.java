@@ -185,7 +185,7 @@ final class Md15LabBuild {
             if (x[0] <= Md15LabGen.MAX_X) return;
             task.cancel();
             task = null;
-            w.setSpawnLocation((int) layout.ovX, Md15LabGen.ROOF + 2, (int) layout.ovZ);
+            w.setSpawnLocation((int) layout.ovX, Md15LabGen.MAX_Y + 1, (int) layout.ovZ);   // above the core roof
             w.save();
             for (int cx = cx0; cx <= cx1; cx++) for (int cz = cz0; cz <= cz1; cz++) w.removePluginChunkTicket(cx, cz, plugin);
             try {
