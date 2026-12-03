@@ -1,0 +1,20 @@
+# MCC team builder (glenaven.com/elo.html)
+
+Owner 2026-12-03: one shared lineup for the next MCC, on the ELO page.
+
+- **Database:** Supabase project `mcc-teams` (`ystogmijufplflrmmcny`, ap-southeast-2). The page reads and writes it with the
+  public publishable key (in `tools/mcc_elo/board.html`), which is safe to publish. Migrations: `team_builder`,
+  `check_team_search_path` (see the project's migration history).
+- **Tables:** `settings` (which MCC the lineup is for, the team names), `teams` (event, team, 4 members), `extra_players`
+  (players added on the page, 2000 until the admin sets them), `rating_overrides` (admin ratings for ELO-list players).
+- **Rules (enforced by the database, not the page):**
+  - anyone can read everything;
+  - anyone can insert a team of exactly 4 valid, unique names who are on no other team;
+  - nobody can update or delete a team, so a set team is locked;
+  - anyone can add a player at 2000.
+- **Admin:** the `admin_*` RPCs check a bcrypt password in `private.admin`. They swap players, set or clear a team, set a
+  rating, remove an added player, and change the event and clear all teams. Set the password once in the Supabase SQL editor:
+  `select private.set_admin_password('your password');`
+- **New MCC:** admin "Clear all teams", or `select public.admin_set_event('<password>', 3, true);` to move the lineup to MCC 3.
+- **Server:** `/mcm team import` previews the website teams; `/mcm team import confirm` replaces the server's teams with
+  them. Players who never joined are kept as pending and get their team when they first join.

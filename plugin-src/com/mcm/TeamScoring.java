@@ -42,6 +42,8 @@ public class TeamScoring {
     private final Map<UUID, String> knownNames = new HashMap<>();
     /** Players marked as spectators/staff with /mcm spectate (persisted). */
     private final Set<UUID> spectators = new LinkedHashSet<>();
+    /** Website-imported players who never joined yet: lower-case name -> team; applied on join (persisted as "pending"). */
+    private final Map<String, String> pendingTeams = new java.util.LinkedHashMap<>();
     /** Registered players per team at the start of the current game (null = use the live count). */
     private final Map<String, Integer> sizeSnapshot = new HashMap<>();
     /** Players who are quitting right now (still listed online during the quit event). */
@@ -92,6 +94,7 @@ public class TeamScoring {
         playerTeams.clear();
         knownNames.clear();
         spectators.clear();
+        pendingTeams.clear();
         if (f == null || !f.exists()) return;
         org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
         org.bukkit.configuration.ConfigurationSection t = y.getConfigurationSection("teams");
@@ -112,6 +115,42 @@ public class TeamScoring {
         for (String s : y.getStringList("spectators")) {
             try { spectators.add(UUID.fromString(s)); } catch (IllegalArgumentException ignored) { }
         }
+        org.bukkit.configuration.ConfigurationSection pe = y.getConfigurationSection("pending");
+        if (pe != null) {
+            for (String k : pe.getKeys(false)) {
+                String team = pe.getString(k);
+                if (team != null && teamIndex(team) >= 0) pendingTeams.put(k.toLowerCase(java.util.Locale.ROOT), team);
+            }
+        }
+    }
+
+    /** Pending (never joined) website-import assignments, lower-case name -> team. */
+    public Map<String, String> pendingTeams() { return new java.util.LinkedHashMap<>(pendingTeams); }
+
+    public void setPending(String name, String team) {
+        if (name == null || name.isBlank() || team == null) return;
+        pendingTeams.put(name.toLowerCase(java.util.Locale.ROOT), team);
+        save();
+    }
+
+    public void clearPending() {
+        if (!pendingTeams.isEmpty()) { pendingTeams.clear(); save(); }
+    }
+
+    /** Removes and returns the pending team of this name (case-insensitive), or null. */
+    public String claimPending(String name) {
+        if (name == null) return null;
+        String t = pendingTeams.remove(name.toLowerCase(java.util.Locale.ROOT));
+        if (t != null) save();
+        return t;
+    }
+
+    /** Unregisters every team member except marked spectators; returns who lost a team. */
+    public List<UUID> clearNonSpectatorTeams() {
+        List<UUID> removed = new ArrayList<>();
+        for (UUID u : new ArrayList<>(playerTeams.keySet())) if (!spectators.contains(u)) { playerTeams.remove(u); removed.add(u); }
+        save();
+        return removed;
     }
 
     public void save() {
@@ -124,6 +163,7 @@ public class TeamScoring {
         List<String> sp = new ArrayList<>();
         for (UUID u : spectators) sp.add(u.toString());
         y.set("spectators", sp);
+        for (Map.Entry<String, String> e : pendingTeams.entrySet()) y.set("pending." + e.getKey(), e.getValue());
         try {
             file.getParentFile().mkdirs();
             y.save(file);

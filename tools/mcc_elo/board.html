@@ -117,99 +117,192 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
 .drag{position:fixed;z-index:70;pointer-events:none;background:var(--hover);border-radius:6px;box-shadow:0 10px 30px #000b;padding:6px 14px;display:flex;align-items:center;gap:10px;width:216px}
 @media (max-width:820px){.sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sum .st:first-child{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+[hidden]{display:none!important}
+/* team builder (owner 2026-12-03): shared lineup for the next MCC, stored in Supabase */
+.lead{background:var(--box);border-radius:6px;padding:14px 16px;margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.lead h1{font:800 20px/1.2 var(--disp);margin:0;letter-spacing:.01em}.lead h1 b{color:var(--acc)}
+.lead p{margin:2px 0 0;color:var(--nm);font-weight:600;max-width:70ch}
+.live{display:inline-flex;align-items:center;gap:6px;color:var(--mut);font-size:11.5px}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #5bd17026}
+.live.off i{background:var(--bad);box-shadow:0 0 0 3px #ff5a4f26}
+.team.open{cursor:pointer}
+.team.open:hover{box-shadow:inset 0 0 0 2px #ffdb2966}
+.team.open .slots{justify-content:center}
+.pick{margin:6px 14px;height:40px;border-radius:6px;display:grid;place-items:center;background:var(--acc);color:#1a1a1a;font:800 12.5px var(--ui)}
+.lock{color:var(--mut);font-size:11px}
+.th .x{margin-left:auto;color:var(--mut);font:700 11px var(--ui);padding:4px 6px;border-radius:4px}
+.th .x:hover{background:var(--hover);color:var(--txt)}
+.adm{background:#ffdb2914;border:1px solid #ffdb2940;border-radius:6px;padding:10px 14px;margin-top:8px;color:var(--acc);font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.adm .sub{color:var(--nm);font-weight:600}
+.rb{font:800 14px var(--num);font-variant-numeric:tabular-nums;color:var(--txt);border-bottom:1px dashed var(--acc)}
+.del{color:var(--bad);font:700 11px var(--ui);margin-left:8px}
+/* modal */
+.scrim{position:fixed;inset:0;background:#000a;z-index:80;display:grid;place-items:center;padding:16px}
+.dlg{background:var(--list);border-radius:8px;width:min(560px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;box-shadow:0 20px 60px #000c;overflow:hidden}
+.dlg .dh{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--head)}
+.dlg .dh .ti{width:32px;height:32px;background:var(--ti) center/contain no-repeat}
+.dlg .dh h3{margin:0;font:800 16px var(--disp)}
+.dlg .db{padding:12px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.chosen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.chip{background:var(--box);border-radius:6px;display:flex;align-items:center;gap:8px;padding:6px 8px;min-height:44px}
+.chip.e{border:1px dashed #ffffff26;background:none;color:#ffffff4d;justify-content:center;font-size:11.5px}
+.chip .pn{font-size:13px}.chip .pr{font-size:13px}
+.chip button{color:var(--mut);padding:4px 6px;border-radius:4px}.chip button:hover{background:var(--hover);color:var(--txt)}
+.dlg input{background:var(--box);border:0;border-radius:6px;padding:10px 12px;color:var(--txt);font:600 13px var(--ui);width:100%}
+.res{background:var(--box);border-radius:6px;max-height:240px;overflow:auto}
+.res .pl{cursor:pointer;touch-action:auto}
+.res .pl.dis{opacity:.4;cursor:default}
+.res .none{padding:10px 14px;color:var(--mut)}
+.calc{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:12px}
+.calc b{font:800 14px var(--num);color:var(--txt)}
+.calc .ok{color:var(--ok)}.calc .bad{color:var(--bad)}
+.dlg .df{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.dlg .df .sub{margin-right:auto;font-size:11.5px;max-width:34ch}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.newp{display:flex;gap:6px}.newp input{flex:1}.newp input.r{flex:0 0 96px}
 </style>
 
 <div class="wrap">
   <div class="top">
     <a class="logo" id="home" href="index.html">MCC <b>ELO</b></a>
-    
+    <span class="live" id="live"><i></i><span>Connecting…</span></span>
     <div class="spacer"></div>
     <a class="btn" id="bBack" href="index.html" hidden>Results</a>
-    <button class="btn" id="bReset" type="button">Load last event's teams</button>
-    <button class="btn" id="bClear" type="button">Bench everyone</button>
-    <button class="btn" id="bDraft" type="button">Balance from scratch</button>
-    <button class="btn pri" id="bFix" type="button">Fix over-cap teams</button>
+    <button class="btn" id="bAdmin" type="button">Admin</button>
   </div>
 
-  <div class="sum" id="sum"></div>
+  <div class="lead">
+    <div style="flex:1;min-width:240px">
+      <h1 id="leadTitle">Choose your team for <b>MCC</b></h1>
+      <p>Click an empty team and pick its 4 players. Once a team is set it is locked: nobody can change it after that, only the admin. Every change shows up here for everyone.</p>
+    </div>
+  </div>
+  <div class="adm" id="admBar" hidden>
+    <span>Admin mode</span>
+    <span class="sub">Tap two players to swap them (a team player with a bench player works too). Click a rating to change it.</span>
+    <div class="spacer"></div>
+    <button class="btn" id="bClearAll" type="button">Clear all teams</button>
+    <button class="btn" id="bLogout" type="button">Leave admin</button>
+  </div>
+
+  <div class="sum" id="sum" style="margin-top:8px"></div>
   <div class="scale"><div class="k"><span>Team averages on the rating scale</span><span id="scaleNote"></span></div><div class="axis" id="axis"></div></div>
 
-  <div class="sect"><h2>Teams</h2></div>
+  <div class="sect"><h2>Teams</h2><span class="sub" id="teamsSub"></span></div>
   <div class="teams" id="teams"></div>
 
-  <div class="sect"><h2>Bench</h2><span class="sub">Players not on a team. New players start at 2000.</span></div>
+  <div class="sect"><h2>Not on a team yet</h2><span class="sub">New players start at 2000 until the admin sets their rating.</span></div>
   <div class="bench" id="bench" data-team=""></div>
   <form class="addp" id="addForm">
-    <input id="newName" placeholder="Add a player (Minecraft name)" autocomplete="off" required>
-    <input id="newRating" type="number" min="1000" max="3000" step="10" placeholder="2000" aria-label="Rating">
-    <button class="btn" type="submit">Add to bench</button>
+    <input id="newName" placeholder="Add a player who isn't on the list (Minecraft name)" autocomplete="off" required maxlength="16">
+    <input id="newRating" type="number" min="1000" max="3000" step="10" placeholder="2000" aria-label="Rating" hidden>
+    <button class="btn" type="submit">Add player</button>
   </form>
 
   <div class="sect"><h2>Ratings</h2></div>
-  <div class="tbl"><table><thead><tr><th>#</th><th>Player</th><th class="n">Rating</th><th></th><th>Team now</th><th class="n">Games</th><th class="n">Change from last MCC</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="tbl"><table><thead><tr><th>#</th><th>Player</th><th class="n">Rating</th><th></th><th>Team</th><th class="n">Games</th><th class="n">Change from last MCC</th></tr></thead><tbody id="rows"></tbody></table></div>
 
   <div class="sect"><h2>How the numbers work</h2></div>
   <div class="how" id="how"></div>
 </div>
-<div class="toast" id="toast"></div>
-
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 (function(){
+// Owner 2026-12-03: one shared lineup for the next MCC. Teams live in Supabase (project mcc-teams). Anyone can fill an
+// empty team with 4 players, which locks it; only the admin (password checked in the database) can change set teams,
+// swap players or set ratings. The server loads the lineup with /mcm team import.
+var SB="https://ystogmijufplflrmmcny.supabase.co/rest/v1/", SBKEY="sb_publishable_4jblNixoDbnPNKE9_5GdrQ_eWPeOv4M";
 var TEAMS=["Red","Orange","Yellow","Lime","Green","Cyan","Aqua","Blue","Purple","Pink"];
 var ANIMAL={Red:"Rabbits",Orange:"Ocelots",Yellow:"Yaks",Lime:"Llamas",Green:"Geckos",Cyan:"Coyotes",Aqua:"Axolotls",Blue:"Bats",Purple:"Pandas",Pink:"Parrots"};
-var SIZE=4, KEY="mcc-balancer-v1";
-var lastEvent=null, model={min:1000,max:3000,new_player:2000,D:800}, rating={}, info={}, team={}, extra={}, lastTeams={}, eventNo=null, sel=null;
+var SIZE=4, NAME_RE=/^[A-Za-z0-9_]{3,16}$/;
+var lastEvent=null, model={min:1000,max:3000,new_player:2000,D:800}, rating={}, info={}, rankOf={};
+var srv={event:null,teams:{},extra:{},over:{}}, team={}, sel=null, pass=null, online=false, dlg=null, busy=false;
 function $(id){return document.getElementById(id)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fmt(n){return Math.round(n).toLocaleString("en-US")}
 function icon(t){return 'url("icons/team_'+t.toLowerCase()+'.png")'}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({team:team,extra:extra}))}catch(e){}}
-function load(){try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){return null}}
-function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove("on")},2200)}
-var rankOf={};
+function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove("on")},2600)}
 function ordinal(k){var t=k%100,s=(t>=11&&t<=13)?"th":({1:"st",2:"nd",3:"rd"}[k%10]||"th");return k+s}
-function R(n){return rating[n]!=null?rating[n]:model.new_player}
-function margin(){return model.D*Math.log10(1.5)}           // a team at the cap out-places an average team 60% of the time
-function members(t){return Object.keys(team).filter(function(n){return team[n]===t}).sort(function(a,b){return R(b)-R(a)})}
+function key(n){return String(n).toLowerCase()}
+function R(n){var k=key(n);if(srv.over[k]!=null)return srv.over[k];if(rating[n]!=null)return rating[n];if(srv.extra[k]!=null)return srv.extra[k].rating;return model.new_player}
+function margin(){return model.D*Math.log10(1.5)}
+function members(t){return (srv.teams[t]||[]).slice()}
 function avg(list){return list.length?list.reduce(function(s,n){return s+R(n)},0)/list.length:0}
-function placed(){return Object.keys(team).filter(function(n){return team[n]})}
+function allNames(){var seen={},out=[];Object.keys(rating).concat(Object.keys(srv.extra).map(function(k){return srv.extra[k].name})).forEach(function(n){if(!seen[key(n)]){seen[key(n)]=1;out.push(n)}});return out}
+function teamOf(n){return team[key(n)]||""}
+function placed(){return allNames().filter(function(n){return teamOf(n)})}
 function stats(){
-  var all=placed(), mean=avg(all), cap=mean+margin(), rows=[];
-  TEAMS.forEach(function(t){var m=members(t);if(m.length)rows.push({t:t,m:m,avg:avg(m),tot:m.reduce(function(s,n){return s+R(n)},0)})});
-  return {mean:mean,cap:cap,rows:rows};
+  var rows=[],all=[];
+  TEAMS.forEach(function(t){var m=members(t);if(m.length){rows.push({t:t,m:m,avg:avg(m),tot:m.reduce(function(s,n){return s+R(n)},0)});all=all.concat(m)}});
+  var mean=avg(all);return {mean:mean,cap:mean+margin(),rows:rows};
 }
-function winVsAvg(a,mean){return 1/(1+Math.pow(10,-(a-mean)/model.D))}
 
+// ---------------------------------------------------------------- database
+function api(path,opt){
+  opt=opt||{};var h={apikey:SBKEY,"Content-Type":"application/json"};if(opt.prefer)h.Prefer=opt.prefer;
+  return fetch(SB+path,{method:opt.method||"GET",headers:h,body:opt.body!=null?JSON.stringify(opt.body):undefined,cache:"no-store"})
+    .then(function(r){return r.text().then(function(t){var j=null;try{j=t?JSON.parse(t):null}catch(e){}
+      if(!r.ok)throw new Error(j&&(j.message||j.hint)||("Error "+r.status));return j})});
+}
+function rpc(fn,body){body.pass=pass;return api("rpc/"+fn,{method:"POST",body:body})}
+function nice(e){var m=String(e&&e.message||e);
+  if(/duplicate key|teams_pkey/.test(m))return "Someone just set that team. Pick another one.";
+  if(/extra_players_lower|extra_players_pkey/.test(m))return "That player is already on the list.";
+  return m}
+function refresh(){
+  return Promise.all([
+    api("settings?select=event,team_names"),
+    api("extra_players?select=name,rating"),
+    api("rating_overrides?select=name,rating")
+  ]).then(function(r){
+    srv.event=r[0]&&r[0][0]?r[0][0].event:(lastEvent||0)+1;
+    return api("teams?select=team,members&event=eq."+srv.event).then(function(ts){
+      var teams={};(ts||[]).forEach(function(x){teams[x.team]=x.members});
+      var ex={};(r[1]||[]).forEach(function(p){ex[key(p.name)]=p});
+      var ov={};(r[2]||[]).forEach(function(p){ov[key(p.name)]=p.rating});
+      srv.teams=teams;srv.extra=ex;srv.over=ov;
+      team={};Object.keys(teams).forEach(function(t){teams[t].forEach(function(n){team[key(n)]=t})});
+      setLive(true);if(!busy)render();if(dlg)dlg.update();
+    });
+  }).catch(function(e){setLive(false,e)});
+}
+function setLive(ok,e){online=ok;var l=$("live");l.classList.toggle("off",!ok);l.lastChild.textContent=ok?"Live":"Offline, retrying ("+nice(e)+")"}
+
+// ---------------------------------------------------------------- render
 function head(name,cls){
   var h=el("div","hd"+(cls?" "+cls:""));h.textContent=name.charAt(0).toUpperCase();
   var i=new Image();i.alt="";i.onload=function(){h.textContent="";h.appendChild(i)};i.src="photos/"+encodeURIComponent(name)+".png";
   return h;
 }
-function playerRow(n){
-  var r=el("div","pl");r.tabIndex=0;r.dataset.name=n;r.setAttribute("role","button");
-  r.setAttribute("aria-label",n+", rating "+Math.round(R(n))+". Press Enter to pick up.");
+function sub(n){var p=info[n];return p?ordinal(rankOf[n])+(p.provisional?" (provisional)":""):"new player"}
+function playerRow(n,interactive){
+  var r=el("div","pl");r.dataset.name=n;
+  if(interactive){r.tabIndex=0;r.setAttribute("role","button");r.setAttribute("aria-label",n+", rating "+Math.round(R(n))+". Press Enter to pick for a swap.")}
+  else r.style.cursor="default";
   if(sel===n)r.classList.add("sel");
   r.appendChild(head(n));
-  var nm=el("div","pn",n);
-  var p=info[n];
-  nm.appendChild(el("small",null,p?ordinal(rankOf[n])+(p.provisional?" (provisional)":""):"new player"));
-  r.appendChild(nm);r.appendChild(el("div","pr",fmt(R(n))));
+  var nm=el("div","pn",n);nm.appendChild(el("small",null,sub(n)));r.appendChild(nm);
+  r.appendChild(el("div","pr",fmt(R(n))));
   return r;
 }
-
 function render(){
-  var s=stats();
+  var s=stats(), isAdm=!!pass;
+  $("leadTitle").innerHTML="";$("leadTitle").appendChild(document.createTextNode("Choose your team for "));var b0=el("b",null,"MCC "+(srv.event||""));$("leadTitle").appendChild(b0);
+  document.title="MCC ELO · Teams for MCC "+(srv.event||"");
+  $("admBar").hidden=!isAdm;$("bAdmin").hidden=isAdm;$("newRating").hidden=!isAdm;
+  var set=s.rows.length;$("teamsSub").textContent=set+" of "+TEAMS.length+" set"+(set?", locked":"");
   // summary
   var sum=$("sum");sum.innerHTML="";
   var over=s.rows.filter(function(r){return r.avg>s.cap}), spread=s.rows.length?Math.max.apply(null,s.rows.map(function(r){return r.avg}))-Math.min.apply(null,s.rows.map(function(r){return r.avg})):0;
   function tile(k,v,h,c){var d=el("div","st");d.appendChild(el("div","k",k));d.appendChild(el("div","v"+(c?" "+c:""),v));if(h)d.appendChild(el("div","h",h));sum.appendChild(d)}
-  tile("Teams over the cap",s.rows.length?String(over.length):"–",null,over.length?"bad":"ok");
-  tile("Benchmark",s.rows.length?fmt(s.mean):"–");
-  tile("Team cap (average)",s.rows.length?fmt(s.cap):"–");
-  tile("Spread",s.rows.length?fmt(spread):"–",null,spread>400?"warn":"");
-  tile("Players placed",placed().length+" / "+Object.keys(team).length);
+  tile("Teams set",set+" / "+TEAMS.length);
+  tile("Teams over the cap",set?String(over.length):"–",null,set?(over.length?"bad":"ok"):"");
+  tile("Benchmark",set?fmt(s.mean):"–","average of everyone on a team");
+  tile("Team cap (average)",set?fmt(s.cap):"–");
+  tile("Spread",set>1?fmt(spread):"–","strongest minus weakest team",spread>400?"warn":"");
   // axis
-  var ax=$("axis");ax.innerHTML="";
+  var ax=$("axis");ax.innerHTML="";$("scaleNote").textContent="";
   if(s.rows.length){
     var lo=Math.min(s.mean-450,Math.min.apply(null,s.rows.map(function(r){return r.avg}))-60), hi=Math.max(s.cap+250,Math.max.apply(null,s.rows.map(function(r){return r.avg}))+60);
     lo=Math.floor(lo/100)*100;hi=Math.ceil(hi/100)*100;
@@ -220,7 +313,7 @@ function render(){
     [["mean","benchmark "+fmt(s.mean),s.mean],["cap","cap "+fmt(s.cap),s.cap]].forEach(function(m){var k=el("div","mk "+m[0]);k.style.left=X(m[2]);k.appendChild(el("span",null,m[1]));ax.appendChild(k)});
     s.rows.forEach(function(r){var d=el("div","dot");d.style.setProperty("--ti",icon(r.t));d.style.left=X(r.avg);d.title=r.t+" "+ANIMAL[r.t]+": "+fmt(r.avg);ax.appendChild(d)});
     $("scaleNote").textContent="right of the red line = too strong to stay together";
-  }
+  } else ax.appendChild(el("div","tick","No teams set yet")).style.left="50%";
   // teams
   var box=$("teams");box.innerHTML="";
   TEAMS.forEach(function(t){
@@ -228,9 +321,18 @@ function render(){
     var a=avg(m), isOver=m.length&&a>s.cap;
     if(isOver)c.classList.add("over");
     var h=el("div","th"), ti=el("div","ti");ti.style.setProperty("--ti",icon(t));h.appendChild(ti);
-    var tw=el("div");tw.style.minWidth="0";tw.appendChild(el("div","tn",t+" "+ANIMAL[t]));tw.appendChild(el("div","tc",m.length+(m.length===1?" player":" players")));h.appendChild(tw);c.appendChild(h);
-    var sl=el("div","slots");m.forEach(function(n){sl.appendChild(playerRow(n))});
-    for(var i=m.length;i<SIZE;i++)sl.appendChild(el("div","empty","empty slot"));
+    var tw=el("div");tw.style.minWidth="0";tw.appendChild(el("div","tn",t+" "+ANIMAL[t]));
+    tw.appendChild(el("div","tc",m.length?"🔒 Locked":"Open"));h.appendChild(tw);
+    if(isAdm&&m.length){var x=el("button","x","Edit");x.type="button";x.onclick=function(ev){ev.stopPropagation();openTeam(t)};h.appendChild(x);
+      var cl=el("button","x","Clear");cl.type="button";cl.onclick=function(ev){ev.stopPropagation();clearTeam(t)};h.appendChild(cl)}
+    c.appendChild(h);
+    var sl=el("div","slots");
+    if(!m.length){
+      c.classList.add("open");c.tabIndex=0;c.setAttribute("role","button");c.setAttribute("aria-label","Pick 4 players for "+t+" "+ANIMAL[t]);
+      c.onclick=function(){openTeam(t)};c.onkeydown=function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();openTeam(t)}};
+      for(var i=0;i<SIZE;i++)sl.appendChild(el("div","empty","empty slot"));
+      sl.appendChild(el("div","pick","Pick 4 players"));
+    } else m.forEach(function(n){sl.appendChild(playerRow(n,isAdm))});
     c.appendChild(sl);
     var f=el("div","tf");
     f.appendChild(el("div","l","Team total"));f.appendChild(el("div","tot",m.length?fmt(a*m.length):"–"));
@@ -244,21 +346,24 @@ function render(){
     c.appendChild(f);box.appendChild(c);
   });
   // bench
-  var b=$("bench");b.innerHTML="";
-  var bn=Object.keys(team).filter(function(n){return !team[n]}).sort(function(x,y){return R(y)-R(x)});
-  if(!bn.length)b.appendChild(el("div","none","Nobody on the bench."));
-  bn.forEach(function(n){b.appendChild(playerRow(n))});
+  var bch=$("bench");bch.innerHTML="";
+  var bn=allNames().filter(function(n){return !teamOf(n)}).sort(function(x,y){return R(y)-R(x)});
+  if(!bn.length)bch.appendChild(el("div","none","Everyone is on a team."));
+  bn.forEach(function(n){bch.appendChild(playerRow(n,isAdm))});
   // table
   var rows=$("rows");rows.innerHTML="";
-  Object.keys(team).sort(function(x,y){return R(y)-R(x)}).forEach(function(n,i){
-    var tr=el("tr"), p=info[n];
+  allNames().sort(function(x,y){return R(y)-R(x)}).forEach(function(n,i){
+    var tr=el("tr"), p=info[n], tm=teamOf(n);
     tr.appendChild(el("td","n",String(i+1)));
-    var w=el("td"),who=el("div","who");who.appendChild(head(n));who.appendChild(el("span",null,n));w.appendChild(who);tr.appendChild(w);
-    tr.appendChild(el("td","n",fmt(R(n))));
+    var w=el("td"),who=el("div","who");who.appendChild(head(n));who.appendChild(el("span",null,n));
+    if(isAdm&&srv.extra[key(n)]){var dl=el("button","del","remove");dl.type="button";dl.onclick=function(){removePlayer(n)};who.appendChild(dl)}
+    w.appendChild(who);tr.appendChild(w);
+    var rc=el("td","n");
+    if(isAdm){var rb=el("button","rb",fmt(R(n)));rb.type="button";rb.title="Set "+n+"'s rating";rb.onclick=function(){setRating(n)};rc.appendChild(rb)}else rc.textContent=fmt(R(n));
+    tr.appendChild(rc);
     var bc=el("td"),bar=el("div","bar"),bi=el("i");bi.style.width=((R(n)-model.min)/(model.max-model.min)*100)+"%";bar.appendChild(bi);bc.appendChild(bar);tr.appendChild(bc);
-    var tc=el("td");if(team[n]){var mi=el("span","mini");mi.style.setProperty("--ti",icon(team[n]));tc.appendChild(mi);tc.appendChild(document.createTextNode(" "+team[n]))}else tc.textContent="bench";tr.appendChild(tc);
+    var tc=el("td");if(tm){var mi=el("span","mini");mi.style.setProperty("--ti",icon(tm));tc.appendChild(mi);tc.appendChild(document.createTextNode(" "+tm))}else tc.textContent="–";tr.appendChild(tc);
     tr.appendChild(el("td","n",p?String(p.games):"0"));
-    // owner 2026-12-01: rating change at the most recent MCC (the first MCC only sets ratings, so it shows "first MCC")
     var nt=el("td","n chg"),hs=p&&p.history||[],last=hs.length?hs[hs.length-1]:null;
     if(!p)nt.textContent="new";
     else if(!last||last.event!==lastEvent)nt.textContent="didn't play";
@@ -267,114 +372,147 @@ function render(){
     tr.appendChild(nt);
     rows.appendChild(tr);
   });
-  save();
 }
 
-// ---------------------------------------------------------------- moving players
-function move(n,t){
-  if(t&&members(t).length>=SIZE+1&&team[n]!==t){toast(t+" already has "+(SIZE+1)+" players");return}
-  team[n]=t||"";sel=null;render();
-}
-function targetAt(x,y){
-  var e=document.elementFromPoint(x,y);
-  while(e&&e!==document.body){if(e.dataset&&e.dataset.team!==undefined)return e;e=e.parentElement}
-  return null;
-}
-var drag=null;
-document.addEventListener("pointerdown",function(ev){
-  var p=ev.target.closest&&ev.target.closest(".pl");if(!p||ev.button>0)return;
-  drag={name:p.dataset.name,src:p,x:ev.clientX,y:ev.clientY,moved:false,ghost:null,over:null};
-});
-document.addEventListener("pointermove",function(ev){
-  if(!drag)return;
-  if(!drag.moved&&Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)<6)return;
-  if(!drag.moved){drag.moved=true;drag.src.classList.add("ghost");var g=el("div","drag");g.appendChild(head(drag.name));g.appendChild(el("div","pn",drag.name));g.appendChild(el("div","pr",fmt(R(drag.name))));document.body.appendChild(g);drag.ghost=g}
-  drag.ghost.style.left=(ev.clientX-30)+"px";drag.ghost.style.top=(ev.clientY-20)+"px";
-  var t=targetAt(ev.clientX,ev.clientY);
-  if(drag.over&&drag.over!==t)drag.over.classList.remove("drop");
-  if(t){t.classList.add("drop");drag.over=t}
-});
-document.addEventListener("pointerup",function(ev){
-  if(!drag)return;var d=drag;drag=null;
-  if(d.ghost)d.ghost.remove();d.src.classList.remove("ghost");if(d.over)d.over.classList.remove("drop");
-  if(d.moved){var t=targetAt(ev.clientX,ev.clientY);if(t)move(d.name,t.dataset.team);return}
-  // tap: pick up, or swap with the picked-up player
-  if(sel&&sel!==d.name){var a=sel,ta=team[a],tb=team[d.name];team[a]=tb;team[d.name]=ta;sel=null;render();toast("Swapped "+a+" and "+d.name);return}
-  sel=sel===d.name?null:d.name;render();
-});
-document.addEventListener("pointercancel",function(){if(drag){if(drag.ghost)drag.ghost.remove();drag.src.classList.remove("ghost");if(drag.over)drag.over.classList.remove("drop");drag=null}});
-document.addEventListener("click",function(ev){
-  if(!sel)return;if(ev.target.closest(".pl"))return;
-  var t=ev.target.closest("[data-team]");if(t){var n=sel,to=t.dataset.team;move(n,to);toast("Moved "+n+" to "+(to||"the bench"))}
-});
-document.addEventListener("keydown",function(ev){
-  var p=document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".pl");
-  if(p&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();var n=p.dataset.name;if(sel&&sel!==n){var ta=team[sel];team[sel]=team[n];team[n]=ta;sel=null}else sel=sel===n?null:n;render()}
-  if(ev.key==="Escape"&&sel){sel=null;render()}
-});
-
-// ---------------------------------------------------------------- tools
-function rebalance(){
-  var s=stats(), cap=s.cap, moves=0;
-  function excess(){var e=0;TEAMS.forEach(function(t){var m=members(t);if(m.length)e+=Math.max(0,avg(m)-cap)});return e}
-  for(var it=0;it<40;it++){
-    var cur=excess();if(cur<=0)break;var best=null;
-    TEAMS.forEach(function(t){var m=members(t);if(!m.length||avg(m)<=cap)return;
-      TEAMS.forEach(function(o){if(o===t)return;members(o).forEach(function(b){m.forEach(function(a){
-        team[a]=o;team[b]=t;var e=excess();team[a]=t;team[b]=o;
-        if(e<cur-1e-9&&(!best||e<best.e))best={e:e,a:a,b:b,t:t,o:o};
-      })})})});
-    if(!best)break;team[best.a]=best.o;team[best.b]=best.t;moves++;
+// ---------------------------------------------------------------- pick a team (anyone)
+function openTeam(t){
+  if(dlg)dlg.close();
+  var existing=members(t), chosen=existing.slice(), isAdm=!!pass, q="";
+  var scrim=el("div","scrim"), d=el("div","dlg");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label",t+" "+ANIMAL[t]);
+  var dh=el("div","dh"),ti=el("div","ti");ti.style.setProperty("--ti",icon(t));dh.appendChild(ti);dh.appendChild(el("h3",null,t+" "+ANIMAL[t]+" for MCC "+srv.event));d.appendChild(dh);
+  var db=el("div","db");d.appendChild(db);
+  var ch=el("div","chosen");db.appendChild(ch);
+  var calc=el("div","calc");db.appendChild(calc);
+  var search=el("input");search.placeholder="Search players";search.setAttribute("aria-label","Search players");search.autocomplete="off";db.appendChild(search);
+  var res=el("div","res");db.appendChild(res);
+  var np=el("form","newp"),ni=el("input");ni.placeholder="Not on the list? Type their Minecraft name";ni.maxLength=16;ni.autocomplete="off";np.appendChild(ni);
+  var nr=el("input","r");nr.type="number";nr.min=1000;nr.max=3000;nr.step=10;nr.placeholder="2000";nr.setAttribute("aria-label","Rating");if(isAdm)np.appendChild(nr);
+  var nb=el("button","btn","Add new");nb.type="submit";np.appendChild(nb);db.appendChild(np);
+  var df=el("div","df");df.appendChild(el("span","sub",isAdm?"Admin: this replaces the team.":"Once you lock it in, only the admin can change this team."));
+  var cancel=el("button","btn","Cancel");cancel.type="button";df.appendChild(cancel);
+  var ok=el("button","btn pri","Lock in team");ok.type="button";df.appendChild(ok);d.appendChild(df);
+  scrim.appendChild(d);document.body.appendChild(scrim);
+  var pending={};   // new players typed in this dialog: name -> rating (admin) or null
+  function has(n){return chosen.some(function(c){return key(c)===key(n)})}
+  function draw(){
+    ch.innerHTML="";
+    for(var i=0;i<SIZE;i++){
+      var n=chosen[i];
+      if(!n){ch.appendChild(el("div","chip e","Player "+(i+1)));continue}
+      var c=el("div","chip");c.appendChild(head(n));var nm=el("div","pn",n);nm.appendChild(el("small",null,pending[key(n)]!==undefined?"new player":sub(n)));c.appendChild(nm);
+      c.appendChild(el("div","pr",fmt(pending[key(n)]!=null?pending[key(n)]:R(n))));
+      var x=el("button",null,"✕");x.type="button";x.setAttribute("aria-label","Remove "+n);(function(n){x.onclick=function(){chosen=chosen.filter(function(c){return key(c)!==key(n)});delete pending[key(n)];draw()}})(n);c.appendChild(x);
+      ch.appendChild(c);
+    }
+    // live numbers against the teams already set
+    var rt=function(n){return pending[key(n)]!=null?pending[key(n)]:R(n)};
+    var s=stats(), others=s.rows.filter(function(r){return r.t!==t}), all=[];others.forEach(function(r){all=all.concat(r.m.map(R))});
+    var mine=chosen.map(rt), a=mine.length?mine.reduce(function(x,y){return x+y},0)/mine.length:0;
+    var mean=all.concat(mine).length?all.concat(mine).reduce(function(x,y){return x+y},0)/all.concat(mine).length:0, cap=mean+margin();
+    calc.innerHTML="";
+    function c2(k,v,cls){var sp=el("span");sp.appendChild(document.createTextNode(k+" "));var bb=el("b",cls||null,v);sp.appendChild(bb);calc.appendChild(sp)}
+    c2("Average",mine.length?fmt(a):"–");c2("Total",mine.length?fmt(a*mine.length):"–");
+    if(chosen.length===SIZE&&others.length){c2("vs benchmark",(a>=mean?"+":"−")+fmt(Math.abs(a-mean)),a>cap?"bad":"ok");if(a>cap)c2("","Over the cap: too strong to stay together","bad")}
+    ok.disabled=chosen.length!==SIZE||busy;
+    // results
+    res.innerHTML="";
+    var ql=key(q.trim()), list=allNames().filter(function(n){return !ql||key(n).indexOf(ql)>=0}).sort(function(x,y){return R(y)-R(x)});
+    if(!list.length)res.appendChild(el("div","none",ql?"No player called \""+q.trim()+"\". Add them below.":"No players."));
+    list.slice(0,80).forEach(function(n){
+      var tm=teamOf(n), taken=(tm&&tm!==t)||has(n), r=playerRow(n,false);
+      r.style.cursor=taken?"default":"pointer";if(taken)r.classList.add("dis");
+      if(tm&&tm!==t)r.querySelector("small").textContent="on "+tm;
+      else if(has(n))r.querySelector("small").textContent="picked";
+      if(!taken){r.tabIndex=0;r.setAttribute("role","button");
+        var add=function(){if(chosen.length>=SIZE){toast("A team has 4 players. Remove one first.");return}chosen.push(n);search.value="";q="";draw();search.focus()};
+        r.onclick=add;r.onkeydown=function(ev){if(ev.key==="Enter"){ev.preventDefault();add()}}}
+      res.appendChild(r);
+    });
   }
-  render();toast(moves?moves+(moves===1?" swap":" swaps")+" made, every team is under the cap":"No team is over the cap");
+  search.oninput=function(){q=search.value;draw()};
+  np.onsubmit=function(ev){ev.preventDefault();
+    var n=ni.value.trim();if(!n)return;
+    if(!NAME_RE.test(n)){toast("Minecraft names are 3-16 letters, numbers or _");return}
+    var known=allNames().filter(function(x){return key(x)===key(n)})[0];
+    if(known){if(teamOf(known)&&teamOf(known)!==t){toast(known+" is already on "+teamOf(known));return}if(!has(known)){if(chosen.length>=SIZE){toast("A team has 4 players. Remove one first.");return}chosen.push(known)}}
+    else{if(chosen.length>=SIZE){toast("A team has 4 players. Remove one first.");return}
+      var r=parseInt(nr.value,10);pending[key(n)]=isAdm&&!isNaN(r)?Math.max(model.min,Math.min(model.max,r)):null;chosen.push(n)}
+    ni.value="";nr.value="";draw();
+  };
+  function close(){scrim.remove();dlg=null;document.removeEventListener("keydown",esc)}
+  function esc(ev){if(ev.key==="Escape")close()}
+  document.addEventListener("keydown",esc);
+  cancel.onclick=close;scrim.onclick=function(ev){if(ev.target===scrim)close()};
+  ok.onclick=function(){
+    if(chosen.length!==SIZE)return;
+    if(!isAdm&&!confirm("Lock in "+t+" "+ANIMAL[t]+" with "+chosen.join(", ")+"?\n\nAfter this only the admin can change the team."))return;
+    busy=true;ok.disabled=true;ok.textContent="Saving…";
+    var news=Object.keys(pending).map(function(k){return chosen.filter(function(c){return key(c)===k})[0]}).filter(Boolean);
+    var chain=Promise.resolve();
+    news.forEach(function(n){chain=chain.then(function(){return api("extra_players",{method:"POST",body:{name:n},prefer:"return=minimal"}).catch(function(e){if(!/already on the list/.test(nice(e)))throw e})})
+      .then(function(){if(isAdm&&pending[key(n)]!=null)return rpc("admin_set_rating",{p_name:n,p_rating:pending[key(n)]})})});
+    chain=chain.then(function(){return isAdm?rpc("admin_set_team",{p_team:t,p_members:chosen}):api("teams",{method:"POST",body:{event:srv.event,team:t,members:chosen},prefer:"return=minimal"})});
+    chain.then(function(){busy=false;close();toast(t+" "+ANIMAL[t]+" is set: "+chosen.join(", "));return refresh()})
+      .catch(function(e){busy=false;ok.textContent="Lock in team";toast(nice(e));refresh().then(draw)});
+  };
+  dlg={close:close,update:function(){if(!isAdm&&members(t).length&&!existing.length){close();toast("Someone just set "+t+". Pick another team.");return}draw()}};
+  draw();search.focus();
 }
-function draft(){
-  var all=Object.keys(team).filter(function(n){return team[n]}), n=Math.max(1,Math.min(TEAMS.length,Math.ceil(all.length/SIZE)));
-  if(!all.length){all=Object.keys(team);n=Math.max(1,Math.min(TEAMS.length,Math.ceil(all.length/SIZE)))}
-  all.sort(function(a,b){return R(b)-R(a)});
-  var use=TEAMS.slice(0,n), sums={};use.forEach(function(t){sums[t]=0});
-  all.forEach(function(p){team[p]=""});
-  // largest first into the team with the lowest total that still has room
-  all.forEach(function(p){var open=use.filter(function(t){return members(t).length<SIZE});if(!open.length)open=use;
-    open.sort(function(a,b){return sums[a]-sums[b]});team[p]=open[0];sums[open[0]]+=R(p)});
-  render();toast("Balanced "+all.length+" players into "+n+" teams");
+
+// ---------------------------------------------------------------- admin
+function adminDo(p,msg){busy=true;return p.then(function(){busy=false;if(msg)toast(msg);return refresh()}).catch(function(e){busy=false;toast(nice(e));if(/Wrong admin password/.test(String(e.message)))logout();return refresh()})}
+function clearTeam(t){if(!confirm("Clear "+t+" "+ANIMAL[t]+"? The team opens again for anyone to fill."))return;adminDo(rpc("admin_set_team",{p_team:t,p_members:[]}),t+" is open again")}
+function setRating(n){var v=prompt("Rating for "+n+" ("+model.min+"-"+model.max+")",String(Math.round(R(n))));if(v==null)return;var r=parseInt(v,10);
+  if(isNaN(r)||r<model.min||r>model.max){toast("Ratings go from "+model.min+" to "+model.max);return}
+  adminDo(rpc("admin_set_rating",{p_name:n,p_rating:r}),n+" is now "+fmt(r))}
+function removePlayer(n){if(teamOf(n)){toast(n+" is on "+teamOf(n)+". Clear or edit that team first.");return}
+  if(!confirm("Remove "+n+" from the list?"))return;adminDo(rpc("admin_remove_player",{p_name:n}),n+" removed")}
+function logout(){pass=null;sel=null;try{sessionStorage.removeItem("mcc-admin")}catch(e){}render()}
+$("bAdmin").onclick=function(){var p=prompt("Admin password");if(!p)return;
+  api("rpc/admin_check",{method:"POST",body:{pass:p}}).then(function(ok){if(ok){pass=p;try{sessionStorage.setItem("mcc-admin",p)}catch(e){}render();toast("Admin mode on")}else toast("Wrong password")}).catch(function(e){toast(nice(e))})};
+$("bLogout").onclick=function(){logout();toast("Left admin mode")};
+$("bClearAll").onclick=function(){if(!confirm("Clear ALL teams for MCC "+srv.event+"? Everyone goes back to not on a team."))return;adminDo(rpc("admin_set_event",{p_event:srv.event,p_clear:true}),"All teams cleared")};
+// admin swaps: tap one player, then another
+function tapPlayer(n){
+  if(!pass)return;
+  if(sel&&sel!==n){var a=sel;sel=null;
+    if(!teamOf(a)&&!teamOf(n)){toast("Pick at least one player who is on a team");render();return}
+    adminDo(rpc("admin_swap",{a:a,b:n}),"Swapped "+a+" and "+n);return}
+  sel=sel===n?null:n;render();if(sel)toast("Now tap who to swap "+n+" with");
 }
-function resetTeams(){
-  Object.keys(team).forEach(function(n){team[n]=""});
-  Object.keys(lastTeams).forEach(function(t){lastTeams[t].forEach(function(n){team[n]=t})});
-  render();toast("Loaded the teams from MCC "+eventNo);
-}
-$("bFix").onclick=rebalance;$("bDraft").onclick=draft;$("bReset").onclick=resetTeams;
-$("bClear").onclick=function(){Object.keys(team).forEach(function(n){team[n]=""});render();toast("Everyone is on the bench")};
+document.addEventListener("click",function(ev){if(!pass||dlg)return;var p=ev.target.closest&&ev.target.closest("#teams .pl, #bench .pl");if(p)tapPlayer(p.dataset.name)});
+document.addEventListener("keydown",function(ev){if(!pass||dlg)return;var p=document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#teams .pl, #bench .pl");
+  if(p&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();tapPlayer(p.dataset.name)}if(ev.key==="Escape"&&sel){sel=null;render()}});
+
+// add a player from the bench form
 $("addForm").addEventListener("submit",function(ev){ev.preventDefault();
   var n=$("newName").value.trim(), r=parseInt($("newRating").value,10);if(!n)return;
-  if(team[n]!==undefined){toast(n+" is already on the board");return}
-  if(!isNaN(r)){r=Math.max(model.min,Math.min(model.max,r));rating[n]=r;extra[n]=r}else{extra[n]=null}
-  team[n]="";$("newName").value="";$("newRating").value="";render();toast("Added "+n+" to the bench");
+  if(!NAME_RE.test(n)){toast("Minecraft names are 3-16 letters, numbers or _");return}
+  if(allNames().some(function(x){return key(x)===key(n)})){toast(n+" is already on the list");return}
+  var p=api("extra_players",{method:"POST",body:{name:n},prefer:"return=minimal"});
+  if(pass&&!isNaN(r))p=p.then(function(){return rpc("admin_set_rating",{p_name:n,p_rating:Math.max(model.min,Math.min(model.max,r))})});
+  p.then(function(){$("newName").value="";$("newRating").value="";toast("Added "+n);return refresh()}).catch(function(e){toast(nice(e))});
 });
 
 function howText(){
   var h=$("how");h.innerHTML="";
-  [["Rating. ","Every player has one overall rating from "+fmt(model.min)+" (worst) to "+fmt(model.max)+" (best). MCC "+eventNo+" set the first ratings: the best player there is "+fmt(model.max)+", the worst "+fmt(model.min)+". New players start at "+fmt(model.new_player)+". A rating moves by up to 600 per MCC in your first 4 MCCs (while it is still a guess), then by up to 300. A game someone left or sat out (almost no coins) is not counted, and everyone's two worst games are dropped, so one disconnect or bad game doesn't sink a rating. A short team's coin bonus (a team of 3 earns x4/3) is taken back out first: it was a boost, not skill."],
+  [["Choosing teams. ","Click an open team and pick its 4 players. A player can only be on one team. Once a team is locked in nobody can change it from this page; only the admin can swap players or open a team again. The server loads these teams before the event."],
+   ["Rating. ","Every player has one overall rating from "+fmt(model.min)+" (worst) to "+fmt(model.max)+" (best). MCC "+lastEvent+" set the first ratings: the best player there is "+fmt(model.max)+", the worst "+fmt(model.min)+". New players start at "+fmt(model.new_player)+" until the admin sets their rating. A rating moves by up to 600 per MCC in your first 4 MCCs (while it is still a guess), then by up to 300. A game someone left or sat out (almost no coins) is not counted, and everyone's two worst games are dropped, so one disconnect or bad game doesn't sink a rating. A short team's coin bonus (a team of 3 earns x4/3) is taken back out first: it was a boost, not skill."],
    ["Individual games ","(TGTTOS, Hole in the Wall, Rocket Spleef, Ace Race, Parkour Warrior): your place among everyone against the place your rating predicted. Places, not raw coins, so multipliers don't matter."],
    ["Team games ","(Bingo, Build Mart, Grid Runners, Sands of Time): your team's place against the place its ratings predicted, plus how you scored inside your team against your teammates. A strong team's weakest scorer drops; a weak team that beats its prediction rises, its top scorer most. Survival Games, Sky Battle, Battle Box, Meltdown and Parkour Tag count both ways."],
-   ["Benchmark and cap. ","The benchmark is the average rating of everyone on a team. A team may play together if its average is at most the benchmark + "+fmt(margin())+": at that point it would out-place an average team 60% of the time. Teams below the cap may stay together however weak they are. The number on each card is how far the team average is above or below the benchmark."],
-   ["Buttons. ","Fix over-cap teams makes the fewest one-for-one swaps that bring every team under the cap and leaves the other teams alone. Balance from scratch spreads everyone on a team (or everyone, if no one is placed) as evenly as possible. Changes stay in this browser only."]
+   ["Benchmark and cap. ","The benchmark is the average rating of everyone on a set team. A team may play together if its average is at most the benchmark + "+fmt(margin())+": at that point it would out-place an average team 60% of the time. Teams below the cap may stay together however weak they are. The number on each card is how far the team average is above or below the benchmark."]
   ].forEach(function(x){var p=el("p");p.appendChild(el("b",null,x[0]));p.appendChild(document.createTextNode(x[1]));h.appendChild(p)});
 }
 
 if(!/claude/.test(location.hostname)){$("bBack").hidden=false}else{$("home").removeAttribute("href")}
+try{var sp=sessionStorage.getItem("mcc-admin");if(sp)pass=sp}catch(e){}
 fetch("ratings.json").then(function(r){return r.json()}).then(function(d){
   if(d.model){model.min=d.model.min;model.max=d.model.max;model.new_player=d.model.new_player;model.D=d.model.D}
-  d.players.forEach(function(p,i){rating[p.name]=p.rating;info[p.name]=p;team[p.name]="";rankOf[p.name]=i+1});
+  d.players.forEach(function(p,i){rating[p.name]=p.rating;info[p.name]=p;rankOf[p.name]=i+1});
   lastEvent=d.events&&d.events.length?d.events[d.events.length-1]:null;
-  lastTeams=(d.last_event_teams&&d.last_event_teams.teams)||{};eventNo=d.last_event_teams?d.last_event_teams.event:d.events[d.events.length-1];
-  var st=load();
-  if(st&&st.team){
-    Object.keys(st.extra||{}).forEach(function(n){if(st.extra[n]!=null&&rating[n]==null)rating[n]=st.extra[n];extra[n]=st.extra[n];if(team[n]===undefined)team[n]=""});
-    Object.keys(st.team).forEach(function(n){if(team[n]!==undefined)team[n]=st.team[n]||""});
-  } else Object.keys(lastTeams).forEach(function(t){lastTeams[t].forEach(function(n){if(team[n]!==undefined)team[n]=t})});
-  howText();render();
+  howText();render();refresh();
+  setInterval(function(){if(!document.hidden&&!busy)refresh()},5000);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)refresh()});
 }).catch(function(e){$("sum").textContent="Could not load ratings.json: "+e});
 })();
 </script>

@@ -27,6 +27,7 @@ Paper 1.21.1 tournament server featuring the custom **MinecraftMondayCore** plug
 - `/mcm` (aliases: `/mcc`, `/tournament`) — Open the Minecraft Monday Tournament Controller (ops only). Subcommands (ops/console, tab-completed, `/mcm help` lists them):
   - `/mcm start [mcc]` — start the MM (or MCC) championship. `/mcm play <game>` — play one game.
   - `/mcm stop` — stop and return to the lobby. `/mcm reset` — reset scores. `/mcm games` — list games. `/mcm teamsize <1-5>`.
+  - `/mcm team import [confirm]` — load the teams players picked on the website (Supabase, `team-import.url`/`team-import.key` in config.yml). Without `confirm` it only previews; with it every current team assignment is replaced (not during a championship). Names that never joined are kept as pending in teams.yml and placed when they join.
   - `/mcm lobby [tp|mm|rebuild|status]`, `/mcm preview <x1> <y1> <z1> <x2> <y2> <z2> [name]`, `/mcm selftest`.
 - `/team` (alias: `/teams`) — Open the Team Selector GUI.
 

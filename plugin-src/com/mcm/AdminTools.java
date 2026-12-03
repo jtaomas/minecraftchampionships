@@ -373,7 +373,8 @@ final class AdminTools implements Listener {
                 ChatColor.GRAY + "Click a player, then the team to move them to.",
                 ChatColor.GRAY + "Their coins so far stay with their old team.",
                 ChatColor.GRAY + "Works while the championship runs; ignores", ChatColor.GRAY + "the team size. Players cannot switch themselves.",
-                ChatColor.DARK_GRAY + "/mcm team set <player> <team|none> force"));
+                ChatColor.DARK_GRAY + "/mcm team set <player> <team|none> force",
+                ChatColor.DARK_GRAY + "/mcm team import [confirm]: load the website teams"));
         inv.setItem(33, button(Material.RED_WOOL, ChatColor.GREEN + "" + ChatColor.BOLD + "Auto-balance teams",
                 ChatColor.GRAY + "Spread every online non-staff player across the",
                 ChatColor.GRAY + "" + count + " teams in use, up to " + size + " each.",

@@ -414,6 +414,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().addDefault("coins.short-team-bonus", true);
         getConfig().addDefault("teams.size", 4);
         getConfig().addDefault("teams.count", 8);
+        getConfig().addDefault("team-import.url", "https://ystogmijufplflrmmcny.supabase.co/rest/v1/");
+        getConfig().addDefault("team-import.key", "sb_publishable_4jblNixoDbnPNKE9_5GdrQ_eWPeOv4M");
         getConfig().addDefault("staff", new ArrayList<String>());
         getConfig().options().copyDefaults(true);
         getConfig().setInlineComments("coins.short-team-bonus", List.of(
@@ -426,6 +428,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 "Players per full team (/mcm teamsize <n> changes and saves it). Auto-balance and the team cap count registered members, online or not."));
         getConfig().setInlineComments("teams.count", List.of(
                 "How many teams are in use (1-10, in the order Red, Orange, Yellow, Lime, Green, Cyan, Aqua, Blue, Purple, Pink): team pads, /team slots, auto-balance, Decision Dome pods."));
+        getConfig().setInlineComments("team-import.key", List.of(
+                "/mcm team import: reads the teams players picked on the website (Supabase REST, public read-only anon key)."));
         getConfig().setInlineComments("staff", List.of(
                 "Player names that are staff/spectators: never put on a team or into a game as a solo side. Same as /mcm spectate on, or the permission mcm.staff."));
         getConfig().setInlineComments("mcc-hub.enabled", List.of(
@@ -886,6 +890,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "list";
         switch (sub) {
             case "balance" -> randomizeTeams();
+            case "import" -> teamImportCommand(s, args.length > 2 && args[2].equalsIgnoreCase("confirm"));
             case "clear" -> {
                 if (teamsLocked()) { tellTeamsLocked(s); return; }
                 scoring.clearTeams();
@@ -988,11 +993,139 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                     s.sendMessage(scoring.teamColor(t) + t + ChatColor.GRAY + " " + scoring.registeredCount(t) + "/" + scoring.getMaxTeamSize()
                             + "  " + (sb.length() == 0 ? ChatColor.DARK_GRAY + "-" : sb.toString()));
                 }
+                Map<String, String> pend = scoring.pendingTeams();
+                if (!pend.isEmpty()) {
+                    for (int i = 0; i < TeamScoring.TEAM_NAMES.length; i++) {
+                        String t = TeamScoring.TEAM_NAMES[i];
+                        StringBuilder sb = new StringBuilder();
+                        for (Map.Entry<String, String> pe : pend.entrySet()) {
+                            if (!pe.getValue().equals(t)) continue;
+                            if (sb.length() > 0) sb.append(ChatColor.GRAY).append(", ");
+                            sb.append(ChatColor.DARK_GRAY).append(pe.getKey());
+                        }
+                        if (sb.length() > 0) s.sendMessage(scoring.teamColor(t) + t + ChatColor.GRAY + " pending: " + sb + ChatColor.GRAY + " (not joined yet)");
+                    }
+                }
                 List<String> sp = new ArrayList<>();
                 for (Player p : Bukkit.getOnlinePlayers()) if (isStaff(p)) sp.add(p.getName());
                 if (!sp.isEmpty()) s.sendMessage(ChatColor.GRAY + "Staff/spectators online: " + ChatColor.WHITE + String.join(", ", sp));
             }
         }
+    }
+
+    // ------------------------------------------------------------------ /mcm team import (website teams, Supabase)
+
+    private static final class WebTeam { final String team; final List<String> members; WebTeam(String t, List<String> m) { team = t; members = m; } }
+
+    private String httpGetJson(java.net.http.HttpClient c, String base, String key, String path) throws Exception {
+        if (!base.endsWith("/")) base += "/";
+        java.net.http.HttpRequest rq = java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + path))
+                .timeout(java.time.Duration.ofSeconds(15)).header("apikey", key).header("Authorization", "Bearer " + key)
+                .header("Accept", "application/json").GET().build();
+        java.net.http.HttpResponse<String> r = c.send(rq, java.net.http.HttpResponse.BodyHandlers.ofString());
+        if (r.statusCode() / 100 != 2) throw new IllegalStateException("HTTP " + r.statusCode() + " from " + path.split("\\?")[0]);
+        return r.body();
+    }
+
+    /** /mcm team import [confirm]: fetches the website teams asynchronously, then previews or applies them on the main thread. */
+    private void teamImportCommand(CommandSender s, boolean confirm) {
+        if (confirm && teamsLocked()) { tellTeamsLocked(s); return; }
+        final String base = getConfig().getString("team-import.url", "https://ystogmijufplflrmmcny.supabase.co/rest/v1/");
+        final String key = getConfig().getString("team-import.key", "sb_publishable_4jblNixoDbnPNKE9_5GdrQ_eWPeOv4M");
+        s.sendMessage(ChatColor.GRAY + "Fetching website teams...");
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            List<WebTeam> result = new ArrayList<>();
+            String error = null;
+            try {
+                java.net.http.HttpClient c = java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10)).build();
+                com.google.gson.JsonArray settings = com.google.gson.JsonParser.parseString(httpGetJson(c, base, key, "settings?select=event,team_names")).getAsJsonArray();
+                if (settings.size() == 0) throw new IllegalStateException("website has no settings row");
+                int event = Integer.MIN_VALUE;
+                for (com.google.gson.JsonElement e : settings) event = Math.max(event, e.getAsJsonObject().get("event").getAsInt());
+                com.google.gson.JsonArray teams = com.google.gson.JsonParser.parseString(httpGetJson(c, base, key, "teams?select=team,members&event=eq." + event)).getAsJsonArray();
+                for (com.google.gson.JsonElement e : teams) {
+                    com.google.gson.JsonObject o = e.getAsJsonObject();
+                    List<String> m = new ArrayList<>();
+                    if (o.has("members") && o.get("members").isJsonArray())
+                        for (com.google.gson.JsonElement me : o.getAsJsonArray("members")) if (!me.isJsonNull() && !me.getAsString().isBlank()) m.add(me.getAsString().trim());
+                    result.add(new WebTeam(o.get("team").getAsString(), m));
+                }
+            } catch (Exception ex) {
+                error = ex instanceof InterruptedException ? "interrupted" : (ex.getMessage() != null ? ex.getClass().getSimpleName() + ": " + ex.getMessage() : ex.toString());
+            }
+            final String err = error;
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (err != null) { s.sendMessage(ChatColor.RED + "Team import failed: " + err + ". Nothing was changed."); return; }
+                applyTeamImport(s, result, confirm);
+            });
+        });
+    }
+
+    private void applyTeamImport(CommandSender s, List<WebTeam> web, boolean confirm) {
+        if (confirm && teamsLocked()) { tellTeamsLocked(s); return; }
+        // resolve team names, then names -> uuids
+        Map<UUID, String> placed = new LinkedHashMap<>();      // known players -> website team
+        Map<String, String> pending = new LinkedHashMap<>();   // never-joined names -> website team
+        Map<String, String> display = new HashMap<>();
+        List<String> skipped = new ArrayList<>();
+        int maxIdx = -1;
+        List<String> report = new ArrayList<>();
+        for (WebTeam wt : web) {
+            String team = null;
+            for (String t : TeamScoring.TEAM_NAMES) if (t.equalsIgnoreCase(wt.team)) team = t;
+            if (team == null) { if (!wt.members.isEmpty()) skipped.add("team '" + wt.team + "' (unknown, " + wt.members.size() + " players)"); continue; }
+            if (wt.members.isEmpty()) continue;
+            maxIdx = Math.max(maxIdx, scoring.teamIndex(team));
+            StringBuilder sb = new StringBuilder();
+            for (String n : wt.members) {
+                UUID id = scoring.findByName(n);
+                boolean staff = false;
+                if (id != null) {
+                    Player on = Bukkit.getPlayer(id);
+                    staff = scoring.isMarkedSpectator(id) || (on != null && isStaff(on));
+                }
+                if (sb.length() > 0) sb.append(ChatColor.GRAY).append(", ");
+                if (staff) { skipped.add(n + " (staff/spectator)"); sb.append(ChatColor.RED).append(n); }
+                else if (id != null) { placed.put(id, team); sb.append(ChatColor.GREEN).append(n); }
+                else if (!n.matches("[A-Za-z0-9_ ]{1,32}")) { skipped.add(n + " (odd name)"); sb.append(ChatColor.RED).append(n); }
+                else { pending.put(n.toLowerCase(Locale.ROOT), team); display.put(n.toLowerCase(Locale.ROOT), n); sb.append(ChatColor.DARK_GRAY).append(n); }
+            }
+            report.add(scoring.teamColor(team) + team + ChatColor.GRAY + " (" + wt.members.size() + "): " + sb);
+        }
+        List<UUID> losing = new ArrayList<>();
+        for (UUID u : scoring.registeredTeams().keySet()) if (!scoring.isMarkedSpectator(u) && !placed.containsKey(u)) losing.add(u);
+
+        if (!confirm) {
+            s.sendMessage(ChatColor.GOLD + "Website team import preview " + ChatColor.GRAY + "(" + ChatColor.GREEN + "green" + ChatColor.GRAY + " = known on this server, "
+                    + ChatColor.DARK_GRAY + "grey" + ChatColor.GRAY + " = never joined, " + ChatColor.RED + "red" + ChatColor.GRAY + " = skipped)");
+            if (report.isEmpty()) s.sendMessage(ChatColor.YELLOW + "The website has no teams with players.");
+            for (String l : report) s.sendMessage(l);
+            if (!skipped.isEmpty()) s.sendMessage(ChatColor.RED + "Skipped: " + ChatColor.GRAY + String.join(", ", skipped));
+            if (!losing.isEmpty()) {
+                List<String> ln = new ArrayList<>();
+                for (UUID u : losing) ln.add(scoring.nameOf(u));
+                s.sendMessage(ChatColor.YELLOW + "Would lose their team (" + losing.size() + "): " + ChatColor.WHITE + String.join(", ", ln));
+            }
+            s.sendMessage(ChatColor.YELLOW + "" + placed.size() + " would be placed, " + pending.size() + " pending. Run " + ChatColor.GOLD + "/mcm team import confirm" + ChatColor.YELLOW + " to apply.");
+            return;
+        }
+        if (maxIdx >= scoring.getActiveTeams()) {
+            scoring.setActiveTeams(maxIdx + 1);
+            getConfig().set("teams.count", scoring.getActiveTeams());
+            saveConfig();
+        }
+        scoring.clearNonSpectatorTeams();
+        scoring.clearPending();
+        int removed = losing.size();
+        for (Map.Entry<UUID, String> e : placed.entrySet()) scoring.setTeam(e.getKey(), e.getValue());
+        for (Map.Entry<String, String> e : pending.entrySet()) scoring.setPending(display.getOrDefault(e.getKey(), e.getKey()), e.getValue());
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            String t = scoring.getTeam(p.getUniqueId());
+            if (t != null) p.sendMessage(ChatColor.YELLOW + "You are on " + scoring.teamColor(t) + t + " Team" + ChatColor.YELLOW + " (from the website).");
+        }
+        refreshTeamViews();
+        if (!skipped.isEmpty()) s.sendMessage(ChatColor.RED + "Skipped: " + ChatColor.GRAY + String.join(", ", skipped));
+        s.sendMessage(ChatColor.GREEN + "Team import done: " + placed.size() + " players placed, " + pending.size() + " pending (apply on join), " + removed + " removed from teams.");
     }
 
     private void spectateCommand(CommandSender s, String[] args) {
@@ -1387,7 +1520,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         s.sendMessage(y + "/mcm mapedit" + g + " - Map Edit: open a game map in creative and save it as an overlay the game applies (" + y + "/mcm mapedit help" + g + ")");
         s.sendMessage(y + "/mcm stop" + g + " - stop & return to lobby   " + y + "/mcm reset" + g + " - reset scores   " + y + "/mcm games" + g + " - list games");
         s.sendMessage(y + "/mcm teamsize <1-5>" + g + ", " + y + "/mcm lobby [tp|mm|rebuild|status]" + g + ", " + y + "/mcm preview ..." + g + ", " + y + "/mcm selftest");
-        s.sendMessage(y + "/mcm team list|add <player> [team]|balance|clear|count <n>|set <player> <team|none>" + g + " - teams (set/add also work while /team is locked in a championship)");
+        s.sendMessage(y + "/mcm team list|add <player> [team]|balance|clear|count <n>|set <player> <team|none>|import [confirm]" + g + " - teams (set/add also work while /team is locked in a championship; import loads the website teams)");
         s.sendMessage(y + "/mcm spectate [on|off|list] [player]" + g + " - mark staff/spectators: never on a team, never a game side");
     }
 
@@ -1665,7 +1798,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                     "teamsize", "team", "spectate", "lobby", "preview", "selftest", "help"));
         } else if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
-                case "team" -> out.addAll(List.of("list", "add", "set", "balance", "clear", "count"));
+                case "team" -> out.addAll(List.of("list", "add", "set", "balance", "clear", "count", "import"));
                 case "spectate" -> out.addAll(List.of("on", "off", "list"));
                 case "fast" -> out.addAll(List.of("on", "off"));
                 case "briefing" -> out.addAll(List.of("on", "off", "skip"));
@@ -2906,6 +3039,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         scoring.markJoined(p.getUniqueId());
         scoring.rememberName(p.getUniqueId(), p.getName());
         final boolean staff = isStaff(p);
+        // Website team import: a name that had never joined when the admin ran /mcm team import confirm gets its team now.
+        if (!staff && !scoring.isMarkedSpectator(p.getUniqueId())) {
+            String pend = scoring.claimPending(p.getName());
+            if (pend != null) {
+                scoring.setTeam(p.getUniqueId(), pend);
+                p.sendMessage(ChatColor.YELLOW + "You are on " + scoring.teamColor(pend) + pend + " Team" + ChatColor.YELLOW + " (from the website).");
+            }
+        } else {
+            scoring.claimPending(p.getName());
+        }
         // Late joiner during a championship: no automatic team. He picks a team that still has a free slot himself
         // (wool / /team); joinTeam then hands him to the running game like a reconnecting team member.
         final boolean pickLater = championshipMode && !staff && scoring.getTeam(p.getUniqueId()) == null;
