@@ -73,6 +73,9 @@ visuals:
   type-caps: false          # colour a special wall's piston caps by type (MCC: all walls look the same)
   announce-incoming: false  # action bar "Standard from the North" for every wall
   sideswipe-hint: true      # owner 2026-12-01 title "SIDESWIPE -> your LEFT" when a Sideswipe swings round (MCC has none)
+  # Owner 2026-12-03 house rule (MCC has no such warning):
+  multi-wall-warning: true     # "DOUBLE WALLS" / "TRIPLE WALLS" title + sound + chat the first time in a round they can happen
+  multi-wall-launch-cue: true  # action bar on every double/triple launch, e.g. "2 WALLS: <- LEFT (West) + ^ FRONT (North)"
 
 players:
   glow: true      # MCC: living players have a glowing outline (collision is already off server-wide)

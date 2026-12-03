@@ -74,6 +74,10 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private double specialChance = 0.5, sikeChance = 0.2, stackChance = 0.15;
     private final Set<String> wallSets = new HashSet<>();
     private boolean typeCaps, announceIncoming, sideswipeHint, ghostPlayers, glowPlayers = true, debugWalls;
+    /** Owner 2026-12-03 house rule (not MCC): warn when two / three walls at once become possible, and cue each multi-wall launch. */
+    private boolean multiWallWarning = true, multiWallLaunchCue = true;
+    /** This round: the "DOUBLE WALLS" / "TRIPLE WALLS" warning has been shown. */
+    private boolean warnedDouble, warnedTriple;
     // MCC coins (base x1.0, config coins.*; the core applies the event multiplier). See game-plugins/COINS.md.
     private int[] placementBonus = {100, 70, 30};   // MCC: top 3 per round (tied players split the sum of the tied places)
     private int wallCoins = 2;                       // MCC: per wall survived
@@ -177,6 +181,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         typeCaps = c.getBoolean("visuals.type-caps", false);
         announceIncoming = c.getBoolean("visuals.announce-incoming", false);
         sideswipeHint = c.getBoolean("visuals.sideswipe-hint", false);
+        multiWallWarning = c.getBoolean("visuals.multi-wall-warning", true);
+        multiWallLaunchCue = c.getBoolean("visuals.multi-wall-launch-cue", true);
         ghostPlayers = c.getBoolean("players.ghosts", false);
         glowPlayers = c.getBoolean("players.glow", true);
 
@@ -446,8 +452,11 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         launchCooldown = 20;
         stepIdx = 0;
         announcedUnlocks = 0;
+        warnedDouble = false;
+        warnedTriple = false;
         for (Player p : audience()) p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
         soundAll(Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.4f);
+        checkMultiWallUnlock();
         showRoundTimer(0);
         updateSidebar();
     }
@@ -473,6 +482,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             if (now.interval() < old.interval()) alert("Wall speed increased!");
             if (debugWalls) plugin.getLogger().info("[walls] " + fmt(sec) + " difficulty " + now.name());
         }
+        checkMultiWallUnlock();
         // platform shrink: MCC turns the floor red with "Platform shrinking!", then it goes
         for (int s : shrinkSeconds) {
             if (sec == s && arena.stage() < arena.maxStage()) {
@@ -494,6 +504,54 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             ctx.broadcast("§7  ↳ §f" + t.label + "§7: " + t.description);
             soundAll(Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.6f);
         }
+    }
+
+    /**
+     * Owner 2026-12-03 (house rule, config visuals.multi-wall-warning): the first time in a round that two walls at once
+     * (then three) can come, a title, a sound and a chat line say so.
+     */
+    private void checkMultiWallUnlock() {
+        if (!multiWallWarning || ctx == null) return;
+        Step st = step();
+        if (!warnedDouble && st.dbl() > 0) {
+            warnedDouble = true;
+            titleAll("§c§lDOUBLE WALLS", "§fWalls can now come from two sides at once!", 5, 50, 10);
+            ctx.broadcast("§c⚠ Double walls! §fFrom now on two walls can come at once, from two sides.");
+            soundAll(Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f, 1.3f);
+        }
+        if (!warnedTriple && st.dbl() > 0 && st.triple() > 0) {
+            warnedTriple = true;
+            titleAll("§4§lTRIPLE WALLS", "§fWalls can now come from three sides at once!", 5, 50, 10);
+            ctx.broadcast("§4⚠ Triple walls! §fFrom now on three walls can come at once, from three sides.");
+            soundAll(Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 0.9f);
+        }
+    }
+
+    /**
+     * A side seen from a player: the wall comes from the side of the platform at (dx, dz) from the centre (one of them 0,
+     * the other +-1). Returns e.g. "← LEFT", from where the player looks.
+     */
+    private static String relSide(Player p, int dx, int dz) {
+        double yaw = Math.toRadians(p.getLocation().getYaw());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        double dot = dx * fx + dz * fz, right = dx * -fz + dz * fx;
+        return Math.abs(dot) >= Math.abs(right) ? (dot > 0 ? "↑ FRONT" : "↓ BEHIND") : (right > 0 ? "→ RIGHT" : "← LEFT");
+    }
+
+    /** Owner 2026-12-03 (config visuals.multi-wall-launch-cue): "2 WALLS: ← LEFT (West) + ↑ FRONT (North)" on the action bar. */
+    private void multiWallCue(List<Wall> launched) {
+        if (!multiWallLaunchCue || launched.size() < 2) return;
+        for (Player p : audience()) {
+            StringBuilder sb = new StringBuilder("§c§l" + launched.size() + " WALLS: ");
+            for (int i = 0; i < launched.size(); i++) {
+                Wall wl = launched.get(i);
+                int dx = wl.axisX ? -wl.dir : 0, dz = wl.axisX ? 0 : -wl.dir;   // centre -> the side it comes from
+                if (i > 0) sb.append(" §7+ ");
+                sb.append("§f").append(relSide(p, dx, dz)).append(" §7(").append(wl.fromName()).append(")");
+            }
+            McmFx.actionBar(p, LEGACY.deserialize(sb.toString()));
+        }
+        soundAll(Sound.BLOCK_NOTE_BLOCK_PLING, 0.9f, 0.7f);
     }
 
     private void doShrink() {
@@ -534,6 +592,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         Wall.Wave wave = new Wall.Wave();
         StringBuilder announce = new StringBuilder();
         List<WallPatterns.Pattern> pool = WallPatterns.tier(st.tier(), wallSets);
+        List<Wall> launched = new ArrayList<>();
         int made = 0;
         for (int i = 0; i < count && !dirs.isEmpty(); i++) {
             int[] d = dirs.remove(0);
@@ -548,17 +607,20 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             }
             Wall wall = new Wall(d[0] == 1, d[1], types, st.interval(), st.tier(), pool, arena.floorLanes(d[0] == 1), delay, wave, rnd);
             addWall(wall);
+            launched.add(wall);
             made++;
             if (partner != null) {
                 Wall other = new Wall(partner[0] == 1, partner[1], EnumSet.copyOf(types), st.interval(), st.tier(), pool,
                         arena.floorLanes(partner[0] == 1), delay, wave, rnd);
                 addWall(other);
+                launched.add(other);
                 made++;
             }
             if (announce.length() > 0) announce.append("§7, ");
             announce.append(wall.label()).append(" §7from the §f").append(partner != null ? "both sides" : wall.fromName());
         }
-        if (announceIncoming) actionBarAll("§e⚠ " + announce);
+        if (announceIncoming && (launched.size() < 2 || !multiWallLaunchCue)) actionBarAll("§e⚠ " + announce);
+        multiWallCue(launched);
         soundAll(Sound.BLOCK_PISTON_EXTEND, 0.8f, 0.7f);
     }
 
