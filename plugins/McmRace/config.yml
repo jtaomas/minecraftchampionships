@@ -102,7 +102,7 @@ coins:
   line-bonus-cap: 75         # OURS: max per racer per round; paid only on finishing
 
 bonus:                       # line bonus (maps with colour-coded gates: Kite Festival, Frozen Canal); coins under coins.line-bonus-*
-  enabled: true
+  enabled: false              # owner 2026-12-04: no path/line bonuses; only finishing order pays
 
 chickens:
   count: 10                  # minimum; a map's finish row gets one chicken on every spot (owner, feedback 3)

@@ -101,7 +101,7 @@ public final class FrozenCanal implements TgMap {
         d.notes.put("track", String.format("%.0f blocks of boat track per lap (safe line), 2 laps, 14 segments, 2 splits (Fish Market, Quay), flat ice y 0", c.main.length()));
         d.notes.put("safeLine", "middle of the hairpins, the walled Fish Market and Quay rings, packed-ice edges of the Blue Mile, wide barge gaps");
         d.notes.put("fastLine", "inside blue-ice kerbs, the two causeways (lock gate / lantern), blue stripe, 3-wide barge gaps");
-        d.notes.put("features", "Blue Mile pendulum, Quay lantern, two causeway lock gates (open 3 s / shut 1.5 s), Blue Mile slush strip (2 s every 7 s), "
+        d.notes.put("features", "Blue Mile pendulum, Quay lantern, two causeway drop crushers (2 per causeway, out of step), Blue Mile slush strip (2 s every 7 s), "
                 + feats().gates.size() + " bonus regions, " + feats().checkpoints.size() + " checkpoints + lap line, 2 boat depots");
         g.finish();
         return g;
@@ -666,8 +666,10 @@ public final class FrozenCanal implements TgMap {
     private void featureBlocks(G g) {
         CanalCourse c = course;
         for (int p : new int[]{CanalCourse.CUT, CanalCourse.CUT2}) {
-            Region gate = slice(c, p, gateS(c, p), 0.5, -9, 9, 0);
-            for (int x = gate.minX(); x <= gate.maxX(); x++) for (int z = gate.minZ(); z <= gate.maxZ(); z++) g.set(x, gate.minY() + 4, z, "lime_concrete");
+            for (double off : new double[]{-CRUSHER_GAP, CRUSHER_GAP}) {   // gantry beam the drop crusher hangs from
+                Region gate = slice(c, p, gateS(c, p) + off, 1.0, -9, 9, 0);
+                for (int x = gate.minX(); x <= gate.maxX(); x++) for (int z = gate.minZ(); z <= gate.maxZ(); z++) g.set(x, gate.minY() + 6, z, "polished_deepslate");
+            }
         }
         for (int[] l : slushLamps(c)) g.set(l[0], l[1], l[2], "sea_lantern");
     }
@@ -696,20 +698,27 @@ public final class FrozenCanal implements TgMap {
         return new MapFeatures.Arrow(q[0], q[1], Math.sin(r), Math.cos(r), size, style, label);
     }
 
-    /** Lock gate toggle across the middle of cut path p (iron bars open 3 s / shut 1.5 s, lintel turns red 1 s before). */
-    private static MapFeatures.Toggle lockGate(CanalCourse c, int p, String name, int phase) {
-        Region gate = slice(c, p, gateS(c, p), 0.5, -9, 9, 2);
-        Map<Pos, String> open = new LinkedHashMap<>(), shut = new LinkedHashMap<>();
-        for (int x = gate.minX(); x <= gate.maxX(); x++)
-            for (int z = gate.minZ(); z <= gate.maxZ(); z++)
-                for (int y = gate.minY() + 1; y <= gate.minY() + 2; y++) {
-                    open.put(new Pos(x, y, z), null);
-                    shut.put(new Pos(x, y, z), gate.maxX() > gate.minX() ? "iron_bars[east=true,west=true]" : "iron_bars[north=true,south=true]");
-                }
-        List<Pos> lintel = new ArrayList<>();
-        for (int x = gate.minX(); x <= gate.maxX(); x++) for (int z = gate.minZ(); z <= gate.maxZ(); z++) lintel.add(new Pos(x, gate.minY() + 4, z));
-        return MapFeatures.Toggle.ofStates(name, phase, List.of(open, shut), new int[]{60, 30}, new boolean[]{false, true},
-                new LinkedHashMap<>(), lintel, "red_concrete", 20, "block.iron_door.close", 2);
+    /** Distance along the causeway between the gate middle and each of its two drop crushers. */
+    static final double CRUSHER_GAP = 4;
+
+    /**
+     * Owner 2026-12-04: the causeway lock gates (bars that just opened and shut) became drop crushers: two iron blocks,
+     * one over each half of the causeway, 8 apart; each rests 2 above the boats, slams down (0.3 s), stays down 1 s and
+     * lifts again, the two halves out of step. Steer to the open side or time it; a hit = back to the last checkpoint.
+     */
+    private static List<MapFeatures.Mover> crushers(CanalCourse c, int p, String name, int phase) {
+        List<MapFeatures.Mover> out = new ArrayList<>();
+        double[][] halves = {{-9, 0}, {0.5, 9}};
+        for (int k = 0; k < 2; k++) {
+            Region r = slice(c, p, gateS(c, p) + (k == 0 ? -CRUSHER_GAP : CRUSHER_GAP), 1.0, halves[k][0], halves[k][1], 0);
+            double w = r.maxX() - r.minX() + 1, d = r.maxZ() - r.minZ() + 1;
+            out.add(MapFeatures.Mover.slider(name + " crusher " + (k + 1), r.minX(), r.minY() + 3, r.minZ(), 0, -2, 0,
+                            50, 6, 20, phase + k * 41,
+                            List.of(new MapFeatures.Box(0, 0.3, 0, w, 2, d, "iron_block", true),
+                                    new MapFeatures.Box(0, 0, 0, w, 0.3, d, "red_concrete", true)))
+                    .withSound("block.anvil.land").withTier(2));
+        }
+        return out;
     }
 
     public static synchronized MapFeatures feats() {
@@ -717,18 +726,7 @@ public final class FrozenCanal implements TgMap {
         CanalCourse c = fcourse();
         CanalCourse.Path m = c.main;
         MapFeatures f = new MapFeatures();
-        // bonus: inside blue-ice kerb of every hairpin (orange), the causeway lock gates (red), the Blue Mile stripe (orange)
-        int k = 0;
-        for (double[] a : m.arcs)
-            if (Math.abs(a[2]) >= 150) {
-                double sm = (a[0] + a[1]) / 2, hw = m.halfWidth(sm);
-                double sg = Math.signum(a[2]);
-                Region box = sg > 0 ? slice(c, CanalCourse.MAIN, sm, 0.75, hw - 3, hw + 1, 2) : slice(c, CanalCourse.MAIN, sm, 0.75, -hw - 1, -(hw - 3), 2);
-                f.gates.add(new MapFeatures.BonusGate("hairpin kerbs", "hairpin " + (++k) + " inside kerb", 1, box));
-            }
-        f.gates.add(new MapFeatures.BonusGate("causeway", "causeway lock gate", 2, slice(c, CanalCourse.CUT, gateS(c, CanalCourse.CUT), 0.5, -9, 9, 2)));
-        f.gates.add(new MapFeatures.BonusGate("quay", "quay lock gate", 2, slice(c, CanalCourse.CUT2, gateS(c, CanalCourse.CUT2), 0.5, -9, 9, 2)));
-        f.gates.add(new MapFeatures.BonusGate("blue mile", "blue stripe", 1, slice(c, CanalCourse.MAIN, m.mark0("blue") + 70, 0.75, -2.5, 2.5, 2)));
+        // no bonus regions (owner 2026-12-04): coins come from finishing order only
         // ordered mandatory checkpoints (oriented gates across the lane; respawn in a fresh boat 4 blocks on)
         double[] cs = {m.mark0("chicaneEnd"), m.mark0("cascade") + 8, m.mark0("merge") + 5, m.mark0("blue") + 30, m.mark0("brake"), m.mark0("sweepEnd"),
                 m.mark0("finish"), m.mark0("merge2") + 6};
@@ -770,9 +768,9 @@ public final class FrozenCanal implements TgMap {
                 List.of(new MapFeatures.Box(-0.15, -5.5, -0.15, 0.15, 0, 0.15, "chain", false),
                         new MapFeatures.Box(-1.5, -7.6, -1.5, 1.5, -4.6, 1.5, "lantern", false),
                         new MapFeatures.Box(-1.4, -7.4, -1.4, 1.4, -4.8, 1.4, "copper_block", true))).withSound("block.bell.use"));
-        // toggles 1 / 2: the causeway lock gates - iron bars across the causeway, open 3 s / shut 1.5 s, lintel turns red 1 s before (the Quay gate is offset)
-        f.toggles.add(lockGate(c, CanalCourse.CUT, "causeway lock gate", 0));
-        f.toggles.add(lockGate(c, CanalCourse.CUT2, "quay lock gate", 25));
+        // the two fast causeways: drop crushers (were lock gates, owner 2026-12-04)
+        f.movers.addAll(crushers(c, CanalCourse.CUT, "causeway", 0));
+        f.movers.addAll(crushers(c, CanalCourse.CUT2, "quay", 25));
         // toggle 3: a 20-long piece of the Blue Mile stripe turns to slush (snow) for 2 s every 7 s; lamps on the walls warn
         double[] sr = slushS(c);
         Map<Pos, String> ice = new LinkedHashMap<>(), slush = new LinkedHashMap<>();
