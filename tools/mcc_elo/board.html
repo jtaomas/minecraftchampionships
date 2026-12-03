@@ -38,7 +38,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.pl:focus-visible{
 .st .h{color:var(--nm);font-size:11.5px;margin-top:2px}
 .v.ok{color:var(--ok)}.v.bad{color:var(--bad)}.v.warn{color:var(--warn)}
 
-/* scale: every team's average on one rating axis, with the benchmark and the cap */
+/* scale: every team's average on one rating axis, with the cap */
 .scale{background:var(--box);border-radius:6px;padding:14px 16px 10px;margin-top:8px}
 .scale .k{color:var(--mut);font-size:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .axis{position:relative;height:58px;margin:10px 6px 0}
@@ -301,7 +301,7 @@ function render(){
     ax.appendChild(el("div","rail"));
     var ov=el("div","over");ov.style.left=X(s.cap);ov.style.right="0";ax.appendChild(ov);
     for(var v=lo;v<=hi;v+=200){var tk=el("div","tick",fmt(v));tk.style.left=X(v);ax.appendChild(tk)}
-    [["mean","benchmark "+fmt(s.mean),s.mean],["cap","cap "+fmt(s.cap),s.cap]].forEach(function(m){var k=el("div","mk "+m[0]);k.style.left=X(m[2]);k.appendChild(el("span",null,m[1]));ax.appendChild(k)});
+    [["cap","cap "+fmt(s.cap),s.cap]].forEach(function(m){var k=el("div","mk "+m[0]);k.style.left=X(m[2]);k.appendChild(el("span",null,m[1]));ax.appendChild(k)});
     s.rows.forEach(function(r){var d=el("div","dot");d.style.setProperty("--ti",icon(r.t));d.style.left=X(r.avg);d.title=r.t+" "+ANIMAL[r.t]+": "+fmt(r.avg);ax.appendChild(d)});
     $("scaleNote").textContent="right of the red line = too strong to stay together";
   } else ax.appendChild(el("div","tick","No teams set yet")).style.left="50%";
@@ -329,9 +329,9 @@ function render(){
     f.appendChild(el("div","l","Team total"));f.appendChild(el("div","tot",m.length?fmt(a*m.length):"–"));
     f.appendChild(el("div","l","Average"));f.appendChild(el("div","avg",m.length?fmt(a):"–"));
     if(m.length){
-      var p=el("div","pill "+(isOver?"bad":(a<s.mean-margin()*2?"low":"ok")));
-      p.appendChild(el("span",null,isOver?"Over the cap by "+fmt(a-s.cap):(a<s.mean-margin()*2?"Allowed, well below field":"Allowed")));
-      var dv=Math.round(a-s.mean);p.appendChild(el("span",null,(dv>=0?"+":"−")+fmt(Math.abs(dv))+" vs benchmark"));
+      var p=el("div","pill "+(isOver?"bad":"ok"));
+      p.appendChild(el("span",null,isOver?"Over the cap":"Allowed"));
+      p.appendChild(el("span",null,isOver?fmt(a-s.cap)+" over":fmt(s.cap-a)+" under the cap"));
       f.appendChild(p);
     }
     c.appendChild(f);box.appendChild(c);
@@ -403,7 +403,7 @@ function openTeam(t){
     calc.innerHTML="";
     function c2(k,v,cls){var sp=el("span");sp.appendChild(document.createTextNode(k+" "));var bb=el("b",cls||null,v);sp.appendChild(bb);calc.appendChild(sp)}
     c2("Average",mine.length?fmt(a):"–");c2("Total",mine.length?fmt(a*mine.length):"–");
-    if(chosen.length===SIZE&&(others.length||bench0!=null)){c2("vs benchmark",(a>=mean?"+":"−")+fmt(Math.abs(a-mean)),a>cap?"bad":"ok");if(a>cap)c2("","Over the cap: too strong to stay together","bad")}
+    if(chosen.length===SIZE&&(others.length||bench0!=null)){c2("Cap "+fmt(cap)+":",a>cap?fmt(a-cap)+" over":fmt(cap-a)+" under",a>cap?"bad":"ok");if(a>cap)c2("","Over the cap: too strong to stay together","bad")}
     ok.disabled=chosen.length!==SIZE||busy;
     // results
     res.innerHTML="";
@@ -491,7 +491,7 @@ function howText(){
    ["Rating. ","Every player has one overall rating from "+fmt(model.min)+" (worst) to "+fmt(model.max)+" (best). MCC "+lastEvent+" set the first ratings: the best player there is "+fmt(model.max)+", the worst "+fmt(model.min)+". New players start at "+fmt(model.new_player)+" until the admin sets their rating. A rating moves by up to 600 per MCC in your first 4 MCCs (while it is still a guess), then by up to 300. A game someone left or sat out (almost no coins) is not counted, and everyone's two worst games are dropped, so one disconnect or bad game doesn't sink a rating. A short team's coin bonus (a team of 3 earns x4/3) is taken back out first: it was a boost, not skill."],
    ["Individual games ","(TGTTOS, Hole in the Wall, Rocket Spleef, Ace Race, Parkour Warrior): your place among everyone against the place your rating predicted. Places, not raw coins, so multipliers don't matter."],
    ["Team games ","(Bingo, Build Mart, Grid Runners, Sands of Time): your team's place against the place its ratings predicted, plus how you scored inside your team against your teammates. A strong team's weakest scorer drops; a weak team that beats its prediction rises, its top scorer most. Survival Games, Sky Battle, Battle Box, Meltdown and Parkour Tag count both ways."],
-   ["Maximum average ELO. ","The benchmark is the average rating of everyone who played on a team at MCC "+lastEvent+" ("+fmt(bench0||0)+"). The maximum is the benchmark + "+fmt(margin())+" ("+fmt((bench0||0)+margin())+"): a team at that average would out-place an average team 60% of the time. A team above it is too strong; teams below it may stay together however weak they are. The number on each card is how far the team average is above or below the benchmark."]
+   ["Maximum average ELO. ","A team's average rating must be at most "+fmt((bench0||0)+margin())+". It is fixed from MCC "+lastEvent+": a team at that average would out-place an average MCC "+lastEvent+" team 60% of the time. A team above it is too strong to stay together; teams below it may stay together however weak they are. Each card shows how far the team is under or over the cap."]
   ].forEach(function(x){var p=el("p");p.appendChild(el("b",null,x[0]));p.appendChild(document.createTextNode(x[1]));h.appendChild(p)});
 }
 
