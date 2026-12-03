@@ -786,45 +786,16 @@ public final class Islands {
         return t;
     }
 
-    /** Ember Rock: netherrack and nether-brick ruin with magma cracks and soul-sand wart beds. Chest: Fire Aspect sword. */
+    /**
+     * Nether treasure, built by skibertum (owner 2026-12-03, replaces the old Ember Rock): netherrack, basalt and
+     * nether brick with a crimson grove, magma and lava pools, two chests. Blocks from resources/islands/treasure_nether.txt.
+     */
     public static Tpl treasureNether(long seed) {
         Tpl t = new Tpl("treasure_nether");
-        t.radius = 5;
-        Noise.Pal top = new Noise.Pal("netherrack", 5, "crimson_nylium", 2, "magma_block", 0.7);
-        Noise.Pal rock = new Noise.Pal("netherrack", 5, "blackstone", 1.5, "basalt[axis=y]", 1, "magma_block", 0.4);
-        body(t, 5, round(5.2, 4.8, 0.2, seed), 0, 6.5, seed, top, rock, 1, rock);
-        // ruined portal at the back: obsidian + crying obsidian frame, top right collapsed (never complete, cannot be lit)
-        for (int x = -2; x <= 1; x++) if (t.has(x, 0, 3)) t.set(x, 0, 3, (x & 1) == 0 ? "netherrack" : "magma_block");
-        for (int[] c : new int[][]{{-2, 2}, {-1, 2}, {0, 2}, {-2, 4}, {-1, 4}, {1, 4}, {2, 3}, {-3, 3}}) if (t.has(c[0], 0, c[1])) t.set(c[0], 0, c[1], "netherrack");
-        for (int y = 1; y <= 5; y++) t.set(-2, y, 3, y == 3 ? "crying_obsidian" : "obsidian");
-        t.set(-1, 1, 3, "obsidian");
-        t.set(-1, 5, 3, "obsidian");
-        t.set(0, 1, 3, "crying_obsidian");
-        t.set(1, 1, 3, "obsidian");
-        t.set(1, 2, 3, "obsidian");
-        t.set(1, 3, 3, "crying_obsidian");
-        // (1,4), (1,5) and (0,5) are missing: no complete frame exists
-        t.set(-1, 4, 3, "weeping_vines[age=3]");
-        t.set(-1, 3, 3, "weeping_vines[age=2]");
-        t.set(-3, 1, 3, "chiseled_polished_blackstone");
-        t.set(2, 1, 3, "polished_blackstone_bricks");
-        t.set(2, 0, 4, "gold_block");
-        t.set(-1, 1, 4, "magma_block");
-        String[][] fallen = {{"2", "2", "obsidian"}, {"-1", "5", "crying_obsidian"}, {"0", "4", "obsidian"}, {"3", "4", "polished_blackstone_bricks"}};
-        for (String[] f : fallen) {
-            int fx = Integer.parseInt(f[0]), fz = Integer.parseInt(f[1]);
-            if (t.has(fx, 0, fz) && !t.has(fx, 1, fz)) t.set(fx, 1, fz, f[2]);
-        }
-        t.set(-3, 1, 0, "nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false]");
-        t.set(-3, 2, 0, "nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=false]");
-        t.set(-3, 3, 0, SOUL_LANTERN);
-        t.set(2, 0, -1, "soul_sand");
-        t.set(3, 0, -1, "soul_sand");
-        t.set(2, 1, -1, "nether_wart[age=3]");
-        t.set(3, 1, -1, "nether_wart[age=2]");
-        t.set(-1, 1, -2, "crimson_roots");
-        t.set(0, 1, 1, null);
-        t.chest(0, 1, 2, "north", "treasure_nether");
+        t.radius = 10;
+        load(t, "treasure_nether");
+        t.chest(0, 1, -3, "south", "treasure_nether");
+        t.chest(-1, 1, 4, "north", "treasure_nether");
         return t;
     }
 
