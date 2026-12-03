@@ -461,13 +461,25 @@ public final class Islands {
     /**
      * Ice dungeon, built by skibertum in the islands view (owner 2026-12-03; WorldEdit schematic icedungeon): a hollow
      * packed/blue ice sphere (r ~7) with a snowy floor, hanging sea lanterns, the reward chest set into the floor and a
-     * second chest on a snow ledge. Blocks come 1:1 from resources/islands/dungeon_ice.txt (frame: feet on the floor = y 0).
+     * second chest on a snow ledge. Blocks come 1:1 from resources/islands/dungeon_ice.txt (frame: centred on the build, feet on the floor = y 0).
      */
     public static Tpl dungeonIce(long seed) {
         Tpl t = new Tpl("dungeon_ice");
         t.radius = 8;
-        try (java.io.InputStream in = Islands.class.getResourceAsStream("/islands/dungeon_ice.txt")) {
-            if (in == null) throw new IllegalStateException("missing /islands/dungeon_ice.txt");
+        load(t, "dungeon_ice");
+        t.chest(2, 1, -4, "south", "treasure_snow");     // on the snow ledge
+        t.chest(2, -1, 0, "west", "dungeon_random");      // set into the floor: the reward
+        t.rewardChest = t.chests.size() - 1;
+        int[][] mobs = {{-3, 0, 0}, {-2, 0, -2}, {1, 0, 3}, {2, 0, 2}};
+        for (int[] m : mobs) t.mobSpots.add(m);
+        t.roster = "ice";
+        return t;
+    }
+
+    /** Blocks of a player-built island, 1:1 from resources/islands/&lt;name&gt;.txt (lines: x y z block; # comments). */
+    static void load(Tpl t, String name) {
+        try (java.io.InputStream in = Islands.class.getResourceAsStream("/islands/" + name + ".txt")) {
+            if (in == null) throw new IllegalStateException("missing /islands/" + name + ".txt");
             for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) {
                 line = line.strip();
                 if (line.isEmpty() || line.startsWith("#")) continue;
@@ -477,13 +489,6 @@ public final class Islands {
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
-        t.chest(2, 1, -3, "south", "treasure_snow");     // on the snow ledge
-        t.chest(2, -1, 1, "west", "dungeon_random");      // set into the floor: the reward
-        t.rewardChest = t.chests.size() - 1;
-        int[][] mobs = {{-3, 0, 1}, {-2, 0, -1}, {1, 0, 4}, {2, 0, 3}};
-        for (int[] m : mobs) t.mobSpots.add(m);
-        t.roster = "ice";
-        return t;
     }
 
     private static void box(Tpl t, int x0, int y0, int z0, int x1, int y1, int z1, String b) {
@@ -768,26 +773,16 @@ public final class Islands {
         return t;
     }
 
-    /** Sunken Shrine: prismarine islet with a small sea-lantern-lit pool and two broken columns. Chest: Loyalty trident. */
+    /**
+     * Prismarine treasure, built by skibertum (owner 2026-12-03, replaces the old Sunken Shrine): prismarine and sea
+     * lanterns with decorated pots and two chests. Blocks from resources/islands/treasure_prismarine.txt.
+     */
     public static Tpl treasurePrismarine(long seed) {
         Tpl t = new Tpl("treasure_prismarine");
-        t.radius = 5;
-        Noise.Pal top = new Noise.Pal("prismarine_bricks", 3, "prismarine", 2, "dark_prismarine", 1);
-        Noise.Pal rock = new Noise.Pal("prismarine", 4, "dark_prismarine", 2, "stone", 1, "gravel", 0.5);
-        body(t, 5, round(5.0, 4.5, 0.15, seed), 0, 6, seed, top, rock, 1, rock);
-        for (int x = -1; x <= 0; x++) for (int z = 0; z <= 1; z++) t.set(x, 0, z, WATER);
-        t.set(-1, -1, 0, "sea_lantern");
-        t.set(0, -1, 1, "sea_lantern");
-        int[][] cols = {{-3, -2}, {3, 1}};
-        for (int[] c : cols) {
-            int h = 2 + (int) (Noise.hash01(c[0], 0, c[1], seed) * 2);
-            for (int y = 1; y <= h; y++) t.set(c[0], y, c[1], y == h ? "dark_prismarine" : "prismarine_bricks");
-            t.set(c[0], h + 1, c[1], "prismarine_slab[type=bottom,waterlogged=false]");
-        }
-        t.set(2, 1, -2, "sea_pickle[pickles=3,waterlogged=false]");
-        t.set(-2, 1, 2, "tube_coral_fan");
-        t.chest(1, 1, 2, "north", "treasure_prismarine");
-        waterfalls(t, 5, 1, seed + 5);
+        t.radius = 7;
+        load(t, "treasure_prismarine");
+        t.chest(0, 0, 0, "west", "treasure_prismarine");
+        t.chest(3, 0, 4, "south", "treasure_prismarine");
         return t;
     }
 
@@ -833,22 +828,16 @@ public final class Islands {
         return t;
     }
 
-    /** Dune Spire: sand-topped sandstone rock with a small cut-sandstone obelisk and cactus. Chest: Power bow + arrows. */
+    /**
+     * Desert treasure, built by skibertum (owner 2026-12-03, replaces the old Dune Spire): a sandstone floating island
+     * with two chests and a desert-temple trap (TNT under the pressure plate). Blocks from resources/islands/treasure_desert.txt.
+     */
     public static Tpl treasureDesert(long seed) {
         Tpl t = new Tpl("treasure_desert");
-        t.radius = 5;
-        Noise.Pal top = new Noise.Pal("sand", 1);
-        Noise.Pal soil = new Noise.Pal("sandstone", 4, "smooth_sandstone", 1);
-        Noise.Pal rock = new Noise.Pal("sandstone", 4, "terracotta", 1, "smooth_sandstone", 1); // stone -> smooth sandstone (skibertum, /pfb 2026-11-29)
-        body(t, 5, round(5.2, 5.2, 0.18, seed), 0, 6, seed, top, soil, 2, rock);
-        for (int y = 1; y <= 5; y++) t.set(-2, y, 2, y == 3 ? "chiseled_sandstone" : y == 5 ? "sandstone_slab[type=bottom,waterlogged=false]" : "cut_sandstone");
-        t.set(-1, 1, 2, "sandstone_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]");
-        t.set(-2, 1, 1, "sandstone_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]");
-        t.set(3, 1, 1, "cactus[age=0]");
-        t.set(3, 2, 1, "cactus[age=0]");
-        t.set(-3, 1, -2, "dead_bush");
-        t.set(1, 1, 3, "dead_bush");
-        t.chest(1, 1, -1, "north", "treasure_desert");
+        t.radius = 6;
+        load(t, "treasure_desert");
+        t.chest(1, 0, -3, "north", "treasure_desert");
+        t.chest(1, 0, 1, "west", "treasure_desert");
         return t;
     }
 
