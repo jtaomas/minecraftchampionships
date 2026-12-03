@@ -16,7 +16,7 @@ Rules, arena and look follow real MCC Dodgebolt (Season 6 "pool" arena). Researc
 - **Only 2 arrows ("bolts") are ever in play.** At round start one drops on each side's black/white target pad; if a side is behind on score, **both drop on its side**.
 - A shot bolt that hits the floor or a wall becomes an item where it lands; whoever is on that half picks it up. A bolt that hits a player drops at their feet.
   Bolts lost in the lava come back on the target pad of the half they fell on. Bolts held by an eliminated player drop where they were hit.
-- **The arena shrinks** one ring at a time: 2 blocks for each of the first two eliminations, 1 for the third, 1 for each later one, and 1 for every 6 shots fired; never more than 8 blocks. Each one-block shrink sends "⚠ The arena is about to shrink!", turns the outer ring red for 2 s, then drops it into the lava; consecutive shrinks are 1 s apart.
+- **The arena shrinks** one ring at a time: 2 blocks for each of the first two eliminations, 1 for the third, 1 for each later one, and 1 for every 6 shots fired; never more than 8 blocks. Each one-block shrink sends "⚠ The arena is about to shrink!", turns the outer ring red for 2 s, then drops it into the lava; consecutive shrinks are 1 s apart. Shrink sounds are set in `config.yml` `sounds.shrink-warning` / `sounds.shrink-drop` (vanilla picks; MCC's real sound is not in our references).
 - **Falling into the lava eliminates you.**
 - Spectators (and only spectators) see a purple arrow badge above every player carrying a bolt.
 - Eliminated players watch from the rim behind their half; non-finalists and late joiners watch from the stands (adventure mode, kept out of the pool by invisible walls). Set `crowd-in-stands: false` to use spectator mode instead.
@@ -30,8 +30,10 @@ Rules, arena and look follow real MCC Dodgebolt (Season 6 "pool" arena). Researc
 
 ## Arena (generated in the void world `mcc_dodgebolt`, rebuilt in the match colours at each start)
 - Deck at y 64: x -12..12, side A z -17..-1, side B z 1..17, black centre line at z 0. White deck with bold team-colour pixel art and a 7x7 black/white target pad per side (|z| 3..9). After the maximum 8-block shrink each side is 9x9 around its pad.
-- Lava one block under the whole deck. Pool walls: grey stone below deck level, team colour, white band on top, quartz pillar at the centre line.
-- Spectator ring: stone-brick walkway at rim level (4 blocks above the deck), four tiers of spruce seats, a high stone outer wall with two hanging white scoreboards (red pixel digits, updated each round), a team-coloured crown panel behind each half and two big team banners.
+- Lava one block under the whole deck. Pool walls: grey stone below deck level, team colour, white band, grey smooth-stone coping on top, quartz pillar at the centre line.
+- Rim level (4 blocks above the deck): smooth-stone coping around the pool, then a brown granite plaza (render_s6, arena_detail frames) with two "SUPPORT MERCH" booths (blue/white awning) in the corners.
+- Stands: four tiers of dark-oak benches on stone-brick risers, backed by a crenellated castle wall with a purple trim course, red crown banners and a gold crown on each end wall.
+- Scenery: two hanging white scoreboards (red pixel digits, updated each round) above the +x stands; a big yellow "MCC" sign with orange/light-blue streamers above the -x stands; three giant team-coloured banners with white swirls behind each team's end; four corner towers (stone base, crimson roof brim, white calcite storeys, purple glass and amethyst cap); a spruce forest on grass behind the walls; open daytime sky. Not built: the floating team mascots.
 - Invisible barrier walls and ceiling over the pool keep the arrows in and the crowd out.
 
 ## Resource pack (section "Dodgebolt" in `_candidates/pack/build_pack.py`)
@@ -52,7 +54,7 @@ Values above 0 are house rules (ours) and pay normal multiplied coins.
 - Players who disconnect count as eliminated. If they rejoin, they watch until the next game.
 - A side with no online players at the start of a round forfeits the match.
 - MCC's older "curved line that disables your bow" is not in the S6 arena and is not implemented.
-- No mascot statues or merch booths (decoration only).
+- No floating mascot heads (they are team-specific models).
 
 ## Admin testing
 - `/mcm skipwait` ends the round countdown, the intermission, the pause before the celebration, or the celebration itself.

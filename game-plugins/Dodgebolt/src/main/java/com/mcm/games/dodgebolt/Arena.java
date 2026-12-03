@@ -18,8 +18,14 @@ import java.util.*;
  *  - Lava one block below the whole deck. Shrinking removes the deck ring by ring, so the lava ring grows.
  *  - Pool walls at |x| = 13 / |z| = 18: grey stone below deck level, team colour above, a white band on top,
  *    a quartz pillar where the centre line meets the wall. Invisible barrier walls and ceiling keep arrows in.
- *  - Spectator ring: a stone-brick walkway at rim level (|x| <= 17, |z| <= 22), four tiers of spruce seating,
- *    then a high outer wall carrying the physical "0 0" scoreboards, team crowns and big team banners.
+ *  - Pool rim: grey smooth-stone coping, then a brown granite plaza (|x| <= 17, |z| <= 22) at rim level
+ *    (render_s6_current.png, arena_detail_lava-niche_arrow-spawn.jpg, 032237).
+ *  - Stands: four tiers of dark wooden benches on stone-brick risers, backed by a castle wall with purple trim,
+ *    crenellations and red crown banners (render_s6, 032125, 032201).
+ *  - Around the stadium (render_s6, 032201, 032207): the physical "0 0" scoreboards under a wooden hood, giant
+ *    team-coloured hanging banners behind each team's end, a big "MCC" sign, white towers with crimson roofs and
+ *    purple glass caps at the corners, "SUPPORT MERCH" booths, a spruce forest behind the walls, open daytime sky.
+ *    Not built: the floating team mascots (team-specific models).
  * Symmetric: block z mirrors to -z (side A is negative z).
  */
 public final class Arena {
@@ -143,12 +149,16 @@ public final class Arena {
     }
 
     private static final int MIN_X = -(WALK_X + TIERS + 1), MIN_Z = -(WALK_Z + TIERS + 1);
+    /** Scenery (towers, banners, forest) reaches this far beyond the outer wall. */
+    private static final int SCENERY = 16;
+    /** Top of the castle wall behind the stands; the crenellations sit one above it. */
+    private static final int WALL_TOP = RIM_Y + TIERS + 6;
 
-    /** Wipe the whole build region. */
+    /** Wipe the whole build region, scenery included. */
     public void clearAll() {
-        for (int x = MIN_X - 2; x <= -MIN_X + 3; x++)
-            for (int z = MIN_Z - 2; z <= -MIN_Z + 3; z++)
-                for (int y = FLOOR_Y - 4; y <= OUTER_TOP + 16; y++) {
+        for (int x = MIN_X - SCENERY; x <= -MIN_X + SCENERY; x++)
+            for (int z = MIN_Z - SCENERY; z <= -MIN_Z + SCENERY; z++)
+                for (int y = FLOOR_Y - 4; y <= RIM_Y + 48; y++) {
                     Block b = world.getBlockAt(x, y, z);
                     if (b.getType() != Material.AIR) b.setType(Material.AIR, false);
                 }
@@ -159,11 +169,38 @@ public final class Arena {
         clearAll();
         for (int x = MIN_X; x <= -MIN_X; x++)
             for (int z = MIN_Z; z <= -MIN_Z; z++) buildColumn(x, z);
+        buildGround();
         buildScoreboards();
         buildCrowns();
-        buildBanners();
+        buildCrownBanners();
+        buildTeamBanners();
+        buildMccSign();
+        for (int sx = -1; sx <= 1; sx += 2)
+            for (int sz = -1; sz <= 1; sz += 2) buildTower(sx * (-MIN_X + 5), sz * (-MIN_Z + 5));
+        buildMerchBooth(1);
+        buildMerchBooth(-1);
+        buildForest();
         setScore(0, 0);
         resetFloor();
+    }
+
+    /** Stable per-block noise for material mixes (same look every build). */
+    private static int hash(int x, int y, int z) {
+        int h = x * 73428767 ^ y * 912931 ^ z * 19349663;
+        h ^= h >>> 13;
+        h *= 0x5bd1e995;
+        return (h ^ (h >>> 15)) & 0x7fffffff;
+    }
+
+    /** The brown plaza around the pool (render_s6 / arena_detail: speckled red-brown ground). */
+    private static Material plaza(int x, int z) {
+        int h = hash(x, 0, z) % 10;
+        return h < 6 ? Material.GRANITE : h < 9 ? Material.POLISHED_GRANITE : Material.COARSE_DIRT;
+    }
+
+    private static Material castleStone(int x, int y, int z) {
+        int h = hash(x, y, z) % 12;
+        return h == 0 ? Material.CRACKED_STONE_BRICKS : h == 1 ? Material.MOSSY_STONE_BRICKS : Material.STONE_BRICKS;
     }
 
     private void buildColumn(int x, int z) {
@@ -174,37 +211,45 @@ public final class Arena {
             set(x, FLOOR_Y - 2, z, Material.STONE);
             set(x, FLOOR_Y - 1, z, Material.LAVA);
             set(x, CEILING_Y, z, Material.BARRIER);
-        } else if (ax <= WALL_X && az <= WALL_Z) {                // pool wall
+        } else if (ax <= WALL_X && az <= WALL_Z) {                // pool wall: team colour, white band, grey coping
             for (int y = FLOOR_Y - 3; y <= RIM_Y; y++) {
                 Material m;
-                if (z == 0) m = Material.QUARTZ_PILLAR;
+                if (y == RIM_Y) m = Material.SMOOTH_STONE;
+                else if (z == 0) m = Material.QUARTZ_PILLAR;
                 else if (y <= FLOOR_Y) m = Material.STONE_BRICKS;
-                else if (y == RIM_Y) m = Material.WHITE_CONCRETE;
+                else if (y == RIM_Y - 1) m = Material.WHITE_CONCRETE;
                 else m = mat(dye(side), "CONCRETE");
                 set(x, y, z, m);
             }
             for (int y = RIM_Y + 1; y <= CEILING_Y; y++) set(x, y, z, Material.BARRIER);
-        } else if (ax <= WALK_X && az <= WALK_Z) {                // walkway at rim level
+        } else if (ax <= WALK_X && az <= WALK_Z) {                // rim level: coping ring, then the brown plaza
             for (int y = RIM_Y - 3; y < RIM_Y; y++) set(x, y, z, Material.STONE_BRICKS);
-            boolean edge = ax == WALK_X || az == WALK_Z || ax == WALL_X + 1 || az == WALL_Z + 1;
-            set(x, RIM_Y, z, edge ? Material.POLISHED_ANDESITE : ((x + z) % 3 == 0 ? Material.CRACKED_STONE_BRICKS : Material.STONE_BRICKS));
+            boolean coping = ax == WALL_X + 1 || az == WALL_Z + 1;
+            set(x, RIM_Y, z, coping ? Material.SMOOTH_STONE : plaza(x, z));
         } else {
             int e = Math.max(ax - WALK_X, az - WALK_Z);
-            if (e <= TIERS) {                                     // stepped seating
+            if (e <= TIERS) {                                     // stepped seating: dark wooden benches on stone
                 int top = RIM_Y + e;
-                for (int y = RIM_Y - 3; y < top; y++) set(x, y, z, Material.STONE_BRICKS);
+                for (int y = RIM_Y - 3; y < top; y++) set(x, y, z, castleStone(x, y, z));
                 int ex = ax - WALK_X, ez = az - WALK_Z;
                 if (ex == ez) {
-                    set(x, top, z, Material.SPRUCE_PLANKS);
+                    set(x, top, z, Material.DARK_OAK_PLANKS);
                 } else {
                     BlockFace back = ex > ez ? (x > 0 ? BlockFace.EAST : BlockFace.WEST) : (z > 0 ? BlockFace.SOUTH : BlockFace.NORTH);
-                    Stairs st = (Stairs) Material.SPRUCE_STAIRS.createBlockData();
+                    Stairs st = (Stairs) Material.DARK_OAK_STAIRS.createBlockData();
                     st.setFacing(back);
                     set(x, top, z, st);
                 }
-            } else {                                              // outer wall
-                for (int y = RIM_Y - 3; y <= OUTER_TOP; y++) set(x, y, z, y % 5 == 0 ? Material.POLISHED_ANDESITE : Material.STONE_BRICKS);
-                if (((x + z) & 1) == 0) set(x, OUTER_TOP + 1, z, Material.STONE_BRICKS);
+            } else {                                              // castle wall behind the stands
+                for (int y = RIM_Y - 3; y <= WALL_TOP; y++) {
+                    Material m = castleStone(x, y, z);
+                    if (y == RIM_Y + TIERS + 1 && Math.floorMod(x + z, 4) < 2) m = Material.PURPLE_CONCRETE;   // purple trim (032201)
+                    else if (y == WALL_TOP - 1) m = Material.POLISHED_ANDESITE;
+                    set(x, y, z, m);
+                }
+                int k = Math.floorMod(ax == -MIN_X ? z : x, 4);
+                if (k < 2) set(x, WALL_TOP + 1, z, Material.STONE_BRICKS);              // crenellations
+                else if (k == 2) set(x, WALL_TOP + 1, z, Material.STONE_BRICK_SLAB);
             }
         }
     }
@@ -342,40 +387,214 @@ public final class Arena {
             }
     }
 
-    // ------------------------------------------------------------------ crowns and banners (render_s6: crown emblems, huge team banners)
+    // ------------------------------------------------------------------ scenery around the stadium
 
     private static final String[] CROWN = {"1000100010", "1101110110", "1111111111", "1111111111", "0111111110"};
 
+    /** Gold crown emblems on the stone of each end wall, behind the top row of seats (render_s6: crown on stone). */
     private void buildCrowns() {
         for (int side = 0; side < 2; side++) {
             int z = side == 0 ? MIN_Z : -MIN_Z;
-            Material bg = mat(dye(side), "CONCRETE");
             int y0 = RIM_Y + TIERS + 2;
-            for (int dx = -7; dx <= 6; dx++)
-                for (int dy = 0; dy < 9; dy++) set(dx, y0 + dy, z, bg);
             for (int r = 0; r < CROWN.length; r++)
                 for (int c = 0; c < 10; c++)
-                    if (CROWN[r].charAt(c) == '1') set(c - 5, y0 + 7 - r, z, Material.YELLOW_CONCRETE);
+                    if (CROWN[r].charAt(c) == '1') set(c - 5, y0 + 4 - r, z, r == CROWN.length - 1 ? Material.GOLD_BLOCK : Material.YELLOW_CONCRETE);
         }
     }
 
-    private void buildBanners() {
-        int x = MIN_X;   // the -x outer wall, opposite the scoreboards
-        for (int side = 0; side < 2; side++) {
-            Material team = mat(dye(side), "CONCRETE");
-            int zc = side == 0 ? -12 : 12;
-            int top = OUTER_TOP + 4;
-            for (int dz = -3; dz <= 3; dz++) {
-                for (int y = top - 15; y <= top; y++) {
-                    boolean notch = y == top - 15 && Math.abs(dz) <= 1;
-                    if (notch) continue;
-                    boolean white = (dz == 0 && (y - top) % 4 != 0) || (Math.abs(dz) == 2 && (y + dz) % 5 == 0);
-                    set(x, y, zc + dz, white ? Material.WHITE_CONCRETE : team);
-                }
-                set(x, top + 1, zc + dz, Material.DARK_OAK_PLANKS);
-            }
-            set(x, top + 1, zc - 4, Material.DARK_OAK_PLANKS);
-            set(x, top + 1, zc + 4, Material.DARK_OAK_PLANKS);
+    /** Red crown banners hanging on the castle wall behind the crowd (render_s6, 032125). */
+    private void buildCrownBanners() {
+        int y = RIM_Y + TIERS + 3;
+        int in = -MIN_X - 1, inZ = -MIN_Z - 1;
+        for (int z = MIN_Z + 4; z <= -MIN_Z - 4; z += 6) {
+            if (Math.abs(z) <= 14) continue;                       // keep the scoreboard / MCC sign walls clear
+            hangBanner(in, y, z, BlockFace.WEST);
+            hangBanner(-in, y, z, BlockFace.EAST);
         }
+        for (int x = MIN_X + 4; x <= -MIN_X - 4; x += 6) {
+            if (Math.abs(x) <= 6) continue;                        // the crown emblem is in the middle
+            hangBanner(x, y, inZ, BlockFace.NORTH);
+            hangBanner(x, y, -inZ, BlockFace.SOUTH);
+        }
+    }
+
+    private void hangBanner(int x, int y, int z, BlockFace facing) {
+        Block b = world.getBlockAt(x, y, z);
+        org.bukkit.block.data.Directional d = (org.bukkit.block.data.Directional) Material.RED_WALL_BANNER.createBlockData();
+        d.setFacing(facing);
+        b.setBlockData(d, false);
+        if (b.getState() instanceof org.bukkit.block.Banner banner) {
+            // A gold crown on red (approximation): zig-zag points over a band, red border.
+            banner.addPattern(new org.bukkit.block.banner.Pattern(DyeColor.YELLOW, org.bukkit.block.banner.PatternType.TRIANGLES_TOP));
+            banner.addPattern(new org.bukkit.block.banner.Pattern(DyeColor.YELLOW, org.bukkit.block.banner.PatternType.STRIPE_MIDDLE));
+            banner.addPattern(new org.bukkit.block.banner.Pattern(DyeColor.RED, org.bukkit.block.banner.PatternType.BORDER));
+            banner.update(true, false);
+        }
+    }
+
+    /**
+     * Giant team-coloured cloth banners hanging behind each team's end (render_s6: the blue banners with white pixel
+     * swirls behind the blue half). Three per end, hung from a dark wooden beam.
+     */
+    private void buildTeamBanners() {
+        for (int side = 0; side < 2; side++) {
+            int sgn = side == 0 ? -1 : 1;
+            int z = sgn * (-MIN_Z + 2);
+            Material team = mat(dye(side), "CONCRETE");
+            int top = WALL_TOP + 20, bottom = RIM_Y + TIERS + 3;
+            for (int x = -13; x <= 13; x++) set(x, top + 1, z, Material.DARK_OAK_LOG);
+            for (int y = RIM_Y; y <= top; y++) { set(-13, y, z, Material.DARK_OAK_LOG); set(13, y, z, Material.DARK_OAK_LOG); }
+            for (int b = -1; b <= 1; b++) {
+                int xc = b * 8;
+                for (int dx = -3; dx <= 3; dx++)
+                    for (int y = bottom; y <= top; y++) {
+                        int fromTop = top - y;
+                        if (y == bottom && Math.abs(dx) <= 1) continue;                 // swallow-tail notch
+                        if (y == bottom + 1 && dx == 0) continue;
+                        boolean white = Math.abs(dx) == 3 && fromTop % 6 == 0           // border ticks
+                                || fromTop == 1 && Math.abs(dx) <= 2                    // band under the beam
+                                || swirl(dx, fromTop, b);
+                        set(xc + dx, y, z, white ? Material.WHITE_CONCRETE : team);
+                    }
+            }
+        }
+    }
+
+    /** Blocky white swirl motif on the giant banners (a hook shape repeating every 8 rows, mirrored per banner). */
+    private static boolean swirl(int dx, int fromTop, int banner) {
+        int row = Math.floorMod(fromTop - 3, 8), x = banner == 0 ? dx : (banner < 0 ? -dx : dx);
+        if (fromTop < 3) return false;
+        return switch (row) {
+            case 0 -> x >= -1 && x <= 1;
+            case 1, 2 -> x == 1;
+            case 3 -> x >= -1 && x <= 1;
+            case 4, 5 -> x == -1;
+            default -> false;
+        };
+    }
+
+    private static final String[] LETTER_M = {"10001", "11011", "10101", "10101", "10001", "10001", "10001"};
+    private static final String[] LETTER_C = {"01111", "10000", "10000", "10000", "10000", "10000", "01111"};
+
+    /** The big "MCC" sign above the -x stands (render_s6: yellow frame, white letters, orange and blue streamers). */
+    private void buildMccSign() {
+        int x = MIN_X;
+        int y0 = WALL_TOP - 2, w = 25, h = 11, half = w / 2;
+        for (int dz = -half; dz <= half; dz++)
+            for (int dy = 0; dy < h; dy++) {
+                boolean frame = Math.abs(dz) == half || dy == 0 || dy == h - 1;
+                set(x, y0 + dy, dz, frame ? Material.YELLOW_CONCRETE : Material.ORANGE_CONCRETE);
+                set(x - 1, y0 + dy, dz, Material.YELLOW_CONCRETE);
+            }
+        for (int dz = -half; dz <= half; dz += 3) set(x, y0 + h, dz, Material.GOLD_BLOCK);
+        // Seen from the pool (looking towards -x) +z is on the left, so the text runs from +z to -z.
+        String[][] word = {LETTER_M, LETTER_C, LETTER_C};
+        for (int l = 0; l < 3; l++)
+            for (int r = 0; r < 7; r++)
+                for (int c = 0; c < 5; c++)
+                    if (word[l][r].charAt(c) == '1') set(x, y0 + h - 3 - r, (half - 3) - (l * 7 + c), Material.WHITE_CONCRETE);
+        // Streamers hanging below the sign: orange on the left, light blue on the right.
+        for (int y = RIM_Y + TIERS + 2; y < y0; y++)
+            for (int dz = 0; dz < 3; dz++) {
+                boolean stripe = (y - RIM_Y) % 3 == 0;
+                set(x, y, 6 + dz, stripe ? Material.WHITE_CONCRETE : Material.ORANGE_CONCRETE);
+                set(x, y, -8 + dz, stripe ? Material.WHITE_CONCRETE : Material.LIGHT_BLUE_CONCRETE);
+            }
+    }
+
+    /** A corner tower (render_s6, 032201): stone base, crimson roof brim, white upper storeys, purple glass cap. */
+    private void buildTower(int cx, int cz) {
+        int base = RIM_Y - 3, brim = RIM_Y + 13, whiteTop = RIM_Y + 27;
+        for (int dx = -3; dx <= 3; dx++)
+            for (int dz = -3; dz <= 3; dz++) {
+                boolean face = Math.abs(dx) == 3 || Math.abs(dz) == 3;
+                for (int y = base; y < brim; y++) {
+                    Material m = castleStone(cx + dx, y, cz + dz);
+                    if (face && (y == RIM_Y + 7 || y == RIM_Y + 8) && (Math.abs(dx) == 1 || Math.abs(dz) == 1)
+                            && Math.abs(dx) != Math.abs(dz)) m = Material.BLACK_CONCRETE;       // dark window slits
+                    set(cx + dx, y, cz + dz, m);
+                }
+            }
+        for (int dx = -4; dx <= 4; dx++)
+            for (int dz = -4; dz <= 4; dz++) {
+                set(cx + dx, brim, cz + dz, Material.CRIMSON_PLANKS);
+                if (Math.abs(dx) == 4 || Math.abs(dz) == 4) set(cx + dx, brim - 1, cz + dz, Material.CRIMSON_SLAB);
+            }
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+                for (int y = brim + 1; y <= whiteTop; y++) {
+                    boolean face = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+                    boolean window = face && Math.abs(dx) != Math.abs(dz) && dx * dz == 0 && Math.floorMod(y - brim, 5) >= 2 && Math.floorMod(y - brim, 5) <= 3;
+                    Material m = window ? Material.GRAY_STAINED_GLASS : (hash(cx + dx, y, cz + dz) % 5 == 0 ? Material.WHITE_CONCRETE : Material.CALCITE);
+                    set(cx + dx, y, cz + dz, m);
+                }
+        for (int dx = -3; dx <= 3; dx++)
+            for (int dz = -3; dz <= 3; dz++) set(cx + dx, whiteTop + 1, cz + dz, Material.DARK_OAK_PLANKS);
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+                for (int y = whiteTop + 2; y <= whiteTop + 6; y++) {
+                    boolean core = Math.abs(dx) <= 1 && Math.abs(dz) <= 1 && y >= whiteTop + 3 && y <= whiteTop + 5;
+                    set(cx + dx, y, cz + dz, core ? Material.AMETHYST_BLOCK : Material.PURPLE_STAINED_GLASS);
+                }
+    }
+
+    /** "SUPPORT MERCH" booth in a plaza corner (render_s6: blue/white striped awning, wooden counter, sign). */
+    private void buildMerchBooth(int sgn) {
+        int x0 = sgn * (WALK_X - 1), z0 = sgn * (WALK_Z - 1);
+        int y = RIM_Y + 1;
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++) {
+                int x = x0 + dx, z = z0 + dz;
+                boolean front = (sgn > 0 ? dx == -1 : dx == 1) || (sgn > 0 ? dz == -1 : dz == 1);
+                if (front) set(x, y, z, Material.SPRUCE_PLANKS);
+                if (Math.abs(dx) == 1 && Math.abs(dz) == 1) for (int h = 0; h < 3; h++) set(x, y + h, z, Material.SPRUCE_FENCE);
+                set(x, y + 3, z, Math.floorMod(sgn > 0 ? dx : dz, 2) == 0 ? Material.BLUE_WOOL : Material.WHITE_WOOL);
+            }
+        // Sign on the awning, facing the pool.
+        int sx = x0 - sgn * 2, sz = z0;
+        Block b = world.getBlockAt(sx, y + 3, sz);
+        org.bukkit.block.data.Directional d = (org.bukkit.block.data.Directional) Material.SPRUCE_WALL_SIGN.createBlockData();
+        d.setFacing(sgn > 0 ? BlockFace.WEST : BlockFace.EAST);
+        b.setBlockData(d, false);
+        if (b.getState() instanceof org.bukkit.block.Sign sign) {
+            org.bukkit.block.sign.SignSide front = sign.getSide(org.bukkit.block.sign.Side.FRONT);
+            front.setLine(1, "SUPPORT");
+            front.setLine(2, "MERCH");
+            front.setGlowingText(true);
+            front.setColor(DyeColor.WHITE);
+            sign.update(true, false);
+        }
+    }
+
+    private static final int INNER_X = -MIN_X + 1, INNER_Z = -MIN_Z + 1, OUTER_X = -MIN_X + SCENERY - 2, OUTER_Z = -MIN_Z + SCENERY - 2;
+
+    /** Grass ring behind the castle walls, at plaza level (built before the towers and banner posts stand on it). */
+    private void buildGround() {
+        for (int x = -OUTER_X; x <= OUTER_X; x++)
+            for (int z = -OUTER_Z; z <= OUTER_Z; z++) {
+                if (Math.abs(x) < INNER_X && Math.abs(z) < INNER_Z) continue;
+                set(x, RIM_Y - 1, z, Material.DIRT);
+                set(x, RIM_Y, z, hash(x, 7, z) % 7 == 0 ? Material.PODZOL : Material.GRASS_BLOCK);
+            }
+    }
+
+    /** Spruce forest on the grass ring (render_s6: tall spruces above the stands). */
+    private void buildForest() {
+        int inner = INNER_X, outerX = OUTER_X, innerZ = INNER_Z, outerZ = OUTER_Z;
+        Random r = new Random(4242);
+        TreeType[] kinds = {TreeType.REDWOOD, TreeType.TALL_REDWOOD, TreeType.TALL_REDWOOD, TreeType.MEGA_REDWOOD};
+        for (int x = -outerX + 2; x <= outerX - 2; x += 5)
+            for (int z = -outerZ + 2; z <= outerZ - 2; z += 5) {
+                int tx = x + r.nextInt(3) - 1, tz = z + r.nextInt(3) - 1;
+                int ax = Math.abs(tx), az = Math.abs(tz);
+                if (ax < inner + 2 && az < innerZ + 2) continue;                        // right against the wall
+                if (ax >= -MIN_X && az >= -MIN_Z) {                                      // corner towers
+                    if (Math.abs(ax - (-MIN_X + 5)) <= 6 && Math.abs(az - (-MIN_Z + 5)) <= 6) continue;
+                }
+                if (az >= innerZ && ax <= 15) continue;                                  // behind the giant team banners
+                if (tx <= -inner && az <= 14) continue;                                  // behind the MCC sign
+                TreeType t = kinds[r.nextInt(kinds.length)];
+                world.generateTree(new Location(world, tx, RIM_Y + 1, tz), r, t);
+            }
     }
 }

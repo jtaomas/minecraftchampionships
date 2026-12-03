@@ -103,6 +103,11 @@ public final class DodgeboltGame implements McmGame, Listener {
     private int shotsPerShrink, shrinkAfterThird, maxShrink, warnTicks, gapTicks, idleShrinkSeconds;
     private List<Integer> killShrinks;
     private int shrinkFullPlayers, shotsThisShrink;
+    // Shrink sounds: "sound-key volume pitch" entries (vanilla or resource-pack keys), config "sounds.*".
+    private static final List<String> DEFAULT_SHRINK_WARNING = List.of("minecraft:block.beacon.deactivate 1.0 1.0");
+    private static final List<String> DEFAULT_SHRINK_DROP = List.of("minecraft:block.respawn_anchor.deplete 1.0 0.8",
+            "minecraft:block.lava.pop 1.0 0.6");
+    private List<String> shrinkWarnSounds = DEFAULT_SHRINK_WARNING, shrinkDropSounds = DEFAULT_SHRINK_DROP;
     private int ptsElim, ptsRound, ptsMatch;
     private boolean declareWinner = true;
     private boolean winByTwo, crowdInStands, glowingBolts;
@@ -194,6 +199,8 @@ public final class DodgeboltGame implements McmGame, Listener {
         warnTicks = Math.max(1, c.getInt("shrink.warning-ticks", 40));
         gapTicks = Math.max(0, c.getInt("shrink.gap-ticks", 20));
         idleShrinkSeconds = Math.max(0, c.getInt("shrink.idle-seconds", 30));
+        shrinkWarnSounds = soundList(c, "sounds.shrink-warning", DEFAULT_SHRINK_WARNING);
+        shrinkDropSounds = soundList(c, "sounds.shrink-drop", DEFAULT_SHRINK_DROP);
         crowdInStands = c.getBoolean("crowd-in-stands", true);
         glowingBolts = c.getBoolean("glowing-bolts", true);
         // MCC: "No coins are awarded in Dodgebolt. This one's for the win!" - the winner wins the event (COINS.md).
@@ -956,8 +963,7 @@ public final class DodgeboltGame implements McmGame, Listener {
             arena.dropRing();
             ringMarked = false;
             shrinkGapTicks = gapTicks;
-            world.playSound(new Location(world, 0.5, Arena.FLOOR_Y + 3, 0.5), Sound.BLOCK_LAVA_EXTINGUISH, 2f, 0.7f);
-            world.playSound(new Location(world, 0.5, Arena.FLOOR_Y + 3, 0.5), Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, 0.6f, 1.4f);
+            playSounds(shrinkDropSounds);
             updateSidebar();
             return;
         }
@@ -968,9 +974,29 @@ public final class DodgeboltGame implements McmGame, Listener {
         ringMarked = true;
         shrinkWarnTicks = warnTicks;
         // MCC chat line, sent once per one-block shrink (so twice in a row for a two-block shrink).
-        for (Player p : world.getPlayers()) {
-            p.sendMessage(ChatColor.RED + "⚠ " + ChatColor.RED + "The arena is about to shrink!");
-            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
+        for (Player p : world.getPlayers()) p.sendMessage(ChatColor.RED + "⚠ " + ChatColor.RED + "The arena is about to shrink!");
+        playSounds(shrinkWarnSounds);
+    }
+
+    private static List<String> soundList(FileConfiguration c, String path, List<String> def) {
+        if (!c.contains(path)) return def;
+        List<String> l = c.isList(path) ? c.getStringList(path) : List.of(String.valueOf(c.getString(path, "")));
+        List<String> out = new ArrayList<>();
+        for (String e : l) if (e != null && !e.isBlank()) out.add(e.trim());
+        return out;
+    }
+
+    /** Plays each "key volume pitch" entry to every player in the arena world (heard the same everywhere). */
+    private void playSounds(List<String> entries) {
+        if (world == null) return;
+        for (String e : entries) {
+            String[] parts = e.split("\\s+");
+            float vol = 1f, pitch = 1f;
+            try {
+                if (parts.length > 1) vol = Float.parseFloat(parts[1]);
+                if (parts.length > 2) pitch = Float.parseFloat(parts[2]);
+            } catch (NumberFormatException ignored) { }
+            for (Player p : world.getPlayers()) p.playSound(p.getLocation(), parts[0], SoundCategory.MASTER, vol, pitch);
         }
     }
 
