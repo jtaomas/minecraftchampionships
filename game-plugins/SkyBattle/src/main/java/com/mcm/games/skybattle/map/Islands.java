@@ -458,6 +458,34 @@ public final class Islands {
         return t;
     }
 
+    /**
+     * Ice dungeon, built by skibertum in the islands view (owner 2026-12-03; WorldEdit schematic icedungeon): a hollow
+     * packed/blue ice sphere (r ~7) with a snowy floor, hanging sea lanterns, the reward chest set into the floor and a
+     * second chest on a snow ledge. Blocks come 1:1 from resources/islands/dungeon_ice.txt (frame: feet on the floor = y 0).
+     */
+    public static Tpl dungeonIce(long seed) {
+        Tpl t = new Tpl("dungeon_ice");
+        t.radius = 8;
+        try (java.io.InputStream in = Islands.class.getResourceAsStream("/islands/dungeon_ice.txt")) {
+            if (in == null) throw new IllegalStateException("missing /islands/dungeon_ice.txt");
+            for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) {
+                line = line.strip();
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                String[] p = line.split(" ", 4);
+                t.set(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]), p[3]);
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        t.chest(2, 1, -3, "south", "treasure_snow");     // on the snow ledge
+        t.chest(2, -1, 1, "west", "dungeon_random");      // set into the floor: the reward
+        t.rewardChest = t.chests.size() - 1;
+        int[][] mobs = {{-3, 0, 1}, {-2, 0, -1}, {1, 0, 4}, {2, 0, 3}};
+        for (int[] m : mobs) t.mobSpots.add(m);
+        t.roster = "ice";
+        return t;
+    }
+
     private static void box(Tpl t, int x0, int y0, int z0, int x1, int y1, int z1, String b) {
         for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) t.set(x, y, z, b);
     }
@@ -1171,6 +1199,7 @@ public final class Islands {
             case "cave_dripstone" -> caveDripstone(seed);
             case "dungeon_pit" -> dungeonPit(seed);
             case "dungeon_crypt" -> dungeonCrypt(seed);
+            case "dungeon_ice" -> dungeonIce(seed);
             case "treasure_clay" -> treasureClay(seed);
             case "treasure_prismarine" -> treasurePrismarine(seed);
             case "treasure_nether" -> treasureNether(seed);
@@ -1194,7 +1223,7 @@ public final class Islands {
     }
 
     public static final String[] ALL = {"spawn", "mid", "cave_crag1", "cave_crag2", "cave_crag3", "cave_dripstone", "dungeon_pit", "dungeon_crypt",
-            "treasure_clay", "treasure_prismarine", "treasure_nether", "treasure_desert", "treasure_snow",
+            "dungeon_ice", "treasure_clay", "treasure_prismarine", "treasure_nether", "treasure_desert", "treasure_snow",
             "treasure_mushroom", "treasure_lush", "treasure_geode", "sacrifice", "enchanting", "wizard_tower",
             "rubble_gravel", "rubble_sand", "rubble_dirt", "rubble_snow", "rubble_ice", "rubble_prismarine", "rubble_oasis"};
     public static final String[] TREASURES = {"treasure_clay", "treasure_prismarine", "treasure_nether", "treasure_desert",

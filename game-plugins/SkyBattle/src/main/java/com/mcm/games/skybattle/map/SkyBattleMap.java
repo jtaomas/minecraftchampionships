@@ -142,7 +142,7 @@ public final class SkyBattleMap {
         return switch (family) {
             case "treasure" -> nextTreasure();
             case "cave" -> rnd.nextBoolean() ? "cave_crag" + (1 + rnd.nextInt(3)) : "cave_dripstone";
-            case "dungeon" -> rnd.nextBoolean() ? "dungeon_pit" : "dungeon_crypt";
+            case "dungeon" -> new String[]{"dungeon_pit", "dungeon_crypt", "dungeon_ice"}[rnd.nextInt(3)];
             case "sacrifice" -> "sacrifice";
             case "enchanting" -> "enchanting";
             case "magic" -> "wizard_tower";
