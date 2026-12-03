@@ -86,6 +86,8 @@ public final class Md15Game implements McmGame {
     int innerRingAt = 90, captureAt = 100, coreDoorsAt = 150, coreCratesAt = 200, fullMeltdownAt = 250;
     double thawSeconds = 5.0, heaterRadius = 4.0;
     int heaterSeconds = 20, heaterCooldown = 10, pickCooldownSeconds = 3;
+    /** Seconds a telepickaxe needs to mine one coin crate (owner 2026-12-04: no insta-mine). */
+    double crateMineSeconds = 1.5;
     final Map<String, Integer> cratesPerZone = new LinkedHashMap<>();
     boolean mobsEnabled = false;
     int spawnInterval = 10, maxMobsPerRoom = 40, mobFreezeSeconds = 10;
@@ -332,6 +334,7 @@ public final class Md15Game implements McmGame {
             heaterSeconds = Math.max(1, c.getInt("freeze.heater-seconds", 20));
             heaterCooldown = Math.max(0, c.getInt("freeze.heater-cooldown-seconds", 10));
             pickCooldownSeconds = Math.max(0, c.getInt("telepickaxe.call-cooldown-seconds", 3));
+            crateMineSeconds = Math.max(0.05, c.getDouble("telepickaxe.mine-seconds", 1.5));
             mobsEnabled = c.getBoolean("mobs.enabled", false);
             spawnInterval = Math.max(2, c.getInt("mobs.spawn-interval-seconds", c.getInt("spawn-interval-seconds", 10)));
             maxMobsPerRoom = Math.max(0, c.getInt("mobs.max-mobs-per-room", c.getInt("max-mobs-per-room", 40)));
@@ -1023,6 +1026,15 @@ public final class Md15Game implements McmGame {
         inv.setLeggings(leather(Material.LEATHER_LEGGINGS, color));
         inv.setBoots(leather(Material.LEATHER_BOOTS, color));
         inv.setHeldItemSlot(0);
+        setBreakSpeed(p, CRATE_VANILLA_SECONDS / crateMineSeconds);
+    }
+
+    /** A diamond pickaxe breaks the crate block (raw gold, hardness 5) in 19 ticks in vanilla survival. */
+    private static final double CRATE_VANILLA_SECONDS = 19 / 20.0;
+
+    private static void setBreakSpeed(Player p, double v) {
+        AttributeInstance a = p.getAttribute(Attribute.PLAYER_BLOCK_BREAK_SPEED);
+        if (a != null) a.setBaseValue(v);
     }
 
     private ItemStack leather(Material m, Color c) {
@@ -1046,6 +1058,7 @@ public final class Md15Game implements McmGame {
         p.setHealth(Math.max(1.0, a == null ? 20.0 : a.getValue()));
         p.setFoodLevel(20);
         p.setSaturation(5f);
+        setBreakSpeed(p, 1.0);
     }
 
     private void cleanupPlayers() {

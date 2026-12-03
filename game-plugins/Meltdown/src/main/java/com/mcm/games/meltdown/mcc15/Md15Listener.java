@@ -263,7 +263,17 @@ public final class Md15Listener implements Listener {
         // Right-clicks only (doors, barrels, trapdoors...). Never DENY a LEFT_CLICK_BLOCK: PlayerInteractEvent.isCancelled() is
         // "useInteractedBlock == DENY", and the server aborts the dig on a cancelled left click before BlockDamageEvent, so
         // the telepickaxe could not mine a single coin crate and enemy heaters could not be punched (owner test 2026-12-01).
-        if (e.getClickedBlock() != null && e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) e.setUseInteractedBlock(Event.Result.DENY);
+        if (e.getClickedBlock() != null && e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
+            e.setUseInteractedBlock(Event.Result.DENY);
+            // DENY on the block alone also skips the item use, so the heater could never be placed (owner 2026-12-04)
+            if ("heater".equals(game.itemId(e.getItem()))) e.setUseItemInHand(Event.Result.ALLOW);
+        }
+        // punching a heater (its hitbox is a barrier, which may not fire BlockDamageEvent)
+        if (e.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK && e.getClickedBlock() != null) {
+            Md15Combat.Heater h = game.combat.heaterAt(e.getClickedBlock());
+            if (h != null && canAct(p)) game.combat.punchHeater(p, h);
+            return;
+        }
         boolean right = e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_AIR || e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK;
         if (!right || e.getHand() != EquipmentSlot.HAND) return;
         String id = game.itemId(e.getItem());

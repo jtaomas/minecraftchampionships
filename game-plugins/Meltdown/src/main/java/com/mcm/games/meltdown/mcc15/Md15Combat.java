@@ -54,8 +54,12 @@ final class Md15Combat {
         final UUID owner;
         final int expiresAt;
         TextDisplay label;
+        org.bukkit.entity.ItemDisplay model;
         Heater(Block block, String side, UUID owner, int expiresAt) { this.block = block; this.side = side; this.owner = owner; this.expiresAt = expiresAt; }
     }
+
+    /** Hitbox block under the heater model. */
+    static final Material HEATER_BLOCK = Material.BARRIER;
 
     enum Why { LAVA, QUIT, SHATTER, GONE }
 
@@ -76,7 +80,7 @@ final class Md15Combat {
     void resetRound() {
         for (UUID id : new ArrayList<>(frozen.keySet())) clearFrozenVisual(id);
         frozen.clear();
-        for (Heater h : new ArrayList<>(heaters.values())) if (h.label != null) h.label.remove();
+        for (Heater h : new ArrayList<>(heaters.values())) { if (h.label != null) h.label.remove(); if (h.model != null) h.model.remove(); }
         heaters.clear();
         heaterOf.clear();
         heaterReturnAt.clear();
@@ -204,9 +208,9 @@ final class Md15Combat {
         Md15Zone zone = g.meltdown.zoneAt(x, y, z);
         if (zone != null && zone.gone()) return;
         if (!target.getRelative(0, -1, 0).getType().isSolid()) { McmFx.actionBar(p, "§cPlace the heater on the floor."); return; }
-        BlockData d = Material.CAMPFIRE.createBlockData();
-        if (d instanceof Campfire c) { c.setLit(true); c.setSignalFire(false); }
-        g.journal.set(target, d);
+        // owner 2026-12-04: the placed heater is the pack's 3D heater (ItemDisplay of the heater item) over an invisible
+        // barrier that gives it a hitbox for punching; it used to be a vanilla campfire
+        g.journal.set(target, HEATER_BLOCK);
         ItemStack inHand = hand == org.bukkit.inventory.EquipmentSlot.OFF_HAND ? p.getInventory().getItemInOffHand() : p.getInventory().getItemInMainHand();
         if (inHand != null && "heater".equals(g.itemId(inHand))) inHand.setAmount(inHand.getAmount() - 1);
         Md15Teams.Side side = g.teams.side(id);
@@ -217,6 +221,13 @@ final class Md15Combat {
             t.setBillboard(Display.Billboard.CENTER);
             t.setPersistent(false);
             t.addScoreboardTag(FX_TAG);
+        });
+        h.model = g.world.spawn(target.getLocation().add(0.5, 0.5, 0.5), org.bukkit.entity.ItemDisplay.class, d -> {
+            d.setItemStack(g.heaterItem());
+            d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.NONE);
+            d.setBrightness(new Display.Brightness(15, 15));
+            d.setPersistent(false);
+            d.addScoreboardTag(FX_TAG);
         });
         heaters.put(Md15Journal.key(x, y, z), h);
         heaterOf.put(id, h);
@@ -250,8 +261,9 @@ final class Md15Combat {
     void removeHeater(Heater h, boolean returnLater) {
         heaters.remove(Md15Journal.key(h.block.getX(), h.block.getY(), h.block.getZ()));
         if (heaterOf.get(h.owner) == h) heaterOf.remove(h.owner);
-        if (h.block.getType() == Material.CAMPFIRE) g.journal.set(h.block, Material.AIR);
+        if (h.block.getType() == HEATER_BLOCK) g.journal.set(h.block, Material.AIR);
         if (h.label != null) h.label.remove();
+        if (h.model != null) h.model.remove();
         g.world.spawnParticle(Particle.LARGE_SMOKE, h.block.getLocation().add(0.5, 0.5, 0.5), 10, 0.3, 0.3, 0.3, 0.01);
         if (returnLater && g.teams.alive.contains(h.owner)) heaterReturnAt.put(h.owner, g.roundClock + g.heaterCooldown);
     }
@@ -260,7 +272,7 @@ final class Md15Combat {
     void second() {
         for (Heater h : new ArrayList<>(heaters.values())) {
             Md15Zone z = g.meltdown.zoneAt(h.block.getX(), h.block.getY(), h.block.getZ());
-            if (h.block.getType() != Material.CAMPFIRE || g.roundClock >= h.expiresAt || (z != null && z.gone())) {
+            if (h.block.getType() != HEATER_BLOCK || g.roundClock >= h.expiresAt || (z != null && z.gone())) {
                 Player owner = Bukkit.getPlayer(h.owner);
                 if (owner != null && g.teams.alive.contains(h.owner)) owner.sendMessage("§7Your heater burned out. §8(back in " + g.heaterCooldown + "s)");
                 removeHeater(h, true);

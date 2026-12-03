@@ -270,13 +270,14 @@ final class Md15Crates {
         }
     }
 
-    /** BlockDamageEvent on a crate: instant break for the holder; returns false if the block is no crate. */
+    /** BlockDamageEvent on a crate: the holder mines it at normal speed (telepickaxe.mine-seconds, set on the player's
+     *  block-break-speed attribute in giveKit); returns false if the block is no crate. */
     boolean onDamage(BlockDamageEvent e) {
         Crate c = crateAt(e.getBlock());
         if (c == null) return false;
         Player p = e.getPlayer();
         if (!mayMine(p, c, true)) { e.setCancelled(true); return true; }
-        e.setInstaBreak(true);
+        e.setInstaBreak(false);
         return true;
     }
 
