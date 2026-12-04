@@ -123,83 +123,31 @@ final class MccLoot {
         return it;
     }
 
-    private static List<E> spawnTable() {
+    /**
+     * MCC "Team Barrel" pool (evidence: research/mcc_archive/sky_battle/sb-3/NOTES.md). One table for every barrel:
+     * MCC has no spawn/mid tiers. Gear (swords, armour, bows, crossbows) is bought at the Skymart and steak is the
+     * start kit, so none of those are loot. Wiki: "potions, golden apples, cobwebs, TNT, creeper eggs, and anvils".
+     * Footage (Purpled POV, MCC AZ): barrel = 2 stacks, e.g. 2 creeper eggs + anvil; 1 golden apple + 5 snowballs.
+     */
+    private static List<E> mccTable() {
         List<E> t = new ArrayList<>();
-        t.add(e("stone_sword", 2, Material.STONE_SWORD, 1, 1));
-        t.add(e("stone_axe", 2, Material.STONE_AXE, 1, 1));
-        t.add(e("arrows", 4, Material.ARROW, 8, 16));
-        t.add(e("snowball", 3, Material.SNOWBALL, 8, 16));
-        t.add(e("wind_charge", 3, Material.WIND_CHARGE, 3, 6));
-        t.add(e("tnt", 3, Material.TNT, 2, 4));
-        t.add(e("creeper", 2, Material.CREEPER_SPAWN_EGG, 1, 2));
+        t.add(e("creeper", 4, Material.CREEPER_SPAWN_EGG, 2, 2));
+        t.add(e("anvil", 3, Material.ANVIL, 1, 1));
+        t.add(e("gapple", 4, Material.GOLDEN_APPLE, 1, 1));
+        t.add(e("snowball", 4, Material.SNOWBALL, 5, 5));
         t.add(e("cobweb", 3, Material.COBWEB, 4, 6));
-        t.add(e("scaffolding", 2, Material.SCAFFOLDING, 8, 14));
-        t.add(e("iron_helmet", 1, Material.IRON_HELMET, 1, 1));
-        t.add(e("iron_leggings", 2, Material.IRON_LEGGINGS, 1, 1));
-        t.add(e("iron_boots", 2, r -> r.nextDouble() < 0.35
-                ? ench(Material.IRON_BOOTS, Enchantment.FEATHER_FALLING, 1)
-                : new ItemStack(Material.IRON_BOOTS)));
-        t.add(e("steak", 2, Material.COOKED_BEEF, 3, 5));
+        t.add(e("tnt", 3, Material.TNT, 2, 4));
         t.add(e("splash_heal", 2, r -> pot(Material.SPLASH_POTION, PotionType.HEALING)));
+        t.add(e("splash_harm", 2, r -> pot(Material.SPLASH_POTION, PotionType.HARMING)));
         return t;
     }
 
-    private static List<E> outerTable() {
-        List<E> t = new ArrayList<>(spawnTable());
-        t.add(e("iron_sword", 3, Material.IRON_SWORD, 1, 1));
-        t.add(e("iron_axe", 2, Material.IRON_AXE, 1, 1));
-        t.add(e("iron_chestplate", 2, Material.IRON_CHESTPLATE, 1, 1));
-        t.add(e("shield", 2, Material.SHIELD, 1, 1));
-        t.add(e("bow", 2, Material.BOW, 1, 1));
-        t.add(e("crossbow", 2, r -> ench(Material.CROSSBOW, Enchantment.QUICK_CHARGE, 1)));
-        t.add(e("tipped_harm", 2, r -> tipped(PotionType.HARMING, 3, 6, r)));
-        t.add(e("ender_pearl", 2, Material.ENDER_PEARL, 1, 2));
-        t.add(e("gapple", 3, Material.GOLDEN_APPLE, 1, 2));
-        t.add(e("anvil", 1, Material.ANVIL, 1, 1));
-        t.add(e("splash_buff", 2, r -> pot(Material.SPLASH_POTION, r.nextBoolean() ? PotionType.SWIFTNESS : PotionType.REGENERATION)));
-        t.add(e("splash_debuff", 2, r -> pot(Material.SPLASH_POTION, r.nextBoolean() ? PotionType.HARMING : PotionType.POISON)));
-        t.add(e("fishing_rod", 2, Material.FISHING_ROD, 1, 1));
-        return t;
-    }
-
-    private static List<E> centreTable() {
-        List<E> t = new ArrayList<>();
-        t.add(e("dia_helmet", 2, r -> ench(Material.DIAMOND_HELMET, Enchantment.PROTECTION, 1)));
-        t.add(e("dia_chestplate", 3, Material.DIAMOND_CHESTPLATE, 1, 1));
-        t.add(e("dia_leggings", 2, Material.DIAMOND_LEGGINGS, 1, 1));
-        t.add(e("dia_boots", 2, r -> ench(Material.DIAMOND_BOOTS, Enchantment.FEATHER_FALLING, 2)));
-        t.add(e("dia_sword", 2, Material.DIAMOND_SWORD, 1, 1));
-        t.add(e("kb_sword", 2, r -> ench(Material.IRON_SWORD, Enchantment.KNOCKBACK, 1)));
-        t.add(e("dia_axe", 2, Material.DIAMOND_AXE, 1, 1));
-        t.add(e("bow_pwr", 2, r -> ench(Material.BOW, Enchantment.POWER, 1)));
-        t.add(e("crossbow_ms", 2, r -> ench(Material.CROSSBOW, Enchantment.MULTISHOT, 1)));
-        t.add(e("arrows", 3, Material.ARROW, 12, 20));
-        t.add(e("tipped_harm", 2, r -> tipped(PotionType.HARMING, 5, 8, r)));
-        t.add(e("ender_pearl", 4, Material.ENDER_PEARL, 2, 4));
-        t.add(e("gapple", 3, Material.GOLDEN_APPLE, 2, 3));
-        t.add(e("totem", 1, Material.TOTEM_OF_UNDYING, 1, 1));
-        t.add(e("wind_charge", 3, Material.WIND_CHARGE, 6, 10));
-        t.add(e("tnt", 3, Material.TNT, 5, 9));
-        t.add(e("creeper", 2, Material.CREEPER_SPAWN_EGG, 2, 3));
-        t.add(e("scaffolding", 2, Material.SCAFFOLDING, 16, 16));
-        t.add(e("lava", 2, Material.LAVA_BUCKET, 1, 1));
-        t.add(e("splash_heal2", 3, r -> pot(Material.SPLASH_POTION, PotionType.STRONG_HEALING)));
-        t.add(e("splash_harm2", 2, r -> pot(Material.SPLASH_POTION, PotionType.STRONG_HARMING)));
-        t.add(e("lingering_regen", 1, r -> pot(Material.LINGERING_POTION, PotionType.REGENERATION)));
-        return t;
-    }
-
-    private static final List<E> SPAWN = spawnTable(), OUTER = outerTable(), CENTRE = centreTable();
+    private static final List<E> TABLE = mccTable();
 
     /** Roll distinct stacks for a barrel tier ("spawn", "outer", "centre"). */
     List<ItemStack> roll(String tier, Random rnd) {
-        List<E> table;
-        int stacks;
-        switch (tier) {
-            case "centre" -> { table = CENTRE; stacks = 5 + rnd.nextInt(3); }
-            case "spawn" -> { table = SPAWN; stacks = 4 + rnd.nextInt(2); }
-            default -> { table = OUTER; stacks = 5 + rnd.nextInt(2); }
-        }
+        List<E> table = TABLE;
+        int stacks = rnd.nextInt(10) < 3 ? 3 : 2;   // MCC barrels showed 2 stacks each
         Set<String> picked = new HashSet<>();
         List<ItemStack> out = new ArrayList<>();
         for (int i = 0; i < stacks; i++) {

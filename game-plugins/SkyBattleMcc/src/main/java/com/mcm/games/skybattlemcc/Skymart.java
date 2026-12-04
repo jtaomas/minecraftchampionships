@@ -161,6 +161,7 @@ final class Skymart {
         inv.setItem(0, swordItem(p));
         inv.setItem(1, pickItem(p));
         inv.setItem(2, new ItemStack(game.blockMaterial(p.getUniqueId()), 64));
+        inv.setItem(3, new ItemStack(Material.COOKED_BEEF, 16));   // MCC start kit: 16 steak
         if (game.settings.skymart) inv.setItem(8, menuItem());
         inv.setChestplate(chestItem(p));
         inv.setLeggings(legsItem(p));
