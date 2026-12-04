@@ -145,6 +145,7 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
 .adm .sub{color:var(--nm);font-weight:600}
 .rb{font:800 14px var(--num);font-variant-numeric:tabular-nums;color:var(--txt);border-bottom:1px dashed var(--acc)}
 .del{color:var(--bad);font:700 11px var(--ui);margin-left:8px}
+.del.ren{color:var(--mut)}
 /* modal */
 .scrim{position:fixed;inset:0;background:#000a;z-index:80;display:grid;place-items:center;padding:16px}
 .dlg{background:var(--list);border-radius:8px;width:min(560px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;box-shadow:0 20px 60px #000c;overflow:hidden}
@@ -356,7 +357,8 @@ function render(){
     var tr=el("tr"), p=info[n], tm=teamOf(n);
     tr.appendChild(el("td","n",String(i+1)));
     var w=el("td"),who=el("div","who");who.appendChild(head(n));who.appendChild(el("span",null,n));
-    if(isAdm&&srv.extra[key(n)]){var dl=el("button","del","remove");dl.type="button";dl.onclick=function(){removePlayer(n)};who.appendChild(dl)}
+    if(isAdm&&srv.extra[key(n)]){var rn=el("button","del ren","rename");rn.type="button";rn.title="Change "+n+"'s name to their Minecraft username";rn.onclick=function(){renamePlayer(n)};who.appendChild(rn);
+      var dl=el("button","del","remove");dl.type="button";dl.onclick=function(){removePlayer(n)};who.appendChild(dl)}
     w.appendChild(who);tr.appendChild(w);
     var rc=el("td","n");
     if(isAdm){var rb=el("button","rb",fmt(R(n)));rb.type="button";rb.title="Set "+n+"'s rating";rb.onclick=function(){setRating(n)};rc.appendChild(rb)}else rc.textContent=fmt(R(n));
@@ -470,6 +472,12 @@ function setRating(n){var v=prompt("Rating for "+n+" ("+model.min+"-"+model.max+
   adminDo(rpc("admin_set_rating",{p_name:n,p_rating:r}),n+" is now "+fmt(r))}
 function removePlayer(n){if(teamOf(n)){toast(n+" is on "+teamOf(n)+". Clear or edit that team first.");return}
   if(!confirm("Remove "+n+" from the list?"))return;adminDo(rpc("admin_remove_player",{p_name:n}),n+" removed")}
+// owner 2026-12-04: players added by real name get their Minecraft username; teams and ratings follow the new name
+function renamePlayer(n){var v=prompt("Minecraft username for "+n,n);if(v==null)return;v=v.trim();if(!v||v===n)return;
+  if(!NAME_RE.test(v)){toast("Minecraft names are 3-16 letters, numbers or _");return}
+  if(key(v)!==key(n)&&allNames().some(function(x){return key(x)===key(v)})){toast(v+" is already on the list");return}
+  if(sel===n)sel=null;
+  adminDo(rpc("admin_rename_player",{p_old:n,p_new:v}),n+" is now "+v)}
 function logout(){pass=null;sel=null;try{sessionStorage.removeItem("mcc-admin")}catch(e){}render()}
 $("bAdmin").onclick=function(){var p=prompt("Admin password");if(!p)return;
   api("rpc/admin_check",{method:"POST",body:{pass:p}}).then(function(ok){if(ok){pass=p;try{sessionStorage.setItem("mcc-admin",p)}catch(e){}render();toast("Admin mode on")}else toast("Wrong password")}).catch(function(e){toast(nice(e))})};

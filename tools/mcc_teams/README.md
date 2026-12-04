@@ -23,3 +23,4 @@ Owner 2026-12-03: one shared lineup for the next MCC, on the ELO page.
 `public.check_team()` accepts 3 players only when the transaction-local setting `mcc.admin_write` is `1`, which only
 `admin_set_team` (password-checked, SECURITY DEFINER) sets right before its insert. Public inserts still need exactly 4.
 Migration: `admin_three_player_teams`.
+- **Rename** (admin): a player added here by name gets a **rename** button in the full list; it changes their name to their Minecraft username in the list, their rating and this MCC's teams (RPC `admin_rename_player`).
