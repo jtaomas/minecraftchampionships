@@ -378,6 +378,8 @@ function render(){
 function openTeam(t){
   if(dlg)dlg.close();
   var existing=members(t), chosen=existing.slice(), isAdm=!!pass, q="";
+  var MIN=isAdm?3:SIZE;   // owner 2026-12-04: only the admin may lock in a team of 3
+  function full(){return chosen.length>=MIN&&chosen.length<=SIZE}
   var scrim=el("div","scrim"), d=el("div","dlg");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label",t+" "+ANIMAL[t]);
   var dh=el("div","dh"),ti=el("div","ti");ti.style.setProperty("--ti",icon(t));dh.appendChild(ti);dh.appendChild(el("h3",null,t+" "+ANIMAL[t]+" for MCC "+srv.event));d.appendChild(dh);
   var db=el("div","db");d.appendChild(db);
@@ -388,7 +390,7 @@ function openTeam(t){
   var np=el("form","newp"),ni=el("input");ni.placeholder="Not on the list? Type their Minecraft name";ni.maxLength=16;ni.autocomplete="off";np.appendChild(ni);
   var nr=el("input","r");nr.type="number";nr.min=1000;nr.max=3000;nr.step=10;nr.placeholder="2000";nr.setAttribute("aria-label","Rating");if(isAdm)np.appendChild(nr);
   var nb=el("button","btn","Add new");nb.type="submit";np.appendChild(nb);db.appendChild(np);
-  var df=el("div","df");df.appendChild(el("span","sub",isAdm?"Admin: this replaces the team.":"Once you lock it in, only the admin can change this team."));
+  var df=el("div","df");df.appendChild(el("span","sub",isAdm?"Admin: this replaces the team. You can lock in 3 or 4 players.":"Once you lock it in, only the admin can change this team."));
   var cancel=el("button","btn","Cancel");cancel.type="button";df.appendChild(cancel);
   var ok=el("button","btn pri","Lock in team");ok.type="button";df.appendChild(ok);d.appendChild(df);
   scrim.appendChild(d);document.body.appendChild(scrim);
@@ -412,8 +414,9 @@ function openTeam(t){
     calc.innerHTML="";
     function c2(k,v,cls){var sp=el("span");sp.appendChild(document.createTextNode(k+" "));var bb=el("b",cls||null,v);sp.appendChild(bb);calc.appendChild(sp)}
     c2("Average",mine.length?fmt(a):"–");c2("Total",mine.length?fmt(a*mine.length):"–");
-    if(chosen.length===SIZE&&(others.length||bench0!=null)){c2("Cap "+fmt(cap)+":",a>cap?fmt(a-cap)+" over":fmt(cap-a)+" under",a>cap?"bad":"ok");if(a>cap)c2("","Over the cap: too strong to stay together","bad")}
-    ok.disabled=chosen.length!==SIZE||busy;
+    if(full()&&(others.length||bench0!=null)){c2("Cap "+fmt(cap)+":",a>cap?fmt(a-cap)+" over":fmt(cap-a)+" under",a>cap?"bad":"ok");if(a>cap)c2("","Over the cap: too strong to stay together","bad")}
+    ok.disabled=!full()||busy;
+    if(!busy)ok.textContent=chosen.length===3&&isAdm?"Lock in team of 3":"Lock in team";
     // results
     res.innerHTML="";
     var ql=key(q.trim()), list=allNames().filter(function(n){return !ql||key(n).indexOf(ql)>=0}).sort(function(x,y){return R(y)-R(x)});
@@ -444,7 +447,7 @@ function openTeam(t){
   document.addEventListener("keydown",esc);
   cancel.onclick=close;scrim.onclick=function(ev){if(ev.target===scrim)close()};
   ok.onclick=function(){
-    if(chosen.length!==SIZE)return;
+    if(!full())return;
     if(!isAdm&&!confirm("Lock in "+t+" "+ANIMAL[t]+" with "+chosen.join(", ")+"?\n\nAfter this only the admin can change the team."))return;
     busy=true;ok.disabled=true;ok.textContent="Saving…";
     var news=Object.keys(pending).map(function(k){return chosen.filter(function(c){return key(c)===k})[0]}).filter(Boolean);

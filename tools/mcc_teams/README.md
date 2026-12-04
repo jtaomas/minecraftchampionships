@@ -18,3 +18,8 @@ Owner 2026-12-03: one shared lineup for the next MCC, on the ELO page.
 - **New MCC:** admin "Clear all teams", or `select public.admin_set_event('<password>', 3, true);` to move the lineup to MCC 3.
 - **Server:** `/mcm team import` previews the website teams; `/mcm team import confirm` replaces the server's teams with
   them. Players who never joined are kept as pending and get their team when they first join.
+
+## Teams of 3 (admin only, 2026-12-04)
+`public.check_team()` accepts 3 players only when the transaction-local setting `mcc.admin_write` is `1`, which only
+`admin_set_team` (password-checked, SECURITY DEFINER) sets right before its insert. Public inserts still need exactly 4.
+Migration: `admin_three_player_teams`.
