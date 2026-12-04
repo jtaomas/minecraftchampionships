@@ -123,6 +123,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             "sg", "parkour", "dropper", "tntrun", "spleef", "kitpvp", "survival"
     );
     private final List<String> playlist = new ArrayList<>();
+    /** owner 2026-12-04: MCC games past the mcc-championship-games cap: still Decision Dome vote options, but the
+     *  playlist (and the "Game X of N" count) only ever holds the cap; a reserve game voted in swaps with the next slot. */
+    private final List<String> voteReserve = new ArrayList<>();
 
     // External (API-registered) games
     private McmGame activeExternal;
@@ -391,6 +394,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().addDefault("mcc-hub.ambient-fireworks-per-minute", 5.0);
         getConfig().addDefault("mcc-championship-playlist", new ArrayList<String>());
         getConfig().addDefault("finale-game", "dodgebolt");
+        getConfig().addDefault("mcc-championship-games", 8);
         getConfig().addDefault("fast-test", false);
         getConfig().addDefault("admin-tools-item", true);
         getConfig().addDefault("admin-tools-hidden-in-games", new ArrayList<>());
@@ -443,6 +447,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 "Average ambient fireworks per minute over the MCC hub between games (0 = none). Game wins, the podium and the vote reveal still fire."));
         getConfig().setInlineComments("mcc-championship-playlist", List.of(
                 "MCC game ids for /mcm start mcc. Empty = every installed MCC game."));
+        getConfig().setInlineComments("mcc-championship-games", List.of(
+                "MCC championship length: this many games (picked in the Decision Dome from the playlist), then the finale (Dodgebolt) between the top 2 teams. 0 = every playlist game."));
         getConfig().setInlineComments("finale-game", List.of(
                 "Played last, between the top two teams, and never a Decision Dome vote option (MCC: Dodgebolt). Empty = none."));
         getConfig().setInlineComments("championship-playlist", List.of(
@@ -1839,8 +1845,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     private void startChampionship(boolean mcc) {
         playlist.clear();
         playlist.addAll(mcc ? buildMccPlaylist() : buildPlaylist());
+        voteReserve.clear();
+        if (mcc) capMccPlaylist(playlist, voteReserve);
         if (playlist.isEmpty()) { broadcast(ChatColor.RED + (mcc ? "MCC championship playlist is empty (no MCC games installed?)!" : "Championship playlist is empty!")); return; }
-        getLogger().info("Championship playlist: " + playlist);
+        getLogger().info("Championship playlist: " + playlist + (voteReserve.isEmpty() ? "" : " (also votable: " + voteReserve + ")"));
         championshipMode = true;
         mccContext = mcc;
         playlistIndex = 0;
@@ -2198,6 +2206,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         // Minecraft Monday external games (e.g. Find the Button) are never Decision Dome vote options
         List<String> voteIds = new ArrayList<>();
         for (String id : playlist.subList(playlistIndex, playlist.size())) if (!isMmExternal(id) && !isFinale(id)) voteIds.add(id);
+        // owner 2026-12-04: games over the cap stay votable while capped slots are left (never once only the finale is left)
+        if (!voteIds.isEmpty()) for (String id : voteReserve) if (!isMmExternal(id) && !isFinale(id) && !voteIds.contains(id)) voteIds.add(id);
         if (vp != null && voteIds.size() > 1) {
             broadcast(ChatColor.AQUA + "Head to the vote! The next event is chosen by the players.");
             // placeholder task so /mcm skipwait treats the vote as a wait it can finish;
@@ -2249,8 +2259,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                     if (pendingTransitionTask != null) { pendingTransitionTask.cancel(); pendingTransitionTask = null; }
                     clearPendingWait();
                     if (chosen != null) {
-                        int at = playlist.indexOf(chosen.toLowerCase());
-                        if (at >= playlistIndex) { playlist.remove(at); playlist.add(playlistIndex, chosen.toLowerCase()); }
+                        String c = chosen.toLowerCase();
+                        int at = playlist.indexOf(c);
+                        if (at >= playlistIndex) { playlist.remove(at); playlist.add(playlistIndex, c); }
+                        else if (voteReserve.remove(c)) {
+                            // a game over the cap won the vote: it takes the next slot, the slot's game goes back to the reserve
+                            voteReserve.add(playlist.set(playlistIndex, c));
+                        }
                     }
                     startById(playlist.get(playlistIndex));
                 });
@@ -5403,6 +5418,29 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         return world.getSpawnLocation().clone().add(0.5, 1.0, 0.5);
     }
 
+    /** owner 2026-12-04: keep the first {@code mcc-championship-games} non-finale games (+ the finale last); the rest go to {@code reserve}. */
+    private void capMccPlaylist(List<String> list, List<String> reserve) {
+        int cap = getConfig().getInt("mcc-championship-games", 8);
+        if (cap <= 0) return;
+        List<String> kept = new ArrayList<>();
+        String fin = null;
+        for (String id : list) {
+            if (isFinale(id)) fin = id;
+            else if (kept.size() < cap) kept.add(id);
+            else reserve.add(id);
+        }
+        list.clear();
+        list.addAll(kept);
+        if (fin != null) list.add(fin);
+    }
+
+    /** Games an MCC championship plays now (capped playlist, finale included). */
+    private int mccGamesPlayed() {
+        List<String> l = buildMccPlaylist();
+        capMccPlaylist(l, new ArrayList<>());
+        return l.size();
+    }
+
     private List<String> buildMccPlaylist() {
         List<String> configured = getConfig().getStringList("mcc-championship-playlist");
         List<String> out = new ArrayList<>();
@@ -5649,7 +5687,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         }
         MenuEntry header = op
                 ? new MenuEntry(makeItem(Material.NETHER_STAR, ChatColor.GOLD + "" + ChatColor.BOLD + "★ START MCC CHAMPIONSHIP ★",
-                        ChatColor.GRAY + "" + buildMccPlaylist().size() + " MCC games, votes in the Decision Dome", ChatColor.DARK_GRAY + "/mcm start mcc",
+                        ChatColor.GRAY + "" + mccGamesPlayed() + " MCC games, votes in the Decision Dome", ChatColor.DARK_GRAY + "/mcm start mcc",
                         ChatColor.YELLOW + "Click to start"), () -> { p.closeInventory(); startChampionship(true); })
                 : new MenuEntry(makeItem(Material.NETHER_STAR, ChatColor.GOLD + "" + ChatColor.BOLD + getConfig().getString("hud.event-name", "MINECRAFT CHAMPIONSHIPS"),
                         ChatColor.GRAY + "Your coins: " + ChatColor.GOLD + scoring.getPlayerPoints(p.getUniqueId())), null);

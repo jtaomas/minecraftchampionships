@@ -339,7 +339,7 @@ final class AdminTools implements Listener {
                 ChatColor.GRAY + "Open a game map in creative; your changes are", ChatColor.GRAY + "saved as an overlay the game plays.", ChatColor.DARK_GRAY + "/mcm mapedit"));
         inv.setItem(19, button(Material.BEACON, ChatColor.GOLD + "" + ChatColor.BOLD + "Start tournament",
                 ChatColor.GRAY + "Starts the full championship: Decision Dome vote,",
-                ChatColor.GRAY + "then every game in the playlist, Dodgebolt finale.",
+                ChatColor.GRAY + "then 8 games picked in the dome, Dodgebolt finale.",
                 ChatColor.DARK_GRAY + "/mcm start"));
         inv.setItem(21, button(Material.WHITE_BANNER, ChatColor.GOLD + "" + ChatColor.BOLD + "Teams",
                 ChatColor.GRAY + "Print every team and its registered players",
