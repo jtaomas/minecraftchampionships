@@ -27,10 +27,10 @@ JAVA_HOME = os.environ.get("JAVA_HOME", r"C:\Users\LeonS\Desktop\java")
 REFS = {
     "SPAWN": ["frames/rules_000337_meltdown_spawn_room_windows.jpg", "frames/lab_vod/015505_mcc26_lab_spawn_room_stairs.jpg",
               "frames/rules_000019_meltdown_spawn_door_orange_frame.jpg"],
-    "CAPTURE": ["frames/lab_vod/015653_mcc26_lab_capture_room_stack_checker_2.jpg", "frames/rules_000125_meltdown_capture_room_crates.jpg",
+    "CAPTURE": ["frames/lab_vod/015653_mcc26_lab_capture_room_stack_checker_2.jpg", "frames/lab_yt/mcctcc_000012_capture_room_stack_checker_wood.jpg",
                 "frames/lab_vod/015732_mcc26_lab_capture_room_red_orange_wall_pattern.jpg"],
-    "CORE": ["frames/rules_000122_meltdown_core_center_crates_lava_moat.jpg", "frames/lab_vod/015838_mcc26_lab_core_platform_bridges.jpg",
-             "frames/rules_000331_meltdown_center_room_checker.jpg"],
+    "CORE": ["frames/lab_yt/mcc31_000048_fan_core_round_rim_overview.jpg", "frames/lab_yt/mcc31_000024_fan_core_blade_grates_lava_hub.jpg",
+             "frames/lab_vod/015844_mcc26_lab_core_platform_bridges_2.jpg"],
     "ARM": ["frames/rules_000025_meltdown_room_topdown_layout.jpg", "frames/lab_vod/015459_mcc26_lab_ring_room_orange_pipes.jpg",
             "frames/rules_000116_meltdown_door_orange_beams.jpg"],
     "RING": ["frames/lab_vod/015526_mcc26_lab_ring_room_lime_tanks_machines.jpg", "frames/rules_000025_meltdown_room_topdown_layout.jpg",

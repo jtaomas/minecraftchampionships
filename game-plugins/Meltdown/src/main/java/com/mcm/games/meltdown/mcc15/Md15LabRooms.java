@@ -14,13 +14,13 @@ final class Md15LabRooms {
 
     // ================================================================== props
 
-    /** MCC's big wooden cover crate: 2x2 footprint, h high. */
+    /** MCC's big wooden cover crate: 2x2 footprint, h high, oak (light) like every frame shows. */
     static void woodCrate(Md15LabGen.T t, int x, int z, int h) {
         if (!t.area(x, z, x + 1, z + 1)) return;
         for (int dx = 0; dx < 2; dx++)
             for (int dz = 0; dz < 2; dz++)
                 for (int y = 0; y < h; y++)
-                    t.s(x + dx, W + y, z + dz, ((dx + dz + y) & 1) == 0 ? "spruce_planks" : "stripped_spruce_wood[axis=y]");
+                    t.s(x + dx, W + y, z + dz, ((dx + dz + y) & 1) == 0 ? "oak_planks" : "stripped_oak_wood[axis=y]");
     }
 
     /** Cover for a corner whose big prop was cut by a double doorway: a crate stack and two lab tanks just outside the door lanes. */
@@ -142,49 +142,58 @@ final class Md15LabRooms {
     // ================================================================== capture rooms (4)
 
     /**
-     * Capture lab: checker floor with the 3x3x2 capture stack in the middle (placed by the game), 4 white pillars,
-     * raised blue/white corner balconies with stairs, hazard stripes, wooden cover crates, orange/red wall panels
-     * (frames rules_000125, 015647, 015653, 015659, 015732).
+     * Capture lab, after the MCC 26 capture rooms (frames lab_vod/015647, 015653, 015659, 015705, 015732; lab_yt
+     * mcc30_000026 / mcc30_000042, mcctcc_000008 / mcctcc_000012): a stone-brick floor; the 3x3x2 capture stack
+     * (placed by the game) on a 7x7 dark pad with white tiles on alternating cells round it - no pillars, no hazard
+     * border; white walls painted with broad diagonal red/orange or blue stripes ({@code Md15LabGen.wall}); a low
+     * coffered ceiling 8 above the floor; raised corner platforms with stone stairs, oak cover crates.
      */
     static void capture(Md15LabGen g, Md15LabGen.T t) {
-        for (int x = 8; x <= 20; x++)
-            for (int z = 8; z <= 20; z++) {
-                String st;
-                if (x == 8 || x == 20 || z == 8 || z == 20) st = ((x + z) / 2 & 1) == 0 ? "yellow_concrete" : "black_concrete";
-                else if (x == 9 || x == 19 || z == 9 || z == 19) st = "gray_concrete";
-                else st = (((x - 10) / 2 + (z - 10) / 2) & 1) == 0 ? "white_concrete" : "gray_concrete";
-                t.s(x, F, z, st);
+        // stone-brick floor (the hazard thresholds of the doors stay)
+        for (int x = 1; x <= 27; x++)
+            for (int z = 1; z <= 27; z++) {
+                String cur = g.get(t.wx(x, z), F, t.wz(x, z));
+                if (cur.contains("yellow_concrete") || cur.contains("black_concrete")) continue;
+                t.sf(x, F, z, ((x * 7 + z * 13) % 11) == 0 ? "cracked_stone_bricks" : "stone_bricks");
             }
-        for (int[] p : new int[][]{{10, 10}, {18, 10}, {10, 18}, {18, 18}}) {
-            for (int y = W; y <= W + 8; y++) t.s(p[0], y, p[1], "quartz_pillar[axis=y]");
-            t.s(p[0], W + 9, p[1], "smooth_quartz");
-            t.s(p[0], W, p[1], "smooth_quartz");
-        }
-        // corner balconies (2 high: stand at W+2) with stairs on both inner sides
+        // the capture pad: 7x7 dark, white tiles on alternating cells outside the stack's 3x3
+        for (int dx = -3; dx <= 3; dx++)
+            for (int dz = -3; dz <= 3; dz++) {
+                boolean tile = Math.max(Math.abs(dx), Math.abs(dz)) >= 2 && ((dx + dz) & 1) == 0;
+                t.sf(14 + dx, F, 14 + dz, tile ? "white_concrete" : "gray_concrete");
+            }
+        // low coffered ceiling at WALK+8: grey beams every 4, light-grey panels, a sea lantern in every panel
+        int cy = W + 8;
+        for (int x = 1; x <= 27; x++)
+            for (int z = 1; z <= 27; z++) {
+                boolean beam = x % 4 == 2 || z % 4 == 2;
+                t.sf(x, cy, z, beam ? "gray_concrete" : x % 4 == 0 && z % 4 == 0 ? "sea_lantern" : "light_gray_concrete");
+            }
+        // corner platforms (2 high: stand at W+2), dark sides and a polished andesite deck, stone stairs on both inner sides
         // {x1, z1, x2, z2, stair x, stair z (towards the room middle), side stair x}
         int[][] corners = {{2, 2, 7, 7, 8, 3}, {21, 2, 26, 7, 20, 3}, {2, 21, 7, 26, 8, 25}, {21, 21, 26, 26, 20, 25}};
         for (int[] c : corners) {
             if (!t.area(c[0], c[1], c[2], c[3])) continue;
-            platform(t, c[0], c[1], c[2], c[3], 2, "blue_concrete", "white_concrete");
+            platform(t, c[0], c[1], c[2], c[3], 2, "gray_concrete", "polished_andesite");
             boolean north = c[1] == 2, west = c[0] == 2;
             int sz = north ? 8 : 20;
             int sx1 = west ? 5 : 22;
-            stair(t, sx1, W, sz, north ? "north" : "south", "polished_andesite");
-            stair(t, sx1 + 1, W, sz, north ? "north" : "south", "polished_andesite");
-            stair(t, c[4], W, c[5], west ? "west" : "east", "polished_andesite");
+            stair(t, sx1, W, sz, north ? "north" : "south", "stone_brick");
+            stair(t, sx1 + 1, W, sz, north ? "north" : "south", "stone_brick");
+            stair(t, c[4], W, c[5], west ? "west" : "east", "stone_brick");
             // railing on the outer edges of the deck (glass, 1 high)
             for (int x = c[0]; x <= c[2]; x++) t.s(x, W + 2, north ? c[1] : c[3], "light_gray_stained_glass");
             for (int z = c[1]; z <= c[3]; z++) t.s(west ? c[0] : c[2], W + 2, z, "light_gray_stained_glass");
         }
-        // wooden cover crates around the checker
+        // oak cover crates round the pad (015653 / 015659)
         woodCrate(t, 7, 12, 2);
         woodCrate(t, 20, 15, 2);
         woodCrate(t, 15, 21, 1);
         woodCrate(t, 12, 6, 1);
         // crate spots (scattered crates, the stack is separate)
         t.crate(3, W + 2, 3); t.crate(25, W + 2, 3); t.crate(3, W + 2, 25); t.crate(25, W + 2, 25);
-        t.crate(9, W, 23); t.crate(19, W, 5); t.crate(11, W, 17); t.crate(17, W, 11);
-        // extra low cover in the free floor between the balconies and the doorways (frame 015653)
+        t.crate(9, W, 23); t.crate(19, W, 5); t.crate(10, W, 18); t.crate(18, W, 10);
+        // extra low cover in the free floor between the platforms and the doorways (frame 015653)
         woodCrate(t, 21, 9, 1);
         woodCrate(t, 6, 19, 1);
     }
@@ -192,24 +201,28 @@ final class Md15LabRooms {
     // ================================================================== core
 
     /**
-     * Central Core: a 45x45 hall, 30 blocks tall - MCC's core is a big multi-storey atrium, far larger and taller than
-     * the other rooms (frames lab_vod/015838, 015844, 015902, mcc26_015840 / 015845, wiki Meltdown-Website.png,
-     * rules_000122, rules_000331):
+     * Central Core (MCC 26+ "fan" room): a 45x45 hall, 30 blocks tall. Version 3 follows the YouTube frames in
+     * research/mcc_archive/meltdown/frames/lab_yt (MCC 30, 31, BC, TCC) and lab_vod (MCC 26):
      * <ul>
-     * <li>a 4-block ledge round the walls (deeper landings at the 4 doors) stepping down in dark terraces to the lava sea
-     *     4 blocks below the floor;</li>
-     * <li>the hub (the "stool"): a 15x15 dark platform with cut corners, one block up, a dark deck with white squares and
-     *     the 3x3x2 core stack in the middle (placed by the game), hazard-striped mouths, quartz pillars on the corners,
-     *     a stepped dark base and a leg down into the lava (015844, rules_000122);</li>
-     * <li>4 white fan blades in a pinwheel from the hub to the ledge, lit window strips in their decks (015840 / 015844);</li>
-     * <li>an upper gallery (stand at y72) round the whole hall behind a white parapet, reached by two wall stairs (NE, SW);
-     *     dark columns on the ledge edge, an X of roof girders, a skylight, and a coolant crown hanging over the hub with
-     *     chains and lanterns (copper grate, cyan and glass: the 15th-anniversary core machine's palette).</li>
+     * <li>a ROUND lava pit (radius 17.5) inside the square hall, its rim two dark blackstone steps down to the lava
+     *     (mcc31_000042/000046/000048 round rim); the floor outside the circle (big corners), 7-deep landings at the 4 doors;</li>
+     * <li>12 white columns standing on the floor just outside the rim, up to the roof (mcc31_000046, lab_vod/015838);</li>
+     * <li>the hub: a 15x15 dark deck with cut corners one block up, white squares, hazard mouths, stepped dark base and a
+     *     leg into the lava, the 3x3x2 core stack in the middle (placed by the game); no corner pillars (those belong to
+     *     the older "stool" core: mcc35_000044, mcc34_000148);</li>
+     * <li>4 white fan blades in a pinwheel from the hub to the rim, their decks made of 2x2 iron grates over the lava
+     *     (orange) or over a dark underlay, between white ribs (mcc31_000024, mccbc_000142, mcctcc_000046);</li>
+     * <li>walls: navy lower storey with white-framed niches, white band, upper gallery storey white with grey niches,
+     *     navy top storey, orange girders up the walls every 8 blocks, a dark ceiling with a light-grey girder X
+     *     (mcc31_000036/000042, mccbc_000150, mcc30_000154); the upper gallery round the hall with a white parapet and
+     *     two wall stairs (NE, SW) as in v2 (lab_vod/015838 / 015844).</li>
      * </ul>
+     * Removed from v2 because no footage shows them: the hanging coolant crown, chained lanterns, skylight, the hub's
+     * quartz corner pillars and the dark ledge columns.
      */
     static void core(Md15LabGen g, Md15LabGen.T t) {
         int n = t.n, c = n / 2, last = n - 2, top = Md15LabGen.CORE_ROOF;
-        // --- ledge + door landings, terraces, pit
+        // --- floor + door landings, round stepped rim, pit
         boolean[][] ledge = new boolean[n][n];
         for (int x = 1; x <= last; x++)
             for (int z = 1; z <= last; z++) ledge[x][z] = coreLedge(x, z, c, n);
@@ -227,12 +240,19 @@ final class Md15LabRooms {
                 if (ledge[x][z]) {
                     boolean rim = false;
                     for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (!ledge[x + d[0]][z + d[1]] && x + d[0] >= 1 && x + d[0] <= last && z + d[1] >= 1 && z + d[1] <= last) rim = true;
-                    if (rim) { t.sf(x, F, z, "polished_deepslate"); t.sf(x, F - 1, z, "gray_concrete"); }
+                    if (rim) { t.sf(x, F, z, "polished_blackstone"); t.sf(x, F - 1, z, "gray_concrete"); }
                     continue;
                 }
                 t.sf(x, F, z, "air");
-                if (dist[x][z] == 1) { t.sf(x, F - 1, z, "deepslate_tiles"); t.sf(x, F - 2, z, "polished_deepslate"); }
-                else if (dist[x][z] == 2) t.sf(x, F - 2, z, "deepslate_tiles");
+                String out = outward(x - c, z - c);
+                if (dist[x][z] == 1) {
+                    t.sf(x, F - 1, z, "polished_blackstone_stairs[facing=" + out + ",half=bottom,shape=straight]");
+                    t.sf(x, F - 2, z, "polished_deepslate");
+                } else {
+                    t.sf(x, F - 1, z, "air");
+                    if (dist[x][z] == 2) t.sf(x, F - 2, z, "polished_blackstone_stairs[facing=" + out + ",half=bottom,shape=straight]");
+                    else t.sf(x, F - 2, z, "air");
+                }
             }
         // --- the hub
         int h = 7;
@@ -253,24 +273,26 @@ final class Md15LabRooms {
                 else st = (dx & 1) == 0 && (dz & 1) == 0 ? "white_concrete" : "black_concrete";
                 t.sf(x, W, z, st);
             }
-        // quartz pillars on the 4 cut corners (rules_000122)
-        for (int sx : new int[]{-1, 1})
-            for (int sz : new int[]{-1, 1}) {
-                int x = c + sx * 6, z = c + sz * 6;
-                for (int y = W + 1; y <= W + 6; y++) t.sf(x, y, z, "quartz_pillar[axis=y]");
-                t.sf(x, W + 7, z, "smooth_quartz_slab[type=bottom]");
-            }
-        // --- 4 fan blades in a pinwheel (u = out from the centre, v = across, -7..-1)
+        // --- 4 fan blades in a pinwheel (u = out from the centre, v = across, -7..-1) up to the rim:
+        //     white ribs every 3 blocks along and in the middle, 2x2 iron grates between them over the lava or a dark underlay
         String[] towards = {"south", "west", "north", "east"};
         for (int k = 0; k < 4; k++)
-            for (int u = h + 1; u <= c - 5; u++)
+            for (int u = h + 1; u <= c - 1; u++)
                 for (int v = -h; v <= -1; v++) {
                     int[] p = blade(k, u, v, c);
+                    if (ledge[p[0]][p[1]]) continue;
                     boolean rim = v == -h || v == -1;
-                    boolean window = v == -4 && u >= 10 && u <= 15;
-                    t.sf(p[0], F, p[1], rim ? "smooth_quartz" : window ? "light_gray_stained_glass" : "white_concrete");
-                    t.sf(p[0], F - 1, p[1], window ? "sea_lantern" : "light_gray_concrete");
-                    t.sf(p[0], F - 2, p[1], rim ? "air" : "gray_concrete");
+                    boolean rib = rim || v == -4 || u % 3 == 0 || u <= h + 2;
+                    if (rib) {
+                        t.sf(p[0], F, p[1], rim ? "smooth_quartz" : "white_concrete");
+                        t.sf(p[0], F - 1, p[1], "light_gray_concrete");
+                        t.sf(p[0], F - 2, p[1], rim ? "air" : "gray_concrete");
+                    } else {
+                        boolean lava = ((u / 3) & 1) == 1;
+                        t.sf(p[0], F, p[1], "iron_trapdoor[facing=north,half=top,open=false]");
+                        t.sf(p[0], F - 1, p[1], lava ? "air" : "black_concrete");
+                        t.sf(p[0], F - 2, p[1], "air");
+                    }
                     if (u == h + 1 && v >= -5) t.sf(p[0], W, p[1], "smooth_quartz_stairs[facing=" + towards[k] + ",half=bottom,shape=straight]");
                 }
         // hazard-striped mouths where the blades meet the hub
@@ -292,6 +314,16 @@ final class Md15LabRooms {
                     t.sf(x, gy + 2, z, "smooth_quartz_slab[type=bottom]");
                 }
             }
+        // orange girders up the walls every 8 blocks (depth 1; door lanes skip themselves, the wall stairs are left free)
+        for (int i = 6; i <= last; i += 8) {
+            boolean stairN = i >= c + 6 && i <= c + 15, stairS = n - 1 - i >= c + 6 && n - 1 - i <= c + 15;
+            for (int y = W; y < top; y++) {
+                if (!stairN) t.s(i, y, 1, "orange_concrete");
+                if (!stairS) t.s(i, y, last, "orange_concrete");
+                t.s(1, y, i, "orange_concrete");
+                t.s(last, y, i, "orange_concrete");
+            }
+        }
         // two wall stairs up to the gallery: NE along the north wall (ascending east), SW along the south wall (ascending west)
         for (int k = 0; k <= 7; k++)
             for (int z : new int[]{1, 2}) {
@@ -301,41 +333,48 @@ final class Md15LabRooms {
                 stair(t, xs, W + k, zs, "west", "smooth_quartz");
                 if (k < 7) { t.sf(x, gy, z, "air"); t.sf(xs, gy, zs, "air"); }       // headroom through the gallery floor
             }
-        // dark columns on the ledge edge, up to the roof
-        for (int p : new int[]{4, 12, n - 13, n - 5})
-            for (int[] q : new int[][]{{p, 4}, {p, n - 5}, {4, p}, {n - 5, p}})
-                for (int y = W; y < top; y++) t.s(q[0], y, q[1], y == gy + 1 || y == gy + 2 ? "polished_deepslate" : "gray_concrete");
-        // roof: an X of dark girders, a skylight over the hub
-        for (int i = 1; i <= last; i++) { t.sf(i, top - 1, i, "gray_concrete"); t.sf(i, top - 1, n - 1 - i, "gray_concrete"); }
-        for (int dx = -4; dx <= 4; dx++)
-            for (int dz = -4; dz <= 4; dz++) {
-                int m = Math.max(Math.abs(dx), Math.abs(dz));
-                t.sf(c + dx, top, c + dz, m <= 1 ? "sea_lantern" : m == 4 ? "gray_concrete" : "light_blue_stained_glass");
-            }
-        // hanging coolant crown over the hub (bottom at y80, 14 blocks over the stack)
-        for (int y = 85; y <= top - 2; y++) t.sf(c, y, c, "chain[axis=y]");
-        for (int dx = -2; dx <= 2; dx++)
-            for (int dz = -2; dz <= 2; dz++) {
-                int m = Math.max(Math.abs(dx), Math.abs(dz));
-                int x = c + dx, z = c + dz;
-                t.sf(x, 84, z, "cyan_terracotta");
-                for (int y = 82; y <= 83; y++) t.sf(x, y, z, m == 2 ? "waxed_weathered_copper_grate" : m == 0 ? "sea_lantern" : "light_blue_stained_glass");
-                t.sf(x, 81, z, m == 2 ? "cyan_concrete" : m == 0 ? "sea_lantern" : "light_blue_stained_glass");
-                if (m <= 1) t.sf(x, 80, z, "cyan_terracotta");
-            }
-        // lanterns on chains over the 4 lava quadrants
-        for (int sx : new int[]{-1, 1})
-            for (int sz : new int[]{-1, 1}) {
-                int x = c + sx * 12, z = c + sz * 12;
-                for (int y = 84; y <= top - 1; y++) t.sf(x, y, z, "chain[axis=y]");
-                t.sf(x, 83, z, "lantern[hanging=true]");
-            }
+        // 12 white columns on the floor just outside the rim (not where a blade lands), up to the roof
+        for (int a = 0; a < 12; a++) {
+            double ang = Math.toRadians(15 + 30 * a);
+            int x = c + (int) Math.round(19 * Math.cos(ang)), z = c + (int) Math.round(19 * Math.sin(ang));
+            if (!ledge[x][z] || bladeEnd(x, z, c)) continue;
+            for (int y = W; y < top; y++)
+                t.s(x, y, z, y == gy || y == gy + 1 ? "light_gray_concrete" : y == top - 1 ? "gray_concrete" : "white_concrete");
+        }
+        // ceiling: dark, the lamp grid of the shell stays; a light-grey girder X under it
+        for (int x = 1; x <= last; x++)
+            for (int z = 1; z <= last; z++)
+                if (!g.get(t.wx(x, z), top, t.wz(x, z)).equals("minecraft:sea_lantern")) t.sf(x, top, z, "gray_concrete");
+        for (int i = 1; i <= last; i++) { t.sf(i, top - 1, i, "light_gray_concrete"); t.sf(i, top - 1, n - 1 - i, "light_gray_concrete"); }
     }
 
-    /** Ledge: 4 blocks along every wall, 7 deep and 9 wide in front of each door (centred). */
+    /** Stair facing that ascends away from the centre (towards the floor round the pit). */
+    private static String outward(int dx, int dz) {
+        if (Math.abs(dx) >= Math.abs(dz)) return dx > 0 ? "east" : "west";
+        return dz > 0 ? "south" : "north";
+    }
+
+    /** True near the outer end of a fan blade (a column there would stand in the blade's exit). */
+    private static boolean bladeEnd(int x, int z, int c) {
+        for (int k = 0; k < 4; k++) {
+            int u, v;
+            switch (k) {
+                case 0 -> { v = x - c; u = c - z; }
+                case 1 -> { u = x - c; v = z - c; }
+                case 2 -> { v = c - x; u = z - c; }
+                default -> { u = c - x; v = c - z; }
+            }
+            if (u > 0 && v >= -9 && v <= 1) return true;
+        }
+        return false;
+    }
+
+    /** Floor: everything outside the round pit (radius 17.5) and a 3-block band along the walls, plus a 9-wide landing 7 deep at each door. */
     private static boolean coreLedge(int x, int z, int c, int n) {
         int d = Math.min(Math.min(x, z), Math.min(n - 1 - x, n - 1 - z));
-        if (d <= 4) return true;
+        if (d <= 3) return true;
+        int dx = x - c, dz = z - c;
+        if (dx * dx + dz * dz >= 306) return true;          // 17.5^2 = 306.25
         boolean midX = x >= c - 4 && x <= c + 4, midZ = z >= c - 4 && z <= c + 4;
         return midX && (z <= 7 || z >= n - 8) || midZ && (x <= 7 || x >= n - 8);
     }

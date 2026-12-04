@@ -25,7 +25,7 @@ import java.util.Set;
  */
 public final class Md15LabGen {
     /** Bump after any geometry change: the plugin then deletes and rebuilds the lab world. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     public static final int P = 32, S = 29, IN = 27;
     public static final int BASIN = 58, LAVA_LO = 59, LAVA_HI = 60, ZONE_Y1 = 61, FLOOR = 63, WALK = 64, DOOR_TOP = 67, ROOF = 79;
@@ -463,13 +463,15 @@ public final class Md15LabGen {
         if (rm.type == Type.CORE) return coreWall(rm, i, y, side, corner);
         if (y <= FLOOR) return "gray_concrete";
         if (corner) return y >= ROOF - 1 ? "gray_concrete" : "light_gray_concrete";
-        if (rm.type == Type.CAPTURE || rm.type == Type.CORE) {
-            // capture rooms and the core: orange/red meltdown panels on the lower wall (frames rules_000122/125)
-            if (y >= WALK + 1 && y <= WALK + 4) {
-                int h = hash(rm.x0 + i * 3 + side, y, rm.z0);
-                int band = (i + y + side) % 7;
-                return band < 2 ? "red_terracotta" : (h % 9 == 0 ? "black_concrete" : "orange_terracotta");
+        if (rm.type == Type.CAPTURE) {
+            // capture rooms: white walls painted with broad diagonal stripes under a low ceiling at WALK+8 - red/orange
+            // on the north and south walls, blue on the east and west walls (frames lab_vod/015732, 015705, 015653)
+            if (y >= WALK + 1 && y <= WALK + 6) {
+                int k = Math.floorMod(i + y * (side == N || side == E ? 1 : -1), 10);
+                if (side == N || side == SO) return k < 2 ? "red_concrete" : k < 4 ? "orange_concrete" : "white_concrete";
+                return k < 3 ? "blue_concrete" : k == 3 ? "light_blue_concrete" : "white_concrete";
             }
+            if (y == WALK + 7) return "gray_concrete";
         }
         if (y == WALK) return "gray_concrete";
         if (y <= WALK + 3) return i % 4 == 2 ? "white_concrete" : "light_gray_concrete";
@@ -485,29 +487,33 @@ public final class Md15LabGen {
     }
 
     /**
-     * Core hall wall (45 wide, 30 tall). Lower storey: grey base and the orange/red meltdown panels (frame rules_000122);
-     * gallery storey (from y72): white with light-blue windows, light-blue band, then blue panels with grey pilasters and
-     * a red stripe under the ceiling (wiki Meltdown-Website.png, rules_000331).
+     * Core hall wall (45 wide, 30 tall), MCC 26+ fan room (frames lab_yt/mcc31_000036, mcc31_000042, mccbc_000150,
+     * mcctcc_000140): navy lower storey with white-framed grey niches, a white band under the gallery, the gallery
+     * storey white with grey niches, a grey band, then a navy top storey with white-framed niches. Niches every 8 blocks
+     * (2 wide, 3 tall), between them the orange girders that {@link Md15LabRooms#core} stands in front of the wall.
      */
     private String coreWall(Room rm, int i, int y, int side, boolean corner) {
         if (y <= FLOOR) return "gray_concrete";
         if (corner) return y >= CORE_ROOF - 1 ? "gray_concrete" : "light_gray_concrete";
         if (y == WALK) return "gray_concrete";
-        if (y <= WALK + 5) {
-            int h = hash(rm.x0 + i * 3 + side, y, rm.z0);
-            int band = (i + y + side) % 7;
-            return band < 2 ? "red_terracotta" : (h % 9 == 0 ? "black_concrete" : "orange_terracotta");
+        int m = i % 8;
+        boolean in = m == 2 || m == 3, frame = m == 1 || m == 4;
+        if (y <= WALK + 5) {                                     // lower storey, navy
+            if (in && y >= WALK + 2 && y <= WALK + 4) return "light_gray_concrete";
+            if ((in || frame) && y >= WALK + 1) return "white_concrete";
+            return "blue_concrete";
         }
-        if (y == WALK + 6) return "gray_concrete";
-        if (y == WALK + 7) return "blue_concrete";
-        if (y <= WALK + 12) {
-            if (y >= WALK + 9 && y <= WALK + 11 && i % 8 >= 3 && i % 8 <= 5) return "light_blue_stained_glass";
-            return i % 8 == 0 ? "light_gray_concrete" : "white_concrete";
+        if (y == WALK + 6) return "white_concrete";
+        if (y == WALK + 7) return "gray_concrete";
+        if (y <= WALK + 13) {                                    // gallery storey, white
+            if (in && y >= WALK + 9 && y <= WALK + 11) return "light_gray_concrete";
+            return "white_concrete";
         }
-        if (y == WALK + 13) return "light_blue_concrete";
-        if (y <= CORE_ROOF - 5) return i % 4 == 2 ? "gray_concrete" : "blue_concrete";
-        if (y == CORE_ROOF - 4) return "red_concrete";
-        return y == CORE_ROOF - 1 ? "gray_concrete" : "white_concrete";
+        if (y == WALK + 14) return "gray_concrete";
+        if (y >= CORE_ROOF - 1) return "gray_concrete";
+        if (in && y >= WALK + 17 && y <= WALK + 19) return "light_gray_concrete";   // top storey, navy
+        if ((in || frame) && y >= WALK + 16 && y <= WALK + 20) return "white_concrete";
+        return "blue_concrete";
     }
 
     /**

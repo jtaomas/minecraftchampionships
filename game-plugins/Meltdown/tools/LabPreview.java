@@ -28,12 +28,22 @@ public final class LabPreview {
         List<int[]> stacks = new ArrayList<>();
         for (Md15LabGen.Cp c : g.capturePoints) stacks.add(new int[]{c.x(), c.y(), c.z()});
         stacks.add(new int[]{g.core.x(), g.core.y(), g.core.z()});
+        // capture rooms have a low ceiling at WALK+8: cut them below it so the previews show the floor
+        for (Md15LabGen.Room rm : g.rooms.values())
+            if (rm.type == Md15LabGen.Type.CAPTURE) LOW.add(new int[]{rm.x0, rm.z0, rm.x0 + rm.size - 1, rm.z0 + rm.size - 1});
         dump(g, dir + "/lab_all.mcmdump.gz", Md15LabGen.MIN_X, Md15LabGen.MIN_Z, Md15LabGen.MAX_X, Md15LabGen.MAX_Z, stacks, true, Md15LabGen.ROOF - 1);
         for (Md15LabGen.Room rm : g.rooms.values()) {
             int[] b = rm.box;
             dump(g, dir + "/room_" + rm.id + ".mcmdump.gz", b[0] - 4, b[2] - 4, b[3] + 4, b[5] + 4, stacks, true, Md15LabGen.WALK + 9);
         }
         audit(g);
+    }
+
+    static final List<int[]> LOW = new ArrayList<>();
+
+    static boolean low(int x, int z) {
+        for (int[] b : LOW) if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) return true;
+        return false;
     }
 
     static boolean inStack(List<int[]> stacks, int x, int y, int z) {
@@ -52,6 +62,7 @@ public final class LabPreview {
                         if (inStack(stacks, x, y, z)) s = "minecraft:raw_gold_block";
                         if (s.equals("minecraft:air") || s.startsWith("minecraft:light[")) continue;
                         if (cutRoof && y > cutY) continue;
+                        if (cutRoof && y > Md15LabGen.WALK + 7 && low(x, z)) continue;
                         w.write((x - x1) + " " + (y - y1) + " " + (z - z1) + " " + s + "\n");
                     }
         }
