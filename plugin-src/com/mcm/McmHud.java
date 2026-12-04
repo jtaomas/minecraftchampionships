@@ -408,6 +408,46 @@ final class McmHud {
      * A game team that only exists for no-collision (Race/TGTTOS) is taken over (ours never collide either); a game
      * team that holds one MCC team only gets our colour + icon; a mixed game team (ghost/karma) is left alone. Never throws.
      */
+    /**
+     * owner 2026-12-04: health under every name in PvP games ("20 ❤" full, 10 at half, 0 dead), on this viewer's current
+     * board (same board choice as {@link #nametags}). {@code on=false} removes it. Scores are pushed by {@link #health}.
+     */
+    void healthBelowName(Player viewer, boolean on) {
+        try {
+            Scoreboard sb = boardOf(viewer);
+            if (sb == null) return;
+            Objective o = sb.getObjective("mcmhp");
+            if (!on) { if (o != null) o.unregister(); return; }
+            if (o == null) {
+                o = sb.registerNewObjective("mcmhp", Criteria.DUMMY, Component.text("❤", NamedTextColor.RED));
+                o.setDisplaySlot(DisplaySlot.BELOW_NAME);
+            } else if (o.getDisplaySlot() != DisplaySlot.BELOW_NAME) o.setDisplaySlot(DisplaySlot.BELOW_NAME);
+            for (Player t : Bukkit.getOnlinePlayers()) o.getScore(t.getName()).setScore(hp(t));
+        } catch (RuntimeException ignored) { }
+    }
+
+    /** Pushes one player's health to every board that shows it. */
+    void health(Player target) {
+        int v = hp(target);
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            try {
+                Scoreboard sb = boardOf(viewer);
+                Objective o = sb == null ? null : sb.getObjective("mcmhp");
+                if (o != null) o.getScore(target.getName()).setScore(v);
+            } catch (RuntimeException ignored) { }
+        }
+    }
+
+    private static int hp(Player t) {
+        return t.isDead() ? 0 : (int) Math.ceil(Math.max(0.0, t.getHealth()));
+    }
+
+    private Scoreboard boardOf(Player viewer) {
+        Scoreboard sb = viewer.getScoreboard();
+        if (sb == null || sb == Bukkit.getScoreboardManager().getMainScoreboard()) sb = boards.get(viewer.getUniqueId());
+        return sb;
+    }
+
     void nametags(Player viewer) {
         try {
             Scoreboard sb = viewer.getScoreboard();

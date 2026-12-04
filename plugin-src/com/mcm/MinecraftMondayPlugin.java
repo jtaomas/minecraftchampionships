@@ -395,6 +395,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().addDefault("mcc-championship-playlist", new ArrayList<String>());
         getConfig().addDefault("finale-game", "dodgebolt");
         getConfig().addDefault("mcc-championship-games", 8);
+        getConfig().addDefault("health-below-name-games", new ArrayList<>(List.of(
+                "hungergames", "sg", "kitpvp", "mccskybattle", "skybattle", "battlebox", "wizardbattle")));
         getConfig().addDefault("fast-test", false);
         getConfig().addDefault("admin-tools-item", true);
         getConfig().addDefault("admin-tools-hidden-in-games", new ArrayList<>());
@@ -447,6 +449,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 "Average ambient fireworks per minute over the MCC hub between games (0 = none). Game wins, the podium and the vote reveal still fire."));
         getConfig().setInlineComments("mcc-championship-playlist", List.of(
                 "MCC game ids for /mcm start mcc. Empty = every installed MCC game."));
+        getConfig().setInlineComments("health-below-name-games", List.of(
+                "Game ids that show each player's health under their name (20 full, 0 dead). PvP games."));
         getConfig().setInlineComments("mcc-championship-games", List.of(
                 "MCC championship length: this many games (picked in the Decision Dome from the playlist), then the finale (Dodgebolt) between the top 2 teams. 0 = every playlist game."));
         getConfig().setInlineComments("finale-game", List.of(
@@ -507,7 +511,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         catch (Throwable t) { getLogger().warning("live feedback bridge failed to start: " + t); feedbackBridge = null; }
         Bukkit.getPluginManager().registerEvents(new FishHookFix(this), this);
         Bukkit.getPluginManager().registerEvents(new ChatLog(this), this);
-        Bukkit.getPluginManager().registerEvents(new SpawnEggFix(this), this); // owner 2026-12-04: spawn eggs work in every game
+        Bukkit.getPluginManager().registerEvents(new SpawnEggFix(this), this);
+        Bukkit.getPluginManager().registerEvents(new HealthTagListener(), this); // owner 2026-12-04: hearts under names // owner 2026-12-04: spawn eggs work in every game
         adminTools.enable();
 
         McmLobby.setBridge(new McmLobby.Bridge() {
@@ -4218,9 +4223,11 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         McmHud.State state = hudState();
         float progress = lobby ? 1f : (float) Math.max(0.0, Math.min(1.0, (double) timeLeft / Math.max(1, totalDuration)));
         boolean tabNames = (++hudTicks % 2) == 1;   // name tags + tab names every other HUD tick
+        final boolean hearts = !lobby && healthGame();  // owner 2026-12-04: hearts under names in PvP games
         for (Player p : Bukkit.getOnlinePlayers()) {
             hud.tab(p, state);
             if (tabNames) hud.tabName(p);
+            if (tabNames) hud.healthBelowName(p, hearts);
             if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f, null); if (tabNames) hud.nametags(p); continue; }
             if (noBar) { hud.bossBar(p, false, "", 0, 0f, null); hud.sidebar(p, state); if (tabNames) hud.nametags(p); continue; }
             boolean pack = McmFx.hasPack(p);
@@ -4236,6 +4243,30 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     }
 
     private int hudTicks;
+
+    /** owner 2026-12-04: is the running game one that shows health under names (health-below-name-games)? */
+    private boolean healthGame() {
+        String id = currentGame == GameType.EXTERNAL && activeExternal != null ? activeExternal.id()
+                : currentGame == GameType.LOBBY ? null : builtInId(currentGame);
+        if (id == null) return false;
+        for (String g : getConfig().getStringList("health-below-name-games")) if (g.equalsIgnoreCase(id)) return true;
+        return false;
+    }
+
+    /** owner 2026-12-04: health under names follows damage/heals/respawns right away (next tick), not just the HUD tick. */
+    private final class HealthTagListener implements Listener {
+        private void later(org.bukkit.entity.Entity e) {
+            if (e instanceof Player p && hud != null) Bukkit.getScheduler().runTask(MinecraftMondayPlugin.this, () -> { if (p.isOnline()) hud.health(p); });
+        }
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onDamage(org.bukkit.event.entity.EntityDamageEvent e) { later(e.getEntity()); }
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onHeal(org.bukkit.event.entity.EntityRegainHealthEvent e) { later(e.getEntity()); }
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onRespawn(org.bukkit.event.player.PlayerRespawnEvent e) { later(e.getPlayer()); }
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onDeath(org.bukkit.event.entity.PlayerDeathEvent e) { later(e.getEntity()); }
+    }
 
     /**
      * Colour of the top timer's fill line: yellow while a game or round is about to start (MCC "GAME STARTING IN"
