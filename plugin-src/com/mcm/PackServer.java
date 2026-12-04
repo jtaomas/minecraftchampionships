@@ -161,7 +161,9 @@ final class PackServer implements Listener {
             case ACCEPTED, DOWNLOADED -> plugin.getLogger().info("[pack] " + p.getName() + " status: " + e.getStatus());
             case SUCCESSFULLY_LOADED -> {
                 McmFx.packLoaded(p.getUniqueId(), true);
-                hasOverlay.remove(p.getUniqueId());
+                // owner 2026-12-04 fix: adding the overlay makes the client reload every pack, which reports the main pack
+                // SUCCESSFULLY_LOADED again; clearing hasOverlay here re-sent the overlay forever (endless downloads).
+                // hasOverlay is only cleared where the overlay really goes away (send() replaces all packs, quit, removal).
                 syncOverlay(p);
                 plugin.getLogger().info("[pack] " + p.getName() + " loaded the resource pack.");
             }
