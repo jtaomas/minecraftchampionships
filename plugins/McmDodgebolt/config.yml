@@ -16,9 +16,18 @@ shrink:
   shots-per-shrink: 8     # [ours, owner 2026-12-01] one block for every 8 shots fired (MCC 6+: 6)
   shots-scale-players: 1  # [ours] 1 = off. N = shots-per-shrink is for N players and scales up with fewer
   max-blocks: 8           # [MCC] the arena stops shrinking after 8 blocks
-  warning-ticks: 40       # [default] how long the outer ring shows red before it drops into the lava
-  gap-ticks: 20           # [MCC] one second between consecutive shrinks
+  warning-ticks: 30       # [MCC footage, owner 2026-12-04, db-3] red ring on 10 ticks, off 10, on 10, then it drops at once = 30
+  blink-ticks: 10         # [MCC footage] length of one red-on / red-off phase (0 = solid red)
+  gap-ticks: 12           # [MCC footage] drop -> next ring's red starts 9-14 ticks later (seen 0.45-0.7 s)
   idle-seconds: 30        # [default, not MCC] shrink one block if nothing else shrank the arena for this long (0 = off)
+sounds:                 # "sound-key volume pitch" per line; vanilla (minecraft:...) or resource-pack keys
+  # [GUESS, owner 2026-12-04] the MCC cue could not be isolated from the broadcast audio (db-3/notes.md); these are
+  # the closest vanilla picks. Replace them here once a clean game-audio capture exists.
+  shrink-warning:         # plays on every red pulse of the ring (twice per shrink, 20 ticks apart)
+    - "minecraft:block.note_block.pling 0.8 1.2"
+  shrink-drop:            # plays when the red ring is removed
+    - "minecraft:block.stone.break 1.0 0.6"
+    - "minecraft:block.lava.pop 0.8 0.7"
 coins:                  # [MCC] "No coins are awarded in Dodgebolt. This one's for the win!" (game-plugins/COINS.md)
   elimination: 0        # [MCC] 0. Any value > 0 is OURS: coins to the shooter
   round-win: 0          # [MCC] 0. OURS if > 0: coins to every member of the round-winning side

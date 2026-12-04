@@ -100,13 +100,13 @@ public final class DodgeboltGame implements McmGame, Listener {
 
     // config
     private int roundsToWin, maxRounds, roundSeconds, countdownSeconds, intermissionSeconds, arrowsInPlay;
-    private int shotsPerShrink, shrinkAfterThird, maxShrink, warnTicks, gapTicks, idleShrinkSeconds;
+    private int shotsPerShrink, shrinkAfterThird, maxShrink, warnTicks, blinkTicks, gapTicks, idleShrinkSeconds;
     private List<Integer> killShrinks;
     private int shrinkFullPlayers, shotsThisShrink;
     // Shrink sounds: "sound-key volume pitch" entries (vanilla or resource-pack keys), config "sounds.*".
-    private static final List<String> DEFAULT_SHRINK_WARNING = List.of("minecraft:block.beacon.deactivate 1.0 1.0");
-    private static final List<String> DEFAULT_SHRINK_DROP = List.of("minecraft:block.respawn_anchor.deplete 1.0 0.8",
-            "minecraft:block.lava.pop 1.0 0.6");
+    private static final List<String> DEFAULT_SHRINK_WARNING = List.of("minecraft:block.note_block.pling 0.8 1.2");
+    private static final List<String> DEFAULT_SHRINK_DROP = List.of("minecraft:block.stone.break 1.0 0.6",
+            "minecraft:block.lava.pop 0.8 0.7");
     private List<String> shrinkWarnSounds = DEFAULT_SHRINK_WARNING, shrinkDropSounds = DEFAULT_SHRINK_DROP;
     private int ptsElim, ptsRound, ptsMatch;
     private boolean declareWinner = true;
@@ -196,8 +196,10 @@ public final class DodgeboltGame implements McmGame, Listener {
         shotsPerShrink = Math.max(0, c.getInt("shrink.shots-per-shrink", 8));
         shrinkFullPlayers = Math.max(1, c.getInt("shrink.shots-scale-players", 1));
         maxShrink = Math.max(0, Math.min(Arena.MAX_SHRINK, c.getInt("shrink.max-blocks", 8)));
-        warnTicks = Math.max(1, c.getInt("shrink.warning-ticks", 40));
-        gapTicks = Math.max(0, c.getInt("shrink.gap-ticks", 20));
+        // owner 2026-12-04: MCC footage (db-3): warning = 3 half-seconds (red, off, red) = 30 ticks, ~0.6 s to the next ring
+        warnTicks = Math.max(1, c.getInt("shrink.warning-ticks", 30));
+        blinkTicks = Math.max(0, c.getInt("shrink.blink-ticks", 10));
+        gapTicks = Math.max(0, c.getInt("shrink.gap-ticks", 12));
         idleShrinkSeconds = Math.max(0, c.getInt("shrink.idle-seconds", 30));
         shrinkWarnSounds = soundList(c, "sounds.shrink-warning", DEFAULT_SHRINK_WARNING);
         shrinkDropSounds = soundList(c, "sounds.shrink-drop", DEFAULT_SHRINK_DROP);
@@ -959,8 +961,17 @@ public final class DodgeboltGame implements McmGame, Listener {
     private void shrinkTick() {
         if (state != State.LIVE) return;
         if (ringMarked) {
-            if (--shrinkWarnTicks > 0) return;
-            arena.dropRing();
+            if (--shrinkWarnTicks > 0) {
+                // owner 2026-12-04: MCC Pride 25 POV (db-3): red ring on 10 ticks, off 10, on 10, then it drops at once.
+                int el = warnTicks - shrinkWarnTicks;
+                if (blinkTicks > 0 && el % blinkTicks == 0) {
+                    boolean red = (el / blinkTicks) % 2 == 0;
+                    arena.flashRing(red);
+                    if (red) playSounds(shrinkWarnSounds);       // one beep per red pulse
+                }
+                return;
+            }
+            arena.dropRing(plugin);
             ringMarked = false;
             shrinkGapTicks = gapTicks;
             playSounds(shrinkDropSounds);
@@ -975,6 +986,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         shrinkWarnTicks = warnTicks;
         // MCC chat line, sent once per one-block shrink (so twice in a row for a two-block shrink).
         for (Player p : world.getPlayers()) p.sendMessage(ChatColor.RED + "⚠ " + ChatColor.RED + "The arena is about to shrink!");
+        // (the first red pulse beeps here, with the chat line; the second at tick 2 x blink-ticks)
         playSounds(shrinkWarnSounds);
     }
 
@@ -1204,17 +1216,18 @@ public final class DodgeboltGame implements McmGame, Listener {
         List<String> lines = new ArrayList<>();
         // The FINAL DUEL banner, round pips and heads are MCC's red top strip (updateBanner, frame DBtop); players
         // without the pack still get them here.
-        lines.add(ChatColor.WHITE + "Round " + Math.max(1, round) + "/" + maxRounds);
+        // owner 2026-12-04: MCC Dodgebolt sidebar = the two finalists' EVENT totals (core coin block, EVENT_TOTALS mode) and
+        // nothing else; Round / Arrows in play / Arena shrunk / CHAMPIONS DECIDED are not MCC (round pips are the top strip)
         if (!allHavePack()) {
+            lines.add(ChatColor.WHITE + "Round " + Math.max(1, round) + "/" + maxRounds);
             lines.add(groups[0].color + short12(groups[0].name) + " " + pips(0) + ChatColor.GOLD + " ♛ " + pips(1) + " " + groups[1].color + short12(groups[1].name));
             lines.add(heads(0) + ChatColor.GRAY + "  vs  " + heads(1));
         }
-        if (state == State.LIVE) {
-            lines.add(ChatColor.YELLOW + "Arrows in play: " + ChatColor.WHITE + countArrows());
-            if (arena.shrunk() > 0 || ringMarked) lines.add(ChatColor.RED + "Arena shrunk: " + ChatColor.WHITE + arena.shrunk() + "/" + maxShrink);
-        } else if (state == State.CELEBRATE) {
-            lines.add(ChatColor.GOLD + "" + ChatColor.BOLD + "CHAMPIONS DECIDED");
-        }
+        try {
+            ctx.setSidebarCoinBlock(McmGameContext.CoinBlock.EVENT_TOTALS);
+            ctx.setSidebarCoinSides(groups[0].key != null && groups[1].key != null ? List.of(groups[0].key, groups[1].key)
+                    : splitKey != null ? List.of(splitKey) : null);
+        } catch (Throwable ignored) { }
         ctx.setSidebarLines(lines);
         updateBanner();
     }

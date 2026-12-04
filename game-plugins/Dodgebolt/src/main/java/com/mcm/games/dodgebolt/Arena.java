@@ -14,7 +14,7 @@ import java.util.*;
  *
  * Layout (block coordinates; deck blocks at y = FLOOR_Y, players stand at FLOOR_Y + 1):
  *  - Deck: x -12..12. Side A z -17..-1, side B z 1..17, the black centre line at z = 0. White deck with a team-coloured
- *    pixel pattern and one black/white 7x7 target pad per side (|x| <= 3, |z| 3..9), where the arrows drop.
+ *    pixel pattern and one black/white 5x5 target pad per side (|x| <= 2, |z| 4..8), where the arrows drop.
  *  - Lava one block below the whole deck. Shrinking removes the deck ring by ring, so the lava ring grows.
  *  - Pool walls at |x| = 13 / |z| = 18: grey stone below deck level, team colour above, a white band on top,
  *    a quartz pillar where the centre line meets the wall. Invisible barrier walls and ceiling keep arrows in.
@@ -261,9 +261,10 @@ public final class Arena {
         int ax = Math.abs(x), az = Math.abs(z);
         if (z == 0) return 'K';                                    // black centre line
         if (az == 1) return 'T';                                   // team stripe along the line
-        if (ax <= 3 && az >= PAD_Z - 3 && az <= PAD_Z + 3) {       // 7x7 target pad: black ring, white ring, black centre
+        // owner 2026-12-04: pad is 5x5 in the MCC Pride 25 POV (db-3): black centre, white ring, black ring
+        if (ax <= 2 && az >= PAD_Z - 2 && az <= PAD_Z + 2) {
             int ring = Math.max(ax, Math.abs(az - PAD_Z));
-            return ring == 2 ? 'W' : 'K';
+            return ring == 1 ? 'W' : 'K';
         }
         if (az == 11 && ax <= 9) return 'K';                        // thin black lane stripe behind the pad
         // Bold team-colour pixel art on a mostly white deck (024533, 032237): a diamond ring with a centre dot on
@@ -318,22 +319,32 @@ public final class Arena {
     /** Warning stage: the outer ring turns red (MCC shows a red edge before it goes). False if no more shrinking. */
     public boolean markNextRing() {
         if (shrunk >= MAX_SHRINK) return false;
-        for (Block b : ringBlocks(shrunk)) {
-            if (b.getType() == Material.AIR) continue;
-            b.getRelative(0, 1, 0).setType(Material.RED_CARPET, false);
-        }
+        flashRing(true);
         return true;
     }
 
-    /** Remove the marked ring: the deck is now one block smaller on every outer edge. */
-    public void dropRing() {
+    /** Warning flash: the marked ring's carpet toggles between red and its normal pattern colour. */
+    public void flashRing(boolean red) {
         if (shrunk >= MAX_SHRINK) return;
-        List<Block> ring = ringBlocks(shrunk);
-        for (Block b : ring) {
+        for (Block b : ringBlocks(shrunk)) {
             if (b.getType() == Material.AIR) continue;
+            b.getRelative(0, 1, 0).setType(red ? Material.RED_CARPET : deckMat(b.getX(), b.getZ()), false);
+        }
+    }
+
+    /**
+     * Remove the marked ring. owner 2026-12-04: in the MCC footage (db-3, 1080p60 POV) the red ring is gone from one
+     * frame to the next and the lava edge is simply there: no falling blocks. So the ring vanishes at once (the
+     * lava one block below shows), with a few lava pops along the new edge. plugin is unused (kept for callers).
+     */
+    public void dropRing(org.bukkit.plugin.Plugin plugin) {
+        if (shrunk >= MAX_SHRINK) return;
+        for (Block b : ringBlocks(shrunk)) {
+            if (b.getType() == Material.AIR) continue;
+            Location at = b.getLocation();
             b.getRelative(0, 1, 0).setType(Material.AIR, false);
             b.setType(Material.AIR, false);
-            if (random.nextInt(6) == 0) world.spawnParticle(Particle.LAVA, b.getLocation().add(0.5, 0.2, 0.5), 2, 0.2, 0.1, 0.2, 0);
+            if (random.nextInt(4) == 0) world.spawnParticle(Particle.LAVA, at.clone().add(0.5, 0.2, 0.5), 1, 0.2, 0.1, 0.2, 0);
         }
         shrunk++;
     }

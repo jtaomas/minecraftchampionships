@@ -29,7 +29,7 @@ Rules, arena and look follow real MCC Dodgebolt (Season 6 "pool" arena). Researc
 - Coins: MCC gives no coins in Dodgebolt ("this one's for the win"). In a championship the Dodgebolt winner is declared the event champion (`ctx.setEventWinner`), whatever the coin totals.
 
 ## Arena (generated in the void world `mcc_dodgebolt`, rebuilt in the match colours at each start)
-- Deck at y 64: x -12..12, side A z -17..-1, side B z 1..17, black centre line at z 0. White deck with bold team-colour pixel art and a 7x7 black/white target pad per side (|z| 3..9). After the maximum 8-block shrink each side is 9x9 around its pad.
+- Deck at y 64: x -12..12, side A z -17..-1, side B z 1..17, black centre line at z 0. White deck with bold team-colour pixel art and a 5x5 black/white target pad per side (|z| 4..8). After the maximum 8-block shrink each side is 9x9 around its pad.
 - Lava one block under the whole deck. Pool walls: grey stone below deck level, team colour, white band, grey smooth-stone coping on top, quartz pillar at the centre line.
 - Rim level (4 blocks above the deck): smooth-stone coping around the pool, then a brown granite plaza (render_s6, arena_detail frames) with two "SUPPORT MERCH" booths (blue/white awning) in the corners.
 - Stands: four tiers of dark-oak benches on stone-brick risers, backed by a crenellated castle wall with a purple trim course, red crown banners and a gold crown on each end wall.
