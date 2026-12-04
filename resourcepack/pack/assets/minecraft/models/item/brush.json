@@ -1,0 +1,62 @@
+{
+ "parent": "minecraft:item/handheld",
+ "textures": {
+  "layer0": "minecraft:item/brush"
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "custom_model_data": 15210
+   },
+   "model": "mcc15:item/gr/brush_empty"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15211
+   },
+   "model": "mcc15:item/gr/brush_black"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15212
+   },
+   "model": "mcc15:item/gr/brush_blue"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15213
+   },
+   "model": "mcc15:item/gr/brush_brown"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15214
+   },
+   "model": "mcc15:item/gr/brush_green"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15215
+   },
+   "model": "mcc15:item/gr/brush_purple"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15216
+   },
+   "model": "mcc15:item/gr/brush_red"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15217
+   },
+   "model": "mcc15:item/gr/brush_white"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15218
+   },
+   "model": "mcc15:item/gr/brush_yellow"
+  }
+ ]
+}

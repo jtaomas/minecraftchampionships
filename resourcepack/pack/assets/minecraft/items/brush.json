@@ -1,0 +1,75 @@
+{
+ "model": {
+  "type": "minecraft:range_dispatch",
+  "property": "minecraft:custom_model_data",
+  "fallback": {
+   "type": "minecraft:model",
+   "model": "minecraft:item/brush"
+  },
+  "entries": [
+   {
+    "threshold": 15210.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/gr/brush_empty"
+    }
+   },
+   {
+    "threshold": 15211.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/gr/brush_black"
+    }
+   },
+   {
+    "threshold": 15212.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/gr/brush_blue"
+    }
+   },
+   {
+    "threshold": 15213.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/gr/brush_brown"
+    }
+   },
+   {
+    "threshold": 15214.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/gr/brush_green"
+    }
+   },
+   {
+    "threshold": 15215.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/gr/brush_purple"
+    }
+   },
+   {
+    "threshold": 15216.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/gr/brush_red"
+    }
+   },
+   {
+    "threshold": 15217.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/gr/brush_white"
+    }
+   },
+   {
+    "threshold": 15218.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/gr/brush_yellow"
+    }
+   }
+  ]
+ }
+}

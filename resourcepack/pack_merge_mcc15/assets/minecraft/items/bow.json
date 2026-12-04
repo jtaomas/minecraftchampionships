@@ -1,0 +1,185 @@
+{
+ "model": {
+  "type": "minecraft:range_dispatch",
+  "property": "minecraft:custom_model_data",
+  "fallback": {
+   "type": "minecraft:condition",
+   "property": "minecraft:using_item",
+   "on_false": {
+    "type": "minecraft:model",
+    "model": "minecraft:item/bow"
+   },
+   "on_true": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:use_duration",
+    "scale": 0.05,
+    "entries": [
+     {
+      "threshold": 0.65,
+      "model": {
+       "type": "minecraft:model",
+       "model": "minecraft:item/bow_pulling_1"
+      }
+     },
+     {
+      "threshold": 0.9,
+      "model": {
+       "type": "minecraft:model",
+       "model": "minecraft:item/bow_pulling_2"
+      }
+     }
+    ],
+    "fallback": {
+     "type": "minecraft:model",
+     "model": "minecraft:item/bow_pulling_0"
+    }
+   }
+  },
+  "entries": [
+   {
+    "threshold": 7301.0,
+    "model": {
+     "type": "minecraft:condition",
+     "property": "minecraft:using_item",
+     "on_false": {
+      "type": "minecraft:model",
+      "model": "mcc:item/dodgebolt/bow"
+     },
+     "on_true": {
+      "type": "minecraft:range_dispatch",
+      "property": "minecraft:use_duration",
+      "scale": 0.05,
+      "entries": [
+       {
+        "threshold": 0.65,
+        "model": {
+         "type": "minecraft:model",
+         "model": "mcc:item/dodgebolt/bow_pulling_1"
+        }
+       },
+       {
+        "threshold": 0.9,
+        "model": {
+         "type": "minecraft:model",
+         "model": "mcc:item/dodgebolt/bow_pulling_2"
+        }
+       }
+      ],
+      "fallback": {
+       "type": "minecraft:model",
+       "model": "mcc:item/dodgebolt/bow_pulling_0"
+      }
+     }
+    }
+   },
+   {
+    "threshold": 7302.0,
+    "model": {
+     "type": "minecraft:condition",
+     "property": "minecraft:using_item",
+     "on_false": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/bow"
+     },
+     "on_true": {
+      "type": "minecraft:range_dispatch",
+      "property": "minecraft:use_duration",
+      "scale": 0.05,
+      "entries": [
+       {
+        "threshold": 0.65,
+        "model": {
+         "type": "minecraft:model",
+         "model": "minecraft:item/bow_pulling_1"
+        }
+       },
+       {
+        "threshold": 0.9,
+        "model": {
+         "type": "minecraft:model",
+         "model": "minecraft:item/bow_pulling_2"
+        }
+       }
+      ],
+      "fallback": {
+       "type": "minecraft:model",
+       "model": "minecraft:item/bow_pulling_0"
+      }
+     }
+    }
+   },
+   {
+    "threshold": 15101.0,
+    "model": {
+     "type": "minecraft:condition",
+     "property": "minecraft:using_item",
+     "on_false": {
+      "type": "minecraft:model",
+      "model": "mcc15:item/md/frost_bow"
+     },
+     "on_true": {
+      "type": "minecraft:range_dispatch",
+      "property": "minecraft:use_duration",
+      "scale": 0.05,
+      "entries": [
+       {
+        "threshold": 0.65,
+        "model": {
+         "type": "minecraft:model",
+         "model": "mcc15:item/md/frost_bow_pulling_1"
+        }
+       },
+       {
+        "threshold": 0.9,
+        "model": {
+         "type": "minecraft:model",
+         "model": "mcc15:item/md/frost_bow_pulling_2"
+        }
+       }
+      ],
+      "fallback": {
+       "type": "minecraft:model",
+       "model": "mcc15:item/md/frost_bow_pulling_0"
+      }
+     }
+    }
+   },
+   {
+    "threshold": 15201.0,
+    "model": {
+     "type": "minecraft:condition",
+     "property": "minecraft:using_item",
+     "on_false": {
+      "type": "minecraft:model",
+      "model": "mcc15:item/gr/bow"
+     },
+     "on_true": {
+      "type": "minecraft:range_dispatch",
+      "property": "minecraft:use_duration",
+      "scale": 0.05,
+      "entries": [
+       {
+        "threshold": 0.65,
+        "model": {
+         "type": "minecraft:model",
+         "model": "mcc15:item/gr/bow_pulling_1"
+        }
+       },
+       {
+        "threshold": 0.9,
+        "model": {
+         "type": "minecraft:model",
+         "model": "mcc15:item/gr/bow_pulling_2"
+        }
+       }
+      ],
+      "fallback": {
+       "type": "minecraft:model",
+       "model": "mcc15:item/gr/bow_pulling_0"
+      }
+     }
+    }
+   }
+  ]
+ }
+}

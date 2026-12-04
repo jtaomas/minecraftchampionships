@@ -1,0 +1,972 @@
+{
+ "mcc.checkpoint": {
+  "sounds": [
+   {
+    "name": "mcc/checkpoint/checkpoint_pass",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.finish": {
+  "sounds": [
+   {
+    "name": "mcc/checkpoint/finish",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": true
+   }
+  ]
+ },
+ "mcc.gate_open": {
+  "sounds": [
+   {
+    "name": "mcc/checkpoint/gate_open",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.room_complete": {
+  "sounds": [
+   {
+    "name": "mcc/checkpoint/room_complete",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.countdown": {
+  "sounds": [
+   {
+    "name": "mcc/countdown/count_3_2_1",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.go": {
+  "sounds": [
+   {
+    "name": "mcc/countdown/go",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.lock_in": {
+  "sounds": [
+   {
+    "name": "mcc/countdown/lock_in",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.queue.countdown": {
+  "sounds": [
+   {
+    "name": "mcc/countdown/queue_countdown",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.crowd.cheer": {
+  "sounds": [
+   {
+    "name": "mcc/crowd/crowd_cheer",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.crowd.cheer_short": {
+  "sounds": [
+   {
+    "name": "mcc/crowd/crowd_cheer_short",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.death": {
+  "sounds": [
+   {
+    "name": "mcc/elimination/death",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gameplay.armor_upgrade": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/armor_upgrade",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.pad.launch": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/blastoff",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.cake_candle": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/cake_candle",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.cake_cherries": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/cake_cherries",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.cake_complete": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/cake_complete",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.cake_disappear": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/cake_disappear",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.cake_eat": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/cake_eat",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.cake_icing": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/cake_icing",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.cake_sponge": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/cake_sponge",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.sot.chest_open": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/chest_open",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.sot.chest_wrong": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/chest_wrong",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.celebrate.confetti": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/confetti_tag",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.food_correct": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/food_correct",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.glyph_complete": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/glyph_complete",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.glyph_solve": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/glyph_solve",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.sot.key_gold": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/key_gold",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.sot.key_vault": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/key_vault",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.paintbrush": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/paintbrush",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   },
+   {
+    "name": "mcc/gameplay/paintbrush_2",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   },
+   {
+    "name": "mcc/gameplay/paintbrush_3",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.paintpot": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/paintpot",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.celebrate.party_popper": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/party_popper",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.sot.rescue": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/rescue",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.sot.sand_place": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/sand_place",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   },
+   {
+    "name": "mcc/gameplay/sand_place_2",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   },
+   {
+    "name": "mcc/gameplay/sand_place_3",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.sot.sparkle": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/sparkle",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.sot.team_vault": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/team_vault",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.sot.timer_10": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/timer_10",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.sot.timer_20": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/timer_20",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.sot.timer_30": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/timer_30",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.music.grid_runners": {
+  "sounds": [
+   {
+    "name": "mcc/music/grid_runners",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": true
+   }
+  ]
+ },
+ "mcc.music.grid_runners_intro": {
+  "sounds": [
+   {
+    "name": "mcc/music/grid_runners_intro",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": true
+   }
+  ]
+ },
+ "mcc.music.hub": {
+  "sounds": [
+   {
+    "name": "mcc/music/hub",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": true
+   }
+  ]
+ },
+ "mcc.music.sands_of_time": {
+  "sounds": [
+   {
+    "name": "mcc/music/sands_of_time",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": true
+   }
+  ]
+ },
+ "mcc.pad.pipe": {
+  "sounds": [
+   {
+    "name": "mcc/pad_ring/pipe_suck",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.pad.teleport": {
+  "sounds": [
+   {
+    "name": "mcc/pad_ring/pipe_teleport",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.challenge_complete": {
+  "sounds": [
+   {
+    "name": "mcc/ui/challenge_complete",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.coins_big": {
+  "sounds": [
+   {
+    "name": "mcc/ui/coins_big",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.coins_small": {
+  "sounds": [
+   {
+    "name": "mcc/ui/coins_small",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.leave_game": {
+  "sounds": [
+   {
+    "name": "mcc/ui/leave_game",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.noxcrew": {
+  "sounds": [
+   {
+    "name": "mcc/ui/noxcrew",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.purchase": {
+  "sounds": [
+   {
+    "name": "mcc/ui/purchase",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.queue.join": {
+  "sounds": [
+   {
+    "name": "mcc/ui/queue_joining",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.queue.success": {
+  "sounds": [
+   {
+    "name": "mcc/ui/queue_success",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.queue.teleport": {
+  "sounds": [
+   {
+    "name": "mcc/ui/queue_teleport",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.reward_claim": {
+  "sounds": [
+   {
+    "name": "mcc/ui/reward_claim",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.reward_receive": {
+  "sounds": [
+   {
+    "name": "mcc/ui/reward_receive",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.score": {
+  "sounds": [
+   {
+    "name": "mcc/ui/score_acquired",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.click": {
+  "sounds": [
+   {
+    "name": "mcc/ui/start_button_interact",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.click_special": {
+  "sounds": [
+   {
+    "name": "mcc/ui/start_button_special",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ui.trash": {
+  "sounds": [
+   {
+    "name": "mcc/ui/trash",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.victory.big_success": {
+  "sounds": [
+   {
+    "name": "mcc/victory/big_success",
+    "volume": 0.35,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.reward.cape": {
+  "sounds": [
+   {
+    "name": "mcc/victory/cape_reward",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": true
+   }
+  ]
+ },
+ "mcc.victory.end": {
+  "sounds": [
+   {
+    "name": "mcc/victory/game_end",
+    "volume": 0.35,
+    "pitch": 1.0,
+    "stream": true
+   }
+  ]
+ },
+ "mcc.victory.grid_runners": {
+  "sounds": [
+   {
+    "name": "mcc/victory/gr_win",
+    "volume": 0.35,
+    "pitch": 1.0,
+    "stream": true
+   }
+  ]
+ },
+ "mcc.victory.small_success": {
+  "sounds": [
+   {
+    "name": "mcc/victory/small_success",
+    "volume": 0.35,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.victory.win": {
+  "sounds": [
+   {
+    "name": "mcc/victory/win",
+    "volume": 0.35,
+    "pitch": 1.0,
+    "stream": true
+   }
+  ]
+ },
+ "mcc.ar.castle_door": {
+  "sounds": [
+   {
+    "name": "mcc/ar/castle_door",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.checkpoint_pass": {
+  "sounds": [
+   {
+    "name": "mcc/ar/checkpoint_pass",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.elytra_remove": {
+  "sounds": [
+   {
+    "name": "mcc/ar/elytra_remove",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.elytra_zone": {
+  "sounds": [
+   {
+    "name": "mcc/ar/elytra_zone",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.jump1": {
+  "sounds": [
+   {
+    "name": "mcc/ar/jump1",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.jump2": {
+  "sounds": [
+   {
+    "name": "mcc/ar/jump2",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.jump3": {
+  "sounds": [
+   {
+    "name": "mcc/ar/jump3",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.jump_alert": {
+  "sounds": [
+   {
+    "name": "mcc/ar/jump_alert",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.launch1": {
+  "sounds": [
+   {
+    "name": "mcc/ar/launch1",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.launch2": {
+  "sounds": [
+   {
+    "name": "mcc/ar/launch2",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.launch3": {
+  "sounds": [
+   {
+    "name": "mcc/ar/launch3",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.speed1": {
+  "sounds": [
+   {
+    "name": "mcc/ar/speed1",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.speed2": {
+  "sounds": [
+   {
+    "name": "mcc/ar/speed2",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.speed3": {
+  "sounds": [
+   {
+    "name": "mcc/ar/speed3",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.ar.tutorial_ring": {
+  "sounds": [
+   {
+    "name": "mcc/ar/tutorial_ring",
+    "stream": false
+   }
+  ]
+ },
+ "mcc.kill": {
+  "sounds": [
+   {
+    "name": "mcmshow:kill",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.teammate_down": {
+  "sounds": [
+   {
+    "name": "mcmshow:kill_team",
+    "volume": 1.0,
+    "pitch": 1.0,
+    "stream": false
+   }
+  ]
+ },
+ "mcc.gr.room_beast": {
+  "sounds": [
+   "mcc/gr/room_beast"
+  ]
+ },
+ "mcc.gr.room_cake": {
+  "sounds": [
+   "mcc/gr/room_cake"
+  ]
+ },
+ "mcc.gr.room_copy": {
+  "sounds": [
+   "mcc/gr/room_copy"
+  ]
+ },
+ "mcc.music.grid_runners_full": {
+  "sounds": [
+   {
+    "name": "mcc/music/grid_runners_full",
+    "stream": true,
+    "volume": 0.8
+   }
+  ]
+ },
+ "mcc.music.sands_of_time_full": {
+  "sounds": [
+   {
+    "name": "mcc/music/sands_of_time_full",
+    "stream": true,
+    "volume": 0.8
+   }
+  ]
+ },
+ "mcc.sot.sparkle_set": {
+  "sounds": [
+   {
+    "name": "mcc/gameplay/sparkle",
+    "volume": 0.7
+   },
+   {
+    "name": "mcc/sot/sparkle_2",
+    "volume": 0.7
+   },
+   {
+    "name": "mcc/sot/sparkle_3",
+    "volume": 0.7
+   },
+   {
+    "name": "mcc/sot/sparkle_4",
+    "volume": 0.7
+   },
+   {
+    "name": "mcc/sot/sparkle_5",
+    "volume": 0.7
+   },
+   {
+    "name": "mcc/sot/sparkle_6",
+    "volume": 0.7
+   },
+   {
+    "name": "mcc/sot/sparkle_8",
+    "volume": 0.7
+   }
+  ]
+ },
+ "mcc15.md.meltdown_entrance": {
+  "sounds": [
+   "mcc15:md/meltdown_entrance"
+  ]
+ },
+ "mcc15.md.meltdown_alarm_start": {
+  "sounds": [
+   "mcc15:md/meltdown_alarm_start"
+  ]
+ },
+ "mcc15.md.meltdown_alarm_loop": {
+  "sounds": [
+   "mcc15:md/meltdown_alarm_loop"
+  ]
+ },
+ "mcc15.md.meltdown_frozen": {
+  "sounds": [
+   "mcc15:md/meltdown_frozen"
+  ]
+ },
+ "mcc15.md.freeze_bow_hit": {
+  "sounds": [
+   "mcc15:md/freeze_bow_hit"
+  ]
+ },
+ "mcc15.md.freeze_bow_fire": {
+  "sounds": [
+   "mcc15:md/freeze_bow_fire1",
+   "mcc15:md/freeze_bow_fire2",
+   "mcc15:md/freeze_bow_fire3"
+  ]
+ },
+ "mcc15.md.enemy_shatter": {
+  "sounds": [
+   "mcc15:md/enemy_shatter"
+  ]
+ },
+ "mcc15.md.enemy_spawn": {
+  "sounds": [
+   "mcc15:md/enemy_spawn"
+  ]
+ },
+ "mcc15.md.room_clear": {
+  "sounds": [
+   "mcc15:md/room_clear"
+  ]
+ },
+ "mcc15.md.music": {
+  "sounds": [
+   {
+    "name": "mcc15:md/music_md",
+    "stream": true,
+    "volume": 0.8
+   }
+  ]
+ },
+ "mcc15.md.freeze_hit_3d": {
+  "sounds": [
+   "mcc15:md/freeze_bow_hit_mono"
+  ]
+ },
+ "mcc15.md.shatter_3d": {
+  "sounds": [
+   "mcc15:md/enemy_shatter_mono"
+  ]
+ },
+ "mcc15.md.freeze": {
+  "sounds": [
+   "mcc15:md/freeze_bow_hit"
+  ]
+ },
+ "mcc15.md.shatter": {
+  "sounds": [
+   "mcc15:md/enemy_shatter"
+  ]
+ },
+ "mcc15.md.alarm": {
+  "sounds": [
+   "mcc15:md/meltdown_alarm_start"
+  ]
+ },
+ "mcc15.md.frozen": {
+  "sounds": [
+   "mcc15:md/meltdown_frozen"
+  ]
+ },
+ "mcc15.md.entrance": {
+  "sounds": [
+   "mcc15:md/meltdown_entrance"
+  ]
+ }
+}

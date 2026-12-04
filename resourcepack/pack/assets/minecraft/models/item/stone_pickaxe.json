@@ -1,0 +1,14 @@
+{
+ "parent": "minecraft:item/handheld",
+ "textures": {
+  "layer0": "minecraft:item/stone_pickaxe"
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "custom_model_data": 15104
+   },
+   "model": "mcc15:item/md/telepickaxe_call"
+  }
+ ]
+}

@@ -1,0 +1,120 @@
+{
+ "providers": [
+  {
+   "type": "space",
+   "advances": {
+    "\uf801": -1,
+    "\uf821": 1,
+    "\uf802": -2,
+    "\uf822": 2,
+    "\uf803": -4,
+    "\uf823": 4,
+    "\uf804": -8,
+    "\uf824": 8,
+    "\uf805": -16,
+    "\uf825": 16,
+    "\uf806": -32,
+    "\uf826": 32,
+    "\uf807": -64,
+    "\uf827": 64,
+    "\uf808": -128,
+    "\uf828": 128,
+    "\uf809": -256,
+    "\uf829": 256,
+    " ": 4
+   }
+  },
+  {
+   "type": "bitmap",
+   "file": "mcc15:font/heat_bar.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\uea00",
+    "\uea01",
+    "\uea02",
+    "\uea03",
+    "\uea04",
+    "\uea05",
+    "\uea06",
+    "\uea07",
+    "\uea08",
+    "\uea09",
+    "\uea0a",
+    "\uea0b",
+    "\uea0c",
+    "\uea0d",
+    "\uea0e",
+    "\uea0f",
+    "\uea10",
+    "\uea11",
+    "\uea12",
+    "\uea13",
+    "\uea14"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "mcc15:font/frozen_banner.png",
+   "ascent": 20,
+   "height": 24,
+   "chars": [
+    "\uea20"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "mcc15:font/flake.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\uea21"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "mcc15:font/heat_icon.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\uea22"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "mcc15:font/md_icon.png",
+   "ascent": 12,
+   "height": 16,
+   "chars": [
+    "\uea30"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "mcc15:font/gr_icon.png",
+   "ascent": 12,
+   "height": 16,
+   "chars": [
+    "\uea31"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "mcc15:font/sot_icon.png",
+   "ascent": 12,
+   "height": 16,
+   "chars": [
+    "\uea32"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "mcc15:font/hourglass.png",
+   "ascent": 12,
+   "height": 16,
+   "chars": [
+    "\uea33"
+   ]
+  }
+ ]
+}

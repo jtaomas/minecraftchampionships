@@ -1,0 +1,14 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "minecraft:item/milk_bucket"
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "custom_model_data": 15221
+   },
+   "model": "mcc15:item/gr/milk_bucket"
+  }
+ ]
+}

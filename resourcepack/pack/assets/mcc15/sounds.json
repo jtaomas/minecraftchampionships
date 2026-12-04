@@ -1,0 +1,93 @@
+{
+ "md.meltdown_entrance": {
+  "sounds": [
+   "mcc15:md/meltdown_entrance"
+  ]
+ },
+ "md.meltdown_alarm_start": {
+  "sounds": [
+   "mcc15:md/meltdown_alarm_start"
+  ]
+ },
+ "md.meltdown_alarm_loop": {
+  "sounds": [
+   "mcc15:md/meltdown_alarm_loop"
+  ]
+ },
+ "md.meltdown_frozen": {
+  "sounds": [
+   "mcc15:md/meltdown_frozen"
+  ]
+ },
+ "md.freeze_bow_hit": {
+  "sounds": [
+   "mcc15:md/freeze_bow_hit"
+  ]
+ },
+ "md.freeze_bow_fire": {
+  "sounds": [
+   "mcc15:md/freeze_bow_fire1",
+   "mcc15:md/freeze_bow_fire2",
+   "mcc15:md/freeze_bow_fire3"
+  ]
+ },
+ "md.enemy_shatter": {
+  "sounds": [
+   "mcc15:md/enemy_shatter"
+  ]
+ },
+ "md.enemy_spawn": {
+  "sounds": [
+   "mcc15:md/enemy_spawn"
+  ]
+ },
+ "md.room_clear": {
+  "sounds": [
+   "mcc15:md/room_clear"
+  ]
+ },
+ "md.music": {
+  "sounds": [
+   {
+    "name": "mcc15:md/music_md",
+    "stream": true,
+    "volume": 0.8
+   }
+  ]
+ },
+ "md.freeze_hit_3d": {
+  "sounds": [
+   "mcc15:md/freeze_bow_hit_mono"
+  ]
+ },
+ "md.shatter_3d": {
+  "sounds": [
+   "mcc15:md/enemy_shatter_mono"
+  ]
+ },
+ "md.freeze": {
+  "sounds": [
+   "mcc15:md/freeze_bow_hit"
+  ]
+ },
+ "md.shatter": {
+  "sounds": [
+   "mcc15:md/enemy_shatter"
+  ]
+ },
+ "md.alarm": {
+  "sounds": [
+   "mcc15:md/meltdown_alarm_start"
+  ]
+ },
+ "md.frozen": {
+  "sounds": [
+   "mcc15:md/meltdown_frozen"
+  ]
+ },
+ "md.entrance": {
+  "sounds": [
+   "mcc15:md/meltdown_entrance"
+  ]
+ }
+}

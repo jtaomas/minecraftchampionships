@@ -1,0 +1,40 @@
+{
+ "model": {
+  "type": "minecraft:range_dispatch",
+  "property": "minecraft:custom_model_data",
+  "fallback": {
+   "type": "minecraft:model",
+   "model": "minecraft:item/trial_key"
+  },
+  "entries": [
+   {
+    "threshold": 15001.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/sot_key_iron"
+    }
+   },
+   {
+    "threshold": 15002.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/sot_key_gold"
+    }
+   },
+   {
+    "threshold": 15003.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/sot_key_diamond"
+    }
+   },
+   {
+    "threshold": 15004.0,
+    "model": {
+     "type": "minecraft:model",
+     "model": "mcc15:item/sot_key_netherite"
+    }
+   }
+  ]
+ }
+}

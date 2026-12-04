@@ -1,0 +1,104 @@
+{
+ "textures": {
+  "0": "mcc15:entity/gr/paint/proj_white",
+  "particle": "mcc15:entity/gr/paint/proj_white"
+ },
+ "elements": [
+  {
+   "from": [
+    4,
+    -4,
+    4
+   ],
+   "to": [
+    12,
+    4,
+    12
+   ],
+   "faces": {
+    "east": {
+     "uv": [
+      0.0,
+      8.0,
+      4.0,
+      16.0
+     ],
+     "texture": "#0"
+    },
+    "north": {
+     "uv": [
+      4.0,
+      8.0,
+      8.0,
+      16.0
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      8.0,
+      8.0,
+      12.0,
+      16.0
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      12.0,
+      8.0,
+      16.0,
+      16.0
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      4.0,
+      0.0,
+      8.0,
+      8.0
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      8.0,
+      8.0,
+      12.0,
+      0.0
+     ],
+     "texture": "#0"
+    }
+   }
+  }
+ ],
+ "display": {
+  "gui": {
+   "rotation": [
+    30,
+    225,
+    0
+   ],
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "fixed": {
+   "scale": [
+    1,
+    1,
+    1
+   ]
+  },
+  "head": {
+   "translation": [
+    0,
+    -8,
+    0
+   ]
+  }
+ }
+}

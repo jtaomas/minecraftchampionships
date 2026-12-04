@@ -1,0 +1,392 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "minecraft:item/paper"
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "custom_model_data": 1001
+   },
+   "model": "mcmshow:item/kit_fighter"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1002
+   },
+   "model": "mcmshow:item/kit_archer"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1003
+   },
+   "model": "mcmshow:item/kit_marksman"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1004
+   },
+   "model": "mcmshow:item/kit_medic"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1010
+   },
+   "model": "mcmshow:item/vote_token"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1020
+   },
+   "model": "mcmshow:item/checkpoint_token"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1030
+   },
+   "model": "mcmshow:item/team_flag"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1031
+   },
+   "model": "mcmshow:item/team_flag_red"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1032
+   },
+   "model": "mcmshow:item/team_flag_orange"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1033
+   },
+   "model": "mcmshow:item/team_flag_yellow"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1034
+   },
+   "model": "mcmshow:item/team_flag_lime"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1035
+   },
+   "model": "mcmshow:item/team_flag_green"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1036
+   },
+   "model": "mcmshow:item/team_flag_cyan"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1037
+   },
+   "model": "mcmshow:item/team_flag_aqua"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1038
+   },
+   "model": "mcmshow:item/team_flag_blue"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1039
+   },
+   "model": "mcmshow:item/team_flag_purple"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 1040
+   },
+   "model": "mcmshow:item/team_flag_pink"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15300
+   },
+   "model": "mcc15:item/md/coin_crate"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15301
+   },
+   "model": "mcc15:item/md/barrel"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15302
+   },
+   "model": "mcc15:item/md/melt_spawner"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15303
+   },
+   "model": "mcc15:item/md/alarm_light_off"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15304
+   },
+   "model": "mcc15:item/md/alarm_light_on"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15305
+   },
+   "model": "mcc15:item/md/exit_a"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15306
+   },
+   "model": "mcc15:item/md/exit_b"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15307
+   },
+   "model": "mcc15:item/md/exit_small"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15308
+   },
+   "model": "mcc15:item/md/office_chair"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15309
+   },
+   "model": "mcc15:item/md/ice_tall"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15310
+   },
+   "model": "mcc15:item/md/ice_wide"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15400
+   },
+   "model": "mcc15:item/gr/giant_cake"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15401
+   },
+   "model": "mcc15:item/gr/lost_pearl"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15402
+   },
+   "model": "mcc15:item/gr/cake_slice"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15403
+   },
+   "model": "mcc15:item/gr/paint_pot_black"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15404
+   },
+   "model": "mcc15:item/gr/paint_blob_black"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15405
+   },
+   "model": "mcc15:item/gr/paint_pot_blue"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15406
+   },
+   "model": "mcc15:item/gr/paint_blob_blue"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15407
+   },
+   "model": "mcc15:item/gr/paint_pot_brown"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15408
+   },
+   "model": "mcc15:item/gr/paint_blob_brown"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15409
+   },
+   "model": "mcc15:item/gr/paint_pot_green"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15410
+   },
+   "model": "mcc15:item/gr/paint_blob_green"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15411
+   },
+   "model": "mcc15:item/gr/paint_pot_purple"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15412
+   },
+   "model": "mcc15:item/gr/paint_blob_purple"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15413
+   },
+   "model": "mcc15:item/gr/paint_pot_red"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15414
+   },
+   "model": "mcc15:item/gr/paint_blob_red"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15415
+   },
+   "model": "mcc15:item/gr/paint_pot_white"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15416
+   },
+   "model": "mcc15:item/gr/paint_blob_white"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15417
+   },
+   "model": "mcc15:item/gr/paint_pot_yellow"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15418
+   },
+   "model": "mcc15:item/gr/paint_blob_yellow"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15500
+   },
+   "model": "mcc15:item/sot/chest_iron"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15501
+   },
+   "model": "mcc15:item/sot/key_podium_iron"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15502
+   },
+   "model": "mcc15:item/sot/chest_gold"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15503
+   },
+   "model": "mcc15:item/sot/key_podium_gold"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15504
+   },
+   "model": "mcc15:item/sot/chest_diamond"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15505
+   },
+   "model": "mcc15:item/sot/key_podium_diamond"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15506
+   },
+   "model": "mcc15:item/sot/chest_netherite"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15507
+   },
+   "model": "mcc15:item/sot/key_podium_netherite"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15508
+   },
+   "model": "mcc15:item/sot/armor_boots"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15509
+   },
+   "model": "mcc15:item/sot/armor_chestplate"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15510
+   },
+   "model": "mcc15:item/sot/armor_leggings"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15511
+   },
+   "model": "mcc15:item/sot/coin_small"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15512
+   },
+   "model": "mcc15:item/sot/coin_medium"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15513
+   },
+   "model": "mcc15:item/sot/coin_large"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15514
+   },
+   "model": "mcc15:item/sot/sand_blocks"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15515
+   },
+   "model": "mcc15:item/sot/hourglass"
+  },
+  {
+   "predicate": {
+    "custom_model_data": 15516
+   },
+   "model": "mcc15:item/sot/flower"
+  }
+ ]
+}
