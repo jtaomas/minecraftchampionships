@@ -280,7 +280,7 @@ public final class DustbowlMap implements PtMap {
     private void booth(Painter p) {
         int cx = CX, cz = -8, by = Y0 + 18, R = 8;
         for (int x = cx - R; x <= cx + R; x++)
-            for (int z = -BACK; z <= cz + R; z++) {
+            for (int z = -BACK; z <= -3; z++) {
                 double r = Math.sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz));
                 if (r > R) continue;
                 boolean rim = r > R - 1.5;
@@ -308,8 +308,8 @@ public final class DustbowlMap implements PtMap {
                         if (gl[k][r].charAt(c) == '#') p.set(bx[0] + 1 + c, by + 16 - k * 4 - r, zb + 1, "white_concrete");
         }
         p.fill(cx - 1, by + 5, zb, cx + 1, by + 17, zb, "blue_concrete");
-        p.fill(cx - 1, by + 5, zb - 1, cx + 1, by + 17, zb - 1, "white_concrete");
-        for (int y = by + 8; y <= by + 16; y += 2) { p.set(cx - 1, y, zb + 1, "white_concrete"); p.set(cx, y, zb + 1, "black_concrete"); p.set(cx + 1, y, zb + 1, "white_concrete");
+        p.fill(cx - 1, by + 5, zb - 1, cx + 1, by + 17, zb - 1, "blue_concrete");
+        for (int y = by + 10; y <= by + 16; y += 2) { p.set(cx - 1, y, zb + 1, "white_concrete"); p.set(cx, y, zb + 1, "black_concrete"); p.set(cx + 1, y, zb + 1, "white_concrete");
             p.set(cx - 1, y + 1, zb + 1, "black_concrete"); p.set(cx, y + 1, zb + 1, "white_concrete"); p.set(cx + 1, y + 1, zb + 1, "black_concrete"); }
         // X lattice braces from the disc to the stand corners
         for (int i = 0; i <= 8; i++)
@@ -341,7 +341,7 @@ public final class DustbowlMap implements PtMap {
         pit(p, 2, 2, 5, 6, 2);       // north-west corner
         pit(p, 2, 26, 5, 28, 2);     // west, south of the louver
         // white vent post with ice cap standing on the floor of the south pit (u21_0335, wiki render bottom right)
-        p.set(22, Y0 - 2, 31, "polished_blackstone"); p.set(22, Y0 - 1, 31, "smooth_quartz");
+        p.set(22, Y0 - 2, 31, "polished_blackstone"); p.set(22, Y0 - 1, 31, "white_concrete");
     }
 
     // ------------------------------------------------------------------ north half
@@ -395,13 +395,19 @@ public final class DustbowlMap implements PtMap {
         p.set(10, Y0 + 1, 9, PLANK);
     }
 
+    /** Rectangle outline at one height, corners in any order (Painter.walls needs ordered corners). */
+    private static void ring(Painter p, int xa, int y, int za, int xb, int zb, String b) {
+        int x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), z0 = Math.min(za, zb), z1 = Math.max(za, zb);
+        p.walls(x0, y, z0, x1, y, z1, b);
+    }
+
     private void kiosk(Painter p, boolean mir) {
         int x0 = 20, x1 = 25, z0 = 1, z1 = 6;
         String w = mir ? "west" : "east", e = mir ? "east" : "west";
         // A: orange brick-textured walls (alternating terracotta / powder rows); B (the owner's mirror start) is a black-brick building
         String w1 = mir ? BRICK : "orange_terracotta", w2 = mir ? "polished_blackstone" : "orange_concrete_powder";
-        for (int y = Y0 + 1; y <= top(6); y++) p.walls(kx(x0, mir), y, kz(z0, mir), kx(x1, mir), y, kz(z1, mir), (y & 1) == 0 ? w1 : w2);
-        p.walls(kx(x0, mir), top(7), kz(z0, mir), kx(x1, mir), top(7), kz(z1, mir), mir ? "yellow_concrete" : "white_concrete");
+        for (int y = Y0 + 1; y <= top(6); y++) ring(p, kx(x0, mir), y, kz(z0, mir), kx(x1, mir), kz(z1, mir), (y & 1) == 0 ? w1 : w2);
+        ring(p, kx(x0, mir), top(7), kz(z0, mir), kx(x1, mir), kz(z1, mir), mir ? "yellow_concrete" : "white_concrete");
         p.fill(kx(x0 + 1, mir), Y0, kz(z0 + 1, mir), kx(x1 - 1, mir), Y0, kz(z1 - 1, mir), "white_concrete");
         // 2nd floor (feet h4) over the west half, flight of quartz stairs up the north strip
         p.fill(kx(21, mir), Y0 + 1, kz(2, mir), kx(22, mir), Y0 + 3, kz(5, mir), "white_concrete");
@@ -479,6 +485,9 @@ public final class DustbowlMap implements PtMap {
         // light-blue squares on the roof (022412): concrete, not ice, so runners do not slide off
         p.fill(27, top(4), 15, 29, top(4), 16, "light_blue_concrete");
         p.fill(27, top(4), 19, 29, top(4), 20, "light_blue_concrete");
+        // the white / yellow bed lies on the north end of the roof (022412 right)
+        p.fill(28, top(4), z0, 29, top(4), z0, "yellow_terracotta");
+        p.fill(28, top(4), z0 + 1, 29, top(4), z0 + 2, "white_wool");
         // street-face steps (mirror of the louver steps) and ladder
         for (int k = 0; k < 3; k++) col(p, mx(6), mz(13 + k), mx(6), mz(13 + k), k + 1, GO);
         for (int y = Y0 + 1; y <= top(4); y++) p.set(mx(6), y, mz(22), "ladder[facing=west]");
@@ -507,8 +516,10 @@ public final class DustbowlMap implements PtMap {
         // oak belt on the teal columns (d026) and the oak beam on to the gate arm
         p.fill(9, top(3), 16, 10, top(3), 17, PLANK);
         p.fill(mx(10), top(3), mz(17), mx(9), top(3), mz(16), PLANK);
-        p.fill(11, top(6), 16, 11, top(6), 17, PLANK);
-        p.fill(mx(11), top(6), mz(17), mx(11), top(6), mz(16), PLANK);
+        p.fill(11, top(6), 15, 11, top(6), 17, PLANK);
+        p.fill(11, top(6), 15, 13, top(6), 15, PLANK);                       // on to the north face tower
+        p.fill(mx(11), top(6), mz(17), mx(11), top(6), mz(15), PLANK);
+        p.fill(mx(13), top(6), mz(15), mx(11), top(6), mz(15), PLANK);       // ... and to the south face tower
     }
 
     /** White vent box: a black 1-wide plinth, a grille neck and a white box on top (0335, 0331, wiki). */
@@ -547,47 +558,51 @@ public final class DustbowlMap implements PtMap {
 
     /**
      * Black-brick goal frame (0335 left and centre, 0327 left, wiki left): two posts h4, a lintel with a white vent box on
-     * it, a teal step under the opening and a toy-block stair (h3, h2, h1) in the +z direction up to the lintel.
+     * it, teal steps beside it and a toy-block stair (h3, h2, h1) in the +z direction up to the lintel.
      */
     private void frame(Painter p, int x, int z) {
         for (int y = 1; y <= 4; y++) { p.set(x, Y0 + y, z, BRICK); p.set(x + 3, Y0 + y, z, BRICK); }
         p.fill(x + 1, top(4), z, x + 2, top(4), z, BRICK);
         p.set(x + 1, top(4) + 1, z, "white_concrete");
-        p.fill(x + 1, Y0 + 1, z, x + 2, Y0 + 1, z, GO);
         col(p, x + 2, z + 1, x + 2, z + 1, 3, GO);
         col(p, x + 2, z + 2, x + 2, z + 2, 2, GO);
         col(p, x + 2, z + 3, x + 2, z + 3, 1, GO);
     }
 
     /**
-     * Blackstone gate (wiki render centre, d018): core h8 with a face on both ends, arms h5, a 3-wide ice channel
-     * between light stone-brick walls through everything at street level (u21_0339), teal steps from each arm to the core.
+     * Blackstone gate (wiki render centre, d018): two compact 4x4 black-brick face towers h6 (white eyes, teeth under, on the
+     * street-facing side), 1-wide black-brick piers h5 beside them, and a 3-wide ice arch between light stone-brick walls
+     * through the middle at street level (u21_0339). The toy stairs reach the tower tops, teal steps join the piers.
      */
     private void centralGate(Painter p) {
-        col(p, 12, 12, 13, 23, 5, BRICK);
-        col(p, 18, 12, 19, 23, 5, BRICK);
-        p.fill(12, top(5), 12, 13, top(5), 23, DARK);
-        p.fill(18, top(5), 12, 19, top(5), 23, DARK);
-        col(p, 14, 13, 17, 22, 8, BRICK);
-        p.fill(14, top(8), 13, 17, top(8), 22, DARK);
-        p.fill(15, top(8), 17, 16, top(8), 18, "cyan_stained_glass");
+        // towers: north x14..17 z12..15, south (point mirror) x14..17 z20..23
+        col(p, 14, 12, 17, 15, 6, BRICK);
+        col(p, 14, 20, 17, 23, 6, BRICK);
+        p.fill(14, top(6), 12, 17, top(6), 15, DARK);
+        p.fill(14, top(6), 20, 17, top(6), 23, DARK);
+        p.fill(15, top(6), 13, 16, top(6), 14, "cyan_stained_glass");
+        p.fill(15, top(6), 21, 16, top(6), 22, "cyan_stained_glass");
         // arch at az 16..18, 3 high, light stone-brick walls and ceiling, ice floor
         p.clear(12, Y0 + 1, 16, 19, Y0 + 3, 18);
         p.fill(12, Y0, 16, 19, Y0, 18, "packed_ice");
-        p.fill(12, Y0 + 1, 15, 19, Y0 + 3, 15, LIGHT_BRICK);
-        p.fill(12, Y0 + 1, 19, 19, Y0 + 3, 19, LIGHT_BRICK);
+        p.fill(12, Y0 + 1, 15, 13, Y0 + 5, 15, LIGHT_BRICK);
+        p.fill(18, Y0 + 1, 15, 19, Y0 + 3, 15, LIGHT_BRICK);
+        p.fill(12, Y0 + 1, 19, 17, Y0 + 3, 19, LIGHT_BRICK);
+        p.fill(18, Y0 + 1, 19, 19, Y0 + 3, 19, LIGHT_BRICK);
         p.fill(12, Y0 + 4, 16, 19, Y0 + 4, 18, LIGHT_BRICK);
+        p.fill(18, Y0 + 1, 20, 19, Y0 + 5, 20, LIGHT_BRICK);      // beam support (point mirror of x12..13, z15)
         p.set(13, Y0 + 4, 17, LAMP); p.set(18, Y0 + 4, 17, LAMP); p.set(15, Y0 + 4, 16, LAMP); p.set(16, Y0 + 4, 18, LAMP);
-        // faces: white eyes and teeth set flush into both end walls (north and south)
-        for (int z : new int[]{13, 22}) {
-            p.set(14, top(7), z, "white_concrete"); p.set(17, top(7), z, "white_concrete");
-            for (int x = 14; x <= 17; x++) p.set(x, top(5), z, x % 2 == 0 ? "white_concrete" : "smooth_quartz");
+        // faces on the west side of the north tower and the east side of the south tower: eyes on top, teeth under
+        for (int[] f : new int[][]{{14, 12, -1}, {17, 20, 1}}) {
+            int fx = f[0], z0 = f[1];
+            p.set(fx, Y0 + 5, z0 + 1, "white_concrete"); p.set(fx, Y0 + 5, z0 + 2, "white_concrete");
+            for (int z = z0; z <= z0 + 3; z++) p.set(fx, Y0 + 3, z, z % 2 == 0 ? "white_concrete" : "black_concrete");
         }
-        // arm -> core steps (teal = keep going): west arm south part, east arm north part (point mirror)
-        col(p, 12, 21, 13, 21, 6, GO);
-        col(p, 12, 20, 13, 20, 7, GO);
-        col(p, mx(13), mz(21), mx(12), mz(21), 6, GO);
-        col(p, mx(13), mz(20), mx(12), mz(20), 7, GO);
+        // 1-wide piers (the skill route ends on them) and a teal step up to each tower
+        col(p, 12, 20, 12, 23, 5, BRICK);
+        col(p, mx(12), mz(23), mx(12), mz(20), 5, BRICK);
+        col(p, 13, 21, 13, 21, 6, GO);
+        col(p, mx(13), mz(21), mx(13), mz(21), 6, GO);
     }
 
     // ------------------------------------------------------------------ south half
@@ -609,7 +624,7 @@ public final class DustbowlMap implements PtMap {
         for (int i = 0; i < st.length; i++) col(p, st[i][0], st[i][1], st[i][2], st[i][3], i + 1, cs[i]);
     }
 
-    /** White vent posts (h2/h3, quartz caps) with an oak crate stepping up to each (022632 bottom, 022828, u21_0331). */
+    /** White vent boxes on black plinths (h2/h3) with an oak crate stepping up to each (022632 bottom, 022828, u21_0331), plus loose boxes and goal frames. */
     private void ventPosts(Painter p) {
         // {crate x, z, post h2 x, z, post h3 x, z}
         int[][] runs = {
@@ -620,16 +635,20 @@ public final class DustbowlMap implements PtMap {
         };
         for (int[] r : runs) {
             p.set(r[0], Y0 + 1, r[1], PLANK);
-            post(p, r[2], r[3], 2);
-            post(p, r[4], r[5], 3);
+            vent(p, r[2], r[3], 2);
+            vent(p, r[4], r[5], 3);
         }
+        // more boxes in the real empty zones: N plaza, W plaza, S centre, SE (and their point mirrors where free)
+        int[][] more = {{20, 9, 2}, {7, 17, 2}, {21, 14, 3}, {9, 13, 3}, {3, 28, 2}, {14, 33, 2}, {18, 3, 2}};
+        for (int[] v : more) vent(p, v[0], v[1], v[2]);
         // loose crates (022632, 022828)
         for (int[] c : new int[][]{{20, 26}, {16, 33}, {8, 12}, {26, 7}, {13, 32}}) p.set(c[0], Y0 + 1, c[1], PLANK);
-    }
-
-    private void post(Painter p, int x, int z, int h) {
-        p.fill(x, Y0 + 1, z, x, top(h) - 1, z, "polished_blackstone");
-        p.set(x, top(h), z, "smooth_quartz");
+        // black-brick goal frames in the north half (they also stand as doors)
+        frame(p, 21, 10);
+        frame(p, 3, 12);
+        // two more 3x3 toy stacks on the east street (wiki right, 022412)
+        col(p, 22, 13, 24, 15, 3, "blue_wool");
+        col(p, 23, 21, 25, 23, 2, "purple_wool");
     }
 
     // ------------------------------------------------------------------ entrances, containment
@@ -638,7 +657,7 @@ public final class DustbowlMap implements PtMap {
     private void gates(Painter p) {
         for (int side = 0; side < 2; side++) {
             int za = side == 0 ? 1 : D - 3, zb = side == 0 ? 2 : D - 2;
-            for (int x : new int[]{14, 18}) col(p, x, za, x, zb, 7, BRICK);
+            for (int x : new int[]{14, 18}) col(p, x, za, x, zb, 4, LIGHT_BRICK);   // light stone-brick walls flank the stairs (022440, 0327)
             p.fill(14, top(7), za, 18, top(7), zb, BRICK);
             p.fill(14, top(6), side == 0 ? za : zb, 18, top(6), side == 0 ? za : zb, "polished_blackstone");
             col(p, 13, za, 13, zb, 7, "red_concrete");
