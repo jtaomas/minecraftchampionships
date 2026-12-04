@@ -18,6 +18,8 @@ Model (see README.md next to this file):
     Weak team that beats its expectation: everyone on it goes up, its best scorer the most.
   * Event change = K * average game score, capped per event: +-CAP_FAST for a player's first FAST_EVENTS MCCs (K_NEW,
     then K_FAST), +-CAP after that (K).
+  * Zero-sum (owner 2026-12-04): every change in an event is then shifted by the same amount so the points gained equal
+    the points lost (zero_sum). Only new players' starting 2000 and owner adjustments add points to the pool.
   * First event (no history): ratings are fitted to the event (repeated small updates until stable), then stretched so
     the best player sits at MAX and the worst at MIN. Later events only move ratings by the update above.
 """
@@ -198,6 +200,31 @@ def event_deltas(ev, R, k_of, cap_of):
     return deltas, count
 
 
+def zero_sum(R, deltas, cap_of):
+    """Owner 2026-12-04: rating points gained in an event = rating points lost. Dropping worst games, the softer
+    inside-team penalty and different K per player all push the raw changes upward, so every player's change is shifted
+    by the same amount s until the changes (after the per-event cap and the MIN..MAX range) add up to 0."""
+    if not deltas:
+        return deltas
+
+    def applied(s):
+        out = {}
+        for u, d in deltas.items():
+            c = cap_of(u)
+            out[u] = max(MIN, min(MAX, R[u] + max(-c, min(c, d + s)))) - R[u]
+        return out
+
+    span = 2 * max(cap_of(u) for u in deltas) + 1
+    lo, hi = -span, span                                  # total(lo) <= 0 <= total(hi); total rises with s
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if sum(applied(mid).values()) > 0:
+            hi = mid
+        else:
+            lo = mid
+    return applied((lo + hi) / 2)
+
+
 def seed(ev):
     """Fit ratings to one event, then stretch best -> MAX, worst -> MIN."""
     ps = {u for g in ev['games'] for u in g['coins']}
@@ -239,8 +266,9 @@ def build():
                           else K_FAST if events_played.get(u, 0) < FAST_EVENTS else K)
         cap_of = lambda u: CAP_FAST if events_played.get(u, 0) < FAST_EVENTS else CAP
         deltas, counts = event_deltas(ev, R, k_of, cap_of)
+        deltas = zero_sum(R, deltas, cap_of)
         for u, d in deltas.items():
-            R[u] = max(MIN, min(MAX, R[u] + d))
+            R[u] = R[u] + d
             events_played[u] = events_played.get(u, 0) + 1
             games_played[u] = games_played.get(u, 0) + counts[u]
             history.setdefault(u, []).append({'event': ev['number'], 'rating': round(R[u]), 'change': round(d)})
