@@ -95,6 +95,9 @@ public final class TgttosPlugin extends JavaPlugin {
         int rounds = Math.max(1, getConfig().getInt("rounds", 6));
         File jar = getFile();
         File importedDir = new File(getDataFolder(), "imported");
+        // owner 2026-12-04: maps taken out of the game (ids); their code / imported folders stay for later
+        java.util.Set<String> removedMaps = new java.util.HashSet<>();
+        for (String r : getConfig().getStringList("removed-maps")) removedMaps.add(r.trim().toLowerCase(java.util.Locale.ROOT));
         long t0 = System.nanoTime();
         worker.execute(() -> {
             List<MapRegistry.Entry> list;
@@ -106,6 +109,11 @@ public final class TgttosPlugin extends JavaPlugin {
                     getLogger().warning("TGTTOS: imported maps skipped: " + t);
                 }
                 list = registry.fixSlots(list, new File(getDataFolder(), "slots.yml"));
+                list.removeIf(e -> {
+                    boolean gone = removedMaps.contains(e.map.id().toLowerCase(java.util.Locale.ROOT));
+                    if (gone) getLogger().info("TGTTOS: map " + e.map.id() + " is in removed-maps; not played.");
+                    return gone;
+                });
                 registry.validate(list);
             } catch (Throwable t) {
                 getLogger().severe("TGTTOS: loading maps failed: " + t);

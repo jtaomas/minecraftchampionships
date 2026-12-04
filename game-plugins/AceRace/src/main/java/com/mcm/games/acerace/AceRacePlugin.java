@@ -38,7 +38,11 @@ public final class AceRacePlugin extends JavaPlugin {
         worldRace.setRotation(getConfig().getStringList("rotation"));
         int loadedWorlds = 0;
         File dir = new File(getDataFolder(), "worlds");
+        // owner 2026-12-04: maps taken out of the game entirely (not even forceable); their files stay on disk
+        java.util.Set<String> removedMaps = new java.util.HashSet<>();
+        for (String r : getConfig().getStringList("removed-maps")) removedMaps.add(r.trim().toLowerCase(java.util.Locale.ROOT));
         for (String id : DEFAULT_WORLDS) {
+            if (removedMaps.contains(id)) continue;
             if (!new File(dir, id + ".yml").isFile()) saveResource("worlds/" + id + ".yml", false);
         }
         File[] files = dir.listFiles((d, n) -> n.endsWith(".yml"));
@@ -46,6 +50,7 @@ public final class AceRacePlugin extends JavaPlugin {
             java.util.Arrays.sort(files);
             for (File f : files) {
                 String id = f.getName().substring(0, f.getName().length() - 4);
+                if (removedMaps.contains(id.toLowerCase(java.util.Locale.ROOT))) { getLogger().info("Ace Race map " + id + " is in removed-maps; not loaded."); continue; }
                 WorldMap m = new WorldMap(id, YamlConfiguration.loadConfiguration(f));
                 if (!m.problems.isEmpty()) {
                     getLogger().warning("Ace Race map " + id + " skipped: " + m.problems);

@@ -6,6 +6,8 @@ maps:
   - com.mcm.games.race.maps.b.FrozenCanal
 # Also load any other TgMap class found in com.mcm.games.race.maps.* inside the jar.
 auto-discover: true
+# owner 2026-12-04: maps taken out of the game (ids)
+removed-maps: [kite_festival, hylur_boat, hylur_northarc, hylur_ribcage]
 # Development stub map (com.mcm.games.race.stub.StubBridgeMap): always | auto (only if fewer real maps than rounds) | never
 stub-map: never
 # false = every map uses a fixed seed (validated layout); true = new seed each game (variants are re-rolled anyway).
@@ -13,7 +15,7 @@ random-seeds: false
 
 debug-timing: true           # log ms per map-paste tick (chunks loaded async, <= 15 ms of block writes per tick)
 
-rounds: 9                    # owner 2026-11-30: TSF 1-4, Kite Festival, Frozen Canal, Hylur Elytra, Hylur Boat, Loop Lake
+rounds: 8                    # owner 2026-12-04: 8 maps left after removals. owner 2026-11-30: TSF 1-4, Kite Festival, Frozen Canal, Hylur Elytra, Hylur Boat, Loop Lake
 race:                        # Race rules - defaults, not researched
   finish: line               # line = crossing the map's finish line / gate volume finishes you; chickens = old TGTTOS goal
   snowballs: false           # true = racers also get kit.snowballs

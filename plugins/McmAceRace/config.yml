@@ -22,3 +22,5 @@ coins:
 # forced by an admin; an empty list rotates through all of them.
 rotation:
   - clouds2
+# owner 2026-12-04: removed entirely (not loaded, not forceable)
+removed-maps: [mcc15, spacerace, yetisetgo]

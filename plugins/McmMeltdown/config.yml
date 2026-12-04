@@ -19,7 +19,7 @@ games:
 # (it is copied to mcc15_meltdown_run for every game, so the template is never changed).
 mcc15:
   template-world: mcc15_meltdown
-  map: auto                           # auto | laboratory | facility (auto: laboratory with 5+ teams, facility for small games); /mcm map overrides once
+  map: laboratory                     # owner 2026-12-04: the 15th Anniversary facility map is removed. auto | laboratory | facility (auto: laboratory with 5+ teams, facility for small games); /mcm map overrides once
   laboratory:                     # MCC "Laboratory": 31 rooms in a 7x7 diamond, built by code into its own void world
     enabled: true
     world: mcc_meltdown_lab       # built in the background after server start (about 250k blocks), rebuilt when the layout version changes
@@ -52,7 +52,7 @@ mcc15:
   freeze-seconds: 10            # a frozen monster thaws after this long (an unfrozen blaze next to it thaws it at once)
   mob-damage: 3.0               # max damage per monster hit
   hard-cap-seconds: 1500
-  pack-sounds: false            # true once the live pack has the mcc15:md.* sounds (resourcepack/staged/mcc15_meltdown)
+  pack-sounds: true            # true once the live pack has the mcc15:md.* sounds (resourcepack/staged/mcc15_meltdown)
   # --- team-based MCC Meltdown (added 2026-12-01, PLAN_MCC_MELTDOWN.md); the keys above this line are from the old escape mode
   rounds: 3
   first-pre-round-seconds: 30     # round 1: the 5 MCC tutorial texts + "Starting in"
@@ -84,6 +84,7 @@ mcc15:
     heater-cooldown-seconds: 10
   telepickaxe:
     call-cooldown-seconds: 3
+    mine-seconds: 1.5             # seconds to mine one coin crate (owner 2026-12-04: no insta-mine)
   crates:
     per-zone: {R0: 3, R1: 6, R2: 6, R3: 6, R4: 6, R5: 6, R6: 6, R7: 6, A_E: 6, A_W: 6}
   mobs:

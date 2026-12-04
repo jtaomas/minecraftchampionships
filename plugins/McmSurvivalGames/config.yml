@@ -5,9 +5,9 @@ prefer-imported-maps: true
 default-map: ""
 
 rounds: 2
-round-maps:
-  - balrog
+round-maps: # owner 2026-12-04: Balrog removed
   - winter_wonderland
+  - imaginaerum
 
 timings:
   countdown-seconds: 12
