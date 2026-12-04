@@ -76,6 +76,8 @@ final class HubVenue {
     static final double TIER1 = 31.0, TIER2 = 33.0;
     /** Wedge 0 centre angles: the recreation's dividers lie on 0/45/90..., so the 8-game wedges are centred on 22.5 + 45k. */
     static final double WEDGE_BASE8 = 67.5, WEDGE_BASE6 = 90.0;
+    /** Raised divider height: the real Decision Dome's glass divider fence is two blocks high. */
+    static final int DIVIDER_H = 2;
     /** Recreation cage centres (source x, z) in team order red .. pink ({@link Draw#TEAM_DYES}). */
     static final int[][] CAGE_SRC = {{-18, 21}, {-18, 11}, {-12, 3}, {-3, 0}, {6, 3}, {12, 11}, {12, 21}, {6, 29}, {-3, 32}, {-12, 29}};
 
@@ -470,14 +472,19 @@ final class HubVenue {
                 w[0] = cx + Math.cos(a) * 5.0; w[1] = DIAL_SURFACE; w[2] = cz + Math.sin(a) * 5.0; w[3] = 0;
                 double[] lb = n == 8 ? L.wedgeLabels8[i] : L.wedgeLabels6[i];
                 lb[0] = w[0]; lb[1] = DIAL_SURFACE + 5.0; lb[2] = w[2]; lb[3] = 0;
-                // divider teeth on the boundary ray (for 8 these sit exactly on the recreation's grey lines)
+                // divider columns on the boundary ray (for 8 these sit exactly on the recreation's grey lines).
+                // Every cell whose centre is within the 4-connected band of the ray is taken, so the line has no
+                // diagonal-only joints a chicken or a pane could leak through; it runs from the hub to the rim wall.
                 double b = Math.toRadians(wedgeBase(n) - 180.0 / n + i * (360.0 / n));
+                double ux = Math.cos(b), uz = Math.sin(b);
+                double band = 0.5 * (Math.abs(ux) + Math.abs(uz)) + 0.01;
                 List<int[]> cells = n == 8 ? L.divider8[i] : L.divider6[i];
-                java.util.Set<Long> seen = new java.util.HashSet<>();
-                for (double t = 0.0; t <= 8.6; t += 0.2) {
-                    int x = (int) Math.floor(cx + Math.cos(b) * t), z = (int) Math.floor(cz + Math.sin(b) * t);
-                    if (r(x, z) > 8.6 || !seen.add(((long) x << 32) ^ (z & 0xffffffffL))) continue;
-                    for (int h = 1; h <= 3; h++) if (d.isAir(x, DIAL_Y + h, z)) cells.add(new int[]{x, DIAL_Y + h, z});
+                for (int x = CX - 10; x <= CX + 10; x++) for (int z = CZ - 10; z <= CZ + 10; z++) {
+                    double vx = x - CX, vz = z - CZ;
+                    double along = vx * ux + vz * uz, perp = Math.abs(vx * uz - vz * ux);
+                    if (along < -0.01 || along > 9.0 || perp > band) continue;
+                    if (d.isAir(x, DIAL_Y, z)) continue;                     // only over the dial floor
+                    for (int h = 1; h <= DIVIDER_H; h++) if (d.isAir(x, DIAL_Y + h, z)) cells.add(new int[]{x, DIAL_Y + h, z});
                 }
             }
         }
@@ -597,7 +604,7 @@ final class HubVenue {
         d.ring(cx, STAGE, cz, 1.05, 1.75, "gold_block");
         for (int dxx = -1; dxx <= 1; dxx++) for (int dzz = -1; dzz <= 1; dzz++)
             if (Math.abs(dxx) + Math.abs(dzz) <= 1) d.set(CX + dxx, STAGE, CZ + dzz, dxx == 0 && dzz == 0 ? "ochre_froglight" : "gold_block");
-        // (the physical divider seam is laid in dividers(), after the colour field)
+        // (the raised glass dividers are laid out in recreationAnchors() and raised by HubManager.setDividers)
         // a low brass rim kerb, so chickens cannot roll off the dial
         d.ring(cx, STAGE, cz, 11.55, 12.35, "cut_copper");
         d.ring(cx, STAGE + 1, cz, 11.55, 12.10, "cut_copper");
@@ -1152,34 +1159,6 @@ final class HubVenue {
         }
         d.set(zx, 82, zz - 1, "gold_block");
         d.set(zx, 83, zz - 1, "ochre_froglight");
-    }
-
-    // ------------------------------------------------------------------------------------------------ dividers
-    void dividers() {
-        for (int n : new int[]{8, 6}) {
-            String[] dyes = n == 8 ? WEDGE_DYES8 : WEDGE_DYES6;
-            for (int k = 0; k < n; k++) {
-                double a = Math.toRadians((n == 8 ? 22.5 : 30.0) + k * (360.0 / n));
-                List<int[]> cells = n == 8 ? L.divider8[k] : L.divider6[k];
-                List<int[]> seam = n == 8 ? L.dividerSeam8 : L.dividerSeam6;
-                double ux = Math.cos(a), uz = Math.sin(a);
-                double boundaryDeg = (n == 8 ? 22.5 : 30.0) + k * (360.0 / n);
-                for (double t = 7.6; t <= 11.7; t += 0.22) {
-                    int x = (int) Math.floor(CX + 0.5 + ux * t), z = (int) Math.floor(CZ + 0.5 + uz * t);
-                    // seam inlay (built for the 8-game floor; the 6-game seam is painted at runtime)
-                    seam.add(new int[]{x, z});
-                    if (n == 8) d.set(x, STAGE, z, "deepslate_tiles");
-                    int step = (int) Math.round(t * 2);
-                    for (int h = 1; h <= 3; h++) {
-                        if (n == 6 && h == 3 && Math.floorMod(step, 3) == 1) continue;
-                        if (n == 8 && h == 3 && Math.floorMod(step, 3) == 1) continue;
-                        cells.add(new int[]{x, STAGE + h, z});
-                        // leave the teeth down at build: the venue opens on the flat seam grid and the runtime
-                        // raises them with setDividers(progress) during a session
-                    }
-                }
-            }
-        }
     }
 
     // ------------------------------------------------------------------------------------------------ crown truss

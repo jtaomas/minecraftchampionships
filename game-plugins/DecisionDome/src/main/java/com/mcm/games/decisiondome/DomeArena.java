@@ -226,12 +226,26 @@ final class DomeArena {
 
     void setDividers(double progress) {
         if (world == null) return;
-        int height = progress <= 0.02 ? 0 : Math.max(1, Math.min(3, (int) Math.ceil(progress * 3.0)));
+        // the real dome's dividers are a two-block fence of glass panes
+        int height = progress <= 0.02 ? 0 : Math.max(1, Math.min(2, (int) Math.ceil(progress * 2.0 - 1e-6)));
+        java.util.Set<Long> cols = new java.util.HashSet<>();
+        for (Block floor : dividerBlocks) cols.add(((long) floor.getX() << 32) ^ (floor.getZ() & 0xffffffffL));
         for (Block floor : dividerBlocks) {
             for (int dy = 1; dy <= 3; dy++) {
                 Block b = world.getBlockAt(floor.getX(), floor.getY() + dy, floor.getZ());
-                if (dy <= height) b.setType(Material.WHITE_STAINED_GLASS_PANE, false);
-                else if (b.getType() == Material.WHITE_STAINED_GLASS_PANE || b.getType() == Material.BARRIER) {
+                if (dy <= height) {
+                    b.setType(Material.LIME_STAINED_GLASS_PANE, false);
+                    if (b.getBlockData() instanceof org.bukkit.block.data.MultipleFacing mf) {
+                        for (org.bukkit.block.BlockFace f : mf.getAllowedFaces()) {
+                            int nx = b.getX() + f.getModX(), nz = b.getZ() + f.getModZ();
+                            boolean join = cols.contains(((long) nx << 32) ^ (nz & 0xffffffffL))
+                                    || world.getBlockAt(nx, b.getY(), nz).getType().isSolid();
+                            mf.setFace(f, join);
+                        }
+                        b.setBlockData(mf, false);
+                    }
+                } else if (b.getType() == Material.LIME_STAINED_GLASS_PANE || b.getType() == Material.WHITE_STAINED_GLASS_PANE
+                        || b.getType() == Material.BARRIER) {
                     b.setType(Material.AIR, false);
                 }
             }

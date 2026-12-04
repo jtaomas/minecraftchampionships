@@ -740,18 +740,35 @@ public final class HubManager implements Listener, McmLobby.Venue {
         if (!ready || layout == null) return;
         double p = Math.max(0.0, Math.min(1.0, progress));
         int n = dialN();
-        for (int set = 0; set < 2; set++) {
-            boolean active = (set == 0) == (n == 8);
-            List<int[]>[] lists = set == 0 ? layout.divider8 : layout.divider6;
-            for (List<int[]> l : lists) for (int[] a : l) {
-                int h = a[1] - layout.stageY;
-                if (active && p * 3.0 + 1e-6 >= h) {
-                    String b = h == 3 && ((a[0] + a[2]) & 1) == 0 ? "chiseled_polished_blackstone" : "polished_blackstone";
-                    setBlock(a[0], a[1], a[2], b);
-                } else setBlock(a[0], a[1], a[2], "air");
+        // the 8- and 6-wedge layouts share cells (the 0/180 degree lines and the hub), so clear the inactive
+        // set first and let the active set write last; otherwise the inactive pass erased shared dividers
+        List<int[]>[] inactive = n == 8 ? layout.divider6 : layout.divider8;
+        List<int[]>[] active = n == 8 ? layout.divider8 : layout.divider6;
+        java.util.Set<Long> columns = new java.util.HashSet<>();
+        for (List<int[]> l : active) for (int[] a : l) columns.add(dividerKey(a[0], a[2]));
+        for (List<int[]> l : inactive) for (int[] a : l) {
+            if (!columns.contains(dividerKey(a[0], a[2]))) setBlock(a[0], a[1], a[2], "air");
+        }
+        // real MCC dividers: a two-block fence of glass panes between black posts, rising at vote close
+        int shown = (int) Math.floor(p * HubVenue.DIVIDER_H + 1e-6);
+        for (List<int[]> l : active) for (int[] a : l) {
+            int h = a[1] - layout.stageY;
+            if (h > shown) { setBlock(a[0], a[1], a[2], "air"); continue; }
+            boolean post = Math.floorMod(Math.abs(a[0] - HubVenue.CX) + Math.abs(a[2] - HubVenue.CZ), 3) == 0;
+            if (post) { setBlock(a[0], a[1], a[2], "polished_blackstone_wall"); continue; }
+            StringBuilder s = new StringBuilder("lime_stained_glass_pane[");
+            int[][] dirs = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+            String[] names = {"north", "east", "south", "west"};
+            for (int k = 0; k < 4; k++) {
+                int nx = a[0] + dirs[k][0], nz = a[2] + dirs[k][1];
+                boolean join = columns.contains(dividerKey(nx, nz)) || world.getBlockAt(nx, a[1], nz).getType().isSolid();
+                s.append(k == 0 ? "" : ",").append(names[k]).append('=').append(join);
             }
+            setBlock(a[0], a[1], a[2], s.append(']').toString());
         }
     }
+
+    private static long dividerKey(int x, int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
 
     @Override public void clearRuntime() {
         if (!ready) return;

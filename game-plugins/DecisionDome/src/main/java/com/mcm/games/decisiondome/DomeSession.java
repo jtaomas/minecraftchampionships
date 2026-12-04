@@ -354,8 +354,15 @@ final class DomeSession {
                 domeSay("Voting has closed. §7Chickens still count during the settle.");
             }
             case DIVIDERS -> {
-                venue.setDividers(1.0);
+                // the glass fence rises in two steps (lower pane, then upper pane), as in the broadcast
+                venue.setDividers(0.5);
                 playAll(Sound.BLOCK_GLASS_PLACE, 1f, 0.7f);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (running && !cleaned) {
+                        venue.setDividers(1.0);
+                        playAll(Sound.BLOCK_GLASS_PLACE, 1f, 0.9f);
+                    }
+                }, 8L);
                 log.event("dividers", "raised");
             }
             case TALLY -> {
