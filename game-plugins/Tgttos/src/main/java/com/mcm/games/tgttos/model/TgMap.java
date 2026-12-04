@@ -56,6 +56,12 @@ public interface TgMap {
      */
     default MapFeatures features() { return MapFeatures.NONE; }
 
+    /**
+     * owner 2026-12-04: true = build this map with a new random seed every round even when random-seeds is off
+     * (Ticket Gates: a fresh procedural maze each round). Its features must not depend on the seed.
+     */
+    default boolean freshEachRound() { return false; }
+
     /** Round length in seconds for this map; {@code 0} (default) = config {@code round-seconds}. */
     default int roundSeconds() { return 0; }
 

@@ -293,7 +293,7 @@ final class TgttosGame implements McmGame {
      * thread. {@code then} runs on the main thread; with null data if the map could not be built at all.
      */
     private void obtainData(MapRegistry.Entry e, java.util.function.Consumer<TgMapData> then) {
-        if (!s.randomSeeds && e.cached != null) { then.accept(e.cached); return; }
+        if (!s.randomSeeds && !e.map.freshEachRound() && e.cached != null) { then.accept(e.cached); return; }
         long seed = rnd.nextLong();
         plugin.worker().execute(() -> {
             TgMapData d;

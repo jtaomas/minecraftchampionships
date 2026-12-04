@@ -158,6 +158,18 @@ public final class TicketGates implements TgMap {
         public static int cellZ(int r) { return MAZE_Z + 1 + 3 * r; }
     }
 
+    /**
+     * owner 2026-12-04: a fresh maze every round. The first seed from {@code seed} on whose quickest way through winds
+     * at least twice the straight distance (same rule as the old fixed maze); always solvable (perfect maze + braids).
+     */
+    public static Maze maze(long seed) {
+        Maze m = null;
+        for (long s = seed; m == null || m.shortest() < 2 * MAZE_CELLS; s++) m = new Maze(s);
+        return m;
+    }
+
+    @Override public boolean freshEachRound() { return true; }
+
     private static Maze MAZE_MODEL;
     public static synchronized Maze maze() {
         // the first fixed seed whose quickest way through winds at least twice the straight distance
@@ -539,7 +551,7 @@ public final class TicketGates implements TgMap {
     // ------------------------------------------------------------------ Lost Property maze
 
     private void maze(G g) {
-        Maze m = maze();
+        Maze m = maze(g.seed); // owner 2026-12-04: new layout per build (each round builds with a new seed)
         int z0 = MAZE_Z, z1 = MAZE_Z + 3 * MAZE_CELLS;
         // every wall cell solid up to the tie beams, then carve the cells and the openings
         for (int x = -21; x <= 21; x++)
