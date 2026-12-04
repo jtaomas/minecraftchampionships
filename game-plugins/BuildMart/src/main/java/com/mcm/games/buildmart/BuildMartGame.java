@@ -369,6 +369,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     }
 
     private void cleanup() {
+        roomFliers.clear(); // owner 2026-12-04
         removeGoldBars();
         for (Entity e : entities) if (e != null && e.isValid()) e.remove();
         entities.clear();
@@ -512,6 +513,21 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
 
     // ================================================================= loop
 
+    /** owner 2026-12-04 (MCC): fly like creative inside your own team's build room; never in the mall where you mine. */
+    private final java.util.Set<UUID> roomFliers = new java.util.HashSet<>();
+
+    private void roomFlight(Player p, Location l) {
+        Team t = teamOf(p);
+        boolean inRoom = playing && t != null && p.getGameMode() != GameMode.SPECTATOR
+                && MallMap.roomAt(l.getX(), l.getZ()) == t.room && l.getY() > MallMap.FY && l.getY() < MallMap.ROOM_ROOF;
+        if (inRoom) {
+            if (roomFliers.add(p.getUniqueId()) || !p.getAllowFlight()) p.setAllowFlight(true);
+        } else if (roomFliers.remove(p.getUniqueId())) {
+            p.setFlying(false);
+            p.setAllowFlight(false);
+        }
+    }
+
     private void tickLoop() {
         if (!running) return;
         tick++;
@@ -530,6 +546,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                 if (l.getY() < MallMap.FALL_Y && MallMap.inMall(l.getX(), l.getZ())) { fall(p); continue; }
                 if (l.getY() < 0) { p.teleport(roomSpawn(teamOf(p))); continue; }
                 if (playing) portal(p);
+                roomFlight(p, l);
             }
         }
         locator.tick(tick);
@@ -1282,18 +1299,26 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             for (BuildDef d : builds) if (d.blockCount <= cap && d != avoid && !onAnyPad(d) && !inUse(d)) small.add(d);
             if (!small.isEmpty()) return small.get(random.nextInt(small.size()));
         }
-        LinkedList<BuildDef> pool = tierPools.computeIfAbsent(tier, k -> {
-            List<BuildDef> l = new ArrayList<>();
-            for (BuildDef d : builds) if (d.stars == k) l.add(d);
-            Collections.shuffle(l, random);
-            return new LinkedList<>(l);
-        });
-        for (int i = 0; i < pool.size(); i++) {
-            BuildDef d = pool.pollFirst();
-            pool.addLast(d);
-            if (d != avoid && !onAnyPad(d) && !inUse(d)) return d;
+        // owner 2026-12-04 ("I kept seeing the same ones"): the catalogue has a single 1-star build, so the second
+        // 1-star pad used to fall through to allPool in the same order every restock. Now an empty/used-up tier
+        // borrows from the nearest tier (1 -> 2, 5 -> 4 -> 3 ...), each tier a rotating shuffled pool.
+        for (int dist = 0; dist <= 4; dist++) {
+            for (int t : dist == 0 ? new int[]{tier} : new int[]{tier + dist, tier - dist}) {
+                if (t < 1 || t > 5) continue;
+                LinkedList<BuildDef> pool = tierPools.computeIfAbsent(t, k -> {
+                    List<BuildDef> l = new ArrayList<>();
+                    for (BuildDef d : builds) if (d.stars == k) l.add(d);
+                    Collections.shuffle(l, random);
+                    return new LinkedList<>(l);
+                });
+                for (int i = 0; i < pool.size(); i++) {
+                    BuildDef d = pool.pollFirst();
+                    pool.addLast(d);
+                    if (d != avoid && !onAnyPad(d) && !inUse(d)) return d;
+                }
+            }
         }
-        for (BuildDef d : allPool) if (d != avoid && !onAnyPad(d) && !inUse(d)) return d;   // no build of that tier yet
+        for (BuildDef d : allPool) if (d != avoid && !onAnyPad(d) && !inUse(d)) return d;   // nothing free anywhere
         return allPool.isEmpty() ? null : allPool.get(0);
     }
 
