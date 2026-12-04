@@ -66,6 +66,7 @@ import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.AnvilInventory;
 import org.bukkit.inventory.EnchantingInventory;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -196,6 +197,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private final Map<UUID, AttackRecord> lastAttacker = new HashMap<>();
     private final Set<Location> playerPlacedBlocks = new HashSet<>();
     private final Set<UUID> playerPlacedBoats = new HashSet<>();
+    /** Death graves (MCC SG: a player's items go into a chest-grave at the death spot instead of lying on the ground). */
+    private final List<Grave> graves = new ArrayList<>();
+    private final Map<UUID, Location> lastSafeSpot = new HashMap<>();
 
     private final List<CoinCrate> activeCrates = new ArrayList<>();
     private final List<Integer> scheduledCrateElapsed = new ArrayList<>();
@@ -426,6 +430,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         this.nextCrateScheduleIdx = 0;
         this.playerPlacedBlocks.clear();
         this.playerPlacedBoats.clear();
+        this.graves.clear();
+        this.lastSafeSpot.clear();
         this.importedChests.clear();
         this.chestsRefilled = false;
         this.lastStandStarted = false;
@@ -1706,10 +1712,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (resolvedKiller != null && !resolvedKiller.getUniqueId().equals(victimId) && killPts > 0) {
             ctx.addKillCoins(resolvedKiller.getUniqueId(), killPts, victimId, victimName, "You eliminated " + victimName);
         }
-        if (resolvedKiller != null && !resolvedKiller.getUniqueId().equals(victimId)) {
-            Player killer2 = resolvedKiller;
-            if (!McmFx.packSound(killer2, "mcc.kill", 1f, 1f)) killer2.playSound(killer2.getLocation(), org.bukkit.Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1f);
-        }
+        // kill sound: the core builds it (award ding + orb) inside ctx.addKillCoins; nothing extra here
         if (survPts > 0) {
             for (UUID survivor : alive) {
                 ctx.addCoins(survivor, survPts, victimName + " was eliminated");
@@ -1900,6 +1903,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 p.setExp(0f);
             }
         }
+        removeAllGraves();
         if (world != null) {
             for (CoinCrate c : activeCrates) {
                 if (c.state != CrateState.INCOMING) {
@@ -1922,6 +1926,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         playerPlacedBlocks.clear();
         playerPlacedBoats.clear();
         lastAttacker.clear();
+        lastSafeSpot.clear();
     }
 
     private void restorePads() {
@@ -2039,6 +2044,196 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         roundIndex = 0;
     }
 
+
+    // -------------------------------------------------------------------------
+    // Death graves
+    // -------------------------------------------------------------------------
+
+    private static final class Grave {
+        final UUID owner;
+        final String ownerName;
+        final Block chest;
+        final BlockData chestOld;
+        final Block head;       // player head on top, null if it did not fit
+        final BlockData headOld;
+        final Inventory inv;
+        org.bukkit.entity.TextDisplay label;
+        boolean removed;
+
+        Grave(UUID owner, String ownerName, Block chest, BlockData chestOld, Block head, BlockData headOld, Inventory inv) {
+            this.owner = owner; this.ownerName = ownerName; this.chest = chest; this.chestOld = chestOld;
+            this.head = head; this.headOld = headOld; this.inv = inv;
+        }
+    }
+
+    private static final class GraveHolder implements org.bukkit.inventory.InventoryHolder {
+        Grave grave;
+        Inventory inv;
+        @Override public Inventory getInventory() { return inv; }
+    }
+
+    private Grave findGraveAt(Block b) {
+        if (graves.isEmpty() || b == null) return null;
+        for (Grave g : graves) {
+            if (g.removed) continue;
+            if (g.chest.equals(b) || (g.head != null && g.head.equals(b))) return g;
+        }
+        return null;
+    }
+
+    private static boolean replaceable(Block b) {
+        Material m = b.getType();
+        return m.isAir() || m == Material.SHORT_GRASS || m == Material.TALL_GRASS || m == Material.FERN || m == Material.LARGE_FERN
+                || m == Material.SNOW || m == Material.DEAD_BUSH || m == Material.VINE || m == Material.LIGHT;
+    }
+
+    private boolean isFreeSpot(Block b) {
+        if (!replaceable(b) || findGraveAt(b) != null || findCrateAt(b.getLocation()) != null || isNearAnyCrate(b.getLocation())) return false;
+        Block below = b.getRelative(0, -1, 0);
+        Material bm = below.getType();
+        if (bm.isAir() || below.isLiquid() || !bm.isSolid()) return false;
+        return !b.isLiquid();
+    }
+
+    private void trackSafeSpot(Player p, Location to) {
+        if (to == null || p.getGameMode() == GameMode.SPECTATOR || !p.isOnGround() || !alive.contains(p.getUniqueId())) return;
+        Block feet = to.getBlock();
+        Block below = feet.getRelative(0, -1, 0);
+        if (below.getType().isSolid() && !below.isLiquid() && !feet.isLiquid() && !below.getType().name().contains("MAGMA")
+                && feet.getType() != Material.FIRE && feet.getType() != Material.LAVA) {
+            lastSafeSpot.put(p.getUniqueId(), to.clone());
+        }
+    }
+
+    /** Finds a block to put the grave on: near the death point, otherwise near the last safe ground spot. */
+    private Block findGraveSpot(UUID owner, Location death) {
+        Location[] tries = { death, lastSafeSpot.get(owner) };
+        for (Location base : tries) {
+            if (base == null || base.getWorld() == null || !base.getWorld().equals(world)) continue;
+            int minY = world.getMinHeight() + 1, maxY = world.getMaxHeight() - 2;
+            int bx = base.getBlockX(), bz = base.getBlockZ();
+            int startY = Math.max(minY, Math.min(maxY, base.getBlockY() + 1));
+            // not inside the void / far under the map: such a death uses the next candidate
+            if (base.getY() < minY + 1) continue;
+            for (int r = 0; r <= 3; r++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                        // scan down up to 24 blocks (mid-air deaths), then a couple up (death inside a block / on a slab)
+                        for (int dy = 0; dy <= 24; dy++) {
+                            Block b = world.getBlockAt(bx + dx, startY - dy, bz + dz);
+                            if (b.getY() < minY) break;
+                            if (isFreeSpot(b)) return b;
+                            if (!b.getType().isAir() && !replaceable(b) && b.getType().isSolid()) break;   // hit ground that is not usable
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Puts the items into a grave chest. Returns false if no spot or no items, so the caller can fall back. */
+    private boolean createGrave(Player owner, Location death, List<ItemStack> items) {
+        if (world == null || items.isEmpty()) return false;
+        Block spot = findGraveSpot(owner.getUniqueId(), death);
+        if (spot == null) return false;
+
+        // one inventory (max 6 rows) shared by everyone: the items live only here, so nothing can be taken twice
+        int size = Math.min(54, Math.max(27, ((items.size() + 8) / 9) * 9));
+        GraveHolder holder = new GraveHolder();
+        Inventory inv = Bukkit.createInventory(holder, size, ChatColor.DARK_GRAY + "☠ " + owner.getName() + "'s Grave");
+        holder.inv = inv;
+        List<ItemStack> overflow = new ArrayList<>();
+        for (ItemStack it : items) {
+            Map<Integer, ItemStack> left = inv.addItem(it);
+            overflow.addAll(left.values());
+        }
+        for (ItemStack it : overflow) world.dropItemNaturally(spot.getLocation().add(0.5, 0.5, 0.5), it);
+
+        BlockData chestOld = spot.getBlockData();
+        spot.setType(Material.CHEST, false);
+        if (spot.getBlockData() instanceof org.bukkit.block.data.type.Chest cd) {
+            cd.setFacing(yawToFace(owner.getLocation().getYaw()));
+            spot.setBlockData(cd, false);
+        }
+        Block top = spot.getRelative(0, 1, 0);
+        Block head = null;
+        BlockData headOld = null;
+        if (replaceable(top) && findGraveAt(top) == null) {
+            headOld = top.getBlockData();
+            top.setType(Material.PLAYER_HEAD, false);
+            if (top.getState() instanceof org.bukkit.block.Skull skull) {
+                skull.setOwningPlayer(owner);
+                skull.update(true, false);
+            }
+            head = top;
+        }
+        Grave g = new Grave(owner.getUniqueId(), owner.getName(), spot, chestOld, head, headOld, inv);
+        holder.grave = g;
+        Location lab = spot.getLocation().add(0.5, head != null ? 1.75 : 1.3, 0.5);
+        try {
+            g.label = world.spawn(lab, org.bukkit.entity.TextDisplay.class, td -> {
+                td.setText(ChatColor.GRAY + "☠ " + ChatColor.WHITE + owner.getName() + ChatColor.GRAY + "'s grave");
+                td.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+                td.setSeeThrough(false);
+                td.setPersistent(false);
+            });
+        } catch (Exception ignored) { /* label is cosmetic */ }
+        graves.add(g);
+
+        Location fx = spot.getLocation().add(0.5, 0.8, 0.5);
+        world.spawnParticle(Particle.SOUL, fx, 14, 0.3, 0.4, 0.3, 0.02);
+        world.playSound(fx, Sound.BLOCK_CHEST_CLOSE, 0.8f, 0.7f);
+        return true;
+    }
+
+    private static org.bukkit.block.BlockFace yawToFace(float yaw) {
+        float y = ((yaw % 360f) + 360f) % 360f;
+        if (y >= 315f || y < 45f) return org.bukkit.block.BlockFace.NORTH;   // looking south -> chest faces the player
+        if (y < 135f) return org.bukkit.block.BlockFace.EAST;
+        if (y < 225f) return org.bukkit.block.BlockFace.SOUTH;
+        return org.bukkit.block.BlockFace.WEST;
+    }
+
+    private void openGrave(Grave g, Player p) {
+        if (g.removed || (phase != Phase.ACTIVE && phase != Phase.LAST_STAND && phase != Phase.GRACE)) return;
+        if (!alive.contains(p.getUniqueId()) || p.getGameMode() == GameMode.SPECTATOR) return;
+        p.openInventory(g.inv);
+        p.playSound(p.getLocation(), Sound.BLOCK_CHEST_OPEN, 0.8f, 1.0f);
+    }
+
+    private void removeGraveIfEmpty(Grave g) {
+        if (g == null || g.removed) return;
+        for (ItemStack it : g.inv.getContents()) {
+            if (it != null && !it.getType().isAir()) return;
+        }
+        removeGrave(g, true);
+    }
+
+    private void removeGrave(Grave g, boolean fx) {
+        if (g.removed) return;
+        g.removed = true;
+        graves.remove(g);
+        for (org.bukkit.entity.HumanEntity v : new ArrayList<>(g.inv.getViewers())) v.closeInventory();
+        g.inv.clear();
+        if (g.label != null && g.label.isValid()) g.label.remove();
+        if (world != null) {
+            if (g.head != null) g.head.setBlockData(g.headOld, false);
+            g.chest.setBlockData(g.chestOld, false);
+            if (fx) {
+                Location at = g.chest.getLocation().add(0.5, 0.6, 0.5);
+                world.spawnParticle(Particle.CLOUD, at, 10, 0.25, 0.3, 0.25, 0.02);
+                world.playSound(at, Sound.BLOCK_CHEST_CLOSE, 0.6f, 1.3f);
+            }
+        }
+    }
+
+    private void removeAllGraves() {
+        for (Grave g : new ArrayList<>(graves)) removeGrave(g, false);
+        graves.clear();
+    }
+
     // -------------------------------------------------------------------------
     // World-scoped Listeners
     // -------------------------------------------------------------------------
@@ -2050,6 +2245,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     @EventHandler
     public void onMove(PlayerMoveEvent e) {
         if (!isInGameWorld(e.getPlayer())) return;
+        trackSafeSpot(e.getPlayer(), e.getTo());
         if ((phase == Phase.BUILDING || phase == Phase.COUNTDOWN)
                 && e.getPlayer().getGameMode() != GameMode.SPECTATOR
                 && e.getTo() != null) {
@@ -2198,6 +2394,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent e) {
+        if (e.getInventory().getHolder() instanceof GraveHolder gh) {
+            Bukkit.getScheduler().runTask(plugin, () -> removeGraveIfEmpty(gh.grave));
+            return;
+        }
         if (!isInGameWorld(e.getPlayer())) return;
         if (e.getInventory() instanceof EnchantingInventory ei) {
             ei.setSecondary(null);
@@ -2206,6 +2406,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent e) {
+        if (e.getView().getTopInventory().getHolder() instanceof GraveHolder gh) {
+            Bukkit.getScheduler().runTask(plugin, () -> removeGraveIfEmpty(gh.grave));
+            return;
+        }
         if (!(e.getWhoClicked() instanceof Player p) || !isInGameWorld(p)) return;
         if (e.getClickedInventory() instanceof EnchantingInventory && e.getSlot() == 1) {
             e.setCancelled(true);
@@ -2241,6 +2445,18 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (!isInGameWorld(e.getEntity())) return;
         Player victim = e.getEntity();
         resetMaxHealth(victim);
+        if (plugin.getConfig().getBoolean("graves.enabled", true) && alive.contains(victim.getUniqueId())) {
+            // MCC: no item pile on the ground. Everything goes into a grave chest; no XP orbs either.
+            List<ItemStack> loot = new ArrayList<>();
+            for (ItemStack it : e.getDrops()) {
+                if (it != null && !it.getType().isAir() && !isCrateTracker(it)) loot.add(it.clone());
+            }
+            e.getDrops().clear();
+            e.setDroppedExp(0);
+            e.setKeepInventory(false);
+            e.setKeepLevel(false);
+            createGrave(victim, victim.getLocation(), loot);
+        }
         handleElimination(victim.getUniqueId(), victim.getKiller());
     }
 
@@ -2291,6 +2507,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             if (it != null && !it.getType().isAir() && !isCrateTracker(it)) drops.add(it);
         }
         inv.clear();
+        if (plugin.getConfig().getBoolean("graves.enabled", true) && !drops.isEmpty() && createGrave(p, at, drops)) return;
         for (ItemStack it : drops) {
             w.dropItemNaturally(at, it);
         }
@@ -2318,6 +2535,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
         if (e.getClickedBlock() == null) return;
         if (e.getAction() != Action.RIGHT_CLICK_BLOCK && e.getAction() != Action.LEFT_CLICK_BLOCK) return;
+
+        Grave grave = findGraveAt(e.getClickedBlock());
+        if (grave != null) {
+            e.setCancelled(true);
+            if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND) openGrave(grave, p);
+            return;
+        }
 
         CoinCrate crate = findCrateAt(e.getClickedBlock().getLocation());
         if (crate == null || crate.state == CrateState.INCOMING) return;
@@ -2428,6 +2652,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         Block block = e.getBlock();
         Location loc = block.getLocation();
 
+        if (findGraveAt(block) != null) {
+            e.setCancelled(true);   // a grave is emptied through its inventory, never broken (no second set of drops)
+            return;
+        }
         CoinCrate crate = findCrateAt(loc);
         if (crate != null) {
             e.setCancelled(true);
@@ -2493,7 +2721,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         while (it.hasNext()) {
             Block b = it.next();
             Location loc = b.getLocation();
-            if (!playerPlacedBlocks.remove(loc)) {
+            if (findGraveAt(b) != null || !playerPlacedBlocks.remove(loc)) {
                 it.remove();
             }
         }

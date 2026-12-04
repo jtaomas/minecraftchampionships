@@ -256,6 +256,9 @@ public final class McmFx {
 
     /** Plays a pack sound (e.g. "mcc.go") to one player if they have the pack. Returns false if they do not. */
     public static boolean packSound(Player p, String key, float volume, float pitch) {
+        // The kill sound is now built by the core (CoinFeedback: award ding + orb) when addKillCoins runs. Games still call
+        // packSound("mcc.kill") + a vanilla fallback; swallow both so the old custom kill sample no longer muddies it.
+        if ("mcc.kill".equals(key)) return true;
         if (!hasPack(p) || !p.isOnline()) return false;
         p.playSound(p.getLocation(), "minecraft:" + key, org.bukkit.SoundCategory.MASTER, volume, pitch);
         return true;

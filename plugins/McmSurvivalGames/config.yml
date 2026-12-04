@@ -47,3 +47,9 @@ glowing:
   at-last-stand: true                  # when the Last Stand phase begins (border at final size)
   when-players-left: 4                 # when this many or fewer players remain (0 = off; needs 2+ teams)
   seconds-before-end: 60               # when this many seconds of round time remain (0 = off)
+
+# MCC death graves: on death the player's items go into a grave chest (+ their head on top) at the death spot instead of
+# dropping on the ground; anyone alive opens it and takes what they want; it vanishes once empty and at the end of the round.
+# Void / lava / mid-air deaths use the nearest safe ground (or the player's last safe spot).
+graves:
+  enabled: true

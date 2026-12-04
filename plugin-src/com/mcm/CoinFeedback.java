@@ -94,6 +94,17 @@ final class CoinFeedback {
             p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 1.0f);
     }
 
+    /**
+     * MCC kill sound = the award ding (coins_small: 9.1 / 10.9 / 12.2 kHz shimmer, already played by the coin award that
+     * comes with the kill) layered with the vanilla XP orb pickup at pitch 1.0 (2.54 / 6.07 kHz partials), same onset.
+     * Seen in SG / SB / BB kill POVs; plain awards (HITW survival tick) only have the shimmer. Pack players only: without
+     * the pack the award ding already is the orb, so a second one would just double it.
+     */
+    private static void killChime(Player killer) {
+        if (!McmFx.hasPack(killer)) return;
+        killer.playSound(killer.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f);
+    }
+
     // ------------------------------------------------------------------ banners
 
     /** Personal elimination / freeze: banner for the killer only. {@code victim}/{@code team} may be null. */
@@ -108,6 +119,7 @@ final class CoinFeedback {
         String word = freeze ? "FREEZE!" : "ELIMINATION!";
         String title = (tier == 1 ? "" : tier == 2 ? "DOUBLE " : "TRIPLE ") + word;
         char icon = freeze ? Callout.FREEZE : tier == 1 ? Callout.SINGLE : tier == 2 ? Callout.DOUBLE : Callout.TRIPLE;
+        killChime(killer);
         int team = victimTeam == null ? -1 : Math.max(-1, McmHud.teamIndex(victimTeam));
         show(killer, new Callout.Spec(icon, freeze ? Callout.CYAN : Callout.RED, title, name, team));
     }

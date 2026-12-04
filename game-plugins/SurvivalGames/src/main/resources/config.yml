@@ -43,3 +43,8 @@ coins:
   airdrop: 180               # [MCC] team pool per crate (was 300 unscaled; now also split by rounds -> 90 per crate in 2 rounds)
   placement: [650, 600, 560, 520, 480, 450, 420, 390, 360, 330]   # [MCC] team placement, shared (was 250..130; 2 rounds -> 325..165 each)
 
+# MCC death graves: on death the player's items go into a grave chest (+ their head on top) at the death spot instead of
+# dropping on the ground; anyone alive opens it and takes what they want; it vanishes once empty and at the end of the round.
+# Void / lava / mid-air deaths use the nearest safe ground (or the player's last safe spot).
+graves:
+  enabled: true
