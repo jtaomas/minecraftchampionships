@@ -4,11 +4,11 @@
   "max": 3000,
   "new_player": 2000,
   "D": 800,
-  "K": 300,
-  "K_new": 900,
-  "K_fast": 600,
-  "cap": 300,
-  "cap_fast": 600,
+  "K": 600,
+  "K_new": 1800,
+  "K_fast": 1200,
+  "cap": 600,
+  "cap_fast": 1200,
   "fast_events": 4,
   "team_weight": {
    "tgttos": 0.0,
@@ -39,69 +39,48 @@
   "seed_stretch": 1.0265865931576632
  },
  "events": [
-  1
+  1,
+  2
  ],
  "players": [
   {
-   "uuid": "2ea0a3ad-1b93-4d69-889f-40ebd578f292",
-   "name": "derlinmerit",
-   "rating": 3000,
-   "games": 11,
-   "events": 1,
-   "provisional": false,
-   "history": [
-    {
-     "event": 1,
-     "rating": 3000,
-     "change": null
-    }
-   ],
-   "adjusted": null
-  },
-  {
-   "uuid": "ce2a0d9e-802f-4558-85c8-3c1fc097841f",
-   "name": "Azenami",
-   "rating": 2965,
-   "games": 11,
-   "events": 1,
-   "provisional": false,
-   "history": [
-    {
-     "event": 1,
-     "rating": 2965,
-     "change": null
-    }
-   ],
-   "adjusted": null
-  },
-  {
-   "uuid": "d4532da4-2d4d-4640-bfa5-6e4275e2f91e",
-   "name": "leetdestroyer",
-   "rating": 2964,
-   "games": 11,
-   "events": 1,
-   "provisional": false,
-   "history": [
-    {
-     "event": 1,
-     "rating": 2864,
-     "change": null
-    }
-   ],
-   "adjusted": 100
-  },
-  {
    "uuid": "58b84631-e518-4347-b08a-2a7f0349779b",
    "name": "Psyquack_",
-   "rating": 2933,
-   "games": 11,
-   "events": 1,
+   "rating": 3000,
+   "games": 19,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
      "rating": 2933,
      "change": null
+    },
+    {
+     "event": 2,
+     "rating": 3000,
+     "change": 67
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "2ea0a3ad-1b93-4d69-889f-40ebd578f292",
+   "name": "derlinmerit",
+   "rating": 2959,
+   "games": 19,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 3000,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2959,
+     "change": -41
     }
    ],
    "adjusted": null
@@ -109,15 +88,41 @@
   {
    "uuid": "dbc81dca-8fe5-4686-8107-7751ff3b3bd9",
    "name": "cwign",
-   "rating": 2900,
-   "games": 11,
-   "events": 1,
+   "rating": 2950,
+   "games": 19,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
      "rating": 2900,
      "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2950,
+     "change": 50
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "ce2a0d9e-802f-4558-85c8-3c1fc097841f",
+   "name": "Azenami",
+   "rating": 2918,
+   "games": 19,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 2965,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2918,
+     "change": -47
     }
    ],
    "adjusted": null
@@ -125,47 +130,62 @@
   {
    "uuid": "56495918-e623-4d14-b542-e953341a45cd",
    "name": "PineappleZeWiz",
-   "rating": 2786,
-   "games": 8,
-   "events": 1,
+   "rating": 2831,
+   "games": 16,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
      "rating": 2786,
      "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2831,
+     "change": 45
     }
    ],
    "adjusted": null
   },
   {
-   "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
-   "name": "skibertum",
-   "rating": 2746,
-   "games": 6,
-   "events": 1,
+   "uuid": "d4532da4-2d4d-4640-bfa5-6e4275e2f91e",
+   "name": "leetdestroyer",
+   "rating": 2808,
+   "games": 19,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
-     "rating": 2746,
+     "rating": 2864,
      "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2708,
+     "change": -157
     }
    ],
-   "adjusted": null
+   "adjusted": 100
   },
   {
    "uuid": "74771901-6620-4a4e-937e-4a73189c6f80",
    "name": "aFein",
-   "rating": 2715,
-   "games": 11,
-   "events": 1,
+   "rating": 2680,
+   "games": 19,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
      "rating": 2815,
      "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2780,
+     "change": -35
     }
    ],
    "adjusted": -100
@@ -173,15 +193,20 @@
   {
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
    "name": "aesio",
-   "rating": 2665,
-   "games": 11,
-   "events": 1,
+   "rating": 2672,
+   "games": 19,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
      "rating": 2665,
      "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2672,
+     "change": 7
     }
    ],
    "adjusted": null
@@ -189,31 +214,20 @@
   {
    "uuid": "5c842952-8868-4d26-9092-2b2aad07f997",
    "name": "nG91HKl",
-   "rating": 2621,
-   "games": 7,
-   "events": 1,
+   "rating": 2587,
+   "games": 15,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
      "rating": 2621,
      "change": null
-    }
-   ],
-   "adjusted": null
-  },
-  {
-   "uuid": "2fe715bb-4a54-48e9-b6a3-94b1f43658a2",
-   "name": "wherewhyhow",
-   "rating": 2590,
-   "games": 11,
-   "events": 1,
-   "provisional": false,
-   "history": [
+    },
     {
-     "event": 1,
-     "rating": 2590,
-     "change": null
+     "event": 2,
+     "rating": 2587,
+     "change": -34
     }
    ],
    "adjusted": null
@@ -235,49 +249,38 @@
    "adjusted": null
   },
   {
-   "uuid": "c3a62165-c0f8-4994-8324-5821a6275dc6",
-   "name": "PixelFireBall",
-   "rating": 2475,
-   "games": 11,
-   "events": 1,
+   "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
+   "name": "skibertum",
+   "rating": 2520,
+   "games": 14,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
-     "rating": 2475,
+     "rating": 2746,
      "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2520,
+     "change": -225
     }
    ],
    "adjusted": null
   },
   {
-   "uuid": "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2",
-   "name": "anemioa",
-   "rating": 2447,
+   "uuid": "fb5176b1-b8c7-4c1c-bacd-c5ff954322fb",
+   "name": "syndei",
+   "rating": 2461,
    "games": 8,
    "events": 1,
    "provisional": false,
    "history": [
     {
-     "event": 1,
-     "rating": 2447,
-     "change": null
-    }
-   ],
-   "adjusted": null
-  },
-  {
-   "uuid": "8a9c5065-a07b-473c-b492-558168baa430",
-   "name": "bicycl01",
-   "rating": 2386,
-   "games": 11,
-   "events": 1,
-   "provisional": false,
-   "history": [
-    {
-     "event": 1,
-     "rating": 2386,
-     "change": null
+     "event": 2,
+     "rating": 2461,
+     "change": 461
     }
    ],
    "adjusted": null
@@ -285,15 +288,120 @@
   {
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "name": "yeetdapro",
-   "rating": 2347,
-   "games": 11,
-   "events": 1,
+   "rating": 2459,
+   "games": 19,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
      "rating": 2347,
      "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2459,
+     "change": 111
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "b07ab84d-a9a0-49d0-9c63-040c30d3671f",
+   "name": "but_why_thou",
+   "rating": 2419,
+   "games": 19,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 2210,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2419,
+     "change": 209
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "8a9c5065-a07b-473c-b492-558168baa430",
+   "name": "bicycl01",
+   "rating": 2402,
+   "games": 19,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 2386,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2402,
+     "change": 16
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "c3a62165-c0f8-4994-8324-5821a6275dc6",
+   "name": "PixelFireBall",
+   "rating": 2386,
+   "games": 19,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 2475,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2386,
+     "change": -89
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "ccdb8a66-9026-40dd-bf54-bce7a79c82da",
+   "name": "upside_frown",
+   "rating": 2323,
+   "games": 19,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 2183,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2323,
+     "change": 140
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "6af81d1d-f839-410d-a4eb-f806d3be1952",
+   "name": "critduel",
+   "rating": 2315,
+   "games": 8,
+   "events": 1,
+   "provisional": false,
+   "history": [
+    {
+     "event": 2,
+     "rating": 2315,
+     "change": 315
     }
    ],
    "adjusted": null
@@ -315,6 +423,64 @@
    "adjusted": null
   },
   {
+   "uuid": "2fe715bb-4a54-48e9-b6a3-94b1f43658a2",
+   "name": "wherewhyhow",
+   "rating": 2299,
+   "games": 19,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 2590,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2299,
+     "change": -291
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2",
+   "name": "anemioa",
+   "rating": 2298,
+   "games": 16,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 2447,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2298,
+     "change": -149
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "f5caa88a-1cf7-4052-b745-22f93d6a4690",
+   "name": "Slepsicle",
+   "rating": 2283,
+   "games": 7,
+   "events": 1,
+   "provisional": false,
+   "history": [
+    {
+     "event": 2,
+     "rating": 2283,
+     "change": 283
+    }
+   ],
+   "adjusted": null
+  },
+  {
    "uuid": "ec56f60c-d437-406b-bad7-da0ed66c92b5",
    "name": "aizb",
    "rating": 2278,
@@ -325,38 +491,6 @@
     {
      "event": 1,
      "rating": 2278,
-     "change": null
-    }
-   ],
-   "adjusted": null
-  },
-  {
-   "uuid": "b07ab84d-a9a0-49d0-9c63-040c30d3671f",
-   "name": "but_why_thou",
-   "rating": 2210,
-   "games": 11,
-   "events": 1,
-   "provisional": false,
-   "history": [
-    {
-     "event": 1,
-     "rating": 2210,
-     "change": null
-    }
-   ],
-   "adjusted": null
-  },
-  {
-   "uuid": "ccdb8a66-9026-40dd-bf54-bce7a79c82da",
-   "name": "upside_frown",
-   "rating": 2183,
-   "games": 11,
-   "events": 1,
-   "provisional": false,
-   "history": [
-    {
-     "event": 1,
-     "rating": 2183,
      "change": null
     }
    ],
@@ -395,6 +529,38 @@
    "adjusted": null
   },
   {
+   "uuid": "df864488-102a-4017-b142-b8bf4488b74b",
+   "name": "TheTwinyGal",
+   "rating": 2094,
+   "games": 8,
+   "events": 1,
+   "provisional": false,
+   "history": [
+    {
+     "event": 2,
+     "rating": 2094,
+     "change": 94
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "91f40429-9d96-459f-acec-e9ab236b0b77",
+   "name": "Queen_Clementine",
+   "rating": 2063,
+   "games": 8,
+   "events": 1,
+   "provisional": false,
+   "history": [
+    {
+     "event": 2,
+     "rating": 2063,
+     "change": 63
+    }
+   ],
+   "adjusted": null
+  },
+  {
    "uuid": "60f55263-d2e0-4ed4-89d0-68012b89b319",
    "name": "Suhji",
    "rating": 2025,
@@ -406,6 +572,48 @@
      "event": 1,
      "rating": 2025,
      "change": null
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "3d3132d6-77ea-46da-aab4-17b3dd6a3a07",
+   "name": "Sskyfi",
+   "rating": 2005,
+   "games": 18,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 1897,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 2005,
+     "change": 108
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
+   "name": "Yugodo",
+   "rating": 1988,
+   "games": 19,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 1746,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 1988,
+     "change": 242
     }
    ],
    "adjusted": null
@@ -443,17 +651,33 @@
    "adjusted": null
   },
   {
-   "uuid": "3d3132d6-77ea-46da-aab4-17b3dd6a3a07",
-   "name": "Sskyfi",
-   "rating": 1897,
-   "games": 10,
+   "uuid": "fc9fe6cc-1958-40b8-9258-9888dc8c793c",
+   "name": "Bruh_Meme_01",
+   "rating": 1750,
+   "games": 7,
    "events": 1,
    "provisional": false,
    "history": [
     {
-     "event": 1,
-     "rating": 1897,
-     "change": null
+     "event": 2,
+     "rating": 1750,
+     "change": -250
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "ba9be121-b5c4-441a-9b41-d00f6d0a6cd2",
+   "name": "DerpyLi123",
+   "rating": 1742,
+   "games": 7,
+   "events": 1,
+   "provisional": false,
+   "history": [
+    {
+     "event": 2,
+     "rating": 1742,
+     "change": -258
     }
    ],
    "adjusted": null
@@ -461,31 +685,41 @@
   {
    "uuid": "3c9d1973-2e09-49c4-9bf2-9db6393d0317",
    "name": "Spookyhi",
-   "rating": 1799,
-   "games": 10,
-   "events": 1,
+   "rating": 1736,
+   "games": 17,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
      "rating": 1799,
      "change": null
+    },
+    {
+     "event": 2,
+     "rating": 1736,
+     "change": -63
     }
    ],
    "adjusted": null
   },
   {
-   "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "name": "Yugodo",
-   "rating": 1746,
-   "games": 11,
-   "events": 1,
+   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
+   "name": "Vortorix",
+   "rating": 1725,
+   "games": 19,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
-     "rating": 1746,
+     "rating": 1665,
      "change": null
+    },
+    {
+     "event": 2,
+     "rating": 1725,
+     "change": 59
     }
    ],
    "adjusted": null
@@ -501,22 +735,6 @@
     {
      "event": 1,
      "rating": 1700,
-     "change": null
-    }
-   ],
-   "adjusted": null
-  },
-  {
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "name": "Vortorix",
-   "rating": 1665,
-   "games": 11,
-   "events": 1,
-   "provisional": false,
-   "history": [
-    {
-     "event": 1,
-     "rating": 1665,
      "change": null
     }
    ],
@@ -539,33 +757,59 @@
    "adjusted": null
   },
   {
-   "uuid": "31d7019b-4991-418d-860a-e322a18ad21e",
-   "name": "SimiLesbian",
-   "rating": 1556,
-   "games": 10,
-   "events": 1,
-   "provisional": false,
-   "history": [
-    {
-     "event": 1,
-     "rating": 1556,
-     "change": null
-    }
-   ],
-   "adjusted": null
-  },
-  {
    "uuid": "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8",
    "name": "DoubleARON2602",
-   "rating": 1523,
-   "games": 11,
-   "events": 1,
+   "rating": 1533,
+   "games": 15,
+   "events": 2,
    "provisional": false,
    "history": [
     {
      "event": 1,
      "rating": 1523,
      "change": null
+    },
+    {
+     "event": 2,
+     "rating": 1533,
+     "change": 11
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "31d7019b-4991-418d-860a-e322a18ad21e",
+   "name": "SimiLesbian",
+   "rating": 1522,
+   "games": 16,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 1556,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 1522,
+     "change": -34
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "f19ce5c6-925c-42d6-9a73-048910aca83c",
+   "name": "Boss_773",
+   "rating": 1501,
+   "games": 6,
+   "events": 1,
+   "provisional": false,
+   "history": [
+    {
+     "event": 2,
+     "rating": 1501,
+     "change": -499
     }
    ],
    "adjusted": null
@@ -603,22 +847,6 @@
    "adjusted": null
   },
   {
-   "uuid": "11b8ca7a-b185-4440-834a-b5078b6adf21",
-   "name": "xXMarksCraftXx",
-   "rating": 1181,
-   "games": 2,
-   "events": 1,
-   "provisional": true,
-   "history": [
-    {
-     "event": 1,
-     "rating": 1181,
-     "change": null
-    }
-   ],
-   "adjusted": null
-  },
-  {
    "uuid": "9ce5c78b-1d91-421a-9f55-ce88e8ee9456",
    "name": "ausoare",
    "rating": 1091,
@@ -630,6 +858,27 @@
      "event": 1,
      "rating": 1091,
      "change": null
+    }
+   ],
+   "adjusted": null
+  },
+  {
+   "uuid": "11b8ca7a-b185-4440-834a-b5078b6adf21",
+   "name": "xXMarksCraftXx",
+   "rating": 1072,
+   "games": 9,
+   "events": 2,
+   "provisional": false,
+   "history": [
+    {
+     "event": 1,
+     "rating": 1181,
+     "change": null
+    },
+    {
+     "event": 2,
+     "rating": 1072,
+     "change": -109
     }
    ],
    "adjusted": null
@@ -652,65 +901,55 @@
   }
  ],
  "last_event_teams": {
-  "event": 1,
+  "event": 2,
   "teams": {
-   "Blue": [
-    "xXMarksCraftXx",
-    "wherewhyhow",
-    "PixelFireBall",
-    "leetdestroyer"
-   ],
-   "Lime": [
-    "ancan14",
-    "Suhji",
-    "RealBottomG",
-    "ogkd"
-   ],
-   "Yellow": [
-    "ant0511",
-    "yeetdapro",
-    "but_why_thou",
-    "DoubleARON2602"
-   ],
-   "Green": [
-    "derlinmerit",
-    "Psyquack_",
-    "shosh1n",
-    "Azenami"
-   ],
-   "Aqua": [
-    "SimiLesbian",
-    "Grenenk",
-    "BidoofForevers",
-    "Pxstellix_"
-   ],
-   "Pink": [
-    "Spookyhi",
-    "di4mydns",
-    "ausoare",
-    "aizb"
-   ],
-   "Purple": [
-    "Sskyfi",
-    "Tempest35722334",
-    "mira911"
-   ],
-   "Orange": [
-    "PineappleZeWiz",
-    "nG91HKl",
-    "anemioa",
-    "cwign"
-   ],
-   "Red": [
-    "aFein",
-    "bicycl01",
-    "upside_frown",
-    "skibertum"
-   ],
    "Cyan": [
+    "derlinmerit",
     "Yugodo",
     "aesio",
     "Vortorix"
+   ],
+   "Blue": [
+    "wherewhyhow",
+    "Queen_Clementine",
+    "leetdestroyer",
+    "xXMarksCraftXx"
+   ],
+   "Lime": [
+    "Spookyhi",
+    "DerpyLi123",
+    "Boss_773",
+    "SimiLesbian"
+   ],
+   "Green": [
+    "Sskyfi",
+    "Psyquack_",
+    "but_why_thou",
+    "PixelFireBall"
+   ],
+   "Orange": [
+    "PineappleZeWiz",
+    "bicycl01",
+    "anemioa",
+    "DoubleARON2602"
+   ],
+   "Aqua": [
+    "nG91HKl",
+    "critduel",
+    "Slepsicle",
+    "syndei"
+   ],
+   "Red": [
+    "aFein",
+    "upside_frown",
+    "Bruh_Meme_01",
+    "skibertum"
+   ],
+   "Yellow": [
+    "yeetdapro",
+    "Azenami",
+    "cwign",
+    "TheTwinyGal"
    ]
   }
  },
@@ -749,6 +988,20 @@
    "name": "Sskyfi",
    "coins": 16.0,
    "event": 1
+  },
+  {
+   "game": 5,
+   "id": "battlebox",
+   "name": "SimiLesbian",
+   "coins": 60.0,
+   "event": 2
+  },
+  {
+   "game": 5,
+   "id": "battlebox",
+   "name": "Spookyhi",
+   "coins": 60.0,
+   "event": 2
   }
  ]
 }
