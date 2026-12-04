@@ -160,7 +160,7 @@ public final class Dial {
     }
 
     /**
-     * Fill every blank/removed slot from the refill pool in playlist order. Returns the games added.
+     * Fill every blank/removed slot with a random game from the refill pool. Returns the games added.
      * Slots keep their original index, so the physical wedge stays where it was and just gets a new label.
      */
     public List<String> refill() {
@@ -168,7 +168,8 @@ public final class Dial {
         for (Wedge w : wedges) {
             if (pool.isEmpty()) break;
             if (w.state() == Wedge.State.REMOVED || w.state() == Wedge.State.BLANK) {
-                String next = pool.remove(0);
+                // owner 2026-12-04: a random game from the pool, not the next one in playlist order
+                String next = pool.remove(java.util.concurrent.ThreadLocalRandom.current().nextInt(pool.size()));
                 w.refill(next);
                 added.add(next);
             }

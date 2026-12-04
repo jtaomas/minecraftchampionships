@@ -4,7 +4,7 @@ dial:
   capacity: 8          # 8-game dial (use 6 for the 6-game variant)
   max-games: 15        # event ceiling: only this many games are ever considered
   pods: 10             # ten team rooms around the dial
-  refill-vote: 6       # top the dial up before this vote (MCC default)
+  refill-vote: 2       # owner 2026-12-04: from the 2nd vote on, the played game's wedge gets a random game from the pool, so the dial always shows 8 (MCC: 6)
 
 phases:
   opening-seconds: 4.0
