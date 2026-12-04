@@ -24,6 +24,7 @@ public final class BattleBoxPlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         Gear.init(this);
+        Themes.setRemoved(getConfig().getStringList("removed-arenas"));
         Themes.loadImported(new File(getDataFolder(), "imported-arenas"), getLogger());
         game = new BattleBoxGame(this);
         game.ensureWorld();

@@ -14,10 +14,20 @@ public final class Themes {
     private Themes() {}
 
     /** Load all valid imported arenas from {@code dir} (e.g. {@code plugins/McmBattleBox/imported-arenas}). */
+    /** owner 2026-12-04: arena ids taken out of the game (config removed-arenas); not loaded, not forceable. */
+    private static volatile java.util.Set<String> REMOVED = java.util.Set.of();
+
+    public static void setRemoved(java.util.Collection<String> ids) {
+        java.util.Set<String> s = new java.util.HashSet<>();
+        for (String id : ids) if (id != null) s.add(id.trim().toLowerCase(Locale.ROOT));
+        REMOVED = java.util.Collections.unmodifiableSet(s);
+    }
+
     public static void loadImported(File dir, Logger log) {
         List<ImportedBbArena> loaded = ImportedBbLoader.loadAll(dir, log);
         List<ArenaTheme> list = new ArrayList<>(loaded.size());
         for (ImportedBbArena a : loaded) {
+            if (REMOVED.contains(a.id.toLowerCase(Locale.ROOT))) { log.info("Battle Box arena " + a.id + " is in removed-arenas; not played."); continue; }
             list.add(new ImportedArenaTheme(a));
         }
         IMPORTED = Collections.unmodifiableList(list);
@@ -25,9 +35,8 @@ public final class Themes {
 
     public static List<ArenaTheme> procedural() {
         List<ArenaTheme> l = new ArrayList<>();
-        l.add(new GreenhouseTheme());
-        l.add(new ToyWorkshopTheme());
-        l.add(new SkiLodgeTheme());
+        for (ArenaTheme t : List.of(new GreenhouseTheme(), new ToyWorkshopTheme(), new SkiLodgeTheme()))
+            if (!REMOVED.contains(t.id())) l.add(t);
         return l;
     }
 

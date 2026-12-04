@@ -10,6 +10,8 @@ rotate-maps-each-round: true
 prefer-imported-maps: false
 # Force one theme for every round: imported arena id or procedural id (empty = off). Also /bb theme <id|off>.
 force-theme: ""
+# owner 2026-12-04: arenas taken out for now. Kept: greenhouse, toyworkshop, skilodge, bbmcbe_skypark, bb7_desert.
+removed-arenas: [bb7_copper, bb7_fortress, bb7_lighthouse, bb7_neon, bb7_woods, bbnew_sky]
 first-kit-seconds: 20
 kit-seconds: 15
 # Fight time limit per round in seconds. 0 = no limit (default, owner request round 3): the round ends only when a
