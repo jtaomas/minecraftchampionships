@@ -39,7 +39,8 @@ final class Settings {
     double caveOre = 1.0;
     boolean cavePack = true;       // install the bingo_caves datapack (bigger vanilla caves) into world/datapacks
     boolean cleanFloaters = true;  // delete isolated stray blocks/ores with air on all sides
-    boolean warmNextArea = true;   // generate the next area's structure/start chunks in the background
+    boolean warmNextArea = true;
+    double maxOceanPercent = 10;   // owner 2026-12-04: at most this % of the play area may be ocean (100 = no limit)   // generate the next area's structure/start chunks in the background
 
     boolean debugTiming = false;
 
@@ -81,6 +82,7 @@ final class Settings {
         s.caveOre = c.getDouble("world.cave-ore-scale", s.caveOre);
         s.cavePack = c.getBoolean("world.cave-datapack", s.cavePack);
         s.warmNextArea = c.getBoolean("world.warm-next-area", s.warmNextArea);
+        s.maxOceanPercent = c.getDouble("world.max-ocean-percent", s.maxOceanPercent);
         s.cleanFloaters = c.getBoolean("world.clean-floating-blocks", s.cleanFloaters);
         s.debugTiming = c.getBoolean("debug-timing", false);
         return s;

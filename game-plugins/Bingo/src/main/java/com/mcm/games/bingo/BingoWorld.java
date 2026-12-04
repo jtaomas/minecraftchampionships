@@ -70,9 +70,10 @@ public final class BingoWorld {
         try { vanilla = w.vanillaBiomeProvider(); } catch (Throwable t) { pending = null; pendingIndex = -1; return; }
         final long seed = w.getSeed();
         final boolean place = settings.placeStructures;
+        final double maxOcean = settings.maxOceanPercent / 100.0;
         final org.bukkit.generator.WorldInfo info = w;
         pendingIndex = index;
-        java.util.concurrent.CompletableFuture<AreaLayout> f = java.util.concurrent.CompletableFuture.supplyAsync(() -> plan(info, vanilla, seed, index, place));
+        java.util.concurrent.CompletableFuture<AreaLayout> f = java.util.concurrent.CompletableFuture.supplyAsync(() -> plan(info, vanilla, seed, index, place, maxOcean));
         pending = f;
         f.thenAccept(l -> {
             if (l == null || !plugin.isEnabled()) return;
@@ -130,9 +131,9 @@ public final class BingoWorld {
     }
 
     private static AreaLayout plan(org.bukkit.generator.WorldInfo info, org.bukkit.generator.BiomeProvider vanilla,
-                                   long seed, int index, boolean place) {
+                                   long seed, int index, boolean place, double maxOcean) {
         AreaLayout.Sampler s = (x, y, z) -> vanilla.getBiome(info, x, y, z);
-        return AreaLayout.plan(index, index * AREA_SPACING, 0, BORDER / 2, seed, s, place);
+        return AreaLayout.plan(index, index * AREA_SPACING, 0, BORDER / 2, seed, s, place, maxOcean);
     }
 
     /**
@@ -157,7 +158,7 @@ public final class BingoWorld {
             try { layout = pending.get(); } catch (Exception e) { log.warning("Area planning failed: " + e); }
         }
         if (layout == null) {
-            try { layout = plan(w, w.vanillaBiomeProvider(), w.getSeed(), index, settings.placeStructures); }
+            try { layout = plan(w, w.vanillaBiomeProvider(), w.getSeed(), index, settings.placeStructures, settings.maxOceanPercent / 100.0); }
             catch (Throwable t) { log.severe("Could not plan Bingo area: " + t); return null; }
         }
         pending = null;

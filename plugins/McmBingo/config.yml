@@ -46,6 +46,9 @@ kit:
   cooked-beef: 64
 
 world:
+  # owner 2026-12-04: a big ocean ruins Bingo. At most this % of the play area may be ocean (rivers and beaches do not count);
+  # the game looks for another spot until one fits (100 = no limit).
+  max-ocean-percent: 10
   # Natural mob spawning (animals and hostile mobs). The server's spawn-animals/spawn-monsters=false would
   # otherwise switch them off in this world too, so the plugin sets this world's spawn flags itself.
   mob-spawning: true

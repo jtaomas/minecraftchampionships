@@ -186,8 +186,53 @@ public final class AreaLayout {
      * Pure computation from noise; no chunk is touched. Safe off the main thread.
      */
     public static AreaLayout plan(int index, int nominalX, int nominalZ, int half, long seed, Sampler vanilla, boolean placeStructures) {
-        Random rnd = new Random(seed * 31 + index * 0x9E3779B97F4A7C15L);
+        return plan(index, nominalX, nominalZ, half, seed, vanilla, placeStructures, 1.0);
+    }
+
+    /** Share of the border square (0-1) that is ocean (rivers, beaches and shores do not count), from the last plan. */
+    public double oceanShare = -1;
+
+    /** Ocean share of the border square around (cx, cz): sampled every {@link #STEP} blocks, rivers/beaches/shores not counted. */
+    static double oceanShare(Sampler v, int cx, int cz, int half) {
+        int lim = half - 8, all = 0, sea = 0;
+        for (int x = cx - lim; x <= cx + lim; x += STEP)
+            for (int z = cz - lim; z <= cz + lim; z += STEP) {
+                Biome b = v.biome(x, 64, z);
+                all++;
+                if (b != null && isWater(b) && b != RIVER && b != FROZEN_RIVER && b != BEACH && b != SNOWY_BEACH && b != STONY_SHORE) sea++;
+            }
+        return all == 0 ? 0 : (double) sea / all;
+    }
+
+    /**
+     * owner 2026-12-04: a big ocean ruins Bingo; at most {@code maxOcean} (0-1) of the area may be ocean. Candidate spots
+     * spiral out from the nominal centre (1000 blocks apart; areas are 4096 apart on x, so they never overlap) until one
+     * fits; if none of them does, the driest one is used.
+     */
+    public static AreaLayout plan(int index, int nominalX, int nominalZ, int half, long seed, Sampler vanilla, boolean placeStructures, double maxOcean) {
         int[] center = findCenter(vanilla, nominalX, nominalZ);
+        double share = oceanShare(vanilla, center[0], center[1], half);
+        if (maxOcean < 1.0 && share > maxOcean) {
+            int[] best = center; double bestShare = share;
+            search:
+            for (int ring = 1; ring <= 15; ring++)
+                for (int dx = -ring; dx <= ring; dx++)
+                    for (int dz = -ring; dz <= ring; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != ring || Math.abs(dx) > 1) continue;   // x stays within +-1000 of the slot
+                        int[] c = findCenter(vanilla, nominalX + dx * 1000, nominalZ + dz * 1000);
+                        double sh = oceanShare(vanilla, c[0], c[1], half);
+                        if (sh < bestShare) { best = c; bestShare = sh; }
+                        if (sh <= maxOcean) break search;
+                    }
+            center = best; share = bestShare;
+        }
+        AreaLayout out = planAt(index, center, half, seed, vanilla, placeStructures);
+        out.oceanShare = share;
+        return out;
+    }
+
+    private static AreaLayout planAt(int index, int[] center, int half, long seed, Sampler vanilla, boolean placeStructures) {
+        Random rnd = new Random(seed * 31 + index * 0x9E3779B97F4A7C15L);
         int cx = center[0], cz = center[1];
 
         // --- biomes: one per family, then 2 extras not already used
@@ -549,6 +594,7 @@ public final class AreaLayout {
             if (c.under != null) sb.append('+').append(c.under.name().toLowerCase(Locale.ROOT));
             sb.append(c.inner ? "* " : " ");
         }
+        if (oceanShare >= 0) sb.append("| ocean ").append(Math.round(oceanShare * 100)).append("% ");
         sb.append("| present ").append(biomes.size()).append(" | sites ");
         for (Site s : sites) sb.append(s.kind).append('@').append(s.x).append(',').append(s.z).append(' ');
         return sb.toString();
