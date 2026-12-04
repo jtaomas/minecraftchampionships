@@ -33,6 +33,10 @@ final class Settings {
     int skipAfterFalls = 8;
     int skipAfterSeconds = 90;
     int skipMax = 0;                // 0 = unlimited skips per runner
+    // owner 2026-12-04: the last N checkpoints need more falls / time before the skip is offered
+    int skipLateCount = 4;
+    int skipLateAfterFalls = 16;
+    int skipLateAfterSeconds = 180;
     // daylight
     long dayStart = 0, dayEnd = 12500;
     // players
@@ -83,6 +87,9 @@ final class Settings {
         s.skipAfterFalls = Math.max(1, c.getInt("game.skip.after-falls", s.skipAfterFalls));
         s.skipAfterSeconds = Math.max(10, c.getInt("game.skip.after-seconds", s.skipAfterSeconds));
         s.skipMax = Math.max(0, c.getInt("game.skip.max-per-player", s.skipMax));
+        s.skipLateCount = Math.max(0, c.getInt("game.skip.late-checkpoints", s.skipLateCount));
+        s.skipLateAfterFalls = Math.max(1, c.getInt("game.skip.late-after-falls", s.skipLateAfterFalls));
+        s.skipLateAfterSeconds = Math.max(10, c.getInt("game.skip.late-after-seconds", s.skipLateAfterSeconds));
         s.dayStart = c.getLong("daylight.start-time", s.dayStart);
         s.dayEnd = c.getLong("daylight.end-time", s.dayEnd);
         // ghost-players (set by /pw ghost) wins; players.translucent is the older name of the same switch

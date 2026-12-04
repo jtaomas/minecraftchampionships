@@ -31,6 +31,10 @@ game:
     after-falls: 8
     after-seconds: 90
     max-per-player: 0   # 0 = unlimited
+    # owner 2026-12-04: the last 4 checkpoints before the finish need more before the feather is offered
+    late-checkpoints: 4
+    late-after-falls: 16
+    late-after-seconds: 180
   start-leash-blocks: 4            # default: how far players may wander during the countdown
 
 daylight:

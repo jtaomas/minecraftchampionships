@@ -450,8 +450,10 @@ public final class ParkourWarriorGame implements McmGame {
         for (Run r : runs.values()) {
             if (r.status != Run.Status.ACTIVE || !r.online || r.skipOffered || !canSkip(r)) continue;
             if (r.cpSinceTick < 0) r.cpSinceTick = tick;
-            boolean byFalls = r.cpFalls >= s.skipAfterFalls;
-            boolean byTime = (tick - r.cpSinceTick) >= s.skipAfterSeconds * 20L;
+            // the checkpoint being attempted is r.cp + 1; the last skip.late-checkpoints of them ask for more
+            boolean late = r.cp + 1 > course.model().linear.checkpoints.size() - s.skipLateCount;
+            boolean byFalls = r.cpFalls >= (late ? s.skipLateAfterFalls : s.skipAfterFalls);
+            boolean byTime = (tick - r.cpSinceTick) >= (late ? s.skipLateAfterSeconds : s.skipAfterSeconds) * 20L;
             if (!byFalls && !byTime) continue;
             Player p = Bukkit.getPlayer(r.id);
             if (p == null) continue;
