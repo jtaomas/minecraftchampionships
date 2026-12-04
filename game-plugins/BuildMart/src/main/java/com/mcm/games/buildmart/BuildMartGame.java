@@ -117,6 +117,8 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         final TextDisplay[] holo = new TextDisplay[3];
         int next, built, coins, points;
         int stars;                                     // [MCC] stars of completed builds (gold = gold.stars), for Employee of the Month
+        /** Owner 2026-12-04: ids of every blueprint this team has had on a plot this game; a team can't pick one twice. */
+        final java.util.Set<String> picked = new java.util.HashSet<>();
         Team(String side, int room) { this.side = side; this.room = room; }
     }
 
@@ -702,7 +704,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     private BuildDef nextBuild(Team t) {
         for (int guard = 0; guard < deck.size(); guard++) {
             BuildDef d = deck.get(t.next++ % deck.size());
-            boolean dup = false;
+            boolean dup = t.picked.contains(d.id);
             for (BuildDef a : t.slot) if (a == d) dup = true;
             if (!dup) return d;
         }
@@ -775,6 +777,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         clearVolume(px, MallMap.copyZ(), true);
         t.slot[s] = d;
         t.goldSlot[s] = d != null && gold;
+        if (d != null) t.picked.add(d.id);
         recordSelected(t, s, d);
         if (d != null) {
             placeFloor(px, MallMap.copyZ(), d, true);
@@ -1458,6 +1461,11 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         if (d == null) { actionBar(p, "§7This blueprint will appear soon..."); return; }
         for (int s = 0; s < 3; s++)
             if (t.slot[s] == d) { actionBar(p, "§eYour team is already working on " + d.name); return; }
+        if (t.picked.contains(d.id)) {
+            actionBar(p, "§cYour team has already built " + d.name + " §7- pick a different blueprint");
+            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7f, 1f);
+            return;
+        }
         int free = -1;
         for (int s = 0; s < 3; s++) if (t.slot[s] == null) { free = s; break; }
         if (free < 0) { actionBar(p, "§cAll 3 plots are busy - finish a build first!"); return; }
