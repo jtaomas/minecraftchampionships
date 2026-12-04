@@ -63,9 +63,9 @@ public final class ParkourTagGame implements McmGame, Listener {
     static final int SPACING = 120;
     static final int WAIT_X = -80, WAIT_Y = 100, WAIT_Z = 20;
 
-    private static final int MIN_ROUNDS = 8;
-    private static final int MAX_ROUNDS = 8;
-    private static final int ROUND_SECONDS = 45;   // owner 2026-12-01: 45 s hunts (was 60)
+    private static final int MIN_ROUNDS = 9; // owner 2026-12-04: 3 maps x 3 rounds (MCC)
+    private static final int MAX_ROUNDS = 9;
+    private static final int ROUND_SECONDS = 60;   // owner 2026-12-04: back to 60 s hunts on every map (was 45)
     /** Hunt length of the current map (per-map override via PtMap.roundSeconds(), else the default). */
     private int roundSeconds() { return map != null && map.roundSeconds() > 0 ? map.roundSeconds() : ROUND_SECONDS; }
     private static final int PREP_SECONDS = 5;
@@ -79,7 +79,8 @@ public final class ParkourTagGame implements McmGame, Listener {
     // MCC coins (base x1.0, config coins.*; the core applies the event multiplier). See game-plugins/COINS.md.
     /** Owner 2026-12-01 (Kevin's MCC rule): runners glow, but only in the second half of each hunt, so hiding works early. */
     private boolean RUNNER_GLOW = true;
-    private double RUNNER_GLOW_FROM = 0.5;   // share of the hunt after which runners glow
+    private double RUNNER_GLOW_FROM = 0.5;   // share of the hunt after which runners glow (only if RUNNER_GLOW_LAST is 0)
+    private int RUNNER_GLOW_LAST = 30;      // owner 2026-12-04: runners glow for the last this-many seconds of every hunt
     private boolean runnersGlowing;
     private int PTS_SURVIVE_TICK = 2;      // MCC: 2 every 10 s a hunted runner survives
     private int PTS_SURVIVE_FULL = 0;      // MCC: nothing extra for being alive at the end (OURS if > 0)
@@ -189,7 +190,7 @@ public final class ParkourTagGame implements McmGame, Listener {
     private PtMap map;
     /** All four maps, one block of arenas each; 3 rounds per map per game. */
     private final java.util.List<PtMap> maps = new java.util.ArrayList<>();
-    private static final int ROUNDS_PER_MAP = 2;
+    private static final int ROUNDS_PER_MAP = 3;
     private int spacing = SPACING;
     private String forcedMap;
 
@@ -577,7 +578,9 @@ public final class ParkourTagGame implements McmGame, Listener {
     }
 
     private void setDoor(Match m, int sideIdx, Material mat) {
-        for (int[] d : map.cages().get(sideIdx).doorCells()) cageBlock(m, d).setType(mat, false);
+        Cage dc = map.cages().get(sideIdx);
+        if (dc.custom() != null && mat != Material.AIR) mat = Material.IRON_BARS;   // map-built start room: bars instead of the coloured glass door
+        for (int[] d : dc.doorCells()) cageBlock(m, d).setType(mat, false);
     }
 
     /** Door glass on "Starting in": black, black, red, yellow, lime, then open (the MG-PT-01 / MCC cage pattern). */
@@ -786,7 +789,7 @@ public final class ParkourTagGame implements McmGame, Listener {
             case LIVE -> {
                 liveElapsed++;
                 ctx.setTimer(Math.max(0, roundSeconds() - liveElapsed), roundSeconds(), McmGameContext.TIME_LEFT);
-                updateRunnerGlow(RUNNER_GLOW && liveElapsed >= Math.round(roundSeconds() * RUNNER_GLOW_FROM));
+                updateRunnerGlow(RUNNER_GLOW && liveElapsed >= (RUNNER_GLOW_LAST > 0 ? roundSeconds() - RUNNER_GLOW_LAST : Math.round(roundSeconds() * RUNNER_GLOW_FROM)));
                 if (liveElapsed % 10 == 0 && liveElapsed < roundSeconds()) awardSurvivalTick();
                 if (liveElapsed % 10 == 0 && liveElapsed < roundSeconds()) announceSurvival();
                 if (liveElapsed >= roundSeconds()) { endRound(true); return; }
@@ -1577,6 +1580,7 @@ public final class ParkourTagGame implements McmGame, Listener {
         PTS_SURVIVE_TICK = Math.max(0, c.getInt("coins.survive-10s", 2));
         RUNNER_GLOW = c.getBoolean("runner-glow.enabled", true);
         RUNNER_GLOW_FROM = Math.max(0, Math.min(1, c.getDouble("runner-glow.from-fraction", 0.5)));
+        RUNNER_GLOW_LAST = Math.max(0, c.getInt("runner-glow.last-seconds", 30));
         PTS_SURVIVE_FULL = Math.max(0, c.getInt("coins.survive-round", 0));
         PTS_SIDE_SURVIVE = Math.max(0, c.getInt("coins.runners-survive-pool", 60));
         PTS_TAG_BASE = Math.max(0, c.getInt("coins.tag", 6));

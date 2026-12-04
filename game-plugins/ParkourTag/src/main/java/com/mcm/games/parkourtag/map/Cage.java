@@ -11,7 +11,16 @@ import java.util.List;
  * into the arena. The room behind the front wall is 5 wide, 3 deep and 3 high. The door is 3 wide and 3 high.
  * Walls, floor and roof are one block thick.
  */
-public record Cage(int x, int y, int z, int fx, int fz, String wall, String floor) {
+public record Cage(int x, int y, int z, int fx, int fz, String wall, String floor, Custom custom) {
+    /**
+     * Optional map-built start room (e.g. the Dustbowl kiosk): the map builds the room itself, this only tells the game
+     * where the door, carpet, sign and spawn points are. All cells are map-local. The door is painted with iron bars
+     * while shut and cleared at round start.
+     */
+    public record Custom(List<int[]> door, List<int[]> carpet, int[] sign, List<double[]> spawns) {}
+
+    public Cage(int x, int y, int z, int fx, int fz, String wall, String floor) { this(x, y, z, fx, fz, wall, floor, null); }
+
     public static final int HALF = 2;    // interior lateral half-width
     public static final int DEPTH = 3;   // interior depth
     public static final int HEIGHT = 3;  // interior height
@@ -38,6 +47,7 @@ public record Cage(int x, int y, int z, int fx, int fz, String wall, String floo
 
     /** Builds the frame with neutral glass and a closed (black) door. */
     public void build(BlockSink s) {
+        if (custom != null) return;   // the map builds its own room
         int w = HALF + 1;
         for (int l = -w; l <= w; l++) {
             for (int d = 0; d <= DEPTH + 1; d++) {
@@ -60,12 +70,14 @@ public record Cage(int x, int y, int z, int fx, int fz, String wall, String floo
     private static boolean isDoor(int l, int dy) { return Math.abs(l) <= 1 && dy >= 0 && dy <= 2; }  // 3 high: no head-hitter at the exit
 
     public List<int[]> doorCells() {
+        if (custom != null) return custom.door();
         List<int[]> out = new ArrayList<>();
         for (int l = -1; l <= 1; l++) for (int dy = 0; dy <= 1; dy++) out.add(at(l, 0, dy));
         return out;
     }
 
     public List<int[]> glassCells() {
+        if (custom != null) return new ArrayList<>();
         List<int[]> out = new ArrayList<>();
         for (int l = -HALF; l <= HALF; l++) for (int dy = 0; dy < HEIGHT; dy++) if (!isDoor(l, dy)) out.add(at(l, 0, dy));
         return out;
@@ -73,16 +85,18 @@ public record Cage(int x, int y, int z, int fx, int fz, String wall, String floo
 
     /** Cells of the interior floor surface (team carpet goes here). */
     public List<int[]> carpetCells() {
+        if (custom != null) return custom.carpet();
         List<int[]> out = new ArrayList<>();
         for (int l = -HALF; l <= HALF; l++) for (int d = 1; d <= DEPTH; d++) out.add(at(l, d, 0));
         return out;
     }
 
     /** The sign: on the back wall, centre, at eye level, facing the door. */
-    public int[] signPos() { return at(0, DEPTH, 1); }
+    public int[] signPos() { if (custom != null) return custom.sign(); return at(0, DEPTH, 1); }
 
     /** Spawn point {x, y, z, yaw} for slot i (0..4), on the middle row of the room. */
     public double[] slot(int i) {
+        if (custom != null) { double[] c = custom.spawns().get(Math.floorMod(i, custom.spawns().size())); return new double[]{c[0], c[1], c[2], yaw()}; }
         int l = new int[]{0, -1, 1, -2, 2}[Math.floorMod(i, 5)];
         int[] c = at(l, 2, 0);
         return new double[]{c[0] + 0.5, c[1], c[2] + 0.5, yaw()};

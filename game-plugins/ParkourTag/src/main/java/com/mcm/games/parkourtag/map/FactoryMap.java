@@ -34,7 +34,7 @@ public final class FactoryMap implements PtMap {
 
     @Override public String id() { return "factory"; }
     @Override public String displayName() { return "Factory"; }
-    @Override public int roundSeconds() { return 35; } // owner 2026-12-01: 35 s (was 40; default is now 45)
+    // owner 2026-12-04: no own hunt length any more; every map uses the 60 s default
     @Override public boolean finished() { return true; }
     @Override public int sizeX() { return W + 2 * M; }
     @Override public int sizeY() { return Y0 + 22; }   // covers the pylon top (Y0 + 20) and the barrier roof

@@ -1,0 +1,40 @@
+{
+ "profile": "testing",
+ "moved": [
+  [
+   "McmAceRace/worlds/mcc15.yml",
+   "McmAceRace/worlds/disabled/mcc15.yml"
+  ],
+  [
+   "McmAceRace/worlds/spacerace.yml",
+   "McmAceRace/worlds/disabled/spacerace.yml"
+  ],
+  [
+   "McmAceRace/worlds/yetisetgo.yml",
+   "McmAceRace/worlds/disabled/yetisetgo.yml"
+  ],
+  [
+   "McmRace/imported/hylur_northarc",
+   "McmRace/imported/disabled/hylur_northarc"
+  ],
+  [
+   "McmRace/imported/hylur_ribcage",
+   "McmRace/imported/disabled/hylur_ribcage"
+  ],
+  [
+   "McmRace/imported/rainforest_run",
+   "McmRace/imported/disabled/rainforest_run"
+  ],
+  [
+   "McmTgttos/imported/sky_race_orange",
+   "McmTgttos/imported/disabled/sky_race_orange"
+  ],
+  [
+   "McmTgttos/imported/tg_walls",
+   "McmTgttos/imported/disabled/tg_walls"
+  ]
+ ],
+ "hidden": "  - sandsoftime15\n  - wizardbattle\n  - decisiondome\n  - sandsoftime\n  - gridrunners\n  - gridrunners15\n  - dodgebolt\n  - mccskybattle\n  - skybattle\n",
+ "pool": "[mcc6_full]   # owner 2026-11-30: MCC6 only (mcc28 not reviewed yet)",
+ "short_team_bonus": "true"
+}

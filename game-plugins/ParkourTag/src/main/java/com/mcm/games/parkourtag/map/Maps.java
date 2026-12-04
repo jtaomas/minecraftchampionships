@@ -7,6 +7,7 @@ public final class Maps {
     private Maps() {}
 
     public static List<PtMap> all() {
-        return List.of(new DustbowlMap(), new UrbanJungleMap(), new FactoryMap(), new StadiumMap());
+        // owner 2026-12-04: Factory taken out (3 maps x 3 rounds); FactoryMap.java stays for later
+        return List.of(new DustbowlMap(), new UrbanJungleMap(), new StadiumMap());
     }
 }

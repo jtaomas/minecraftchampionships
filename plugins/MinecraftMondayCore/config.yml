@@ -1,3 +1,16 @@
+recap:
+  enabled: true
+  top-players: 5
+  times-shown: 10
+mcc-championship-games: 8 # MCC championship length: this many games (picked in the Decision Dome from the playlist), then the finale (Dodgebolt) between the top 2 teams. 0 = every playlist game.
+health-below-name-games: # Game ids that show each player's health under their name (20 full, 0 dead). PvP games.
+  - hungergames
+  - sg
+  - kitpvp
+  - mccskybattle
+  - skybattle
+  - battlebox
+  - wizardbattle
 results:
   enabled: true
   min-players: 24
@@ -8,17 +21,15 @@ staff: # Player names that are staff/spectators: never put on a team or into a g
   []
 finale-game: dodgebolt # Played last, between the top two teams, and never a Decision Dome vote option (MCC: Dodgebolt). Empty = none.
 hidden-games: # Installed games kept out of the menus, map picker and championship playlists (still startable with /mcm play <id>).
+  - decisiondome
+  - skyblockle
+  - sandsoftime
   - sandsoftime15
   - wizardbattle
-  - decisiondome
-  - sandsoftime
   - gridrunners
   - gridrunners15
-  - dodgebolt
-  - mccskybattle
-  - skybattle
 default-lobby: mcc # Where players spawn: mcc = the Block Showdown MCC hub (when built), mm = the Minecraft Monday lobby. The other one is reached from the compass.
-admin-tools-item: true # Give ops the Admin Tools feather (hotbar slot 9 + inventory slot 18) that opens /mcm tools.
+admin-tools-item: true # Give ops the Admin Tools feather (one copy, top-right inventory slot by default; right-click it to open /mcm tools).
 admin-tools-hidden-in-games: # Game ids during which the Admin Tools feather is removed (default: none, ops always have it). Use /mcm tools then.
   []
 minecraft-monday-external-games: # Ids of installed external games that belong to Minecraft Monday (with the 7 built-ins, MM lobby, /mcm start),
@@ -38,6 +49,8 @@ mcc-championship-playlist: # MCC game ids for /mcm start mcc. Empty = every inst
   - battlebox
   - acerace
   - buildmart
+  - meltdown15
+  - mccskybattle
   - dodgebolt
 championship-playlist: # Game ids in order. Empty = the 7 built-in events followed by every installed MCC game.
                        # Built-ins: sg, parkour, dropper, tntrun, spleef, kitpvp, survival, oneshot. Run /mcm games for MCC game ids.
@@ -66,16 +79,18 @@ championship-playlist: # Game ids in order. Empty = the 7 built-in events follow
 mcc-hub:
   ambient-fireworks-per-minute: 3.0 # Average ambient fireworks per minute over the MCC hub between games (0 = none). Game wins, the podium and the vote reveal still fire.
   enabled: true # Build/load the MCC hub island (world mcc_lobby) as the lobby for MCC games.
-fast-test: false # Admin fast-test mode (/mcm fast on|off): every core wait (countdowns, intermissions, votes, reveals) is cut to <= 1 s.
+fast-test: true # Admin fast-test mode (/mcm fast on|off): every core wait (countdowns, intermissions, votes, reveals) is cut to <= 1 s.
 dropper:
   stage-count: 5 # Stages per Multi-Stage Dropper round (1-12, capped by the stages available).
   imported-stages: always # Imported shafts from plugins/MinecraftMondayCore/imported-droppers/: always = every ready one is in the round, the rest
                           # built-in stages; mixed = shuffled into one pool with the built-ins; off = built-in stages only.
 hud:
+  event-short: MCC
+  event-code: ''
   event-name: MINECRAFT CHAMPIONSHIPS # Event name at the top of the MCC-style sidebar and tab list.
 teams:
   size: 4 # Players per full team (/mcm teamsize <n> changes and saves it). Auto-balance and the team cap count registered members, online or not.
-  count: 8 # How many teams are in use (1-10, in the order Red, Orange, Yellow, Lime, Green, Cyan, Aqua, Blue, Purple, Pink): team pads, /team slots, auto-balance, Decision Dome pods.
+  count: 10 # How many teams are in use (1-10, in the order Red, Orange, Yellow, Lime, Green, Cyan, Aqua, Blue, Purple, Pink): team pads, /team slots, auto-balance, Decision Dome pods.
 coins:
   mcc-team-size: 4 # MCC team size. A team pool ('160 coins shared amongst the team') pays pool / this to each member, the MCC per-member share.
   team-pool-split: mcc # mcc = each member gets pool / coins.mcc-team-size (default); team = the pool is split across the side's online members.
@@ -117,3 +132,6 @@ briefing:
   enabled: true
   seconds: 20
   skip-in-fast-test: true
+team-import:
+  url: https://ystogmijufplflrmmcny.supabase.co/rest/v1/
+  key: sb_publishable_4jblNixoDbnPNKE9_5GdrQ_eWPeOv4M # /mcm team import: reads the teams players picked on the website (Supabase REST, public read-only anon key).

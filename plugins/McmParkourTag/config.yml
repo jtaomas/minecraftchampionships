@@ -23,4 +23,5 @@ bench-uneven-teams: true
 # hunt has passed, so hiding works in the first half and running matters in the second. 0.5 = the last half.
 runner-glow:
   enabled: true
-  from-fraction: 0.5
+  from-fraction: 0.5        # only used when last-seconds is 0
+  last-seconds: 30          # owner 2026-12-04: runners glow for the last 30 s of every 60 s hunt
