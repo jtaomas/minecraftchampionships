@@ -27,7 +27,17 @@ public final class DomeSettings {
     public boolean excludeFirstVote = true;
     public boolean excludeAudience = true;
     public boolean phaseTwoPowerUps = false;
-    public int maxPowerUpsPerTeam = 2;
+    public int maxPowerUpsPerTeam = 1; // owner 2026-12-04: 1 per team per vote (was 2 from vote 4)
+    /** owner 2026-12-04: drop weights per power-up id (MCC rarity: common 3, uncommon 2, rare 1, epic 0.5). */
+    public final java.util.Map<String, Double> weights = new java.util.HashMap<>(java.util.Map.ofEntries(
+            java.util.Map.entry("glacia", 3.0), java.util.Map.entry("waxing", 3.0), java.util.Map.entry("waning", 3.0),
+            java.util.Map.entry("mega_chicken_egg", 3.0), java.util.Map.entry("mitosis", 2.0), java.util.Map.entry("sticking", 2.0),
+            java.util.Map.entry("frog_egg", 2.0), java.util.Map.entry("swapping", 1.0), java.util.Map.entry("mega_frog_egg", 1.0),
+            java.util.Map.entry("coin_of_fate", 1.0), java.util.Map.entry("spellcheck", 0.5), java.util.Map.entry("swinging_watch", 0.5),
+            java.util.Map.entry("levitas", 3.0), java.util.Map.entry("petrify", 2.0), java.util.Map.entry("transmutation", 2.0),
+            java.util.Map.entry("dunking", 2.0), java.util.Map.entry("infernus", 1.0), java.util.Map.entry("freezing", 1.0),
+            java.util.Map.entry("cage", 3.0)));
+    public double weight(String id) { return weights.getOrDefault(id, 1.0); }
     public boolean debug = false;
     public boolean allowCrossWedge = true;
     public int maxChickens = 200;
@@ -56,7 +66,9 @@ public final class DomeSettings {
         s.excludeFirstVote = c.getBoolean("powerups.exclude-first-vote", true);
         s.excludeAudience = c.getBoolean("powerups.exclude-audience", true);
         s.phaseTwoPowerUps = c.getBoolean("powerups.phase-2", false);
-        s.maxPowerUpsPerTeam = clamp(c.getInt("powerups.max-per-team", 2), 0, 4);
+        s.maxPowerUpsPerTeam = clamp(c.getInt("powerups.max-per-team", 1), 0, 4);
+        org.bukkit.configuration.ConfigurationSection ws = c.getConfigurationSection("powerups.weights");
+        if (ws != null) for (String k : ws.getKeys(false)) s.weights.put(k, Math.max(0.0, ws.getDouble(k, 1.0)));
         s.debug = c.getBoolean("debug", false);
         s.allowCrossWedge = c.getBoolean("chickens.allow-cross-wedge", true);
         s.maxChickens = clamp(c.getInt("chickens.max", 200), 20, 400);

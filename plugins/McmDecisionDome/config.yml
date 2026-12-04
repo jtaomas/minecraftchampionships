@@ -25,7 +25,20 @@ powerups:
   enabled: true
   exclude-first-vote: true    # no power-ups on the Game 1 vote
   exclude-audience: true      # no power-ups on an audience vote
-  max-per-team: 2
+  max-per-team: 1             # owner 2026-12-04: 1 power-up per team per vote (was 2 from vote 4)
   phase-2: false              # Levitas, Infernus, Petrify, Transmutation, Cage, Freezing, Dunking
+  weights:                    # drop weight per power-up (MCC rarity: common 3, uncommon 2, rare 1, epic 0.5; 0 = never)
+    glacia: 3.0
+    waxing: 3.0
+    waning: 3.0
+    mega_chicken_egg: 3.0
+    mitosis: 2.0
+    sticking: 2.0
+    frog_egg: 2.0
+    swapping: 1.0
+    mega_frog_egg: 1.0
+    coin_of_fate: 1.0
+    spellcheck: 0.5
+    swinging_watch: 0.5
 
 debug: false

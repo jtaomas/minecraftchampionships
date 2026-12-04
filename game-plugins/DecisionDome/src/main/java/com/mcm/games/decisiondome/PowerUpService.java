@@ -54,6 +54,19 @@ final class PowerUpService {
         this.podOf = podOf;
     }
 
+    /** owner 2026-12-04: weighted pick (powerups.weights.<id>, MCC-like rarity); weight 0 never drops. */
+    private int weightedIndex(List<PowerUpRegistry.Def> pool) {
+        double total = 0;
+        for (PowerUpRegistry.Def d : pool) total += Math.max(0, settings.weight(d.id()));
+        if (total <= 0) return rng.nextInt(pool.size());
+        double r = rng.nextDouble() * total;
+        for (int i = 0; i < pool.size(); i++) {
+            r -= Math.max(0, settings.weight(pool.get(i).id()));
+            if (r < 0) return i;
+        }
+        return pool.size() - 1;
+    }
+
     /** Grant power-ups per team. Excluded on Game 1 and the audience vote by the caller/settings. */
     void grant(List<TeamPod> pods) {
         if (pods == null || pods.isEmpty()) return;
@@ -64,7 +77,7 @@ final class PowerUpService {
             if (pod.members().isEmpty()) continue;
             List<PowerUpRegistry.Def> pool = new ArrayList<>(defs);
             for (int i = 0; i < count && !pool.isEmpty(); i++) {
-                PowerUpRegistry.Def def = pool.remove(rng.nextInt(pool.size()));
+                PowerUpRegistry.Def def = pool.remove(weightedIndex(pool)); // owner 2026-12-04: rarity weights
                 if (def.egg()) {
                     pod.addExtraEggs(1);
                     Player p = firstOnline(pod);
@@ -199,12 +212,13 @@ final class PowerUpService {
                 return true;
             }
             case "spellcheck" -> {
-                spellLockUntil = engine.totalTick() + 200;
-                hooks.announce("§d[Spellcheck] §fSpells and curses are blocked for 10 seconds.");
+                // owner 2026-12-04: 6 s instead of 10 s; a second cast never shortens an active lock
+                spellLockUntil = Math.max(spellLockUntil, engine.totalTick() + 120);
+                hooks.announce("§d[Spellcheck] §fSpells and curses are blocked for 6 seconds.");
                 return true;
             }
             case "swinging_watch" -> {
-                engine.freezeAll(200);
+                engine.freezeAll(100); // owner 2026-12-04: 5 s instead of 10 s
                 for (Chicken c : engine.chickens()) fx(w, c, Particle.NOTE);
                 return true;
             }
