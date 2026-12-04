@@ -134,6 +134,7 @@ public final class WorldRace implements McmGame {
     public void start(McmGameContext context) {
         stop();
         ctx = context;
+        context.setSidebarFooter(this::footer);   // owner 2026-12-04: MCC 17 standings under the coin row
         scoring.load(plugin.getConfig());
         if (maps.isEmpty()) { context.finish("No Ace Race maps installed"); return; }
         // owner 2026-12-04: every yml in worlds/ is registered (so /mcm can force mcc15 etc.), but only the
@@ -326,6 +327,7 @@ public final class WorldRace implements McmGame {
                         r.cpTrident = hasTrident(p);
                     } else if (((org.bukkit.entity.Entity) p).isOnGround()) setCheckpoint(p, r);
                     r.nextWp++;
+                    r.stageTicks.add(tick);   // owner 2026-12-04 (MCC standings): when this checkpoint was reached
                     // owner 2026-12-04: checkpoint coins every lap (coins.checkpoint), shown in chat by the core and
                     // flashed on the action bar here
                     int paid = scoring.checkpoint(ctx, r.id, r.lap, map.laps, r.nextWp, map.waypoints.size());
@@ -335,6 +337,12 @@ public final class WorldRace implements McmGame {
                     r.splitTick = tick;
                 }
             } else if (passes(map.finish, r.prev, loc)) {
+                // owner 2026-12-04: MCC lap line, lap time and best lap (MCC 17 Ace Race chat)
+                r.stageTicks.add(tick);
+                int lapTicks = tick - r.lapStartTick;
+                if (r.bestLapTicks < 0 || lapTicks < r.bestLapTicks) r.bestLapTicks = lapTicks;
+                r.lapStartTick = tick;
+                announceLap(p, r, r.lap, lapTicks);
                 if (r.lap < map.laps) {
                     int paid = scoring.lap(ctx, r.id, r.lap, map.laps);
                     r.lap++;
@@ -365,9 +373,18 @@ public final class WorldRace implements McmGame {
     private void finish(Player p, Racer r) {
         r.finished = true;
         r.place = ++finishCount;
+        r.finishTick = tick;
         scoring.finish(ctx, r.id);
-        scoring.place(ctx, r.id, r.place);
-        hud.finish(p, r.place, Math.max(0L, System.currentTimeMillis() - startMillis));
+        // owner 2026-12-04: MCC finish line, paid and printed by the core's coin line in one go:
+        // "[+1750 coin] [>] You finished the race in 04:33.00 and made 1st place! You earned 300 extra coins as a bonus!"
+        int bonus = scoring.placementCoins(r.place);
+        long shownBonus = ctx == null ? bonus : Math.round(bonus * ctx.coinMultiplier() * ctx.teamCoinFactor(r.id));
+        String line = "[▶] You finished the race in " + RaceTimes.clock(raceMillis(r)) + " and made " + RaceTimes.ordinal(r.place) + " place!"
+                + (bonus > 0 ? " You earned " + shownBonus + " extra coins as a bonus!" : "");
+        if (scoring.placePoints(r.place) > 0) scoring.place(ctx, r.id, r.place, line);
+        else p.sendMessage(Component.text(line, NamedTextColor.GREEN));
+        McmFx.title(p, " ", ChatColor.WHITE + "You finished in " + ChatColor.YELLOW + RaceTimes.ordinal(r.place) + " place", 5, 50, 10);
+        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         strip(p);
         McmSpectator.makeSpectator(p, startLoc());
     }
@@ -837,20 +854,123 @@ public final class WorldRace implements McmGame {
         int left = 0;
         for (Racer r : racers.values()) if (!r.finished && !r.dnf) left++;
         ctx.setTimer(Math.max(0, timeLeft), map.timeLimit);
-        ctx.setSidebarLines(List.of(
-                ChatColor.GRAY + "Map " + ChatColor.WHITE + map.name,
-                ChatColor.GRAY + "Laps " + ChatColor.YELLOW + map.laps,
-                ChatColor.GRAY + "Finished " + ChatColor.YELLOW + finishCount + "/" + racers.size(),
-                ChatColor.GRAY + "Racing " + ChatColor.YELLOW + left));
+        // owner 2026-12-04: MCC 17 sidebar. The core already shows game, map and the timer; the race's own lines
+        // (Map/Laps/Finished/Racing) are gone so the standings footer fits in the 15 sidebar rows.
+        ctx.setSidebarLines(List.of());
     }
 
+    /** Position in the MCC standings (finished racers by place, then progress). */
     private int place(Racer r) {
-        int ahead = finishCount;
-        for (Racer o : racers.values()) {
-            if (o == r || o.finished || o.dnf) continue;
-            if (o.lap > r.lap || (o.lap == r.lap && o.nextWp > r.nextWp)) ahead++;
+        int i = standings().indexOf(r);
+        return i < 0 ? racers.size() : i + 1;
+    }
+
+    // ------------------------------------------------------------------ owner 2026-12-04: MCC standings, lap and finish chat
+
+    private int stage(Racer r) { return r.stageTicks.size() - 1; }
+
+    /** Race time of a finished racer, from his start (the race start, or his late-join tick). */
+    private static long raceMillis(Racer r) { return (long) (r.finishTick - r.stageTicks.get(0)) * 50L; }
+
+    /** Finished racers by place, then by stage reached (lap line or checkpoint), then who reached it first. Quitters last. */
+    private List<Racer> standings() {
+        List<Racer> out = new ArrayList<>(racers.values());
+        out.sort((a, b) -> {
+            if (a.finished != b.finished) return a.finished ? -1 : 1;
+            if (a.finished) return Integer.compare(a.place, b.place);
+            if (a.dnf != b.dnf) return a.dnf ? 1 : -1;
+            int sa = stage(a), sb = stage(b);
+            if (sa != sb) return Integer.compare(sb, sa);
+            return Integer.compare(a.stageTicks.get(sa), b.stageTicks.get(sb));
+        });
+        return out;
+    }
+
+    private String progress(Racer r) {
+        return r.finished ? RaceTimes.clock(raceMillis(r))
+                : "L" + Math.min(r.lap, map.laps) + " CP" + r.nextWp + "/" + map.waypoints.size();
+    }
+
+    /** Leader: his time (or progress while nobody has finished); others: time behind him at the last stage both reached. */
+    private String gapText(Racer r, Racer leader) {
+        if (r == leader) return progress(r);
+        if (r.finished && leader.finished) return RaceTimes.gap((r.finishTick - leader.finishTick) * 50L);
+        int s = stage(r);
+        if (s <= 0 || s >= leader.stageTicks.size()) return progress(r);
+        return RaceTimes.gap((long) (r.stageTicks.get(s) - leader.stageTicks.get(s)) * 50L);
+    }
+
+    private String sideKey(UUID id) {
+        String team = ctx == null ? null : ctx.teamOf(id);
+        return team != null ? "TEAM:" + team : "SOLO:" + id;
+    }
+
+    private ChatColor nameColor(UUID id) { return McmFx.sideColor(ctx, sideKey(id)); }
+
+    /** Sidebar row: "1. \u25A0 Name  +4.25s" (the square in the team colour stands in for the team icon, see report). */
+    private String row(int pos, Racer r, Racer leader) {
+        ChatColor c = nameColor(r.id);
+        return ChatColor.WHITE + "" + pos + ". " + c + "\u25A0 " + c + r.name + "  " + ChatColor.WHITE + gapText(r, leader);
+    }
+
+    /** Per-player footer under the core's coin row (MCC 17: Standings, own row, top 3, Lap, Total Time, Best Lap). */
+    private List<String> footer(UUID viewer) {
+        if (map == null || state == State.IDLE) return List.of();
+        List<Racer> st = standings();
+        if (st.isEmpty()) return List.of();
+        Racer leader = st.get(0);
+        List<String> out = new ArrayList<>();
+        out.add(ChatColor.AQUA + "Standings:");
+        Racer me = racers.get(viewer);
+        if (me != null) {
+            out.add(row(st.indexOf(me) + 1, me, leader));
+            out.add("");
         }
-        return ahead + 1;
+        for (int i = 0; i < Math.min(3, st.size()); i++) {
+            if (st.get(i).dnf && !st.get(i).finished) break;
+            out.add(row(i + 1, st.get(i), leader));
+        }
+        if (me != null) {
+            // the core shows 9 footer rows; MCC's blank line before "Lap:" is the one that does not fit
+            long total = me.finished ? raceMillis(me) : state == State.RACING ? (tick - me.stageTicks.get(0)) * 50L : 0L;
+            out.add(ChatColor.GREEN + "Lap: " + ChatColor.WHITE + Math.min(me.lap, map.laps) + "/" + map.laps);
+            out.add(ChatColor.GREEN + "Total Time: " + ChatColor.WHITE + RaceTimes.clock(Math.max(0, total)));
+            out.add(ChatColor.GREEN + "Best Lap: " + ChatColor.WHITE + (me.bestLapTicks < 0 ? "--:--.--" : RaceTimes.clock(me.bestLapTicks * 50L)));
+        }
+        return out;
+    }
+
+    private static final net.kyori.adventure.key.Key ICON_FONT = net.kyori.adventure.key.Key.key("mcc", "icon");
+    private static final String[] TEAMS = {"Red", "Orange", "Yellow", "Lime", "Green", "Cyan", "Aqua", "Blue", "Purple", "Pink"};
+
+    /** The core's team icon: the pack glyph (font mcc:icon) for pack players, a square in the team colour otherwise. */
+    private Component teamIcon(Player viewer, UUID racer) {
+        String team = ctx == null ? null : ctx.teamOf(racer);
+        int i = team == null ? -1 : java.util.Arrays.asList(TEAMS).indexOf(team);
+        if (McmFx.hasPack(viewer)) {
+            char glyph = i < 0 ? '\uE00B' : (char) ('\uE010' + i);
+            return Component.empty().append(Component.text(String.valueOf(glyph), NamedTextColor.WHITE).font(ICON_FONT));
+        }
+        java.awt.Color a = nameColor(racer).asBungee().getColor();
+        return Component.empty().append(Component.text("\u25A0", a == null ? NamedTextColor.WHITE
+                : net.kyori.adventure.text.format.TextColor.color(a.getRGB() & 0xFFFFFF)));
+    }
+
+    /** MCC: the racer reads "You finished lap 1/2 in 02:15.05!" (yellow); everyone else "[>] icon Name has finished lap ...". */
+    private void announceLap(Player racer, Racer r, int lap, int lapTicks) {
+        String time = RaceTimes.clock(lapTicks * 50L);
+        racer.sendMessage(Component.text("[\u25B6] You finished lap " + lap + "/" + map.laps + " in " + time + "!", NamedTextColor.YELLOW));
+        java.awt.Color a = nameColor(r.id).asBungee().getColor();
+        net.kyori.adventure.text.format.TextColor nc = a == null ? NamedTextColor.WHITE
+                : net.kyori.adventure.text.format.TextColor.color(a.getRGB() & 0xFFFFFF);
+        Set<Player> to = new java.util.LinkedHashSet<>(world.getPlayers());
+        to.addAll(online());
+        to.remove(racer);
+        for (Player v : to) {
+            v.sendMessage(Component.text("[\u25B6] ", NamedTextColor.WHITE).append(teamIcon(v, r.id)).append(Component.space())
+                    .append(Component.text(r.name, nc))
+                    .append(Component.text(" has finished lap " + lap + "/" + map.laps + " in " + time + "!", NamedTextColor.WHITE)));
+        }
     }
 
     private boolean allDone() {
@@ -863,12 +983,16 @@ public final class WorldRace implements McmGame {
         state = State.ENDING;
         if (tickTask != null) { tickTask.cancel(); tickTask = null; }
         List<Racer> top = racers.values().stream().filter(r -> r.finished)
-                .sorted(Comparator.comparingInt(r -> r.place)).limit(5).toList();
+                .sorted(Comparator.comparingInt(r -> r.place)).limit(10).toList();
         if (ctx != null) {
             ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "ACE RACE - " + reason);
-            for (Racer r : top) {
-                Player p = Bukkit.getPlayer(r.id);
-                ctx.broadcast(ChatColor.GRAY + "" + r.place + ". " + ChatColor.WHITE + (p == null ? "?" : p.getName()));
+            // owner 2026-12-04: the top-10 finish times go into the core's end-of-game recap (after "Top players")
+            // instead of Ace Race's own top-5 chat list
+            Map<UUID, Long> times = new LinkedHashMap<>();
+            for (Racer r : top) times.put(r.id, raceMillis(r));
+            if (!times.isEmpty()) {
+                try { ctx.recapTimes("Fastest times:", times, false); }
+                catch (Throwable t) { plugin.getLogger().warning("Ace Race: core has no recapTimes (" + t + ")"); }
             }
             ctx.setTimer(0, map.timeLimit);
         }
@@ -900,6 +1024,7 @@ public final class WorldRace implements McmGame {
             if (p.getGameMode() == GameMode.SPECTATOR) p.setGameMode(GameMode.ADVENTURE);
         }
         racers.clear();
+        if (ctx != null) { try { ctx.setSidebarFooter(null); } catch (Throwable ignored) { } }   // owner 2026-12-04
         ctx = null;
         map = null;
         world = null;
@@ -953,6 +1078,7 @@ public final class WorldRace implements McmGame {
             Racer r = new Racer(player.getUniqueId());
             r.checkpoint = at.clone();
             r.cpTrident = map.trident;
+            if (state == State.RACING) { r.lapStartTick = tick; r.stageTicks.set(0, tick); }   // owner 2026-12-04
             racers.put(player.getUniqueId(), r);
             player.teleport(at);
             prepare(player);
@@ -988,6 +1114,16 @@ public final class WorldRace implements McmGame {
         final Map<Integer, Integer> ruleHits = new HashMap<>();
         final Map<Integer, Integer> zoneHits = new HashMap<>();
 
-        Racer(UUID id) { this.id = id; }
+        // owner 2026-12-04: MCC standings / lap times. stageTicks.get(n) = tick the racer crossed his n-th checkpoint
+        // or lap line (0 = start), so two racers compare at the last stage both reached.
+        String name = "?";
+        int lapStartTick, bestLapTicks = -1, finishTick;
+        final List<Integer> stageTicks = new ArrayList<>(List.of(0));
+
+        Racer(UUID id) {
+            this.id = id;
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) name = p.getName();
+        }
     }
 }
