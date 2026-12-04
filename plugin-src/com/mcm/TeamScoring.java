@@ -55,7 +55,8 @@ public class TeamScoring {
     private java.util.function.Predicate<UUID> excluded = id -> false;
     private java.io.File file;
     /** Results log hook: told every whole-coin change of a player's score (see ChampionshipResults). */
-    public interface CoinListener { void onCoins(UUID id, int coins, String reason); }
+    /** {@code boost}: the short-team factor that was applied to this credit (1.0 = none). */
+    public interface CoinListener { void onCoins(UUID id, int coins, String reason, double boost); }
     private volatile CoinListener coinListener;
     public void setCoinListener(CoinListener l) { coinListener = l; }
 
@@ -524,7 +525,8 @@ public class TeamScoring {
      */
     public int addCoins(UUID id, double coins, String reason, boolean teamBonus) {
         if (coins == 0 || Double.isNaN(coins) || Double.isInfinite(coins)) return 0;
-        if (teamBonus && coins > 0) coins *= teamCoinFactor(id);
+        double boost = teamBonus && coins > 0 ? teamCoinFactor(id) : 1.0;
+        coins *= boost;
         double exact = coinCarry.getOrDefault(id, 0.0) + coins;
         int whole = com.mcm.api.McmCoins.whole(exact);
         coinCarry.put(id, exact - whole);
@@ -535,7 +537,7 @@ public class TeamScoring {
         Player p = Bukkit.getServer() == null ? null : Bukkit.getPlayer(id);
         if (p != null) CoinFeedback.award(p, coins, reason);
         CoinListener cl = coinListener;
-        if (cl != null && after != before) cl.onCoins(id, after - before, reason);
+        if (cl != null && after != before) cl.onCoins(id, after - before, reason, boost);
         return after - before;
     }
 
@@ -552,7 +554,7 @@ public class TeamScoring {
         Player p = Bukkit.getServer() == null ? null : Bukkit.getPlayer(id);
         if (p != null) CoinFeedback.award(p, pts, reason);
         CoinListener cl = coinListener;
-        if (cl != null) cl.onCoins(id, pts, reason);
+        if (cl != null) cl.onCoins(id, pts, reason, 1.0);
     }
 
     /**

@@ -52,7 +52,8 @@ final class ChampionshipResults {
         /** The team each player was on when they earned coins in this game (players can switch teams mid-event). */
         final Map<UUID, String> teamOf = new LinkedHashMap<>();
     }
-    private record Pay(long ms, UUID id, int game, int round, int coins, String reason, String team) { }
+    /** boost: short-team factor applied to this payment (1.0 = none); coins / boost = the coins without the boost. */
+    private record Pay(long ms, UUID id, int game, int round, int coins, String reason, String team, double boost) { }
 
     private final MinecraftMondayPlugin plugin;
     private final TeamScoring scoring;
@@ -125,7 +126,7 @@ final class ChampionshipResults {
     }
 
     /** Every credit made by TeamScoring (whole coins actually added to the player's score, may be negative). */
-    synchronized void onCoins(UUID id, int coins, String reason) {
+    synchronized void onCoins(UUID id, int coins, String reason, double boost) {
         if (!active || coins == 0 || id == null) return;
         try {
             String team = scoring.getTeam(id);
@@ -139,7 +140,7 @@ final class ChampionshipResults {
             if (g.id.isEmpty() && realId(gid)) fillGame(g);
             g.players.merge(id, coins, Integer::sum);
             g.teamOf.put(id, team);
-            payments.add(new Pay(System.currentTimeMillis(), id, cur, plugin.feedbackRound(), coins, reason == null ? "" : reason, team));
+            payments.add(new Pay(System.currentTimeMillis(), id, cur, plugin.feedbackRound(), coins, reason == null ? "" : reason, team, boost));
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "Championship results: could not record a coin payment", t);
         }
@@ -401,6 +402,9 @@ final class ChampionshipResults {
 
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("v", 1);
+        // owner 2026-12-04: payments carry "boost" (short-team factor) when it was not 1; the page shows coins without it
+        root.put("boostRecorded", true);
+        root.put("teamSize", scoring.getMaxTeamSize());
         root.put("complete", complete);
         root.put("number", number);
         root.put("title", prefix.toUpperCase(Locale.ROOT) + number);
@@ -516,6 +520,7 @@ final class ChampionshipResults {
             m.put("coins", p.coins());
             m.put("reason", p.reason());
             m.put("team", p.team());
+            if (Math.abs(p.boost() - 1.0) > 1e-9) m.put("boost", Math.round(p.boost() * 10000) / 10000.0);
             pays.add(m);
         }
         root.put("payments", pays);

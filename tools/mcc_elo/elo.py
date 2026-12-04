@@ -32,8 +32,8 @@ NEW_PLAYER = 2000          # first rating of someone new (a bit below the MCC 1 
 D = 800                    # logistic scale: +800 rating = 10x the odds of out-placing someone
 # owner 2026-12-01: big moves while a rating is still a guess, then steady. A player's first FAST_EVENTS MCCs move up to
 # CAP_FAST (the first NEW_EVENTS of them at K_NEW, the rest at K_FAST); after that K and CAP (about half).
-K_NEW, K_FAST, K = 900, 600, 300
-CAP_FAST, CAP = 600, 300
+K_NEW, K_FAST, K = 1800, 1200, 600   # owner 2026-12-04: x2 (was 900, 600, 300), bigger swings per event
+CAP_FAST, CAP = 1200, 600            # owner 2026-12-04: x2 (was 600, 300)
 NEW_EVENTS, FAST_EVENTS = 1, 4   # a brand-new player's first MCC at K_NEW; MCC 1 players: MCC 2-4 at K_FAST, MCC 5+ at K
 L_INSIDE = 0.4             # weight of "how you ranked inside your team"
 INSIDE_DOWN = 0.5          # owner 2026-12-01: scoring lowest on a strong team costs only half as much as topping a team gains
