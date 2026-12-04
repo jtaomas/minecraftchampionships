@@ -927,8 +927,8 @@ public final class MccSkyBattleGame implements McmGame {
     }
 
     /**
-     * owner 2026-12-01: a barrel can be looted ONCE. The opener gets the loot and the barrel vanishes (MCC: "Team
-     * Barrel", opened once). Coral and Metro got extra barrels so there is enough loot to go round.
+     * owner 2026-12-01: a barrel can be looted ONCE and then vanishes; owner 2026-12-04: like MCC's "Team Barrel"
+     * every living teammate of the opener gets loot. Coral and Metro got extra barrels so there is enough loot to go round.
      */
     void openBarrel(Player opener, Block barrel) {
         if (state != State.LIVE || !alive.contains(opener.getUniqueId())) return;
@@ -937,11 +937,25 @@ public final class MccSkyBattleGame implements McmGame {
         loot.forget(barrel);
         Location at = barrel.getLocation().add(0.5, 0.5, 0.5);
         barrel.setType(Material.AIR, false);
-        for (ItemStack it : loot.roll(tier, random)) {
-            Map<Integer, ItemStack> left = opener.getInventory().addItem(it.clone());
-            for (ItemStack rest : left.values()) opener.getWorld().dropItemNaturally(opener.getLocation(), rest);
+        // owner 2026-12-04 (MCC "Team Barrel"): every living teammate gets their own roll, wherever they are
+        String side = sideOf.get(opener.getUniqueId());
+        List<Player> team = new ArrayList<>();
+        for (UUID id : alive) {
+            Player m = Bukkit.getPlayer(id);
+            if (m != null && m.isOnline() && (m.equals(opener) || (side != null && side.equals(sideOf.get(id))))) team.add(m);
         }
-        opener.sendMessage(ChatColor.GOLD + "You looted a barrel!");
+        if (!team.contains(opener)) team.add(opener);
+        for (Player m : team) {
+            for (ItemStack it : loot.roll(tier, random)) {
+                Map<Integer, ItemStack> left = m.getInventory().addItem(it.clone());
+                for (ItemStack rest : left.values()) m.getWorld().dropItemNaturally(m.getLocation(), rest);
+            }
+            if (m.equals(opener)) m.sendMessage(ChatColor.GOLD + "You opened a Team Barrel! " + ChatColor.GRAY + "Your team got loot too.");
+            else {
+                m.sendMessage(ChatColor.GOLD + "You received loot from a Team Barrel opened by " + ChatColor.WHITE + opener.getName() + ChatColor.GOLD + "!");
+                McmFx.sound(m, Sound.ENTITY_ITEM_PICKUP, 1f, 1.2f);
+            }
+        }
         opener.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, at, 12, 0.3, 0.3, 0.3, 0.02);
         opener.getWorld().playSound(at, Sound.BLOCK_BARREL_OPEN, 1f, 1f);
         McmFx.sound(opener, Sound.ENTITY_ITEM_PICKUP, 1f, 1.2f);

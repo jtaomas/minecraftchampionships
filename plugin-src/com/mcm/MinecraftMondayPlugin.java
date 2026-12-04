@@ -501,6 +501,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         catch (Throwable t) { getLogger().warning("live feedback bridge failed to start: " + t); feedbackBridge = null; }
         Bukkit.getPluginManager().registerEvents(new FishHookFix(this), this);
         Bukkit.getPluginManager().registerEvents(new ChatLog(this), this);
+        Bukkit.getPluginManager().registerEvents(new SpawnEggFix(this), this); // owner 2026-12-04: spawn eggs work in every game
         adminTools.enable();
 
         McmLobby.setBridge(new McmLobby.Bridge() {
