@@ -17,18 +17,19 @@ debug-walls: false
 wall-sets: [Classic]
 
 # Wall types. The 11 MCC event types; Standard is always on.
+# owner 2026-12-04: all off - every wall is a Standard wall (set any to true to bring it back).
 # Waltz and Sike are real MCC types but are OFF here (owner 2026-12-01): set them to true to play them like MCC.
 wall-types:
   sike: false        # MCC: stops at the platform edge, then vanishes or waits for the platform to clear and goes on
-  ender: true        # MCC: teleports to the other side of the platform
-  frozen: true       # MCC: occasionally freezes instead of moving
-  morph: true        # MCC: changes shape before reaching the platform
-  returning: true    # MCC: turns around instead of disappearing
-  sprint: true       # MCC: alternates strolling and sprinting
-  sideswipe: true    # MCC: swings round to come in from another side
-  trick: true        # MCC: rushes the platform, then breaks
+  ender: false        # MCC: teleports to the other side of the platform
+  frozen: false       # MCC: occasionally freezes instead of moving
+  morph: false        # MCC: changes shape before reaching the platform
+  returning: false    # MCC: turns around instead of disappearing
+  sprint: false       # MCC: alternates strolling and sprinting
+  sideswipe: false    # MCC: swings round to come in from another side
+  trick: false        # MCC: rushes the platform, then breaks
   waltz: false       # MCC: moves by two blocks at a time
-  warp: true         # MCC: warps forward to reach the platform sooner
+  warp: false         # MCC: warps forward to reach the platform sooner
   # MCC Island only (not in the event):
   rush: false
   sandwich: false
@@ -57,16 +58,15 @@ schedule:
   #   gap:    seconds between wall launches
   #   double: chance that a launch is two walls from two sides; triple: chance that such a launch is three
   steps:
-    # owner 2026-12-01: no Very Easy; a round opens with the last 10 s of Easy, then a slower climb that still reaches
-    # Extreme at 2:00 (MCC: Very Easy 0:00, Easy 0:15, Normal 0:30, then a step every ~20 s to Extreme at 2:00).
-    - {at: 0,   name: Easy,           walls: Easy,      speed: 6, gap: 6.0, double: 0.0,  triple: 0.0}
-    - {at: 10,  name: Normal,         walls: Medium,    speed: 6, gap: 5.5, double: 0.25, triple: 0.0}
-    - {at: 32,  name: Moderate,       walls: Medium,    speed: 6, gap: 5.0, double: 0.30, triple: 0.0}
-    - {at: 54,  name: Challenging,    walls: Difficult, speed: 5, gap: 4.5, double: 0.40, triple: 0.0}
-    - {at: 76,  name: Difficult,      walls: Difficult, speed: 5, gap: 4.5, double: 0.45, triple: 0.10}
-    - {at: 98,  name: Very Difficult, walls: Difficult, speed: 4, gap: 4.0, double: 0.50, triple: 0.15}
-    - {at: 120, name: Extreme,        walls: Extreme,   speed: 3, gap: 3.5, double: 0.55, triple: 0.20}
-    - {at: 150, name: Crazy Extreme,  walls: Extreme,   speed: 2, gap: 3.0, double: 0.60, triple: 0.30}
+    # owner 2026-12-04: gentler start, single walls only until 1:00 (doubles from Challenging, triples from Difficult).
+    - {at: 0,   name: Easy,           walls: Easy,      speed: 6, gap: 6.5, double: 0.0,  triple: 0.0}
+    - {at: 20,  name: Normal,         walls: Medium,    speed: 6, gap: 6.0, double: 0.0,  triple: 0.0}
+    - {at: 40,  name: Moderate,       walls: Medium,    speed: 6, gap: 5.5, double: 0.0,  triple: 0.0}
+    - {at: 60,  name: Challenging,    walls: Difficult, speed: 5, gap: 5.0, double: 0.30, triple: 0.0}
+    - {at: 85,  name: Difficult,      walls: Difficult, speed: 5, gap: 4.5, double: 0.40, triple: 0.10}
+    - {at: 110, name: Very Difficult, walls: Difficult, speed: 4, gap: 4.0, double: 0.50, triple: 0.15}
+    - {at: 140, name: Extreme,        walls: Extreme,   speed: 3, gap: 3.5, double: 0.55, triple: 0.20}
+    - {at: 170, name: Crazy Extreme,  walls: Extreme,   speed: 2, gap: 3.0, double: 0.60, triple: 0.30}
 
 # Things MCC does not show; switch on if wanted.
 visuals:
@@ -78,6 +78,7 @@ visuals:
   multi-wall-launch-cue: true  # action bar on every double/triple launch, e.g. "2 WALLS: <- LEFT (West) + ^ FRONT (North)"
 
 players:
+  invisible: true  # owner 2026-12-04: living players are invisible apart from their team boots, name tags hidden (turns glow off)
   glow: true      # MCC: living players have a glowing outline (collision is already off server-wide)
   ghosts: false   # old look: living players invisible / see-through to each other
 

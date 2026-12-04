@@ -50,16 +50,19 @@ public final class HoleInTheWallGame implements McmGame, Listener {
      */
     record Step(int at, String name, int tier, int interval, double gap, double dbl, double triple) {}
 
-    /** MCC event ladder, owner 2026-12-01: no Very Easy, the last 10 s of Easy, then a slower climb to Extreme at 2:00. */
+    /**
+     * Owner 2026-12-04: a gentler start (Easy for 20 s, Medium walls until 1:00) and single walls only until 1:00;
+     * double walls from Challenging (1:00), triples from Difficult (1:25). Extreme at 2:20.
+     */
     private static final List<Step> DEFAULT_STEPS = List.of(
-            new Step(0, "Easy", 0, 6, 6.0, 0.0, 0.0),
-            new Step(10, "Normal", 1, 6, 5.5, 0.25, 0.0),
-            new Step(32, "Moderate", 1, 6, 5.0, 0.30, 0.0),
-            new Step(54, "Challenging", 2, 5, 4.5, 0.40, 0.0),
-            new Step(76, "Difficult", 2, 5, 4.5, 0.45, 0.10),
-            new Step(98, "Very Difficult", 2, 4, 4.0, 0.50, 0.15),
-            new Step(120, "Extreme", 3, 3, 3.5, 0.55, 0.20),
-            new Step(150, "Crazy Extreme", 3, 2, 3.0, 0.60, 0.30));
+            new Step(0, "Easy", 0, 6, 6.5, 0.0, 0.0),
+            new Step(20, "Normal", 1, 6, 6.0, 0.0, 0.0),
+            new Step(40, "Moderate", 1, 6, 5.5, 0.0, 0.0),
+            new Step(60, "Challenging", 2, 5, 5.0, 0.30, 0.0),
+            new Step(85, "Difficult", 2, 5, 4.5, 0.40, 0.10),
+            new Step(110, "Very Difficult", 2, 4, 4.0, 0.50, 0.15),
+            new Step(140, "Extreme", 3, 3, 3.5, 0.55, 0.20),
+            new Step(170, "Crazy Extreme", 3, 2, 3.0, 0.60, 0.30));
 
     // ---- config (re-read at every game start)
     private int rounds = 3;
@@ -73,7 +76,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private final EnumSet<WallType> enabledTypes = EnumSet.noneOf(WallType.class);
     private double specialChance = 0.5, sikeChance = 0.2, stackChance = 0.15;
     private final Set<String> wallSets = new HashSet<>();
-    private boolean typeCaps, announceIncoming, sideswipeHint, ghostPlayers, glowPlayers = true, debugWalls;
+    private boolean typeCaps, announceIncoming, sideswipeHint, ghostPlayers, glowPlayers = true, invisiblePlayers = true, debugWalls;
     /** Owner 2026-12-03 house rule (not MCC): warn when two / three walls at once become possible, and cue each multi-wall launch. */
     private boolean multiWallWarning = true, multiWallLaunchCue = true;
     /** This round: the "DOUBLE WALLS" / "TRIPLE WALLS" warning has been shown. */
@@ -184,7 +187,9 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         multiWallWarning = c.getBoolean("visuals.multi-wall-warning", true);
         multiWallLaunchCue = c.getBoolean("visuals.multi-wall-launch-cue", true);
         ghostPlayers = c.getBoolean("players.ghosts", false);
-        glowPlayers = c.getBoolean("players.glow", true);
+        invisiblePlayers = c.getBoolean("players.invisible", true);
+        // a glowing outline would show the whole body of an invisible player
+        glowPlayers = !invisiblePlayers && c.getBoolean("players.glow", true);
 
         perElimPoints = Math.max(0, c.getInt("coins.outlive", 2));
         wallCoins = Math.max(0, c.getInt("coins.wall", 2));
@@ -291,7 +296,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             if (typeList.length() > 0) typeList.append("§7, ");
             typeList.append(t.color).append(t.label);
         }
-        context.broadcast("§7Wall types this game: §aStandard" + (enabledTypes.contains(WallType.SIKE) ? "§7, §aSike" : "")
+        if (typeList.length() > 0 || enabledTypes.contains(WallType.SIKE)) context.broadcast("§7Wall types this game: §aStandard" + (enabledTypes.contains(WallType.SIKE) ? "§7, §aSike" : "")
                 + (typeList.length() > 0 ? "§7, then new types join during each round: " + typeList : "") + "§7.");
 
         startRoundSetup(true);
@@ -950,7 +955,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
      */
     private void syncPlayerLooks() {
         if (glowPlayers) for (UUID id : alive) { Player p = Bukkit.getPlayer(id); if (p != null && !p.isGlowing()) p.setGlowing(true); }
-        if (ghostPlayers) syncGhosts();
+        if (ghostPlayers || invisiblePlayers) syncGhosts();
     }
 
     private void syncGhosts() {
@@ -964,6 +969,12 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             if (!p.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY))
                 p.addPotionEffect(new PotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY,
                         PotionEffect.INFINITE_DURATION, 0, false, false, false));
+        }
+        // owner 2026-12-04 (players.invisible): fully invisible apart from the team boots; vanilla hides the name tag
+        // of an invisible player. Only the old ghost look puts them on a team that sees each other see-through.
+        if (!ghostPlayers) {
+            hideTeamTags(true);
+            return;
         }
         org.bukkit.scoreboard.Scoreboard main = Bukkit.getScoreboardManager().getMainScoreboard();
         for (Player v : living) {
@@ -981,9 +992,30 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         }
     }
 
+    /**
+     * Owner 2026-12-04: the core's name-tag teams (mcmn_*) let teammates see each other see-through and read the name
+     * tag; while players are invisible, nobody sees anyone's body or tag. {@code hide=false} puts the defaults back.
+     */
+    private void hideTeamTags(boolean hide) {
+        org.bukkit.scoreboard.Team.OptionStatus tags = hide ? org.bukkit.scoreboard.Team.OptionStatus.NEVER : org.bukkit.scoreboard.Team.OptionStatus.ALWAYS;
+        java.util.Set<org.bukkit.scoreboard.Scoreboard> done = new java.util.HashSet<>();
+        for (Player v : Bukkit.getOnlinePlayers()) {
+            org.bukkit.scoreboard.Scoreboard sb = v.getScoreboard();
+            if (sb == null || !done.add(sb)) continue;
+            for (org.bukkit.scoreboard.Team t : sb.getTeams()) {
+                if (!t.getName().startsWith("mcmn_")) continue;
+                try {
+                    if (t.canSeeFriendlyInvisibles() == hide) t.setCanSeeFriendlyInvisibles(!hide);
+                    if (t.getOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY) != tags)
+                        t.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, tags);
+                } catch (IllegalStateException ignored) { }
+            }
+        }
+    }
+
     /** One player stops being a ghost: effect off, name out of the team on every board. */
     private void unGhost(Player p) {
-        if (p == null || !ghostPlayers) return;
+        if (p == null || (!ghostPlayers && !invisiblePlayers)) return;
         p.removePotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
         org.bukkit.scoreboard.Scoreboard main = Bukkit.getScoreboardManager().getMainScoreboard();
         for (Player v : Bukkit.getOnlinePlayers()) {
@@ -996,7 +1028,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
 
     /** Round / game end: nobody is a ghost any more. */
     private void clearGhosts() {
-        if (!ghostPlayers) return;
+        if (!ghostPlayers && !invisiblePlayers) return;
+        if (invisiblePlayers) hideTeamTags(false);
         for (UUID id : participants) {
             Player p = Bukkit.getPlayer(id);
             if (p != null) p.removePotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);

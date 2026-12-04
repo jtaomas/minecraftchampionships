@@ -44,9 +44,9 @@ enum WallType {
         this.description = description;
     }
 
-    /** Default of {@code wall-types.<key>}: MCC event types on, except Waltz and Sike (owner 2026-12-01); Island types off. */
+    /** Default of {@code wall-types.<key>}: all off (owner 2026-12-04, Standard walls only). */
     boolean defaultOn() {
-        return event && this != WALTZ && this != SIKE;
+        return false;   // owner 2026-12-04: every wall is a Standard wall unless a type is switched on in config
     }
 
     /** Types that join during a round ("New Wall Type appearing"); Standard and Sike are there from the start. */
