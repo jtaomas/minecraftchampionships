@@ -103,6 +103,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
     private final TeamScoring scoring = new TeamScoring();
     private final McmHud hud = new McmHud(scoring);
+    // owner 2026-12-04: MCC end-of-game chat recap
+    private final EndGameRecap recap = new EndGameRecap(hud, scoring, this::getConfig);
     private final Random rng = new Random();
 
     private World world;
@@ -389,6 +391,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 return currentGame == GameType.LOBBY ? "lobby" : builtInId(currentGame);
             }
         });
+        // owner 2026-12-04: MCC end-of-game chat recap (EndGameRecap)
+        getConfig().addDefault("recap.enabled", true);
+        getConfig().addDefault("recap.top-players", 5);
+        getConfig().addDefault("recap.times-shown", 10);
         getConfig().addDefault("championship-playlist", new ArrayList<String>());
         getConfig().addDefault("mcc-hub.enabled", true);
         getConfig().addDefault("mcc-hub.ambient-fireworks-per-minute", 5.0);
@@ -2151,6 +2157,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         if (results != null) results.gameEnded();
         String finishedName = finishedNameOverride != null ? finishedNameOverride : currentDisplay();
         finishedNameOverride = null;
+        final double recapMult = currentCoinMultiplier(); // owner 2026-12-04: before currentGame resets
         stopExternalIfActive();
         cancelTasks();
         restoreArenas();
@@ -2160,7 +2167,6 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         if (oneshotWorld != null) oneshotWorld.getWorldBorder().reset();
         setSurvivalWorldActive(false);
 
-        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "=== " + finishedName + " OVER! (" + reason + ") ===");
         returnToLobby(null);
 
         // Decide what comes next now, run it after the placement reveal (skippable with /mcm skip).
@@ -2175,11 +2181,21 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         List<String> placeKeys = new ArrayList<>();
         List<String> placeDetails = new ArrayList<>();
         computeGamePlacements(placeKeys, placeDetails);
+        // owner 2026-12-04: MCC end-of-game chat recap replaces the "=== X OVER! ===" line, the top-players list and the
+        // holistic standings; the plain OVER line stays only when nobody scored (or config recap.enabled: false)
+        boolean recapped = false;
+        if (getConfig().getBoolean("recap.enabled", true)) {
+            try {
+                recapped = recap.print(gameStartPoints, recapMult, wasChampionship, overallSideTotals());
+            } catch (RuntimeException ex) { getLogger().log(Level.WARNING, "end-of-game recap failed", ex); }
+        }
+        if (!recapped) broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "=== " + finishedName + " OVER! (" + reason + ") ===");
+        final boolean recappedFinal = recapped;
         Runnable after = () -> {
             pendingTransitionTask = null;
             pendingRevealAfter = null;
             clearPendingWait();
-            printLeaderboard();
+            if (!(recappedFinal && wasChampionship)) printLeaderboard(); // the recap already lists the event standings
             if (championshipOver) {
                 announceChampion();
             } else if (wasChampionship && championshipMode && playlistIndex == idxAfter && currentGame == GameType.LOBBY
@@ -2193,7 +2209,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         final int shownTeams = Math.min(placeKeys.size(), 3);
         final long revealTicks = shownTeams == 0 ? 0L : (shownTeams - 1) * 50L + 60L;
         final long holdTicks = (wasChampionship && !championshipOver && !McmApi.isFastTest()) ? Math.max(0L, 400L - revealTicks) : 0L;
-        final List<net.kyori.adventure.text.Component> topLines = wasChampionship ? topPlayersLines() : List.of();
+        final List<net.kyori.adventure.text.Component> topLines = (wasChampionship && !recappedFinal) ? topPlayersLines() : List.of();
         final Runnable afterReveal = () -> {
             try { for (net.kyori.adventure.text.Component c : topLines) Bukkit.broadcast(c); } catch (RuntimeException ex) { getLogger().warning("top players list: " + ex); }
             if (holdTicks <= 0) { afterOnce.run(); return; }
@@ -2201,7 +2217,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         };
         pendingRevealAfter = afterOnce;
         // McmFx.placementReveal shortens itself to ~1 s in fast-test mode
-        pendingTransitionTask = McmFx.placementReveal(this, new CoreView(), placeKeys, placeDetails, afterReveal);
+        pendingTransitionTask = McmFx.placementReveal(this, new CoreView(), placeKeys, placeDetails, !recappedFinal, afterReveal);
         setPendingWait("results reveal", afterOnce);
     }
 
@@ -5064,6 +5080,17 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
         @Override public double coinMultiplier() { return coinMultiplier; }
 
+        // owner 2026-12-04: recap hooks (ignored once the game is over)
+        @Override public void recapBlock(String header, List<String> lines, boolean now) {
+            if (!done && header != null) recap.addBlock(header, lines, now);
+        }
+        @Override public void recapTimes(String header, Map<UUID, Long> fastestFirstMillis, boolean now) {
+            if (!done && header != null) recap.addTimes(header, fastestFirstMillis, now);
+        }
+        @Override public void recapRecord(String line, String previous) {
+            if (!done) recap.addRecord(line, previous);
+        }
+
         @Override public void setEventWinner(String sideKey) {
             if (!done && sideKey != null && championshipMode) declaredChampionSide = sideKey;
         }
@@ -5128,6 +5155,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
     /** Remember everyone's coins at the start of an event so the end-of-event reveal can rank this event only. */
     private void snapshotGamePoints() {
+        recap.reset(); // owner 2026-12-04
         gameStartPoints.clear();
         for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) gameStartPoints.put(e.getKey(), e.getValue());
     }

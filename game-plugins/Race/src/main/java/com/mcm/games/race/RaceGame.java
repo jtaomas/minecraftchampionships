@@ -125,6 +125,8 @@ final class RaceGame implements McmGame {
     private final Map<UUID, Racer> racers = new LinkedHashMap<>();
     private final Map<String, List<UUID>> sideMembers = new LinkedHashMap<>();
     private final List<UUID> finishOrder = new ArrayList<>();
+    /** owner 2026-12-04: this round's finish times in finish order, for the MCC chat recap (top 10 times). */
+    private final Map<UUID, Long> roundTimes = new LinkedHashMap<>();
     private final Set<String> bonusSides = new HashSet<>();
     private final Set<Long> placed = new HashSet<>();
     private final List<Entity> spawned = new ArrayList<>();
@@ -340,6 +342,7 @@ final class RaceGame implements McmGame {
         punchAccepted = punchRejected = 0;
         lastPunch = "-";
         finishOrder.clear();
+        roundTimes.clear();
         bonusSides.clear();
         roundPts.clear(); roundSidePts.clear(); sideShare.clear();
         timeSkipped = false;
@@ -553,8 +556,16 @@ final class RaceGame implements McmGame {
         List<Player> online = participants();
         McmFx.title(online, "§c§lRound Over!", "§7" + why, 5, 40, 10);
         McmFx.sound(online, Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 0.7f);
-        StringBuilder sb = new StringBuilder("§6Round " + round + " results §8(" + cur.map.displayName() + ")§7:");
-        for (int i = 0; i < Math.min(5, finishOrder.size()); i++) {
+        // owner 2026-12-04: MCC chat recap, top 10 finish times of the round (core 3.9.0+); older cores keep the plain top-5 list
+        boolean timesShown = false;
+        if (!roundTimes.isEmpty()) {
+            try {
+                ctx.recapTimes("Round " + round + " fastest times (" + cur.map.displayName() + "):", new LinkedHashMap<>(roundTimes), true);
+                timesShown = true;
+            } catch (Throwable ignored) { }
+        }
+        StringBuilder sb = new StringBuilder(timesShown ? "" : "§6Round " + round + " results §8(" + cur.map.displayName() + ")§7:");
+        for (int i = 0; !timesShown && i < Math.min(5, finishOrder.size()); i++) {
             Racer r = racers.get(finishOrder.get(i));
             sb.append("\n §e").append(ordinal(i + 1)).append(" §f").append(r.name);
             if (r.roundBonus > 0) sb.append(" §6+").append(r.roundBonus).append(" line");
@@ -566,7 +577,8 @@ final class RaceGame implements McmGame {
         for (Player p : online) { Racer r = racers.get(p.getUniqueId()); if (r != null && !r.finished) dnf++; }
         if (finishOrder.isEmpty()) sb.append("\n §7Nobody made it to the other side.");
         if (dnf > 0) sb.append("\n §8").append(dnf).append(" did not finish (0 points)");
-        ctx.broadcast(sb.toString());
+        String extraLines = sb.toString().strip();
+        if (!extraLines.isEmpty()) ctx.broadcast(extraLines);
         for (Player p : online) {
             Racer r = racers.get(p.getUniqueId());
             if (r == null) continue;
@@ -1541,6 +1553,7 @@ final class RaceGame implements McmGame {
         finishOrder.add(r.id);
         int place = finishOrder.size();
         long ms = System.currentTimeMillis() - goMillis;
+        roundTimes.put(r.id, ms); // owner 2026-12-04
         int pts = s.placementPoints(place) + s.top10Bonus(place);
         r.places[round - 1] = place;
         r.points += pts;
@@ -2549,6 +2562,7 @@ final class RaceGame implements McmGame {
             for (Racer r : racers.values()) if (round >= 1 && round <= r.places.length) r.places[round - 1] = 0;
             roundPts.clear(); roundSidePts.clear(); sideShare.clear();
             finishOrder.clear();
+        roundTimes.clear();
             ctx.broadcast("§c§lRound " + round + " skipped by an admin §7(no points).");
             for (Player p : participants()) {
                 Racer r = racers.get(p.getUniqueId());

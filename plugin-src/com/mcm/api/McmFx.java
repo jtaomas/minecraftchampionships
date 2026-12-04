@@ -730,6 +730,15 @@ public final class McmFx {
      *                        label, e.g. "+85 coins"
      */
     public static BukkitTask placementReveal(Plugin plugin, McmGameContext ctx, List<String> sideKeysInOrder, List<String> details, Runnable after) {
+        return placementReveal(plugin, ctx, sideKeysInOrder, details, true, after);
+    }
+
+    /**
+     * {@link #placementReveal(Plugin, McmGameContext, List, List, Runnable)} with a switch for the "#1 Team" chat line
+     * ({@code chat = false}: titles and sounds only, used by the core because its MCC chat recap already lists the places).
+     * owner 2026-12-04
+     */
+    public static BukkitTask placementReveal(Plugin plugin, McmGameContext ctx, List<String> sideKeysInOrder, List<String> details, boolean chat, Runnable after) {
         final List<String> keys = new ArrayList<>();
         if (sideKeysInOrder != null) for (String k : sideKeysInOrder) { if (k != null && keys.size() < 3) keys.add(k); }
         final List<String> det = details == null ? List.of() : new ArrayList<>(details);
@@ -742,7 +751,7 @@ public final class McmFx {
             @Override public void run() {
                 if (n > 0 && t % step == 0 && t / step < n) {
                     int place = n - 1 - t / step; // index into keys: last place first
-                    reveal(plugin, ctx, keys.get(place), place, place < det.size() ? det.get(place) : null);
+                    reveal(plugin, ctx, keys.get(place), place, place < det.size() ? det.get(place) : null, chat);
                 }
                 if (t >= endTick) {
                     cancel();
@@ -754,7 +763,7 @@ public final class McmFx {
         }.runTaskTimer(plugin, 1L, 1L);
     }
 
-    private static void reveal(Plugin plugin, McmGameContext ctx, String key, int place, String detail) {
+    private static void reveal(Plugin plugin, McmGameContext ctx, String key, int place, String detail, boolean chatLine) {
         String label = sideLabel(ctx, key);
         String[] names = {"1ST PLACE", "2ND PLACE", "3RD PLACE"};
         ChatColor[] cols = {ChatColor.YELLOW, ChatColor.WHITE, ChatColor.GOLD};
@@ -762,7 +771,7 @@ public final class McmFx {
         Collection<? extends Player> all = Bukkit.getOnlinePlayers();
         String head = cols[place] + "" + ChatColor.BOLD + names[place];
         String chat = cols[place] + "" + ChatColor.BOLD + "#" + (place + 1) + " " + ChatColor.RESET + label + d;
-        if (ctx != null) ctx.broadcast(chat); else Bukkit.broadcastMessage(chat);
+        if (chatLine) { if (ctx != null) ctx.broadcast(chat); else Bukkit.broadcastMessage(chat); }
         if (Waits.fast()) title(all, head, label + d, 2, place == 0 ? 16 : 8, 2);
         else title(all, head, label + d, 5, place == 0 ? 70 : 40, 10);
         if (place == 0) {

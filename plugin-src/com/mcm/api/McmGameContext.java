@@ -198,6 +198,36 @@ public interface McmGameContext {
      */
     default void setSidebarFooter(java.util.function.Function<java.util.UUID, List<String>> perPlayer) { }
 
+    // ---------------------------------------------------------------------------------------------
+    // owner 2026-12-04: MCC end-of-game chat recap (core 3.9.0+). The core prints MCC's block itself at the end of
+    // every game ("Each team scored this game:", "Best players in your team:", "Top 5 players this game:", the
+    // current event standings). These hooks let a game add its own blocks (finish times, records). All default to
+    // no-ops, so game plugins keep compiling and running against older cores (call them in try/catch for
+    // NoSuchMethodError/AbstractMethodError if the plugin must also load on a core older than 3.9.0).
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * A titled block of chat lines (legacy colour codes). {@code now = true} prints it immediately (e.g. at the end of
+     * a race round); {@code false} queues it for the end-of-game recap, printed after "Top players". Ignored once the
+     * game is finished.
+     * @since 3.9.0
+     */
+    default void recapBlock(String header, List<String> lines, boolean now) { }
+
+    /**
+     * MCC-style finish-time list: the core renders {@code 1. [team icon] Name   1:23.456} for the first
+     * {@code recap.times-shown} (default 10) entries. {@code fastestFirstMillis} must be ordered fastest first (use a
+     * LinkedHashMap). {@code now}: see {@link #recapBlock}. Races call it with {@code true} at the end of every round.
+     * @since 3.9.0
+     */
+    default void recapTimes(String header, Map<UUID, Long> fastestFirstMillis, boolean now) { }
+
+    /**
+     * An MCC "New Record!" achievement line in the end-of-game recap, e.g. {@code recapRecord("Purpled killed 10 players!", "was 9")}.
+     * @since 3.9.0
+     */
+    default void recapRecord(String line, String previous) { }
+
     /**
      * End the game: the core prints standings, returns everyone to the lobby and moves to the next event.
      * Runs synchronously: when it returns, players are already in the lobby, so it is safe to clear the arena
