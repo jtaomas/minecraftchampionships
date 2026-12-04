@@ -198,7 +198,10 @@ final class Md15Combat {
     /** Called from BlockPlaceEvent (already cancelled by the listener); places the heater through the journal. */
     void onHeaterPlace(Player p, Block target, org.bukkit.inventory.EquipmentSlot hand) {
         UUID id = p.getUniqueId();
-        if (!g.live() || !g.teams.alive.contains(id) || frozen.containsKey(id)) return;
+        if (!g.live() || !g.teams.alive.contains(id) || frozen.containsKey(id)) {
+            McmFx.actionBar(p, "§cYou can't place a heater right now.");
+            return;
+        }
         if (heaterOf.containsKey(id)) { McmFx.actionBar(p, "§cYou already have a heater down."); return; }
         int x = target.getX(), y = target.getY(), z = target.getZ();
         if (!target.getType().isAir() || g.layout.inAnyDoor(x, y, z) || g.teams.inCage(x, y, z)) {
@@ -206,7 +209,7 @@ final class Md15Combat {
             return;
         }
         Md15Zone zone = g.meltdown.zoneAt(x, y, z);
-        if (zone != null && zone.gone()) return;
+        if (zone != null && zone.gone()) { McmFx.actionBar(p, "§cThis room has melted."); return; }
         if (!target.getRelative(0, -1, 0).getType().isSolid()) { McmFx.actionBar(p, "§cPlace the heater on the floor."); return; }
         // owner 2026-12-04: the placed heater is the pack's 3D heater (ItemDisplay of the heater item) over an invisible
         // barrier that gives it a hitbox for punching; it used to be a vanilla campfire

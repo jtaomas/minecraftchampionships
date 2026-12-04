@@ -265,8 +265,19 @@ public final class Md15Listener implements Listener {
         // the telepickaxe could not mine a single coin crate and enemy heaters could not be punched (owner test 2026-12-01).
         if (e.getClickedBlock() != null && e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
             e.setUseInteractedBlock(Event.Result.DENY);
-            // DENY on the block alone also skips the item use, so the heater could never be placed (owner 2026-12-04)
-            if ("heater".equals(game.itemId(e.getItem()))) e.setUseItemInHand(Event.Result.ALLOW);
+            // owner 2026-12-04 (twice): heaters could not be placed through vanilla block placement, so the heater is
+            // placed here directly on the clicked face (next tick, through the journal) and the vanilla use is cancelled
+            if ("heater".equals(game.itemId(e.getItem()))) {
+                e.setCancelled(true);
+                if (e.getHand() == EquipmentSlot.HAND && canAct(p)) {
+                    org.bukkit.block.Block c = e.getClickedBlock();
+                    org.bukkit.block.Block target = c.getType().isAir() || c.isReplaceable() ? c : c.getRelative(e.getBlockFace());
+                    Bukkit.getScheduler().runTask(game.plugin(), () -> {
+                        if (p.isOnline() && canAct(p)) game.combat.onHeaterPlace(p, target, EquipmentSlot.HAND);
+                    });
+                }
+                return;
+            }
         }
         // punching a heater (its hitbox is a barrier, which may not fire BlockDamageEvent)
         if (e.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK && e.getClickedBlock() != null) {
