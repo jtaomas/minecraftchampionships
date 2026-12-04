@@ -1355,6 +1355,8 @@ public final class Mcc15Game implements McmGame {
      */
     private void updateSidebar() {
         if (ctx == null) return;
+        // owner 2026-12-04: Grid Runners shows its own "Rooms Completed" standings; no Game Coins block (no stray team row)
+        try { ctx.setSidebarCoinBlock(McmGameContext.CoinBlock.HIDDEN); } catch (Throwable ignored) { }
         if (footerOk) { ctx.setSidebarLines(List.of()); return; }
         List<String> lines = new ArrayList<>(GrHud.teamList(rows(null), 3));
         ctx.setSidebarLines(lines);

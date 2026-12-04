@@ -73,7 +73,10 @@ public final class RaceScoring {
     public void place(McmGameContext ctx, UUID player, int place, String line) {
         if (ctx == null || place < 1) return;
         int total = finishCoins(place) + placementCoins(place);
-        if (total > 0) ctx.addObjectiveCoins(player, total, null, line);
+        if (total <= 0) return;
+        // owner 2026-12-04: the MCC finish line ("You finished the race ...") is green in the coin chat line
+        try { ctx.addObjectiveCoins(player, total, null, line, org.bukkit.ChatColor.GREEN); }
+        catch (Throwable older) { ctx.addObjectiveCoins(player, total, null, line); }
     }
 
     private static String ordinal(int n) {

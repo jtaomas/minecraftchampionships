@@ -1565,12 +1565,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         if (ctx == null) return;
         // MCC (bm-2 ui/02, pfb #51): no builds-completed ranking; the coins block then each team's BUILD SLOTS
         List<String> lines = new ArrayList<>();
-        if (galleryEnabled && goldEnabled) {
-            if (goldOpen && goldBuild != null)
-                lines.add("§6Gold: §f" + goldBuild.name + " §7" + mmss(secondsToGoldLeft()));
-            else
-                lines.add("§6Gold in: §f" + mmss(secondsToGold()));
-        }
+        // owner 2026-12-04: no "Gold in:" row in the sidebar (not MCC; the gold gallery is announced in chat / the top bar)
         ctx.setSidebarLines(lines);
         ctx.setSidebarFooter(this::buildSlotLines);
     }

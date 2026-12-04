@@ -50,7 +50,20 @@ final class McmHud {
     /** Everything the sidebar needs for one update, gathered by the plugin. */
     record State(String event, String game, int gameNo, int gameTotal, String map, int round, int rounds,
                  List<String> gameLines, Map<String, Integer> sideCoins, boolean gameCoins, int online,
-                 double multiplier, java.util.function.Function<UUID, List<String>> footer) { }
+                 double multiplier, java.util.function.Function<UUID, List<String>> footer,
+                 // owner 2026-12-04: new MCC rows API. eventShort = "MCC" / "MCC: FS" for the "MCC: FS [n/8]: GAME" title;
+                 // rows = per-viewer rows between the game lines and the coin block; coinMode = 0 game coins, 1 hidden,
+                 // 2 event totals (Dodgebolt: finalists only, see finalists); eventTotals = ranked event totals
+                 String eventShort, java.util.function.Function<UUID, List<String>> rows, int coinMode,
+                 List<String> finalists, Map<String, Integer> eventTotals) {
+        /** Old-shape state (no rows, game coins). */
+        State(String event, String game, int gameNo, int gameTotal, String map, int round, int rounds,
+              List<String> gameLines, Map<String, Integer> sideCoins, boolean gameCoins, int online,
+              double multiplier, java.util.function.Function<UUID, List<String>> footer) {
+            this(event, game, gameNo, gameTotal, map, round, rounds, gameLines, sideCoins, gameCoins, online, multiplier, footer,
+                    "MCC", null, 0, null, null);
+        }
+    }
 
     private final TeamScoring scoring;
     private final Map<UUID, Scoreboard> boards = new HashMap<>();
@@ -150,68 +163,90 @@ final class McmHud {
             obj.setDisplaySlot(DisplaySlot.SIDEBAR);
             obj.numberFormat(NumberFormat.blank());
         }
-        Component title = hud(s.event(), HEAD, pack);
+        // owner 2026-12-04: new-era header "MCC: FS [6/8]: ACE RACE" (event, game number and game in the title line, so
+        // there is no separate game row); lobby/hub/dome: the event name
+        Component title = s.game() == null ? hud(s.event(), HEAD, pack) : gameTitle(s, pack);
         obj.displayName(title);
 
         List<Component> left = new ArrayList<>();
         List<Component> right = new ArrayList<>();
-        if (s.game() != null) {
-            Component gl = s.gameTotal() > 0 ? hud("[" + s.gameNo() + "/" + s.gameTotal() + "] ", NamedTextColor.GRAY, pack) : Component.empty();
-            add(left, right, gl.append(hud(s.game(), VALUE, pack)), null);
-            if (s.map() != null && !s.map().isBlank()) add(left, right, labelled("Map", s.map(), LABEL, pack), null);
-            if (s.rounds() > 1) add(left, right, rounds(s.round(), s.rounds(), pack), null);
-            for (String line : s.gameLines()) {
-                Component c = gameLine(line, s, pack);
-                if (c != null && left.size() < 6) add(left, right, c, null);
-            }
-        } else {
-            String t = scoring.getTeam(p.getUniqueId());
-            add(left, right, hud("Team: ", LABEL, pack).append(teamIcon(t, pack)).append(Component.space())
-                    .append(Component.text(teamDisplay(t), color(scoring.teamColor(t)))), null);
-            add(left, right, labelled("Players Online", String.valueOf(s.online()), NamedTextColor.GREEN, pack), null);
-        }
-        add(left, right, Component.empty(), null);
-        // MCC: "Game Coins: (x2.5)" - the event multiplier of this game slot, in yellow parentheses
-        Component coinHead = hud(s.gameCoins() ? "Game Coins:" : "Event Coins:", HEAD, pack);
-        if (s.gameCoins()) coinHead = coinHead.append(hud(" (" + com.mcm.api.McmCoins.formatMultiplier(s.multiplier()) + ")", NamedTextColor.YELLOW, pack));
-        add(left, right, coinHead, null);
-        int coinFrom = left.size();
-        List<TextColor> dotColor = new ArrayList<>();
+        Map<Integer, TextColor> leaders = new HashMap<>();   // row index -> dot-leader colour (right-aligned value with dots)
         List<String> footer = null;
         if (s.footer() != null) {
             try { footer = s.footer().apply(p.getUniqueId()); } catch (RuntimeException ignored) { }
         }
         boolean hasFooter = footer != null && !footer.isEmpty();
-        coinRows(p, s, pack, left, right, dotColor, hasFooter);
-        int coinTo = left.size();
-        // short team (3 of 4 players): the team bonus takes the blank line, so the sidebar stays within 15 lines
-        double bonus = s.gameCoins() ? scoring.teamCoinFactor(p.getUniqueId()) : 1.0;
-        if (bonus > 1.0) add(left, right, labelled("Team Bonus", TeamScoring.formatFactor(bonus), NamedTextColor.YELLOW, pack), null);
-        else add(left, right, Component.empty(), null);
-        if (hasFooter) {
-            // MCC Build Mart (bm-2 ui/02): "BUILD SLOTS:" and the team's plots sit under the coins, no "Your Coins" line
-            for (String line : footer) {
-                if (left.size() >= ENTRIES.length) break;
-                add(left, right, line == null || ChatColor.stripColor(line).isBlank() ? Component.empty() : segments(line, pack), null);
-            }
+        if (s.game() == null) {
+            // owner 2026-12-04: MCC hub / Decision Dome: event name, then the top 5 team standings, nothing else
+            coinRows(p, s, pack, left, right, leaders, false, 5, s.sideCoins(), null);
         } else {
-            add(left, right, hud("Your Coins: ", HEAD, pack).append(hud(String.valueOf(scoring.getPlayerPoints(p.getUniqueId())), VALUE, pack))
-                    .append(Component.space()).append(icon(COIN, pack, "⛃", NamedTextColor.GOLD)), null);
+            if (s.map() != null && !s.map().isBlank()) add(left, right, labelled("Map", s.map(), LABEL, pack), null);
+            if (s.rounds() > 1) add(left, right, rounds(s.round(), s.rounds(), pack), null);
+            // old games keep 3-4 own lines; a game using rows / its own standings may fill the 15 lines
+            boolean uncapped = s.rows() != null || s.coinMode() != 0;
+            for (String line : s.gameLines()) {
+                Component c = gameLine(line, s, pack);
+                if (c != null && (uncapped || left.size() < 5)) add(left, right, c, null);
+            }
+            if (s.rows() != null) {
+                List<String> rows = null;
+                try { rows = s.rows().apply(p.getUniqueId()); } catch (RuntimeException ignored) { }
+                if (rows != null) for (String row : rows) addRich(left, right, leaders, row, p, pack);
+            }
+            if (s.coinMode() == 2) {
+                // owner 2026-12-04: MCC Dodgebolt: the finalists' event totals, no "Game Coins", no "Your Coins"
+                Map<String, Integer> tot = s.eventTotals() == null ? s.sideCoins() : s.eventTotals();
+                if (!left.isEmpty()) add(left, right, Component.empty(), null);
+                coinRows(p, s, pack, left, right, leaders, false, 5, tot, s.finalists());
+                if (hasFooter) {
+                    add(left, right, Component.empty(), null);
+                    for (String line : footer) if (left.size() < ENTRIES.length) addRich(left, right, leaders, line, p, pack);
+                }
+            } else if (s.coinMode() == 1) {
+                // owner 2026-12-04: the game shows its own standings instead of the coin block (Grid Runners)
+                if (hasFooter) {
+                    add(left, right, Component.empty(), null);
+                    for (String line : footer) if (left.size() < ENTRIES.length) addRich(left, right, leaders, line, p, pack);
+                }
+            } else {
+                add(left, right, Component.empty(), null);
+                // MCC: "Game Coins: (x2.5)" - the event multiplier of this game slot, in yellow parentheses
+                Component coinHead = hud(s.gameCoins() ? "Game Coins:" : "Event Coins:", HEAD, pack);
+                if (s.gameCoins()) coinHead = coinHead.append(hud(" (" + com.mcm.api.McmCoins.formatMultiplier(s.multiplier()) + ")", NamedTextColor.YELLOW, pack));
+                add(left, right, coinHead, null);
+                coinRows(p, s, pack, left, right, leaders, hasFooter, 0, s.sideCoins(), null);
+                // short team (3 of 4 players): the team bonus takes the blank line, so the sidebar stays within 15 lines
+                double bonus = s.gameCoins() ? scoring.teamCoinFactor(p.getUniqueId()) : 1.0;
+                if (bonus > 1.0) add(left, right, labelled("Team Bonus", TeamScoring.formatFactor(bonus), NamedTextColor.YELLOW, pack), null);
+                else add(left, right, Component.empty(), null);
+                if (hasFooter) {
+                    // MCC Build Mart (bm-2 ui/02): "BUILD SLOTS:" and the team's plots sit under the coins, no "Your Coins" line
+                    for (String line : footer) {
+                        if (left.size() >= ENTRIES.length) break;
+                        if (line == null || ChatColor.stripColor(line).isBlank()) add(left, right, Component.empty(), null);
+                        else addRich(left, right, leaders, line, p, pack);
+                    }
+                } else {
+                    add(left, right, hud("Your Coins: ", HEAD, pack).append(hud(String.valueOf(scoring.getPlayerPoints(p.getUniqueId())), VALUE, pack))
+                            .append(Component.space()).append(icon(COIN, pack, "⛃", NamedTextColor.GOLD)), null);
+                }
+            }
         }
 
         // The sidebar is as wide as its widest line (name + ": " + score); dot leaders run each coin row out to it.
         final int spacer = 4, minDots = 2 * 2;
         int wide = measure(title);
         for (int i = 0; i < left.size(); i++) {
-            boolean coin = i >= coinFrom && i < coinTo && right.get(i) != null;
-            int w = measure(left.get(i)) + (coin ? minDots : 0) + (right.get(i) == null ? 0 : spacer + measure(right.get(i)));
+            boolean dots = leaders.containsKey(i) && right.get(i) != null;
+            int w = measure(left.get(i)) + (dots ? minDots : 0) + (right.get(i) == null ? 0 : spacer + measure(right.get(i)));
             wide = Math.max(wide, w);
         }
         wide = Math.max(wide, 96);
-        for (int i = coinFrom, k = 0; i < coinTo; i++) {
-            if (right.get(i) == null) continue;
+        for (Map.Entry<Integer, TextColor> e : leaders.entrySet()) {
+            int i = e.getKey();
+            if (i >= left.size() || right.get(i) == null) continue;
             int room = wide - spacer - measure(right.get(i)) - measure(left.get(i));
-            left.set(i, left.get(i).append(Component.text(".".repeat(Math.max(1, room / 2 - 3)), dotColor.get(k++))));
+            left.set(i, left.get(i).append(Component.text(".".repeat(Math.max(1, room / 2 - 3)), e.getValue())));
         }
 
         int n = Math.min(ENTRIES.length, left.size());
@@ -314,10 +349,15 @@ final class McmHud {
         return ChatColor.WHITE;
     }
 
-    /** Leader, then the viewer's side with its neighbours (all sides when there are five or fewer), MCC style. */
-    private void coinRows(Player p, State s, boolean pack, List<Component> left, List<Component> right, List<TextColor> dotColor,
-                          boolean ownOnly) {
-        List<Map.Entry<String, Integer>> ranked = new ArrayList<>(s.sideCoins().entrySet());
+    /**
+     * Leader, then the viewer's side with its neighbours (all sides when there are five or fewer), MCC style.
+     * {@code topN > 0}: just the first topN rows (hub / dome / Dodgebolt); {@code only}: restrict to these side keys.
+     */
+    private void coinRows(Player p, State s, boolean pack, List<Component> left, List<Component> right, Map<Integer, TextColor> leaders,
+                          boolean ownOnly, int topN, Map<String, Integer> data, List<String> only) {
+        List<Map.Entry<String, Integer>> ranked = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : data.entrySet()) if (only == null || only.contains(e.getKey())) ranked.add(e);
+        ranked.sort((x, y) -> Integer.compare(y.getValue(), x.getValue()));
         if (ranked.isEmpty()) {
             add(left, right, Component.text("-", NamedTextColor.GRAY), null);
             return;
@@ -330,7 +370,9 @@ final class McmHud {
         int me = -1;
         for (int i = 0; i < ranked.size(); i++) if (ranked.get(i).getKey().equals(mine)) me = i;
         List<Integer> show = new ArrayList<>();
-        if (ownOnly && me >= 0) {
+        if (topN > 0) {
+            for (int i = 0; i < ranked.size() && i < topN; i++) show.add(i);
+        } else if (ownOnly && me >= 0) {
             show.add(me);   // MCC Build Mart: only your own team's row above BUILD SLOTS (bm-2 ui/02)
         } else if (ranked.size() <= 5) {
             for (int i = 0; i < ranked.size(); i++) show.add(i);
@@ -349,10 +391,82 @@ final class McmHud {
             TextColor col = team == null ? NamedTextColor.WHITE : color(scoring.teamColor(team));
             Component l = Component.text(rank[i] + ". ", VALUE).append(teamIcon(team, pack)).append(Component.space())
                     .append(Component.text(name, col));
-            dotColor.add(col);
+            leaders.put(left.size(), col);
             Component r = Component.text(String.format(Locale.ROOT, "%,d", ranked.get(i).getValue()), VALUE).append(icon(COIN, pack, " ⛃", NamedTextColor.GOLD));
             add(left, right, l, r);
         }
+    }
+
+    /**
+     * owner 2026-12-04: title line of a game, MCC new era: {@code MCC: FS [6/8]: ACE RACE} (event short in yellow, the
+     * game in white, upper case). Outside a championship ({@code gameTotal == 0}) it is {@code MCC: ACE RACE}.
+     */
+    private static Component gameTitle(State s, boolean pack) {
+        String head = (s.eventShort() == null || s.eventShort().isBlank() ? "MCC" : s.eventShort())
+                + (s.gameTotal() > 0 ? " [" + s.gameNo() + "/" + s.gameTotal() + "]" : "") + ": ";
+        return hud(head, HEAD, pack).append(hud(s.game().toUpperCase(Locale.ROOT), VALUE, pack));
+    }
+
+    /**
+     * owner 2026-12-04: one row of the rows/footer API. Legacy colour codes plus tokens {@code {teamicon:Red}} (the team's
+     * icon: pack glyph, coloured square without the pack), {@code {icon:<uuid>}} (the icon of that player's team, the
+     * player glyph when solo), and the separators {@code \t} (value right-aligned in the number column) and {@code \f}
+     * (the same with dot leaders in the left part's last colour, like the coin rows). No separator: a plain row.
+     */
+    private void addRich(List<Component> left, List<Component> right, Map<Integer, TextColor> leaders, String line, Player viewer, boolean pack) {
+        if (line == null || ChatColor.stripColor(line).isBlank()) { add(left, right, Component.empty(), null); return; }
+        int sep = -1;
+        boolean dots = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '\t' || c == '\f') { sep = i; dots = c == '\f'; break; }
+        }
+        if (sep < 0) { add(left, right, rich(line, pack), null); return; }
+        if (dots) leaders.put(left.size(), lastColor(line.substring(0, sep)));
+        add(left, right, rich(line.substring(0, sep), pack), rich(line.substring(sep + 1), pack));
+    }
+
+    private static TextColor lastColor(String legacy) {
+        ChatColor cur = ChatColor.WHITE;
+        for (int i = 0; i + 1 < legacy.length(); i++) {
+            if (legacy.charAt(i) == '§') {
+                ChatColor cc = ChatColor.getByChar(legacy.charAt(i + 1));
+                if (cc != null && cc.isColor()) cur = cc;
+            }
+        }
+        return color(cur);
+    }
+
+    /** {@link #segments} plus the {@code {teamicon:..}} / {@code {icon:uuid}} tokens. */
+    private Component rich(String legacy, boolean pack) {
+        Component out = Component.empty();
+        ChatColor cur = ChatColor.WHITE;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < legacy.length(); i++) {
+            char ch = legacy.charAt(i);
+            if (ch == '§' && i + 1 < legacy.length()) {
+                if (sb.length() > 0) { out = out.append(hud(sb.toString(), color(cur), pack)); sb.setLength(0); }
+                ChatColor cc = ChatColor.getByChar(legacy.charAt(++i));
+                if (cc != null && cc.isColor()) cur = cc;
+            } else if (ch == '{') {
+                int close = legacy.indexOf('}', i);
+                String tok = close > i ? legacy.substring(i + 1, close) : "";
+                Component ic = null;
+                if (tok.startsWith("teamicon:")) {
+                    String t = tok.substring(9);
+                    ic = teamIcon(teamIndex(t) < 0 ? null : t, pack);
+                } else if (tok.startsWith("icon:")) {
+                    try { ic = teamIcon(scoring.getTeam(UUID.fromString(tok.substring(5))), pack); }
+                    catch (IllegalArgumentException ignored) { ic = teamIcon(null, pack); }
+                }
+                if (ic == null) { sb.append(ch); continue; }
+                if (sb.length() > 0) { out = out.append(hud(sb.toString(), color(cur), pack)); sb.setLength(0); }
+                out = out.append(ic);
+                i = close;
+            } else sb.append(ch);
+        }
+        if (sb.length() > 0) out = out.append(hud(sb.toString(), color(cur), pack));
+        return out;
     }
 
     private String name(String key) {

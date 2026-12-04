@@ -1782,12 +1782,7 @@ final class TgttosGame implements McmGame {
         // MCC (tg-1 notes): Round, Map, Players Finished. The countdown is the top bar; the extra
         // "Starting in" / "First:" / "Top:" lines are gone (HUD audit, TGTTOS).
         l.add("§7Players Finished: §a" + finishOrder.size() + "§7/§f" + n);
-        switch (phase) {
-            case LOADING -> l.add("§7Building map...");
-            case RUNNING -> { if (timeSkipped) l.add("§6Time skip!"); }
-            case INTERMISSION -> l.add(round < plan.size() ? "§7Next map soon..." : "§7Final results soon...");
-            default -> { }
-        }
+        // owner 2026-12-04: no "Building map..." / "Time skip!" / "Next map soon..." rows (not MCC; Time skip is announced in chat)
         return l;
     }
 

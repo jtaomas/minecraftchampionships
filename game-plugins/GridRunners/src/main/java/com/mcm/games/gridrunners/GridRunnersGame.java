@@ -526,6 +526,8 @@ public final class GridRunnersGame implements McmGame {
 
     private void updateSidebar() {
         if (ctx == null) return;
+        // owner 2026-12-04: Grid Runners shows its own "Rooms Completed" standings; no Game Coins block (no stray team row)
+        try { ctx.setSidebarCoinBlock(McmGameContext.CoinBlock.HIDDEN); } catch (Throwable ignored) { }
         List<Lane> sorted = new ArrayList<>(lanes);
         sorted.sort((a, b) -> {
             if (a.finished != b.finished) return a.finished ? -1 : 1;

@@ -66,6 +66,9 @@ final class CoinFeedback {
     // ------------------------------------------------------------------ chat + sound (every award)
 
     /** "40", "22.5" (already multiplied); sign handled by the caller. */
+    /** owner 2026-12-04: colour of the reason text for the award being paid right now (null = grey); main thread, set around one award. */
+    static net.kyori.adventure.text.format.TextColor reasonColor;
+
     static String amount(double coins) { return McmCoins.format(Math.abs(coins)); }
 
     /** {@code [+N<coin>] reason}: white digits, gold coin glyph (pack) or gold ⛃ (no pack), grey reason. */
@@ -74,7 +77,7 @@ final class CoinFeedback {
         Component line = Component.text((plus ? "[+" : "[-") + amount(coins), plus ? NamedTextColor.WHITE : NamedTextColor.RED)
                 .append(McmHud.icon(McmHud.COIN, pack, "⛃", NamedTextColor.GOLD))
                 .append(Component.text("] ", plus ? NamedTextColor.WHITE : NamedTextColor.RED));
-        if (reason != null && !reason.isBlank()) line = line.append(Component.text(reason, NamedTextColor.GRAY));
+        if (reason != null && !reason.isBlank()) line = line.append(Component.text(reason, reasonColor != null ? reasonColor : NamedTextColor.GRAY));
         return line;
     }
 

@@ -953,15 +953,9 @@ public final class MeltdownGame implements McmGame {
                 front = Math.max(front, r.ring);
             }
         }
+        // owner 2026-12-04: MCC shows Players Remaining only (Sides alive / Freezing / Rooms frozen / Next freeze / Coin crates are not MCC)
         List<String> lines = new ArrayList<>();
-        lines.add("§fAlive: §b" + alive.size() + "§7/" + initialPlayers);
-        lines.add("§fSides alive: §b" + aliveSides.size() + "§7/" + initialSides);
-        lines.add("§fFreezing: §b" + (front < 0 ? "Everything" : Room.ringName(front)));
-        lines.add("§fRooms frozen: §b" + frozenRooms + "§7/" + total);
-        if (nextFreeze != Integer.MAX_VALUE && phase == Phase.RUNNING) {
-            lines.add("§fNext freeze: §e" + Math.max(0, nextFreeze - elapsed) + "s");
-        }   // countdown lives on the top bar only
-        lines.add("§fCoin crates: §6" + Math.max(0, cratesLeft));
+        lines.add("§fPlayers Remaining: §a" + alive.size() + "§7/" + initialPlayers);
         ctx.setSidebarLines(lines);
     }
 

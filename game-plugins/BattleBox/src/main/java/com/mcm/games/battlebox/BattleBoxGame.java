@@ -1519,31 +1519,10 @@ public final class BattleBoxGame implements McmGame {
 
     private void updateHud() {
         if (ctx == null) return;
+        // owner 2026-12-04: MCC Battle Box sidebar = ROUNDS [n/N] only (map and coins come from the core). The phase text,
+        // match rows and "Top:" are not MCC; the matchup is on the action bar and the phase on the top bar.
         List<String> lines = new ArrayList<>();
-        switch (phase) {
-            case INTRO, BUILDING -> {
-                lines.add(ChatColor.WHITE + "Sides: " + ChatColor.YELLOW + sides.size() + ChatColor.WHITE + "  Rounds: " + ChatColor.YELLOW + totalRounds);
-                lines.add(ChatColor.GRAY + (phase == Phase.INTRO ? "Starting soon..." : "Building arenas..."));
-                if (theme != null) lines.add(ChatColor.WHITE + "Next: " + ChatColor.AQUA + theme.displayName());
-            }
-            default -> {
-                // MCC: "ROUNDS [1/9]" on its own row; the theme is the MAP row (core, currentMap())
-                lines.add(ChatColor.WHITE + "Round " + (round + 1) + "/" + totalRounds);
-                lines.add(switch (phase) {
-                    case KIT -> ChatColor.AQUA + "Kit select";
-                    case FIGHT -> ChatColor.RED + "" + ChatColor.BOLD + "Fight!" + (fightSeconds > 0 ? ""
-                            : ChatColor.GRAY + " " + (fightElapsed / 60) + ":" + String.format("%02d", fightElapsed % 60));
-                    default -> ChatColor.GRAY + "Round over";
-                });
-                int shown = matches.size() <= 3 ? matches.size() : 2;
-                for (int i = 0; i < shown; i++) lines.add(matchLine(matches.get(i)));
-                if (matches.size() > shown) lines.add(ChatColor.GRAY + "+" + (matches.size() - shown) + " more matches");
-                Map.Entry<UUID, Integer> best = null;
-                for (Map.Entry<UUID, Integer> e : kills.entrySet()) if (best == null || e.getValue() > best.getValue()) best = e;
-                if (best != null) lines.add(ChatColor.WHITE + "Top: " + ChatColor.YELLOW + names.getOrDefault(best.getKey(), "?")
-                        + ChatColor.GRAY + " (" + best.getValue() + ")");
-            }
-        }
+        if (phase != Phase.INTRO && phase != Phase.BUILDING) lines.add(ChatColor.WHITE + "Round " + (round + 1) + "/" + totalRounds);
         ctx.setSidebarLines(lines);
     }
 

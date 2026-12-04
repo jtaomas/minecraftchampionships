@@ -136,6 +136,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     private final List<String> externalSidebar = new ArrayList<>();
     /** Per-player lines under the coin block (ctx.setSidebarFooter), e.g. Build Mart's BUILD SLOTS. */
     private java.util.function.Function<UUID, List<String>> externalFooter;
+    /** owner 2026-12-04: ctx.setSidebarRows / setSidebarCoinBlock / setSidebarCoinSides (MCC-style standings rows). */
+    private java.util.function.Function<UUID, List<String>> externalRows;
+    private com.mcm.api.McmGameContext.CoinBlock externalCoinBlock = com.mcm.api.McmGameContext.CoinBlock.GAME_COINS;
+    private List<String> externalCoinSides;
     private final Set<UUID> externalParticipants = new LinkedHashSet<>();
     /** Everyone who was a participant when the running external game started (to hand rejoiners back to it). */
     private final Set<UUID> externalRoster = new HashSet<>();
@@ -410,6 +414,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().addDefault("hidden-games", new ArrayList<>(List.of("decisiondome")));
         getConfig().addDefault("default-lobby", "mcc");
         getConfig().addDefault("hud.event-name", "MINECRAFT CHAMPIONSHIPS");
+        // owner 2026-12-04: sidebar title in a game is "MCC: XX [n/8]: GAME" (event-short, then ": " + event-code when set)
+        getConfig().addDefault("hud.event-short", "MCC");
+        getConfig().addDefault("hud.event-code", "");
         getConfig().addDefault("dropper.stage-count", 5);
         getConfig().addDefault("dropper.imported-stages", "always");
         getConfig().addDefault("results.enabled", true);
@@ -4310,10 +4317,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 map = feedbackMapId();
             }
             if (currentGame == GameType.SURVIVAL) {
-                lines.add(ChatColor.GRAY + "Phase: " + (gracePeriod ? "Grace " + formatTime(Math.max(0, timeLeft - 600))
-                        : survivalDeathmatch ? "Deathmatch" : "Hunt"));
-                int halfB = survivalWorld != null ? (int) Math.round(survivalWorld.getWorldBorder().getSize() / 2.0) : 160;
-                lines.add(ChatColor.GRAY + "Border: " + ChatColor.WHITE + "±" + halfB);
+                // owner 2026-12-04: MCC Survival Games shows only "Players Remaining" (no Phase / Border rows)
                 lines.add(ChatColor.GRAY + "Players remaining: " + ChatColor.WHITE + alivePlayers.size());
             }
         }
@@ -4335,9 +4339,19 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         coins.entrySet().stream().sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
                 .forEach(e -> ranked.put(e.getKey(), e.getValue()));
         int gameNo = championshipMode ? Math.min(playlist.size(), playlistIndex + 1) : 0;
+        boolean ext = !lobby && currentGame == GameType.EXTERNAL && activeExternal != null;
+        String shortName = getConfig().getString("hud.event-short", "MCC");
+        String code = getConfig().getString("hud.event-code", "");
+        if (code != null && !code.isBlank()) shortName = shortName + ": " + code.trim();
+        LinkedHashMap<String, Integer> eventRanked = new LinkedHashMap<>();
+        totals.entrySet().stream().sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
+                .forEach(e -> eventRanked.put(e.getKey(), e.getValue()));
         return new McmHud.State(event, lobby ? null : currentDisplay(), gameNo, championshipMode ? playlist.size() : 0, map,
                 roundNumber, maxRounds, lines, ranked, !lobby, Bukkit.getOnlinePlayers().size(), lobby ? 1.0 : currentCoinMultiplier(),
-                !lobby && currentGame == GameType.EXTERNAL && activeExternal != null ? externalFooter : null);
+                ext ? externalFooter : null, shortName, ext ? externalRows : null,
+                !ext ? 0 : externalCoinBlock == com.mcm.api.McmGameContext.CoinBlock.HIDDEN ? 1
+                        : externalCoinBlock == com.mcm.api.McmGameContext.CoinBlock.EVENT_TOTALS ? 2 : 0,
+                ext ? externalCoinSides : null, eventRanked);
     }
 
     private void resetPlayer(Player p, GameMode gm) {
@@ -4853,6 +4867,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         finishOrder.clear();
         externalSidebar.clear();
         externalFooter = null;
+        externalRows = null;
+        externalCoinBlock = com.mcm.api.McmGameContext.CoinBlock.GAME_COINS;
+        externalCoinSides = null;
         externalParticipants.clear();
         coreSpectators.clear();
         builtInZone = null;
@@ -5054,6 +5071,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             if (p != null && banner != null && !banner.isBlank()) CoinFeedback.objective(p, banner, reason);
         }
 
+        @Override public void addObjectiveCoins(UUID player, double coins, String banner, String reason, ChatColor reasonColor) {
+            // owner 2026-12-04: the coin chat line's reason in this colour (Ace Race: green finish line)
+            CoinFeedback.reasonColor = reasonColor == null ? null : McmHud.color(reasonColor);
+            try { addObjectiveCoins(player, coins, banner, reason); }
+            finally { CoinFeedback.reasonColor = null; }
+        }
+
         @Override public void showObjectiveBanner(UUID player, String banner, String line2) {
             if (done || player == null) return;
             Player p = Bukkit.getPlayer(player);
@@ -5129,6 +5153,21 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         @Override public void setSidebarFooter(java.util.function.Function<UUID, List<String>> perPlayer) {
             if (done) return;
             externalFooter = perPlayer;
+        }
+
+        @Override public void setSidebarRows(java.util.function.Function<UUID, List<String>> perViewer) {
+            if (done) return;
+            externalRows = perViewer;
+        }
+
+        @Override public void setSidebarCoinBlock(com.mcm.api.McmGameContext.CoinBlock mode) {
+            if (done) return;
+            externalCoinBlock = mode == null ? com.mcm.api.McmGameContext.CoinBlock.GAME_COINS : mode;
+        }
+
+        @Override public void setSidebarCoinSides(List<String> sideKeys) {
+            if (done) return;
+            externalCoinSides = sideKeys == null ? null : new ArrayList<>(sideKeys);
         }
 
         @Override public void finish(String reason) {

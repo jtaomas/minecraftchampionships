@@ -640,11 +640,7 @@ public final class MccSkyBattleGame implements McmGame {
         MapModel mm = map == null ? null : map.model();
         lines.add(ChatColor.WHITE + "Rounds: " + ChatColor.YELLOW + Math.max(1, round) + ChatColor.GRAY + "/" + settings.rounds);
         lines.add(ChatColor.WHITE + "Players Remaining: " + ChatColor.YELLOW + alive.size() + ChatColor.GRAY + "/" + totalPlayers);
-        lines.add(ChatColor.WHITE + "Teams Alive: " + ChatColor.YELLOW + aliveSides().size() + ChatColor.GRAY + "/" + totalSides);
-        UUID top = null;
-        int best = 0;
-        for (Map.Entry<UUID, Integer> e : totalKills.entrySet()) if (e.getValue() > best) { best = e.getValue(); top = e.getKey(); }
-        lines.add(ChatColor.WHITE + "Top kills: " + (top == null ? ChatColor.DARK_GRAY + "-" : coloured(top) + ChatColor.GRAY + " (" + best + ")"));
+        // owner 2026-12-04: MCC Sky Battle = ROUNDS + PLAYERS REMAINING (Teams Alive and Top kills are not MCC)
         ctx.setSidebarLines(lines);
     }
 

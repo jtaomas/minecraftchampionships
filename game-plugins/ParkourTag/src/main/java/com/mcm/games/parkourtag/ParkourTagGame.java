@@ -1421,19 +1421,31 @@ public final class ParkourTagGame implements McmGame, Listener {
         if (phase == Phase.BUILDING || phase == Phase.INTRO) {
             lines.add("§bRounds: §f" + schedule.size() + " §7| §bSides: §f" + sides.size());
             ctx.setSidebarLines(lines);
+            try { ctx.setSidebarFooter(null); ctx.setSidebarCoinBlock(McmGameContext.CoinBlock.GAME_COINS); } catch (Throwable ignored) { }
             return;
         }
         lines.add("§bRound: §f" + (roundIndex + 1) + "/" + schedule.size());
         // phase name + countdown are on the top bar only
-        lines.add("§bRunners alive:");
-        int shown = 0;
-        for (Match m : matches) {
-            if (shown == 2 && matches.size() > 2) { lines.add("§7+" + (matches.size() - 2) + " more arenas"); break; }
-            if (m.side[1] == null) lines.add(shortLabel(m.side[0]) + " §7practice");
-            else lines.add(shortLabel(m.side[0]) + " " + dots(m, 0) + " §8| " + shortLabel(m.side[1]) + " " + dots(m, 1));
-            shown++;
-        }
         ctx.setSidebarLines(lines);
+        // owner 2026-12-04: MCC Parkour Tag: "Runners alive:" then ONE row per team: team icon, name, one dot per runner
+        // (yellow alive, grey hollow out), every team still in play. With up to 7 rows the coin block stays (your team's
+        // row); more rows replace it so all teams fit the 15 lines.
+        List<String> rows = new ArrayList<>();
+        rows.add("§bRunners alive:");
+        for (Match m : matches) {
+            for (int i = 0; i < 2; i++) {
+                Side sd = m.side[i];
+                if (sd == null) continue;
+                if (m.side[1] != null && phase == Phase.LIVE && m.hunted[i] && m.alive.get(i).isEmpty()) continue;
+                String team = sd.key.startsWith("TEAM:") ? sd.key.substring(5) : null;
+                rows.add(McmGameContext.rightAligned(McmGameContext.teamIconToken(team) + " " + shortLabel(sd),
+                        m.side[1] == null ? "§7practice" : dots(m, i)));
+            }
+        }
+        try {
+            ctx.setSidebarCoinBlock(rows.size() > 8 ? McmGameContext.CoinBlock.HIDDEN : McmGameContext.CoinBlock.GAME_COINS);
+            ctx.setSidebarFooter(u -> rows);
+        } catch (Throwable ignored) { }
     }
 
     private static String clock(int secs) { return String.format("%02d:%02d", secs / 60, secs % 60); }

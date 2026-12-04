@@ -766,6 +766,8 @@ public final class MrGame implements McmGame {
     /** The shared sidebar part stays empty while running: everything is in the per-player footer ({@link GrHud}). */
     private void updateSidebar() {
         if (ctx == null) return;
+        // owner 2026-12-04: Grid Runners shows its own "Rooms Completed" standings; no Game Coins block (no stray team row)
+        try { ctx.setSidebarCoinBlock(McmGameContext.CoinBlock.HIDDEN); } catch (Throwable ignored) { }
         if (phase != Phase.RUNNING && phase != Phase.ENDING) { ctx.setSidebarLines(List.of("§7Get ready!")); return; }
         ctx.setSidebarLines(List.of());
     }

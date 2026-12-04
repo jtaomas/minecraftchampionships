@@ -925,17 +925,7 @@ public final class Md15Game implements McmGame {
         if (ctx == null) return;
         List<String> lines = new ArrayList<>();
         lines.add("§fRound: §a" + round + "/" + rounds);
-        int sidesAlive = phase == Phase.PRE_ROUND ? (int) teams.sides.values().stream().filter(s -> s.playing).count() : teams.aliveSides().size();
-        int sidesTotal = phase == Phase.PRE_ROUND ? sidesAlive : initialSides;
-        lines.add("§fTeams alive: §a" + sidesAlive + "§7/" + sidesTotal);
-        lines.add("§fPlayers alive: §a" + teams.alive.size());
-        if (phase == Phase.RUNNING || phase == Phase.OVERTIME) {
-            Object[] next = meltdown.nextHeadline(roundClock);
-            if (next != null) {
-                int left = (Integer) next[1] - roundClock;
-                lines.add("§fNext: §e" + next[0] + " §7" + String.format("%02d:%02d", left / 60, left % 60));
-            } else if (phase == Phase.OVERTIME) lines.add("§c§lOVERTIME");
-        }
+        // owner 2026-12-04: MCC Meltdown: Round + the Team dots row only (Teams alive / Players alive / Next are not MCC)
         ctx.setSidebarLines(lines);
         try {
             ctx.setSidebarFooter(id -> teams.sideOf.containsKey(id) ? List.of(teams.dots(id, combat::isFrozen)) : List.of());

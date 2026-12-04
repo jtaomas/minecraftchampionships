@@ -199,6 +199,61 @@ public interface McmGameContext {
     default void setSidebarFooter(java.util.function.Function<java.util.UUID, List<String>> perPlayer) { }
 
     // ---------------------------------------------------------------------------------------------
+    // owner 2026-12-04: MCC-style sidebar rows (core 3.10.0+). All default to no-ops, so older games keep compiling and
+    // looking the same; a game opts in. Rows are legacy-coloured strings (§ codes) with tokens:
+    //   {teamicon:Red}  the team's icon (pack glyph, a coloured square without the pack)
+    //   {icon:<uuid>}   the icon of that player's team (the player glyph when solo)
+    //   	              value column: everything after it is right-aligned (like the coin rows' numbers)
+    //                 the same, with dot leaders in the row's last colour (like the coin rows)
+    // Use the helpers below to build them. The sidebar never exceeds 15 lines; the title is
+    // "MCC: XX [n/8]: GAME", the timer is the top bar.
+    // ---------------------------------------------------------------------------------------------
+
+    /** Sidebar token for a team's icon. @since 3.10.0 */
+    static String teamIconToken(String team) { return "{teamicon:" + (team == null ? "" : team) + "}"; }
+
+    /** Sidebar token for the icon of a player's team. @since 3.10.0 */
+    static String iconToken(UUID player) { return "{icon:" + player + "}"; }
+
+    /** {@code left} then {@code value} right-aligned in the value column. @since 3.10.0 */
+    static String rightAligned(String left, String value) { return left + "	" + value; }
+
+    /** {@code left} then {@code value} right-aligned with dot leaders. @since 3.10.0 */
+    static String dotted(String left, String value) { return left + "" + value; }
+
+    /**
+     * Per-viewer rows between the game lines and the coin block (or in place of it, see {@link #setSidebarCoinBlock}).
+     * The function is called for every viewer on every HUD tick, so a game can put the viewer's own row on top (MCC
+     * Ace Race: own row, blank, top 3). Not capped at the usual 3-4 game lines; the whole sidebar stays within 15.
+     * Null clears. @since 3.10.0
+     */
+    default void setSidebarRows(java.util.function.Function<java.util.UUID, List<String>> perViewer) { }
+
+    /** What the sidebar shows for coins. @since 3.10.0 */
+    enum CoinBlock {
+        /** "Game Coins: (xN)" with the top rows and "Your Coins" (default). */
+        GAME_COINS,
+        /** Nothing: the game shows its own standings (rows / footer). The 15-line budget is all the game's. */
+        HIDDEN,
+        /** Event totals of {@link #setSidebarCoinSides} only, no header, no "Your Coins" (MCC Dodgebolt finalists). */
+        EVENT_TOTALS
+    }
+
+    /** Chooses the coin block of this game's sidebar (see {@link CoinBlock}). Reset to GAME_COINS for each game. @since 3.10.0 */
+    default void setSidebarCoinBlock(CoinBlock mode) { }
+
+    /** Side keys ("TEAM:Red") listed in {@link CoinBlock#EVENT_TOTALS}; null = every side. @since 3.10.0 */
+    default void setSidebarCoinSides(List<String> sideKeys) { }
+
+    /**
+     * {@link #addObjectiveCoins(UUID, double, String, String)} with the colour of the reason in the coin chat line
+     * ({@code [+400 coins] Finished in 1st place}); the default reason colour is grey. @since 3.10.0
+     */
+    default void addObjectiveCoins(UUID player, double coins, String banner, String reason, ChatColor reasonColor) {
+        addObjectiveCoins(player, coins, banner, reason);
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // owner 2026-12-04: MCC end-of-game chat recap (core 3.9.0+). The core prints MCC's block itself at the end of
     // every game ("Each team scored this game:", "Best players in your team:", "Top 5 players this game:", the
     // current event standings). These hooks let a game add its own blocks (finish times, records). All default to

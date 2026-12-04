@@ -907,10 +907,15 @@ public final class WorldRace implements McmGame {
 
     private ChatColor nameColor(UUID id) { return McmFx.sideColor(ctx, sideKey(id)); }
 
-    /** Sidebar row: "1. \u25A0 Name  +4.25s" (the square in the team colour stands in for the team icon, see report). */
+    /**
+     * Sidebar row (owner 2026-12-04, core rows API): "1. [team icon] Name" with the time/gap right-aligned in the value
+     * column; the icon is the core's real team icon (pack glyph, coloured square without the pack).
+     */
     private String row(int pos, Racer r, Racer leader) {
         ChatColor c = nameColor(r.id);
-        return ChatColor.WHITE + "" + pos + ". " + c + "\u25A0 " + c + r.name + "  " + ChatColor.WHITE + gapText(r, leader);
+        String team = ctx == null ? null : ctx.teamOf(r.id);
+        return McmGameContext.rightAligned(ChatColor.WHITE + "" + pos + ". " + McmGameContext.teamIconToken(team) + " " + c + r.name,
+                ChatColor.WHITE + gapText(r, leader));
     }
 
     /** Per-player footer under the core's coin row (MCC 17: Standings, own row, top 3, Lap, Total Time, Best Lap). */
@@ -931,7 +936,8 @@ public final class WorldRace implements McmGame {
             out.add(row(i + 1, st.get(i), leader));
         }
         if (me != null) {
-            // the core shows 9 footer rows; MCC's blank line before "Lap:" is the one that does not fit
+            // owner 2026-12-04: the new header frees a row, so MCC's blank line before "Lap:" fits again
+            out.add("");
             long total = me.finished ? raceMillis(me) : state == State.RACING ? (tick - me.stageTicks.get(0)) * 50L : 0L;
             out.add(ChatColor.GREEN + "Lap: " + ChatColor.WHITE + Math.min(me.lap, map.laps) + "/" + map.laps);
             out.add(ChatColor.GREEN + "Total Time: " + ChatColor.WHITE + RaceTimes.clock(Math.max(0, total)));
