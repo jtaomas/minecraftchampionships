@@ -94,6 +94,20 @@ public final class WorldRace implements McmGame {
 
     public void register(WorldMap m) { maps.put(m.id, m); }
 
+    /** owner 2026-12-04: maps the race rotates through when none is forced (config "rotation"); empty = every map. */
+    private final List<String> rotation = new ArrayList<>();
+    public void setRotation(List<String> ids) {
+        rotation.clear();
+        for (String id : ids) rotation.add(id.toLowerCase(Locale.ROOT));
+    }
+
+    /** owner 2026-12-04: true for the world of any registered Ace Race map (its command blocks never run). */
+    public boolean isMapWorld(World w) {
+        if (w == null) return false;
+        for (WorldMap m : maps.values()) if (m.worldName.equals(w.getName())) return true;
+        return false;
+    }
+
     public int mapCount() { return maps.size(); }
 
     @Override public String id() { return "acerace"; }
@@ -122,7 +136,11 @@ public final class WorldRace implements McmGame {
         ctx = context;
         scoring.load(plugin.getConfig());
         if (maps.isEmpty()) { context.finish("No Ace Race maps installed"); return; }
-        List<String> ids = new ArrayList<>(maps.keySet());
+        // owner 2026-12-04: every yml in worlds/ is registered (so /mcm can force mcc15 etc.), but only the
+        // configured rotation is picked on its own; before, Clouds 2 was followed by mcc15, Space Race and Yeti.
+        List<String> ids = new ArrayList<>();
+        for (String id : rotation) if (maps.containsKey(id)) ids.add(id);
+        if (ids.isEmpty()) ids.addAll(maps.keySet());
         String chosen = forced != null ? forced : ids.get((ids.indexOf(last) + 1) % ids.size());
         forced = null;
         map = maps.get(chosen);
@@ -154,6 +172,7 @@ public final class WorldRace implements McmGame {
             Location at = grid.get(i++ % grid.size());
             Racer r = new Racer(p.getUniqueId());
             r.checkpoint = at.clone();
+            r.cpTrident = map.trident;   // owner 2026-12-04: the start loadout
             racers.put(p.getUniqueId(), r);
             p.teleport(at);
             prepare(p);
@@ -229,13 +248,31 @@ public final class WorldRace implements McmGame {
                 }
                 r.checkpoint = to;
                 r.cpElytra = false;
+                r.cpTrident = hasTrident(p);   // owner 2026-12-04: respawn here with the items held now
             }
             if (map.hoop != null && r.prev != null && throughHoop(r.prev, loc)) setSlot(p, EquipmentSlot.CHEST, "elytra");
+            // owner 2026-12-04: elytra cut line (Clouds 2: z > 72, the end of the blue-ring flight). Checked every
+            // tick against the previous tick's Z, so no flight speed can carry a racer past it with the elytra.
+            if (map.elytraCutZ != null) {
+                double z = loc.getZ(), line = map.elytraCutZ;
+                boolean past = z > line && (map.elytraCutAlways || (!Double.isNaN(r.lastZ) && r.lastZ <= line));
+                if (past && hasElytra(p)) {
+                    boolean wasGliding = p.isGliding();
+                    removeElytra(p);
+                    if (wasGliding) {   // drop where the line is instead of coasting on past it
+                        Vector v = p.getVelocity();
+                        p.setVelocity(new Vector(0, Math.min(0, v.getY()), 0));
+                    }
+                    r.glided = false;
+                    cue(p, r, "mcc.ar.elytra_remove");
+                    McmFx.actionBar(p, ChatColor.RED + "Elytra off - land and follow the course");
+                }
+                r.lastZ = z;
+            }
             if (p.isGliding()) {
                 for (Box z : map.elytraNoFly) {
                     if (z.contains(loc.getX(), loc.getY(), loc.getZ())) {
-                        p.setGliding(false);
-                        p.getInventory().setChestplate(null);
+                        removeElytra(p);   // owner 2026-12-04: every elytra, not only the chest slot
                         r.glided = false;
                         cue(p, r, "mcc.ar.elytra_remove");
                         p.sendActionBar(net.kyori.adventure.text.Component.text("Too high! Fly through the rings.", net.kyori.adventure.text.format.NamedTextColor.RED));
@@ -249,7 +286,7 @@ public final class WorldRace implements McmGame {
                 else if (p.isGliding()) r.glided = true;
                 else if (r.glided && ((org.bukkit.entity.Entity) p).isOnGround()) {
                     r.glided = false;
-                    p.getInventory().setChestplate(null);
+                    removeElytra(p);
                     cue(p, r, "mcc.ar.elytra_remove");
                 }
             }
@@ -268,34 +305,45 @@ public final class WorldRace implements McmGame {
             }
 
             if (r.nextWp < map.waypoints.size()) {
+                // owner 2026-12-04: boxes are tested along the whole move since the last tick (r.prev -> loc), so a
+                // fast glide or speed pad cannot jump over a thin checkpoint box between two ticks.
+                boolean inNext = passes(map.waypoints.get(r.nextWp), r.prev, loc);
                 int skipped = -1;
-                for (int j = r.nextWp + 1; j < map.waypoints.size(); j++) {
-                    if (map.waypoints.get(j).contains(loc.getX(), loc.getY(), loc.getZ())) { skipped = j; break; }
+                for (int j = r.nextWp + 1; j < map.waypoints.size() && !inNext; j++) {
+                    if (passes(map.waypoints.get(j), r.prev, loc)) { skipped = j; break; }
                 }
-                if (skipped >= 0 && !map.waypoints.get(r.nextWp).contains(loc.getX(), loc.getY(), loc.getZ())) {
+                if (skipped >= 0) {
                     respawn(p, r);
                     McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + "MISSED CHECKPOINT " + (r.nextWp + 1),
                             ChatColor.GRAY + "Follow the course - no shortcuts", 2, 40, 8);
                     continue;
                 }
-                if (map.waypoints.get(r.nextWp).contains(loc.getX(), loc.getY(), loc.getZ())) {
+                if (inNext) {
                     if (!map.respawns.isEmpty()) {
                         double[] sp = map.respawns.get(r.nextWp);
                         r.checkpoint = new Location(world, sp[0], sp[1], sp[2], (float) sp[3], 0f);
                         r.cpElytra = false;
+                        r.cpTrident = hasTrident(p);
                     } else if (((org.bukkit.entity.Entity) p).isOnGround()) setCheckpoint(p, r);
                     r.nextWp++;
-                    scoring.checkpoint(ctx, r.id, r.nextWp, map.waypoints.size());
+                    // owner 2026-12-04: checkpoint coins every lap (coins.checkpoint), shown in chat by the core and
+                    // flashed on the action bar here
+                    int paid = scoring.checkpoint(ctx, r.id, r.lap, map.laps, r.nextWp, map.waypoints.size());
                     hud.checkpoint(p, r.nextWp, map.waypoints.size(), (tick - r.splitTick) / 20.0, true);
+                    flash(p, r, paid, "Checkpoint " + r.nextWp + "/" + map.waypoints.size());
                     McmFx.packSound(p, "mcc.ui.score", 1f, 1f);
                     r.splitTick = tick;
                 }
-            } else if (map.finish.contains(loc.getX(), loc.getY(), loc.getZ())) {
+            } else if (passes(map.finish, r.prev, loc)) {
                 if (r.lap < map.laps) {
-                    scoring.lap(ctx, r.id, r.lap, map.laps);
+                    int paid = scoring.lap(ctx, r.id, r.lap, map.laps);
                     r.lap++;
                     r.nextWp = 0;
-                    if (!map.respawns.isEmpty()) { r.checkpoint = startLoc(); r.cpElytra = false; }
+                    if (!map.respawns.isEmpty()) { r.checkpoint = startLoc(); r.cpElytra = false; r.cpTrident = map.trident; }
+                    // owner 2026-12-04: a new lap starts with the start loadout (no elytra carried over the line;
+                    // trident only where the map hands it out at the start)
+                    applyLoadout(p, false, map.trident);
+                    flash(p, r, paid, "Lap " + (r.lap - 1) + "/" + map.laps + " completed");
                     r.splitTick = tick;
                     McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "LAP " + r.lap + "/" + map.laps,
                             ChatColor.GRAY + "Keep going", 3, 30, 5);
@@ -306,7 +354,10 @@ public final class WorldRace implements McmGame {
                 }
             }
             r.prev = loc;
-            if (tick % 4 == 0) hud.action(p, r.lap, map.laps, r.nextWp, map.waypoints.size(), place(r));
+            if (tick % 4 == 0) {
+                if (r.flashUntil > tick && r.flashText != null) McmFx.actionBar(p, r.flashText);   // owner 2026-12-04
+                else hud.action(p, r.lap, map.laps, r.nextWp, map.waypoints.size(), place(r));
+            }
         }
         if (allDone()) end("All finished");
     }
@@ -329,10 +380,10 @@ public final class WorldRace implements McmGame {
         p.setFallDistance(0f);
         p.setFireTicks(0);
         r.prev = null;
-        if (r.cpElytra) setSlot(p, EquipmentSlot.CHEST, "elytra");
-        if (map.trident && !p.getInventory().contains(Material.TRIDENT) && p.getInventory().getChestplate() == null) {
-            p.getInventory().setItem(0, trident());
-        }
+        r.lastZ = to.getZ();
+        // owner 2026-12-04: exactly the items the racer held at that checkpoint (elytra only if it was on, trident only
+        // if it was held), instead of "add an elytra if the checkpoint had one" which left a stray elytra or trident on
+        applyLoadout(p, r.cpElytra, r.cpTrident);
         McmFx.actionBar(p, ChatColor.RED + "Back to your last checkpoint");
         if (!McmFx.packSound(p, "mcc.death", 1f, 1f)) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.7f);
     }
@@ -363,10 +414,7 @@ public final class WorldRace implements McmGame {
                         if (setSlot(p, EquipmentSlot.CHEST, s[1])) cue(p, r, s[1].equals("elytra") ? "mcc.ar.elytra_zone" : "mcc.ar.elytra_remove");
                     }
                     case "armor.feet" -> setSlot(p, EquipmentSlot.FEET, s[1]);
-                    default -> {
-                        ItemStack cur = p.getInventory().getItem(0);
-                        if (cur == null || cur.getType() != Material.TRIDENT) p.getInventory().setItem(0, trident());
-                    }
+                    default -> giveTrident(p);
                 }
             }
             case "clear" -> {
@@ -426,6 +474,13 @@ public final class WorldRace implements McmGame {
         ItemStack cur = p.getInventory().getItem(slot);
         Material have = cur == null ? Material.AIR : cur.getType();
         if (what.equals("air")) {
+            // owner 2026-12-04: clearing the chest clears every elytra the racer carries, not only the worn one
+            if (slot == EquipmentSlot.CHEST) {
+                if (have == Material.ELYTRA || hasElytra(p)) return removeElytra(p);
+                if (have == Material.AIR) return false;
+                p.getInventory().setItem(slot, null);
+                return true;
+            }
             if (have == Material.AIR) return false;
             p.getInventory().setItem(slot, null);
             return true;
@@ -461,6 +516,86 @@ public final class WorldRace implements McmGame {
         m.setUnbreakable(true);
         t.setItemMeta(m);
         return t;
+    }
+
+    // ------------------------------------------------------------------ owner 2026-12-04: deterministic race items
+
+    private static boolean isType(ItemStack s, Material m) { return s != null && s.getType() == m; }
+
+    private static boolean hasElytra(Player p) {
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        if (isType(inv.getChestplate(), Material.ELYTRA) || isType(inv.getItemInOffHand(), Material.ELYTRA)
+                || isType(p.getItemOnCursor(), Material.ELYTRA)) return true;
+        for (ItemStack s : inv.getStorageContents()) if (isType(s, Material.ELYTRA)) return true;
+        return false;
+    }
+
+    /** Takes every elytra off the racer (chest, hotbar/inventory, off hand, cursor) and ends the glide. True if any. */
+    private static boolean removeElytra(Player p) {
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        boolean any = false;
+        if (isType(inv.getChestplate(), Material.ELYTRA)) { inv.setChestplate(null); any = true; }
+        if (isType(inv.getItemInOffHand(), Material.ELYTRA)) { inv.setItemInOffHand(null); any = true; }
+        if (isType(p.getItemOnCursor(), Material.ELYTRA)) { p.setItemOnCursor(null); any = true; }
+        ItemStack[] st = inv.getStorageContents();
+        for (int i = 0; i < st.length; i++) if (isType(st[i], Material.ELYTRA)) { inv.setItem(i, null); any = true; }
+        if (p.isGliding()) p.setGliding(false);
+        return any;
+    }
+
+    private static boolean hasTrident(Player p) {
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        if (isType(inv.getItemInOffHand(), Material.TRIDENT)) return true;
+        for (ItemStack s : inv.getStorageContents()) if (isType(s, Material.TRIDENT)) return true;
+        return false;
+    }
+
+    private static void removeTrident(Player p) {
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        if (isType(inv.getItemInOffHand(), Material.TRIDENT)) inv.setItemInOffHand(null);
+        if (isType(p.getItemOnCursor(), Material.TRIDENT)) p.setItemOnCursor(null);
+        ItemStack[] st = inv.getStorageContents();
+        for (int i = 0; i < st.length; i++) if (isType(st[i], Material.TRIDENT)) inv.setItem(i, null);
+    }
+
+    /** Exactly one trident, in hotbar slot 0. */
+    private void giveTrident(Player p) {
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        if (isType(inv.getItem(0), Material.TRIDENT)) return;
+        removeTrident(p);
+        inv.setItem(0, trident());
+    }
+
+    /** Sets the racer's course items to exactly this: elytra in the chest or none anywhere, a trident in slot 0 or none. */
+    private void applyLoadout(Player p, boolean elytra, boolean trident) {
+        if (elytra) setSlot(p, EquipmentSlot.CHEST, "elytra");
+        else removeElytra(p);
+        if (trident) giveTrident(p);
+        else removeTrident(p);
+    }
+
+    /** True if the move from {@code from} to {@code to} touches the box (sampled every half block; no from = just to). */
+    private static boolean passes(Box b, Location from, Location to) {
+        if (b.contains(to.getX(), to.getY(), to.getZ())) return true;
+        if (from == null || from.getWorld() == null || !from.getWorld().equals(to.getWorld())) return false;
+        double dx = to.getX() - from.getX(), dy = to.getY() - from.getY(), dz = to.getZ() - from.getZ();
+        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 1e-6 || len > 64) return false;   // standing still, or a teleport
+        int steps = (int) Math.ceil(len / 0.5);
+        for (int i = 1; i < steps; i++) {
+            double t = i / (double) steps;
+            if (b.contains(from.getX() + dx * t, from.getY() + dy * t, from.getZ() + dz * t)) return true;
+        }
+        return false;
+    }
+
+    /** Coin line on the action bar for ~2 s (the core prints the chat line and plays the coin sound). */
+    private void flash(Player p, Racer r, int baseCoins, String what) {
+        if (baseCoins <= 0 || ctx == null) return;
+        long shown = Math.round(baseCoins * ctx.coinMultiplier() * ctx.teamCoinFactor(r.id));
+        r.flashText = ChatColor.GOLD + "+" + shown + " coins " + ChatColor.GRAY + "(" + what + ")";
+        r.flashUntil = tick + 40;
+        McmFx.actionBar(p, r.flashText);
     }
 
     /** Command banks that would be ticking around this player in the original map (all of them if none is near). */
@@ -514,6 +649,7 @@ public final class WorldRace implements McmGame {
         r.checkpoint = p.getLocation();
         ItemStack chest = p.getInventory().getChestplate();
         r.cpElytra = chest != null && chest.getType() == Material.ELYTRA;
+        r.cpTrident = hasTrident(p);   // owner 2026-12-04
     }
 
     // ------------------------------------------------------------------ arrow pads and course labels
@@ -791,12 +927,32 @@ public final class WorldRace implements McmGame {
         if (world == null || map == null) return false;
         // A team member who was not online when the race started joins it now: a race is a free-for-all against the
         // clock, so he starts from the grid (behind the open gate once the race is running).
+        // owner 2026-12-04: a racer who left mid-race and comes back carries on from his last checkpoint with his lap and
+        // checkpoint count (before, the quit marked him out and the rejoin only made him a spectator).
+        Racer back = racers.get(player.getUniqueId());
+        if ((state == State.PRE || state == State.RACING) && back != null && back.dnf && !back.finished) {
+            back.dnf = false;
+            back.prev = null;
+            back.ruleHits.clear();
+            back.zoneHits.clear();
+            Location at = back.checkpoint == null ? startLoc() : back.checkpoint;
+            player.teleport(at);
+            prepare(player);
+            applyLoadout(player, back.cpElytra, back.cpTrident);
+            back.lastZ = at.getZ();
+            board();
+            player.sendMessage(ChatColor.GREEN + "Welcome back! " + ChatColor.GRAY + "You carry on from your last checkpoint (lap "
+                    + back.lap + "/" + map.laps + ", checkpoint " + back.nextWp + "/" + map.waypoints.size() + ").");
+            plugin.getLogger().info("Ace Race rejoin: " + player.getName() + " resumes (" + state + ")");
+            return true;
+        }
         if ((state == State.PRE || state == State.RACING) && !racers.containsKey(player.getUniqueId())
                 && context.participants().contains(player)) {
             List<Location> grid = grid();
             Location at = grid.get(racers.size() % grid.size());
             Racer r = new Racer(player.getUniqueId());
             r.checkpoint = at.clone();
+            r.cpTrident = map.trident;
             racers.put(player.getUniqueId(), r);
             player.teleport(at);
             prepare(player);
@@ -820,6 +976,11 @@ public final class WorldRace implements McmGame {
         final UUID id;
         int lap = 1, nextWp, place, splitTick, launchReady;
         boolean finished, dnf, cpElytra, glided;
+        // owner 2026-12-04: trident held at the last checkpoint, Z on the previous tick (elytra cut), coin flash
+        boolean cpTrident;
+        double lastZ = Double.NaN;
+        int flashUntil;
+        String flashText;
         Location checkpoint, prev;
         Set<String> banks;
         final Map<String, Integer> sounds = new HashMap<>();

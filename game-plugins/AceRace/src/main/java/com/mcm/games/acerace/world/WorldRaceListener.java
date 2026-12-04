@@ -27,10 +27,19 @@ public final class WorldRaceListener implements Listener {
 
     public WorldRaceListener(WorldRace game) { this.game = game; }
 
-    /** The downloaded maps apply every pad to all players at once; the race applies them per player instead. */
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    /**
+     * The downloaded maps apply every pad to all players at once; the race applies them per player instead.
+     * owner 2026-12-04: muted in every Ace Race map world at all times (before: only while a race ran, so the map's
+     * repeating blocks - trident/elytra grants, clear @a, kill planes, gamemode - still acted on anyone in the world
+     * before the start or after the end), and command-block minecarts too. Only the execution is cancelled; the
+     * blocks themselves are left untouched because these worlds are the template folders, not disposable copies.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onCommandBlock(ServerCommandEvent e) {
-        if (e.getSender() instanceof BlockCommandSender b && game.isRaceWorld(b.getBlock().getWorld())) e.setCancelled(true);
+        org.bukkit.World w = null;
+        if (e.getSender() instanceof BlockCommandSender b) w = b.getBlock().getWorld();
+        else if (e.getSender() instanceof org.bukkit.entity.minecart.CommandMinecart m) w = m.getWorld();
+        if (w != null && (game.isMapWorld(w) || game.isRaceWorld(w))) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

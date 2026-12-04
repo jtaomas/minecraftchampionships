@@ -34,6 +34,8 @@ public final class AceRacePlugin extends JavaPlugin {
         game = new RaceGame(this, registry, world);
 
         worldRace = new WorldRace(this);
+        // owner 2026-12-04: only these maps are picked when no map is forced (Clouds 2 only); the rest stay forceable
+        worldRace.setRotation(getConfig().getStringList("rotation"));
         int loadedWorlds = 0;
         File dir = new File(getDataFolder(), "worlds");
         for (String id : DEFAULT_WORLDS) {

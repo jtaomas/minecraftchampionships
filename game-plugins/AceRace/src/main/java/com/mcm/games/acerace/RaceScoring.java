@@ -9,7 +9,8 @@ import java.util.UUID;
 /**
  * Ace Race coins ([MCC] official values: 400 - 10 per place, placement 300/240/180..., no checkpoint/lap pay) (base x1.0; the core applies the event multiplier). See game-plugins/COINS.md.
  * Finishing pays {@code finish-first} to the 1st finisher and {@code finish-step} less to each later finisher;
- * on top, the final placement pays the {@code placement} bonus. Checkpoint/lap coins are OURS and off (0) by default; not finishing pays nothing.
+ * on top, the final placement pays the {@code placement} bonus. Checkpoint/lap coins are OURS: 0 when the config has no value,
+ * switched on in config.yml by the owner (2026-12-04: coins for every checkpoint reached, every lap). Not finishing pays no finish coins.
  */
 public final class RaceScoring {
     int finishFirst = 400;   // [MCC]
@@ -34,8 +35,19 @@ public final class RaceScoring {
         if (ctx != null && checkpointCoins > 0) ctx.addObjectiveCoins(player, checkpointCoins, null, "Checkpoint " + cp + "/" + total + " completed");
     }
 
-    public void lap(McmGameContext ctx, UUID player, int lap, int laps) {
-        if (ctx != null && lap < laps && lapCoins > 0) ctx.addObjectiveCoins(player, lapCoins, "LAP COMPLETED!", "Lap " + lap + "/" + laps + " completed");
+    /** owner 2026-12-04: checkpoint coins on every lap; returns the base coins paid (0 when off). */
+    public int checkpoint(McmGameContext ctx, UUID player, int lap, int laps, int cp, int total) {
+        if (ctx == null || checkpointCoins <= 0) return 0;
+        String where = laps > 1 ? "Lap " + lap + "/" + laps + " - checkpoint " : "Checkpoint ";
+        ctx.addObjectiveCoins(player, checkpointCoins, null, where + cp + "/" + total + " reached");
+        return checkpointCoins;
+    }
+
+    /** Lap coins for a lap that is not the last (the last one pays the finish); returns the base coins paid. */
+    public int lap(McmGameContext ctx, UUID player, int lap, int laps) {
+        if (ctx == null || lap >= laps || lapCoins <= 0) return 0;
+        ctx.addObjectiveCoins(player, lapCoins, "LAP COMPLETED!", "Lap " + lap + "/" + laps + " completed");
+        return lapCoins;
     }
 
     /** Kept for callers; the finish coins depend on the place and are paid by {@link #place}. */

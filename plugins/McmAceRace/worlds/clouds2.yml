@@ -9,9 +9,21 @@ gate: [-2, 4, 20, 12, 6, 20]
 open:
   - [-3, 4, 29, 12, 6, 29]
 finish: [-3, 3, 19, 13, 10, 21]
+# owner 2026-12-04: 10 ordered checkpoints a lap (was 2), each paying coins.checkpoint. Every box is a full-height column
+# across the whole course at a choke point, placed on the map's own checkpoint pads / gates (research
+# existing_maps/clouds2/data/checkpoints.csv) and sized from the block dump so the island is inside the box on both
+# sides; no other leg of the loop passes through any of them. A move is tested along its whole path, not per tick.
 waypoints:
-  - [-245, -64, -270, -85, 320, -245]
-  - [-20, -64, 195, 70, 320, 270]
+  - [-40, -64, -42, 60, 320, -32]        #  1 farm checkpoint band z -37 (x -8..18)
+  - [-20, -64, -201, 80, 320, -191]      #  2 high-island checkpoint band (30, 16, -198), barrier corridor x 22..38
+  - [-245, -64, -270, -85, 320, -245]    #  3 water tunnel / ruin exit (was checkpoint 1)
+  - [-210, -64, -214, -100, 320, -202]   #  4 crater rim checkpoint (-158, -29, -206)
+  - [-220, -64, 98, -100, 320, 112]      #  5 village after the ring flight: checkpoints (-148, -57, 96), pad (-148, -57, 103)
+  - [-220, -64, 157, -100, 320, 167]     #  6 rainbow gate z 161
+  - [-112, -64, 225, -102, 320, 290]     #  7 bottom crossing, pads (-115, -29, 260) / (-100, -29, 260)
+  - [-20, -64, 195, 70, 320, 270]        #  8 castle (was checkpoint 2)
+  - [-20, -64, 138, 70, 320, 150]        #  9 orange arch gate z 145
+  - [-30, -64, 86, 60, 320, 98]          # 10 coral checkpoint (9, -13, 93)
 void-y: -59
 # No trident at the start: the yellow checkpoint pads hand it out before the water sections.
 trident: {give: false, riptide: 1, unbreaking: 3}
@@ -54,6 +66,12 @@ boost-rings:
 # whole sections. Gliding anywhere above y 0 over this stretch takes the elytra away.
 elytra-no-fly:
   - [-300, 0, -140, -60, 2000, 120]
+# owner 2026-12-04: the elytra comes off the moment a racer's Z goes past 72 (the owner's /pfb mark at -146, -19.5, 71.89,
+# end of the ring flight above the village). The no-fly box above only covered y >= 0, while the boosted flight runs at
+# y -50..-18, so racers flew on over the village and skipped it. mode cross = fires when Z goes from <= 72 to > 72 (the
+# flight, every lap); the village (z 67..84) and castle (z 219..255) elytra pads lie past the line and keep working.
+# mode always = no elytra anywhere past z 72 (that would also kill the village and castle elytra pads).
+elytra-cut: {z: 72, mode: cross}
 bank-range: 150
 banks:
   A: [-153, 186]
@@ -93,9 +111,13 @@ rules:
   - "* | 0 -1 0 | magenta_glazed_terracotta | effect jump_boost 1 3 ; effect speed 1 15 ; sound block.bell.use"
   - "* | 0 -1 0 | red_glazed_terracotta | effect jump_boost 1 3 ; effect speed 1 15 ; sound block.bell.use"
   - "* | 0 -1 0 | pink_glazed_terracotta | effect jump_boost 1 3 ; effect speed 1 15 ; sound block.bell.use"
-  - "* | 0 -1 0 | orange_shulker_box | effect speed 1 35 ; effect jump_boost 1 14 ; sound block.candle.extinguish"
-  - "A,B,F | 0 -1 0 | spruce_planks | item armor.chest elytra"
-  - "E | 0 -1 0 | andesite_slab | clear trident ; item armor.chest elytra"
+  # owner 2026-12-04: the mega jumps (start garden, planet rim) also "clear" the racer in the map's own command blocks, so
+  # no trident (and no elytra) into the planet pool, waterfall and water tunnel; the next yellow pad hands the trident back.
+  - "* | 0 -1 0 | orange_shulker_box | effect speed 1 35 ; effect jump_boost 1 14 ; sound block.candle.extinguish ; clear trident ; item armor.chest air"
+  # owner 2026-12-04: elytra pads work everywhere (was banks A,B,F / E only, so the castle and coral spruce pads never gave
+  # one). All 293 spruce planks and 15 andesite slabs of the map are elytra pads (research pads.json).
+  - "* | 0 -1 0 | spruce_planks | item armor.chest elytra"
+  - "* | 0 -1 0 | andesite_slab | clear trident ; item armor.chest elytra"
   - "START | 0 0 0 | stone_stairs | uneffect jump_boost"
   - "START | 0 0 0 | stone_slab | uneffect jump_boost"
   - "START | 0 -1 0 | stone_stairs | uneffect jump_boost"

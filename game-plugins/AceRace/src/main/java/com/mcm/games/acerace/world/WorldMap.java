@@ -67,6 +67,14 @@ public final class WorldMap {
     public final List<double[]> respawns = new ArrayList<>();
     /** Take the elytra away once a racer who glided touches the ground again (MCC x Minecraft elytra gates). */
     public final boolean elytraLandRemove;
+    /**
+     * owner 2026-12-04: elytra cut line. A racer whose Z goes above {@code elytraCutZ} loses every elytra at once
+     * (chest, inventory, off hand) and stops gliding. Mode "cross" (default) fires when the racer moves from
+     * z <= line to z > line, so elytra pads that lie beyond the line keep working; "always" strips any elytra
+     * anywhere past the line. Null = no cut line on this map.
+     */
+    public final Double elytraCutZ;
+    public final boolean elytraCutAlways;
     public final List<String> problems = new ArrayList<>();
 
     public WorldMap(String id, YamlConfiguration c) {
@@ -141,6 +149,11 @@ public final class WorldMap {
         }
         if (!respawns.isEmpty() && respawns.size() != waypoints.size()) problems.add("respawns needs one entry per waypoint");
         this.elytraLandRemove = c.getBoolean("elytra-land-remove", false);
+        // owner 2026-12-04: elytra-cut: {z: 72, mode: cross|always}
+        this.elytraCutZ = c.isSet("elytra-cut.z") ? c.getDouble("elytra-cut.z") : null;
+        String cutMode = c.getString("elytra-cut.mode", "cross");
+        this.elytraCutAlways = cutMode.equalsIgnoreCase("always");
+        if (elytraCutZ != null && !cutMode.equalsIgnoreCase("cross") && !elytraCutAlways) problems.add("elytra-cut mode must be cross or always");
         String h = c.getString("hoop", "");
         this.hoop = h.isBlank() ? null : Material.matchMaterial(h);
         for (String line : c.getStringList("always")) {
