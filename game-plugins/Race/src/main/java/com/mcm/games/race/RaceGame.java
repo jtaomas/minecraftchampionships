@@ -1606,6 +1606,7 @@ final class RaceGame implements McmGame {
             }
             return false;
         }
+        if (g.ticks() <= 0) { r.offTicks = 0; return false; }   // lane-guard seconds: 0 = boatless check only (Hylur one-way maps: drops, slides, kerbs never send you back)
         r.offTicks++;
         if (r.offTicks == 12) temp(r, "§c§lBack on the ice! §7Leaving the lane sends you back");
         if (r.offTicks >= g.ticks() && r.goodSet) return lanePutBack(p, r, "§cOff the lane!");
