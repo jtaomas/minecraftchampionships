@@ -29,7 +29,7 @@ course:
   mandatory: false      # owner 2026-12-01: TSF has several real routes, so gates are not forced (checkpoints still set the respawn)
   strict-gates: false
   missed-title: "MISSED GATE"
-  lap-line: {"at": [26.5, 1366.5], "dir": [0.0, 1.0], "width": 47.0, "depth": 3.0, "y": [-14.0, 21.0]}
+  lap-line: {"at": [28.5, 1390.5], "dir": [0.0, 1.0], "width": 21.0, "depth": 3.0, "y": [-4.0, 17.0]}   # owner 2026-12-06 (#87/#88): the map's own checkered finish arch; our added black/white finish ring was removed
 checkpoints:
   - {"order": 1, "name": "gate 1", "gates": [{"gate": {"at": [26.0, 101.5], "dir": [0.0, 1.0], "width": 28.0, "depth": 3.0, "y": [170.0, 192.0]}, "spawn": [26, 179, 108, 7], "name": "gate 1"}]}
   - {"order": 2, "name": "gate 2", "gates": [{"gate": {"at": [25.5, 146.5], "dir": [0.0, 1.0], "width": 27.0, "depth": 3.0, "y": [164.0, 195.0]}, "spawn": [29, 180, 153, 12], "name": "gate 2"}]}

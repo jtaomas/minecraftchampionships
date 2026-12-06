@@ -5,10 +5,11 @@
 D=/c/Users/LeonS/Desktop/Mcc/plugins/MinecraftMondayCore/feedback
 F="$D/to_claude.jsonl"; C="$D/claude-cursor.txt"
 if [ "$1" = "--done" ]; then
-  cur=$(cat "$C" 2>/dev/null || echo 0); [ "$2" -gt "$cur" ] && echo "$2" > "$C"; exit 0
+  # ids >= 9000 are test messages: never let them move the cursor (2026-12-06: cursor 9004 hid #83-85)
+  cur=$(cat "$C" 2>/dev/null || echo 0); [ "$2" -lt 9000 ] && [ "$2" -gt "$cur" ] && echo "$2" > "$C"; exit 0
 fi
 touch "$F"; [ -f "$C" ] || echo 0 > "$C"
-cur=$(cat "$C")
+cur=$(cat "$C"); [ "$cur" -ge 9000 ] && cur=0
 n=$(wc -l < "$F")
 head -n "$n" "$F" | python -c "
 import sys,json
@@ -18,6 +19,6 @@ for l in sys.stdin:
     if not l: continue
     try: i=json.loads(l).get('id',0)
     except Exception: continue
-    if i>c: print('[missed]', l)
+    if i>c and i<9000: print('[missed]', l)
 " "$cur"
 exec tail -n +$((n+1)) -F "$F" 2>/dev/null | grep --line-buffered .

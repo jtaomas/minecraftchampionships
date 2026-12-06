@@ -377,6 +377,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
 
         refreshAlive();
         if (Bukkit.getCurrentTick() % 5 == 0) syncPlayerLooks();
+        maskEquipment();
 
         if (state == State.COUNTDOWN) {
             // keep people on the platform while counting down
@@ -972,7 +973,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         }
         // owner 2026-12-04 (players.invisible): fully invisible apart from the team boots; vanilla hides the name tag
         // of an invisible player. Only the old ghost look puts them on a team that sees each other see-through.
-        if (!ghostPlayers) {
+        // players.invisible wins over the old see-through ghost look (which showed bodies and name tags)
+        if (!ghostPlayers || invisiblePlayers) {
             hideTeamTags(true);
             return;
         }
@@ -996,6 +998,9 @@ public final class HoleInTheWallGame implements McmGame, Listener {
      * Owner 2026-12-04: the core's name-tag teams (mcmn_*) let teammates see each other see-through and read the name
      * tag; while players are invisible, nobody sees anyone's body or tag. {@code hide=false} puts the defaults back.
      */
+    /** Non-core teams whose see-invisibles / name-tag options {@link #hideTeamTags} changed (put back afterwards). */
+    private final Set<String> tagTeamsTouched = new HashSet<>();
+
     private void hideTeamTags(boolean hide) {
         org.bukkit.scoreboard.Team.OptionStatus tags = hide ? org.bukkit.scoreboard.Team.OptionStatus.NEVER : org.bukkit.scoreboard.Team.OptionStatus.ALWAYS;
         java.util.Set<org.bukkit.scoreboard.Scoreboard> done = new java.util.HashSet<>();
@@ -1003,12 +1008,89 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             org.bukkit.scoreboard.Scoreboard sb = v.getScoreboard();
             if (sb == null || !done.add(sb)) continue;
             for (org.bukkit.scoreboard.Team t : sb.getTeams()) {
-                if (!t.getName().startsWith("mcmn_")) continue;
+                // the core's mcmn_* teams, plus any other team that holds a living player (a team left behind by
+                // another game would otherwise "see friendly invisibles": see-through body + name tag)
+                if (!t.getName().startsWith("mcmn_")) {
+                    boolean touched = tagTeamsTouched.contains(t.getName());
+                    if (hide && !touched) {
+                        boolean holdsAlive = false;
+                        for (UUID id : alive) { Player ap = Bukkit.getPlayer(id); if (ap != null && t.hasEntry(ap.getName())) { holdsAlive = true; break; } }
+                        if (!holdsAlive) continue;
+                        tagTeamsTouched.add(t.getName());
+                    } else if (!touched) continue;
+                }
                 try {
                     if (t.canSeeFriendlyInvisibles() == hide) t.setCanSeeFriendlyInvisibles(!hide);
                     if (t.getOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY) != tags)
                         t.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, tags);
                 } catch (IllegalStateException ignored) { }
+            }
+        }
+    }
+
+    // ---- boots only: hands and other armour masked for every other viewer (per-viewer equipment packets) ----
+
+    private static final org.bukkit.inventory.EquipmentSlot[] MASKED_SLOTS = {
+            org.bukkit.inventory.EquipmentSlot.HAND, org.bukkit.inventory.EquipmentSlot.OFF_HAND,
+            org.bukkit.inventory.EquipmentSlot.HEAD, org.bukkit.inventory.EquipmentSlot.CHEST,
+            org.bukkit.inventory.EquipmentSlot.LEGS};
+    private static final double MASK_RANGE_SQ = 160.0 * 160.0;
+    private final Map<UUID, String> equipSig = new HashMap<>();
+    private final Map<UUID, Integer> maskTicks = new HashMap<>();
+
+    /** A viewer started tracking a living player: the spawn packets carry the real equipment, so mask again. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTrack(io.papermc.paper.event.player.PlayerTrackEntityEvent e) {
+        if (!invisiblePlayers || ctx == null || state == State.IDLE) return;
+        if (e.getEntity() instanceof Player t && alive.contains(t.getUniqueId())) maskTicks.put(t.getUniqueId(), 3);
+    }
+
+    private static String itemSig(ItemStack it) {
+        return it == null || it.getType().isAir() ? "-" : it.getType().name() + "x" + it.getAmount() + "#" + it.hashCode();
+    }
+
+    private static String equipSig(Player p) {
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        return inv.getHeldItemSlot() + "|" + itemSig(inv.getItemInMainHand()) + "|" + itemSig(inv.getItemInOffHand()) + "|"
+                + itemSig(inv.getHelmet()) + "|" + itemSig(inv.getChestplate()) + "|" + itemSig(inv.getLeggings());
+    }
+
+    /**
+     * Every tick while players are invisible: everyone else is told a living player's hands, helmet, chestplate and
+     * leggings are empty (boots stay real), so only the team boots float around. Re-sent for 3 ticks after a change or
+     * a re-track (the server's own packet goes out later in the tick) and once a second for all. Never sent to the
+     * player himself, so his own view is normal. Also strips glow, stuck arrows, bee stingers and fire, which would
+     * render on an invisible body, and makes sure he still has his boots.
+     */
+    private void maskEquipment() {
+        if (!invisiblePlayers) return;
+        boolean full = Bukkit.getCurrentTick() % 20 == 0;
+        List<Player> send = new ArrayList<>();
+        for (UUID id : alive) {
+            Player t = Bukkit.getPlayer(id);
+            if (t == null || !t.isOnline() || t.getGameMode() == GameMode.SPECTATOR) continue;
+            String sig = equipSig(t);
+            if (!sig.equals(equipSig.put(id, sig))) maskTicks.put(id, 3);
+            Integer left = maskTicks.get(id);
+            if (left != null) { if (left <= 1) maskTicks.remove(id); else maskTicks.put(id, left - 1); }
+            if (full) {
+                if (t.isGlowing()) t.setGlowing(false);
+                if (t.getArrowsInBody() > 0) t.setArrowsInBody(0, false);
+                if (t.getBeeStingersInBody() > 0) t.setBeeStingersInBody(0);
+                if (t.getFireTicks() > 0) t.setFireTicks(0);
+                ItemStack b = t.getInventory().getBoots();
+                if (b == null || b.getType().isAir()) t.getInventory().setBoots(teamBoots(t));
+            }
+            if (full || left != null) send.add(t);
+        }
+        if (send.isEmpty()) return;
+        Map<org.bukkit.inventory.EquipmentSlot, ItemStack> masked = new EnumMap<>(org.bukkit.inventory.EquipmentSlot.class);
+        for (org.bukkit.inventory.EquipmentSlot slot : MASKED_SLOTS) masked.put(slot, new ItemStack(Material.AIR));
+        for (Player t : send) {
+            Location tl = t.getLocation();
+            for (Player v : t.getWorld().getPlayers()) {
+                if (v == t || v.getLocation().distanceSquared(tl) > MASK_RANGE_SQ) continue;
+                try { v.sendEquipmentChange(t, masked); } catch (RuntimeException ignored) { }
             }
         }
     }
@@ -1029,7 +1111,9 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     /** Round / game end: nobody is a ghost any more. */
     private void clearGhosts() {
         if (!ghostPlayers && !invisiblePlayers) return;
-        if (invisiblePlayers) hideTeamTags(false);
+        if (invisiblePlayers) { hideTeamTags(false); tagTeamsTouched.clear(); }
+        equipSig.clear();
+        maskTicks.clear();
         for (UUID id : participants) {
             Player p = Bukkit.getPlayer(id);
             if (p != null) p.removePotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
@@ -1310,6 +1394,10 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         p.setFlying(false);
         p.getInventory().setHeldItemSlot(0);
         p.getInventory().setBoots(teamBoots(p));
+        p.setGlowing(false);
+        p.setArrowsInBody(0, false);
+        p.setBeeStingersInBody(0);
+        maskTicks.put(p.getUniqueId(), 3);
     }
 
     /** Owner request: everyone wears leather boots dyed in their team colour. */

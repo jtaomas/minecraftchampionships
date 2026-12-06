@@ -1013,6 +1013,13 @@ final class RaceGame implements McmGame {
         }
     }
 
+    /** #86: a small death cue only the dying racer sees and hears (no world-broadcast particles or sounds). */
+    private static void deathCue(Player p) {
+        Location at = p.getLocation().add(0, 1, 0);
+        p.playSound(at, Sound.ENTITY_PLAYER_HURT, 0.35f, 0.9f);
+        p.spawnParticle(org.bukkit.Particle.SMOKE, at, 4, 0.2, 0.2, 0.2, 0.01);
+    }
+
     /** Void / hazard / out of bounds: back to the start with the starting kit. */
     void respawn(Player p, boolean hazard) { respawn(p, hazard, null); }
 
@@ -1061,12 +1068,10 @@ final class RaceGame implements McmGame {
         }
         if (phase == Phase.RUNNING) topUpRockets(p, r);
         boolean elytra = cur.map.kit() == Kit.ELYTRA_FIREWORKS;
-        if (phase == Phase.RUNNING && hazard && elytra && died.getWorld() == world) {      // E6: TSF death burst where the racer crashed
-            Location at = died.clone().add(0, 0.8, 0);
-            McmFx.burst(at, McmFx.colorOf(McmFx.sideColor(ctx, r.side)), 40);
-            world.spawnParticle(org.bukkit.Particle.EXPLOSION, at, 3, 1.5, 1.5, 1.5, 0);
-            for (Player o : world.getPlayers()) if (o.getLocation().distanceSquared(at) < 50 * 50) o.playSound(at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1f, 0.8f);
-        }
+        // owner 2026-12-06 (#86 "remove the particles when people die ... really loud and big"): the E6 TSF death burst (40 dust + 3 EXPLOSION
+        // particles + a firework blast for everyone within 50 blocks) is gone; crashes cluster at the same spots, so it fired over and over.
+        // The dying racer gets only the quiet private cue from deathCue (already played by the crash / kill paths).
+        if (phase == Phase.RUNNING && hazard && elytra && died.getWorld() == world) { /* no world effect */ }
         if (phase == Phase.RUNNING && title != null) {
             McmFx.title(p, title, sub == null ? "" : sub, 0, 40, 10);
             McmFx.sound(p, Sound.ENTITY_VILLAGER_NO, 1f, 0.9f);
@@ -1179,8 +1184,7 @@ final class RaceGame implements McmGame {
             if (why != null && plugin.getConfig().getBoolean("debug-hits", false))
                 plugin.getLogger().info(String.format("Race crash: %s %s [%s] vel %.2f,%.2f,%.2f tick %d", p.getName(), why, crash.lastHit, r.vel.getX(), r.vel.getY(), r.vel.getZ(), tick - goTick));
             if (why != null) {
-                McmFx.soundAt(now, Sound.ENTITY_PLAYER_BIG_FALL, 1.5f, 0.8f);
-                McmFx.burst(now.clone().add(0, 0.5, 0), Color.RED, 16);
+                deathCue(p);                     // #86: no world burst / loud world sound (crashes pile up at the same spot)
                 p.sendMessage("§c✖ Crash! §7You " + why + ". §7Fly through the openings - walls, nose dives and big falls send you back.");
                 respawn(p, true, "§7" + why + "§7.");
                 return true;
@@ -1197,8 +1201,7 @@ final class RaceGame implements McmGame {
                 MapFeatures.Mover m = hr.mover();
                 if (m.fx().hit() == MapFeatures.HitMode.KILL || p.getVehicle() == null && cur.map.kit() != Kit.BOAT) {
                     if (plugin.getConfig().getBoolean("debug-hits", false)) plugin.getLogger().info("Race hit: " + p.getName() + " KILL by " + m.name() + " tick " + (tick - goTick));
-                    McmFx.soundAt(now, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.5f, 0.6f);
-                    McmFx.burst(now.clone().add(0, 0.5, 0), Color.RED, 16);
+                    deathCue(p);
                     respawn(p, true, "§7was flattened by the §c" + m.name() + "§7.");
                     return true;
                 }
