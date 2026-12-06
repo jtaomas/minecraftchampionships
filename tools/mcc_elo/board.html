@@ -191,6 +191,13 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
   <div class="sect"><h2>Teams</h2><span class="sub" id="teamsSub"></span></div>
   <div class="teams" id="teams"></div>
 
+  <div class="sect"><h2>Looking for a team</h2><span class="sub">No team yet? Add your Minecraft name so a team short a player can pick you.</span></div>
+  <div class="bench" id="lft"></div>
+  <form class="addp" id="lftForm">
+    <input id="lftName" placeholder="Your Minecraft name" autocomplete="off" required maxlength="16" aria-label="Your Minecraft name">
+    <button class="btn" type="submit">I'm looking for a team</button>
+  </form>
+
   <div class="sect"><h2>Not on a team yet</h2><span class="sub">New players start at 2000 until the admin sets their rating.</span></div>
   <div class="bench" id="bench" data-team=""></div>
   <form class="addp" id="addForm">
@@ -217,7 +224,7 @@ var ANIMAL={Red:"Rabbits",Orange:"Ocelots",Yellow:"Yaks",Lime:"Llamas",Green:"Ge
 var SIZE=4, NAME_RE=/^[A-Za-z0-9_]{3,16}$/;
 var lastEvent=null, model={min:1000,max:3000,new_player:2000,D:800}, rating={}, info={}, rankOf={};
 var bench0=null;   // owner 2026-12-03: the cap is fixed from the last MCC's teams (average rating of everyone on a team)
-var srv={event:null,teams:{},extra:{},over:{}}, team={}, sel=null, pass=null, online=false, dlg=null, busy=false;
+var srv={event:null,teams:{},extra:{},over:{},lft:[]}, team={}, sel=null, pass=null, online=false, dlg=null, busy=false;
 function $(id){return document.getElementById(id)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fmt(n){return Math.round(n).toLocaleString("en-US")}
@@ -229,8 +236,9 @@ function R(n){var k=key(n);if(srv.over[k]!=null)return srv.over[k];if(rating[n]!
 function margin(){return model.D*Math.log10(1.5)}
 function members(t){return (srv.teams[t]||[]).slice().sort(function(x,y){return R(y)-R(x)})}  // highest rating first
 function avg(list){return list.length?list.reduce(function(s,n){return s+R(n)},0)/list.length:0}
-function allNames(){var seen={},out=[];Object.keys(rating).concat(Object.keys(srv.extra).map(function(k){return srv.extra[k].name})).forEach(function(n){if(!seen[key(n)]){seen[key(n)]=1;out.push(n)}});return out}
+function allNames(){var seen={},out=[];Object.keys(rating).concat(Object.keys(srv.extra).map(function(k){return srv.extra[k].name}),srv.lft).forEach(function(n){if(!seen[key(n)]){seen[key(n)]=1;out.push(n)}});return out}
 function teamOf(n){return team[key(n)]||""}
+function isLft(n){return srv.lft.some(function(x){return key(x)===key(n)})}
 function placed(){return allNames().filter(function(n){return teamOf(n)})}
 function stats(){
   var rows=[],all=[];
@@ -249,19 +257,21 @@ function rpc(fn,body){body.pass=pass;return api("rpc/"+fn,{method:"POST",body:bo
 function nice(e){var m=String(e&&e.message||e);
   if(/duplicate key|teams_pkey/.test(m))return "Someone just set that team. Pick another one.";
   if(/extra_players_lower|extra_players_pkey/.test(m))return "That player is already on the list.";
+  if(/looking_for_team_event_lower/.test(m))return "That name is already on the looking-for-a-team list.";
   return m}
 function refresh(){
   return Promise.all([
     api("settings?select=event,team_names"),
     api("extra_players?select=name,rating"),
-    api("rating_overrides?select=name,rating")
+    api("rating_overrides?select=name,rating"),
+    api("looking_for_team?select=name,event,created_at&order=created_at")
   ]).then(function(r){
     srv.event=r[0]&&r[0][0]?r[0][0].event:(lastEvent||0)+1;
     return api("teams?select=team,members&event=eq."+srv.event).then(function(ts){
       var teams={};(ts||[]).forEach(function(x){teams[x.team]=x.members});
       var ex={};(r[1]||[]).forEach(function(p){ex[key(p.name)]=p});
       var ov={};(r[2]||[]).forEach(function(p){ov[key(p.name)]=p.rating});
-      srv.teams=teams;srv.extra=ex;srv.over=ov;
+      srv.teams=teams;srv.extra=ex;srv.over=ov;srv.lft=(r[3]||[]).filter(function(x){return x.event===srv.event}).map(function(x){return x.name});
       team={};Object.keys(teams).forEach(function(t){teams[t].forEach(function(n){team[key(n)]=t})});
       setLive(true);if(!busy)render();if(dlg)dlg.update();
     });
@@ -320,10 +330,10 @@ function render(){
     c.appendChild(h);
     var sl=el("div","slots");
     if(!m.length){
-      c.classList.add("open");c.tabIndex=0;c.setAttribute("role","button");c.setAttribute("aria-label","Pick 4 players for "+t+" "+ANIMAL[t]);
+      c.classList.add("open");c.tabIndex=0;c.setAttribute("role","button");c.setAttribute("aria-label","Pick 3 or 4 players for "+t+" "+ANIMAL[t]);
       c.onclick=function(){openTeam(t)};c.onkeydown=function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();openTeam(t)}};
       for(var i=0;i<SIZE;i++)sl.appendChild(el("div","empty","empty slot"));
-      sl.appendChild(el("div","pick","Pick 4 players"));
+      sl.appendChild(el("div","pick","Pick 3 or 4 players"));
     } else m.forEach(function(n){sl.appendChild(playerRow(n,isAdm))});
     c.appendChild(sl);
     var f=el("div","tf");
@@ -337,9 +347,17 @@ function render(){
     }
     c.appendChild(f);box.appendChild(c);
   });
+  // looking for a team
+  var lb=$("lft");lb.innerHTML="";
+  var lf=srv.lft.filter(function(n){return !teamOf(n)});
+  if(!lf.length)lb.appendChild(el("div","none","Nobody is looking for a team right now."));
+  lf.forEach(function(n){var r=playerRow(n,false);var x=el("button","del","remove");x.type="button";x.title="Take "+n+" off this list";
+    x.onclick=function(ev){ev.stopPropagation();if(!confirm("Take "+n+" off the looking-for-a-team list?"))return;
+      api("rpc/lft_remove",{method:"POST",body:{p_name:n}}).then(function(){toast(n+" taken off the list");return refresh()}).catch(function(e){toast(nice(e))})};
+    r.appendChild(x);lb.appendChild(r)});
   // bench
   var bch=$("bench");bch.innerHTML="";
-  var bn=allNames().filter(function(n){return !teamOf(n)}).sort(function(x,y){return R(y)-R(x)});
+  var bn=allNames().filter(function(n){return !teamOf(n)&&!isLft(n)}).sort(function(x,y){return R(y)-R(x)});
   if(!bn.length)bch.appendChild(el("div","none","Everyone is on a team."));
   bn.forEach(function(n){bch.appendChild(playerRow(n,isAdm))});
   // table
@@ -371,7 +389,7 @@ function render(){
 function openTeam(t){
   if(dlg)dlg.close();
   var existing=members(t), chosen=existing.slice(), isAdm=!!pass, q="";
-  var MIN=isAdm?3:SIZE;   // owner 2026-12-04: only the admin may lock in a team of 3
+  var MIN=3;   // owner 2026-12-06: anyone may lock in a team of 3 or 4 (a team of 3 gets the short-team coin boost)
   function full(){return chosen.length>=MIN&&chosen.length<=SIZE}
   var scrim=el("div","scrim"), d=el("div","dlg");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label",t+" "+ANIMAL[t]);
   var dh=el("div","dh"),ti=el("div","ti");ti.style.setProperty("--ti",icon(t));dh.appendChild(ti);dh.appendChild(el("h3",null,t+" "+ANIMAL[t]+" for MCC "+srv.event));d.appendChild(dh);
@@ -383,7 +401,7 @@ function openTeam(t){
   var np=el("form","newp"),ni=el("input");ni.placeholder="Not on the list? Type their Minecraft name";ni.maxLength=16;ni.autocomplete="off";np.appendChild(ni);
   var nr=el("input","r");nr.type="number";nr.min=1000;nr.max=3000;nr.step=10;nr.placeholder="2000";nr.setAttribute("aria-label","Rating");if(isAdm)np.appendChild(nr);
   var nb=el("button","btn","Add new");nb.type="submit";np.appendChild(nb);db.appendChild(np);
-  var df=el("div","df");df.appendChild(el("span","sub",isAdm?"Admin: this replaces the team. You can lock in 3 or 4 players.":"Once you lock it in, only the admin can change this team."));
+  var df=el("div","df");df.appendChild(el("span","sub",isAdm?"Admin: this replaces the team. You can lock in 3 or 4 players.":"3 or 4 players. Once you lock it in, only the admin can change this team."));
   var cancel=el("button","btn","Cancel");cancel.type="button";df.appendChild(cancel);
   var ok=el("button","btn pri","Lock in team");ok.type="button";df.appendChild(ok);d.appendChild(df);
   scrim.appendChild(d);document.body.appendChild(scrim);
@@ -409,7 +427,7 @@ function openTeam(t){
     c2("Average",mine.length?fmt(a):"–");c2("Total",mine.length?fmt(a*mine.length):"–");
     if(full()&&(others.length||bench0!=null)){c2("Cap "+fmt(cap)+":",a>cap?fmt(a-cap)+" over":fmt(cap-a)+" under",a>cap?"bad":"ok");if(a>cap)c2("","Over the cap: too strong to stay together","bad")}
     ok.disabled=!full()||busy;
-    if(!busy)ok.textContent=chosen.length===3&&isAdm?"Lock in team of 3":"Lock in team";
+    if(!busy)ok.textContent=chosen.length===3?"Lock in team of 3":"Lock in team";
     // results
     res.innerHTML="";
     var ql=key(q.trim()), list=allNames().filter(function(n){return !ql||key(n).indexOf(ql)>=0}).sort(function(x,y){return R(y)-R(x)});
@@ -419,8 +437,9 @@ function openTeam(t){
       r.style.cursor=taken?"default":"pointer";if(taken)r.classList.add("dis");
       if(tm&&tm!==t)r.querySelector("small").textContent="on "+tm;
       else if(has(n))r.querySelector("small").textContent="picked";
+      else if(isLft(n))r.querySelector("small").textContent="looking for a team";
       if(!taken){r.tabIndex=0;r.setAttribute("role","button");
-        var add=function(){if(chosen.length>=SIZE){toast("A team has 4 players. Remove one first.");return}chosen.push(n);search.value="";q="";draw();search.focus()};
+        var add=function(){if(chosen.length>=SIZE){toast("A team has at most 4 players. Remove one first.");return}chosen.push(n);search.value="";q="";draw();search.focus()};
         r.onclick=add;r.onkeydown=function(ev){if(ev.key==="Enter"){ev.preventDefault();add()}}}
       res.appendChild(r);
     });
@@ -430,8 +449,8 @@ function openTeam(t){
     var n=ni.value.trim();if(!n)return;
     if(!NAME_RE.test(n)){toast("Minecraft names are 3-16 letters, numbers or _");return}
     var known=allNames().filter(function(x){return key(x)===key(n)})[0];
-    if(known){if(teamOf(known)&&teamOf(known)!==t){toast(known+" is already on "+teamOf(known));return}if(!has(known)){if(chosen.length>=SIZE){toast("A team has 4 players. Remove one first.");return}chosen.push(known)}}
-    else{if(chosen.length>=SIZE){toast("A team has 4 players. Remove one first.");return}
+    if(known){if(teamOf(known)&&teamOf(known)!==t){toast(known+" is already on "+teamOf(known));return}if(!has(known)){if(chosen.length>=SIZE){toast("A team has at most 4 players. Remove one first.");return}chosen.push(known)}}
+    else{if(chosen.length>=SIZE){toast("A team has at most 4 players. Remove one first.");return}
       var r=parseInt(nr.value,10);pending[key(n)]=isAdm&&!isNaN(r)?Math.max(model.min,Math.min(model.max,r)):null;chosen.push(n)}
     ni.value="";nr.value="";draw();
   };
@@ -486,6 +505,17 @@ document.addEventListener("click",function(ev){if(!pass||dlg)return;var p=ev.tar
 document.addEventListener("keydown",function(ev){if(!pass||dlg)return;var p=document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#teams .pl, #bench .pl");
   if(p&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();tapPlayer(p.dataset.name)}if(ev.key==="Escape"&&sel){sel=null;render()}});
 
+// owner 2026-12-06: "looking for a team" sign-up
+$("lftForm").addEventListener("submit",function(ev){ev.preventDefault();
+  var n=$("lftName").value.trim();if(!n)return;
+  if(!NAME_RE.test(n)){toast("Minecraft names are 3-16 letters, numbers or _");return}
+  var known=allNames().filter(function(x){return key(x)===key(n)})[0]||n;
+  if(teamOf(known)){toast(known+" is already on "+teamOf(known));return}
+  if(isLft(known)){toast(known+" is already on the list");return}
+  api("looking_for_team",{method:"POST",body:{event:srv.event,name:known},prefer:"return=minimal"})
+    .then(function(){$("lftName").value="";toast(known+" is looking for a team");return refresh()}).catch(function(e){toast(nice(e))});
+});
+
 // add a player from the bench form
 $("addForm").addEventListener("submit",function(ev){ev.preventDefault();
   var n=$("newName").value.trim(), r=parseInt($("newRating").value,10);if(!n)return;
@@ -498,7 +528,7 @@ $("addForm").addEventListener("submit",function(ev){ev.preventDefault();
 
 function howText(){
   var h=$("how");h.innerHTML="";
-  [["Choosing teams. ","Click an open team and pick its 4 players. A player can only be on one team. Once a team is locked in nobody can change it from this page; only the admin can swap players or open a team again. The server loads these teams before the event."],
+  [["Choosing teams. ","Click an open team and pick its 3 or 4 players (a team of 3 gets the short-team coin boost). No team? Add your name under Looking for a team. A player can only be on one team. Once a team is locked in nobody can change it from this page; only the admin can swap players or open a team again. The server loads these teams before the event."],
    ["Rating. ","Every player has one overall rating from "+fmt(model.min)+" (worst) to "+fmt(model.max)+" (best). MCC "+lastEvent+" set the first ratings: the best player there is "+fmt(model.max)+", the worst "+fmt(model.min)+". New players start at "+fmt(model.new_player)+" until the admin sets their rating. A rating moves by up to 1200 per MCC in your first 4 MCCs (while it is still a guess), then by up to 600. A game someone left or sat out (almost no coins) is not counted, and everyone's two worst games are dropped, so one disconnect or bad game doesn't sink a rating. A short team's coin bonus (a team of 3 earns x4/3) is taken back out first: it was a boost, not skill."],
    ["Individual games ","(TGTTOS, Hole in the Wall, Rocket Spleef, Ace Race, Parkour Warrior): your place among everyone against the place your rating predicted. Places, not raw coins, so multipliers don't matter."],
    ["Team games ","(Bingo, Build Mart, Grid Runners, Sands of Time): your team's place against the place its ratings predicted, plus how you scored inside your team against your teammates. A strong team's weakest scorer drops; a weak team that beats its prediction rises, its top scorer most. Survival Games, Sky Battle, Battle Box, Meltdown and Parkour Tag count both ways."],
