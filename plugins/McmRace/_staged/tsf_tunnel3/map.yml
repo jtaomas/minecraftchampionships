@@ -13,23 +13,24 @@ laps: 1
 round-seconds: 300
 void-y: -31
 play-bounds: [-66, -39, -30, 120, 274, 1456]
-extra-items: ["minecraft:firework_rocket:6"]
-overview: [24.5, 195, 62.5, 0, 25]
-start:
-  strip: [19, 187, 58, 29, 188, 66]
+overview: [28.5, 218, 14.0, 0, 25]
+start:     # owner 2026-12-06: the original start - stand on a solid floor at the map's own spawn, it opens at GO
+  strip: [18, 212, 10, 38, 213, 17]
   yaw: 0
   spawn-step: 1.0
   barrier-block: minecraft:glass
-  barrier: [[18, 187, 57, 18, 189, 57], [18, 187, 58, 18, 189, 58], [18, 187, 59, 18, 189, 59], [18, 187, 60, 18, 189, 60], [18, 187, 61, 18, 189, 61], [18, 187, 62, 18, 189, 62], [18, 187, 63, 18, 189, 63], [18, 187, 64, 18, 189, 64], [18, 187, 65, 18, 189, 65], [18, 187, 66, 18, 189, 66], [18, 187, 67, 18, 189, 67], [19, 187, 57, 19, 189, 57], [19, 187, 67, 19, 189, 67], [20, 187, 57, 20, 189, 57], [20, 187, 67, 20, 189, 67], [21, 187, 57, 21, 189, 57], [21, 187, 67, 21, 189, 67], [22, 187, 57, 22, 189, 57], [22, 187, 67, 22, 189, 67], [23, 187, 57, 23, 189, 57], [23, 187, 67, 23, 189, 67], [24, 187, 57, 24, 189, 57], [24, 187, 67, 24, 189, 67], [25, 187, 57, 25, 189, 57], [25, 187, 67, 25, 189, 67], [26, 187, 57, 26, 189, 57], [26, 187, 67, 26, 189, 67], [27, 187, 57, 27, 189, 57], [27, 187, 67, 27, 189, 67], [28, 187, 57, 28, 189, 57], [28, 187, 67, 28, 189, 67], [29, 187, 57, 29, 189, 57], [29, 187, 67, 29, 189, 67], [30, 187, 57, 30, 189, 57], [30, 187, 58, 30, 189, 58], [30, 187, 59, 30, 189, 59], [30, 187, 60, 30, 189, 60], [30, 187, 61, 30, 189, 61], [30, 187, 62, 30, 189, 62], [30, 187, 63, 30, 189, 63], [30, 187, 64, 30, 189, 64], [30, 187, 65, 30, 189, 65], [30, 187, 66, 30, 189, 66], [30, 187, 67, 30, 189, 67]]
-  drop-floor-block: minecraft:glass
-  drop-floor: [[19, 186, 58, 29, 186, 66]]
+  barrier: [[17, 212, 9, 17, 214, 9], [17, 212, 10, 17, 214, 10], [17, 212, 11, 17, 214, 11], [17, 212, 12, 17, 214, 12], [17, 212, 13, 17, 214, 13], [17, 212, 14, 17, 214, 14], [17, 212, 15, 17, 214, 15], [17, 212, 16, 17, 214, 16], [17, 212, 17, 17, 214, 17], [17, 212, 18, 17, 214, 18], [18, 212, 9, 18, 214, 9], [18, 212, 18, 18, 214, 18], [19, 212, 9, 19, 214, 9], [19, 212, 18, 19, 214, 18], [20, 212, 9, 20, 214, 9], [20, 212, 18, 20, 214, 18], [21, 212, 9, 21, 214, 9], [21, 212, 18, 21, 214, 18], [22, 212, 9, 22, 214, 9], [22, 212, 18, 22, 214, 18], [23, 212, 9, 23, 214, 9], [23, 212, 18, 23, 214, 18], [24, 212, 9, 24, 214, 9], [24, 212, 18, 24, 214, 18], [25, 212, 9, 25, 214, 9], [25, 212, 18, 25, 214, 18], [26, 212, 9, 26, 214, 9], [26, 212, 18, 26, 214, 18], [27, 212, 9, 27, 214, 9], [27, 212, 18, 27, 214, 18], [28, 212, 9, 28, 214, 9], [28, 212, 18, 28, 214, 18], [29, 212, 9, 29, 214, 9], [29, 212, 18, 29, 214, 18], [30, 212, 9, 30, 214, 9], [30, 212, 18, 30, 214, 18], [31, 212, 9, 31, 214, 9], [31, 212, 18, 31, 214, 18], [32, 212, 9, 32, 214, 9], [32, 212, 18, 32, 214, 18], [33, 212, 9, 33, 214, 9], [33, 212, 18, 33, 214, 18], [34, 212, 9, 34, 214, 9], [34, 212, 18, 34, 214, 18], [35, 212, 9, 35, 214, 9], [35, 212, 18, 35, 214, 18], [36, 212, 9, 36, 214, 9], [36, 212, 18, 36, 214, 18], [37, 212, 9, 37, 214, 9], [37, 212, 18, 37, 214, 18], [38, 212, 9, 38, 214, 9], [38, 212, 18, 38, 214, 18], [39, 212, 9, 39, 214, 9], [39, 212, 10, 39, 214, 10], [39, 212, 11, 39, 214, 11], [39, 212, 12, 39, 214, 12], [39, 212, 13, 39, 214, 13], [39, 212, 14, 39, 214, 14], [39, 212, 15, 39, 214, 15], [39, 212, 16, 39, 214, 16], [39, 212, 17, 39, 214, 17], [39, 212, 18, 39, 214, 18]]
+  drop-floor-block: minecraft:smooth_stone
+  drop-floor: [[18, 211, 10, 38, 211, 17]]
 # TODO(missed-ring): missed-ring handling for TSF maps is a new map.yml key (Race engine agent is adding it); add the key here once it is reported.
-crash-kills: true
+crash-kills: false     # owner 2026-12-06: elytra maps die from real collisions only (1 heart, vanilla kinetic / fall damage)
+respawn-at-start: true # owner 2026-12-06: dying sends you back to the start of the map, not to a checkpoint
+rockets: 0             # owner 2026-12-06: TSF is flown with no fireworks, like MCC
 course:
   mandatory: false      # owner 2026-12-01: TSF has several real routes, so gates are not forced (checkpoints still set the respawn)
   strict-gates: false
   missed-title: "MISSED GATE"
-  lap-line: {"at": [30.5, 1376.5], "dir": [0.0, 1.0], "width": 49.0, "depth": 3.0, "y": [-16.0, 17.0]}
+  lap-line: {"at": [32.0, 1412.5], "dir": [0.0, 1.0], "width": 36.0, "depth": 3.0, "y": [-9.0, 14.0]}   # owner 2026-12-06: far edge of the original tunnel3_end zone (no arch in this tunnel; owner to confirm)
 # owner 2026-12-06: plugs (seal = fill only the empty cells of the box with stone, the cave walls stay as they are).
 # Openings out of the cave into the void / off the one route; the race line is 13+ blocks away from every box except the
 # back wall at the bend (6 blocks behind the line). Checked with a flood fill from the race line (Race agent, 2026-12-06).
@@ -68,7 +69,6 @@ checkpoints:
   - {"order": 26, "name": "gate 26", "gates": [{"gate": {"at": [8.0, 1226.5], "dir": [0.0, 1.0], "width": 48.0, "depth": 3.0, "y": [-2.0, 33.0]}, "spawn": [21, 21, 1233, -12], "name": "gate 26"}]}
   - {"order": 27, "name": "gate 27", "gates": [{"gate": {"at": [33.0, 1271.5], "dir": [0.0, 1.0], "width": 40.0, "depth": 3.0, "y": [-6.0, 33.0]}, "spawn": [22, 15, 1278, -4], "name": "gate 27"}]}
   - {"order": 28, "name": "gate 28", "gates": [{"gate": {"at": [29.0, 1316.5], "dir": [0.0, 1.0], "width": 52.0, "depth": 3.0, "y": [-14.0, 28.0]}, "spawn": [18, 9, 1323, -12], "name": "gate 28"}]}
-refills: [{"name": "gate 3", "box": [53, 156, 190, 59, 162, 190], "rockets": 2}, {"name": "gate 6", "box": [17, 160, 324, 25, 168, 326], "rockets": 2}, {"name": "gate 9", "box": [13, 95, 458, 21, 103, 462], "rockets": 2}, {"name": "gate 12", "box": [22, 107, 594, 30, 115, 596], "rockets": 2}, {"name": "gate 15", "box": [20, 87, 729, 28, 95, 731], "rockets": 2}, {"name": "gate 18", "box": [27, 77, 865, 35, 85, 865], "rockets": 2}, {"name": "gate 21", "box": [27, 56, 999, 31, 60, 1001], "rockets": 2}, {"name": "gate 24", "box": [26, 32, 1135, 34, 40, 1135], "rockets": 2}, {"name": "gate 27", "box": [25, 13, 1270, 33, 21, 1270], "rockets": 2}]
 notes:
   route: "28 gates + finish, about 1405 blocks of cave from platform to finish, descent 187 blocks"
   guard: "the cave is a sealed shell in void: leaving it or dropping below void-y sends you back to the last gate"

@@ -5,6 +5,11 @@ map is executed.  Map by Noxcrew (Terra Swoop Force 1.1.5), see the licence note
 python -E -P build_tsf_t1.py <tsf_view/region> <out_dir> [t1_path.json]
 t1_path.json = ridge path (x y z clearance per z) written by route.py (same folder).
 """
+# owner 2026-12-06 (TSF flown like MCC): no rings, no barrier pads under checkpoint spawns, no glass start floor, no rockets / refills.
+# Our own blocks are only made with MAKE_RINGS = True. After building, run tsf_mcc.py (original start + hatch, tunnel 2/3 start pod
+# import, tunnel 3 finish) - it rewrites map.yml start: and the start area of blocks.mcmi.gz.
+MAKE_RINGS = False
+
 import sys, os, re, math, json, time, collections
 sys.path.append(os.path.expanduser(r"~\AppData\Roaming\Python\Python313\site-packages"))
 MYDIR = os.path.dirname(os.path.abspath(__file__)); HERE = MYDIR
@@ -171,7 +176,7 @@ for i, g in enumerate(gates):
         mat = "minecraft:verdant_froglight" if refill else "minecraft:ochre_froglight"
         for rad in (g["ringr"] + 0.9, g["ringr"] + 1.8):
             for q in ring_cells(L(g["c"]) + 0.5, g["n"], rad):
-                if clear(*q): B.put(*q, mat)
+                if MAKE_RINGS and clear(*q): B.put(*q, mat)
     if i % REFILL_EVERY == REFILL_EVERY - 1:
         rr = max(2.0, min(g["ringr"] - 1, 4.5))
         refills.append({"name": "gate %d" % (i + 1), "box": box_of(disc_cells(L(g["c"]) + 0.5, g["n"], rr)), "rockets": 2})
@@ -180,7 +185,7 @@ FR = max(4, min(fr - 2, 9))
 if not ARCH_F:                                    # fallback only: a map without its own finish arch gets our ring
     for rad in (FR + 0.9, FR + 1.8, FR + 2.7):
         for q, t in ring_cells_ang(L(fc) + 0.5, fn, rad).items():
-            if clear(*q): B.put(*q, "minecraft:white_concrete" if int(t / (2 * math.pi) * 16) % 2 == 0 else "minecraft:black_concrete")
+            if MAKE_RINGS and clear(*q): B.put(*q, "minecraft:white_concrete" if int(t / (2 * math.pi) * 16) % 2 == 0 else "minecraft:black_concrete")
 log("rings placed; refills", len(refills), "finish ring radius", FR)
 
 legpts = [np.array([gx + .5, gy + 1, gz0 + .5])] + [g["c"] + 0.5 for g in gates] + [fc + 0.5]
@@ -209,7 +214,7 @@ for i, g in enumerate(gates):
         pad = (int(round(c[0])), int(round(c[1])), int(round(c[2] + 6))); nopad.append(i + 1)
     px, py, pz = pad
     for x in range(px - 1, px + 2):
-        for z in range(pz - 1, pz + 2): B.put(x - O[0], py - 1 - O[1], z - O[2], "minecraft:barrier")
+        for z in range(pz - 1, pz + 2): MAKE_RINGS and B.put(x - O[0], py - 1 - O[1], z - O[2], "minecraft:barrier")
     syaw = math.degrees(math.atan2(-(nxt[0] - (px + .5)), nxt[2] - (pz + .5)))
     gate = {"at": [round((xa + xb) / 2 + 0.5 - O[0], 2), round(c[2] + 1.5 - O[2], 2)], "dir": [0.0, 1.0],
             "width": float(xb - xa + 3), "depth": 3.0, "y": [round(ya - 1.0 - O[1], 1), round(yb + 2.0 - O[1], 1)]}
@@ -220,7 +225,7 @@ log("checkpoints", len(cps), "pads on the line (no free pocket) at", nopad)
 sx0, sx1, sz0, sz1 = gx - 5 - O[0], gx + 5 - O[0], gz0 - 4 - O[2], gz0 + 4 - O[2]
 ly = gy - O[1]
 for x in range(sx0, sx1 + 1):
-    for z in range(sz0, sz1 + 1): B.put(x, ly - 1, z, "minecraft:glass")
+    for z in range(sz0, sz1 + 1): MAKE_RINGS and B.put(x, ly - 1, z, "minecraft:glass")
 strip = [sx0, ly, sz0, sx1, ly + 1, sz1]
 floor = [[sx0, ly - 1, sz0, sx1, ly - 1, sz1]]
 barrier = [[x, ly, z, x, ly + 2, z] for x in range(sx0 - 1, sx1 + 2) for z in range(sz0 - 1, sz1 + 2)
@@ -244,16 +249,15 @@ Y = ["# Terra Swoop Force, Tunnel 1 (cave glide) as a Race elytra course. Genera
      "id: tsf_tunnel1", 'name: "Terra Swoop Force: Tunnel 1"', "type: elytra", 'credit: "Noxcrew"',
      'source: %s' % yl("Terra Swoop Force v1.1.5 (Noxcrew), Tunnel 1 cave glide; world x %d..%d z %d..%d, origin %s" % (X0, X1, Z0, Z1, list(O))),
      'licence: "free map by Noxcrew; Read Me asks for credit (Noxcrew, https://noxcrew.com/tsf) in videos and streams; no redistribution terms stated"',
-     "blocks: blocks.mcmi.gz", "rotation: true", "laps: 1", "round-seconds: 300", "crash-kills: true",
+     "blocks: blocks.mcmi.gz", "rotation: true", "laps: 1", "round-seconds: 300",
      "void-y: %d" % (int(mn[1]) - 12), "play-bounds: %s" % yl(pb),
-     'extra-items: ["minecraft:firework_rocket:6"]',
      "overview: %s" % yl([sx0 + 5.5, ly + 8, sz0 + 4.5, 0, 25]),
      "start:", "  strip: %s" % yl(strip), "  yaw: 0", "  spawn-step: 1.0",
      "  barrier-block: minecraft:glass", "  barrier: %s" % yl(barrier),
      "  drop-floor-block: minecraft:glass", "  drop-floor: %s" % yl(floor),
      "course:", "  mandatory: true", '  missed-title: "MISSED GATE"', '  strict-gates: true', "  lap-line: %s" % yl(lap),
      "checkpoints:"] + ["  - %s" % yl(c) for c in cps] + [
-     "refills: %s" % yl(refills),
+     "crash-kills: false", "respawn-at-start: true", "rockets: 0",
      "notes:",
      '  route: "%d gates + finish, about %.0f blocks of cave from platform to finish, descent %d blocks"' % (len(gates), total, gy - fc[1]),
      '  guard: "the cave is a sealed shell in void: leaving it or dropping below void-y sends you back to the last gate"']

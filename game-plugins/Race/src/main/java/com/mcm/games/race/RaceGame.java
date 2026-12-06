@@ -77,6 +77,9 @@ final class RaceGame implements McmGame {
         Vector vel = new Vector();
         double airPeakY = Double.NaN;
         boolean refillPending;
+        // elytra maps (owner 2026-12-06): a racer put back at the start after GO is held there (a "closed floor") until holdUntil;
+        // glided = has glided since the last spawn (fall damage only counts after that); groundTicks = ticks standing after gliding
+        long holdUntil; Location holdAt; boolean glided; int groundTicks;
         // map features (reset every round): highest checkpoint, best bonus tier per gate group, refills taken this attempt
         int checkpoint = -1;
         /** Index (in MapFeatures.checkpoints) of the gate passed for {@link #checkpoint} (alternates differ in spawn) and the line it is on. */
@@ -483,10 +486,12 @@ final class RaceGame implements McmGame {
                     + (mf.zones.stream().anyMatch(z -> z.kind() == MapFeatures.ZoneKind.BOOST) ? " Boost zones push you along the lane." : "")
                     + (mf.zones.stream().anyMatch(z -> z.kind() == MapFeatures.ZoneKind.AIR_BOOST) ? " Every ring boosts you (§6orange§b = surge, §alime§b = lift)." : "")
                     + (mf.laneGuard != null ? " Leaving the ice sends you back." : ""));
-            else if (!mf.checkpoints.isEmpty()) ft.append(" §bCheckpoints save your progress.");
+            else if (!mf.checkpoints.isEmpty() && !mf.respawnAtStart) ft.append(" §bCheckpoints save your progress.");
             if (!mf.gates.isEmpty() && s.bonusEnabled) ft.append(" §aLime = easy§7, §6orange = medium +" + s.tierPoints(1) + "§7, §cred = hard +" + s.tierPoints(2)
                     + " §7per section (best per section, max " + s.bonusCap + ", paid if you finish)!");
-            if (mf.crashKills && s.crashKills) ft.append(" §cCrashing into a wall or a hard landing sends you back to your checkpoint!");
+            if (cur.map.kit() == Kit.ELYTRA_FIREWORKS) ft.append(" §cYou have one heart: crashing into a wall or a hard landing sends you back to "
+                    + (mf.respawnAtStart ? "the start!" : "your checkpoint!"));
+            else if (mf.crashKills && s.crashKills) ft.append(" §cCrashing into a wall or a hard landing sends you back to your checkpoint!");
             if (!mf.movers.isEmpty() || !mf.toggles.isEmpty()) ft.append(" §cMind the moving traps.");
         }
         return list + "." + tail + fall + ft;
@@ -649,7 +654,9 @@ final class RaceGame implements McmGame {
         r.airPeakY = Double.NaN;
         r.lastLoc = null;
         r.vel = new Vector();
+        r.glided = false; r.groundTicks = 0; r.holdUntil = 0; r.holdAt = null;
         Kit kit = cur.map.kit();
+        if (kit == Kit.ELYTRA_FIREWORKS) { oneHeart(p, true); p.setHealth(maxHealth(p)); } else oneHeart(p, false);
         if (first) {
             p.setGameMode(kit.bridging() ? GameMode.SURVIVAL : GameMode.ADVENTURE);
             p.setAllowFlight(false);
@@ -688,6 +695,10 @@ final class RaceGame implements McmGame {
 
     /** Respawn immunity (ticks): no mover hit, lane guard or wrong-way check right after a respawn / put-back. */
     private static final int IMMUNE_TICKS = 60;
+    /** Elytra map, put back at the start after GO: held on the spot this long before dropping (respawn-at-start). */
+    private static final int START_HOLD_TICKS = 40;
+    /** Elytra map: standing on the ground this long after having glided (no rockets, no way up again) sends the racer back. */
+    private static final int LANDED_TICKS = 60;
 
     /** Course heading (Minecraft yaw) of the nearest map route point within 12 blocks of the local position, else {@code fallback}. */
     float courseYaw(double lxp, double lzp, float fallback) {
@@ -872,6 +883,28 @@ final class RaceGame implements McmGame {
         return a == null ? 20 : a.getValue();
     }
 
+    private static final org.bukkit.NamespacedKey ONE_HEART = new org.bukkit.NamespacedKey("mcmrace", "one_heart");
+
+    /**
+     * owner 2026-12-06: racers on an elytra map have one heart (2 HP) during the round, so a real collision (vanilla kinetic
+     * FLY_INTO_WALL / FALL damage) is lethal; see {@link #elytraImpact}. A transient modifier (never saved with the player), so
+     * a crash or restart cannot leave anyone at one heart; removed for finishers, spectators and at the end of the round.
+     */
+    static void oneHeart(Player p, boolean on) {
+        AttributeInstance a = p.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+        if (a == null) return;
+        boolean has = a.getModifier(ONE_HEART) != null;
+        if (on == has) return;
+        if (on) {
+            a.addTransientModifier(new org.bukkit.attribute.AttributeModifier(ONE_HEART, 2.0 - a.getBaseValue(),
+                    org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER));
+            p.setHealth(Math.min(p.getHealth(), a.getValue()));
+        } else {
+            a.removeModifier(ONE_HEART);
+            p.setHealth(a.getValue());
+        }
+    }
+
     private void giveKit(Player p, Kit kit) {
         PlayerInventory inv = p.getInventory();
         inv.clear();
@@ -1038,8 +1071,10 @@ final class RaceGame implements McmGame {
         r.wrongTicks = 0;
         if (fx != null) fx.arrowsReset(p);
         r.slowUntil = 0;
-        MapFeatures.Checkpoint cp = phase == Phase.RUNNING ? checkpointOf(r) : null;
-        MapFeatures.Course course = fx != null ? fx.features().course : null;
+        // owner 2026-12-06 (TSF, respawn-at-start: "they have to redo the whole map, it's more fun"): no checkpoint / lap-start respawn
+        boolean atStart = fx != null && fx.features().respawnAtStart;
+        MapFeatures.Checkpoint cp = phase == Phase.RUNNING && !atStart ? checkpointOf(r) : null;
+        MapFeatures.Course course = fx != null && !atStart ? fx.features().course : null;
         if (plugin.getConfig().getBoolean("debug-hits", false) && phase == Phase.RUNNING)
             plugin.getLogger().info("Race respawn: " + p.getName() + " -> " + (cp != null ? "checkpoint " + cp.order() + " " + cp.name() : (course != null && course.lapSpawn() != null ? "lap start" : "start")) + (title != null ? " (" + title.replaceAll("§.", "") + ")" : "") + " tick " + (tick - goTick));
         if (cp != null && !cp.spawns().isEmpty()) {
@@ -1065,6 +1100,11 @@ final class RaceGame implements McmGame {
         } else {
             int idx = rnd.nextInt(Math.max(1, data.startSpawns.size()));
             placeAtStart(p, r, idx, false);
+            // elytra start after GO: the start floor has already opened, so the racer is held on the spot for 2 s (a floor that
+            // opens again under them) instead of dropping the instant they appear; see the hold in onTick
+            if (phase == Phase.RUNNING && cur.map.kit() == Kit.ELYTRA_FIREWORKS && !data.dropFloor.isEmpty()) {
+                r.holdUntil = tick + START_HOLD_TICKS; r.holdAt = p.getLocation();
+            }
         }
         if (phase == Phase.RUNNING) topUpRockets(p, r);
         boolean elytra = cur.map.kit() == Kit.ELYTRA_FIREWORKS;
@@ -1178,7 +1218,9 @@ final class RaceGame implements McmGame {
             x0 = lx(prev.getX()); y0 = ly(prev.getY()) + off; z0 = lz(prev.getZ());
         }
         fx.arrowsStep(p, x1, z1);
-        if (mf.crashKills && s.crashKills && !p.isInsideVehicle()) {
+        // owner 2026-12-06: no proximity / ring-edge crash on elytra maps any more ("fly slightly too close to a block and you die");
+        // a real collision is vanilla kinetic / fall damage at one heart (elytraImpact). CrashCheck stays for any non-elytra use.
+        if (mf.crashKills && s.crashKills && !p.isInsideVehicle() && cur.map.kit() != Kit.ELYTRA_FIREWORKS) {
             boolean fresh = prev == null || tick - r.lastRespawnTick < 10 || tick - goTick < 10;
             String why = crash.step(p, r.vel, fresh, s, mf, new double[]{x1, ly(now.getY()), z1});
             if (why != null && plugin.getConfig().getBoolean("debug-hits", false))
@@ -1736,6 +1778,7 @@ final class RaceGame implements McmGame {
         if (!running) return;
         Racer r = racers.get(p.getUniqueId());
         if (r != null) removeBoat(r);
+        oneHeart(p, false);
         p.setGlowing(false);
         p.setCollidable(true);
         for (Player o : Bukkit.getOnlinePlayers()) { if (o != p && !o.canSee(p)) o.showPlayer(plugin, p); if (o != p && !p.canSee(o)) p.showPlayer(plugin, o); }
@@ -1923,7 +1966,19 @@ final class RaceGame implements McmGame {
                 if (!o.isGlowing()) o.setGlowing(true);
             }
         }
-        for (Player v : on) {
+        // owner 2026-12-06 (Frozen Canal: "I can see other people's boats ... collisions are on"): the viewers used to be the
+        // participants only, so anyone else in the race world who is not a spectator (a late joiner / admin in creative, often in a
+        // boat of their own) still saw every race boat, and their client collided with them. Every non-spectator in the world is a
+        // viewer now; spectators cannot collide and keep seeing everything.
+        List<Player> viewers = new ArrayList<>(on);
+        if (world != null) for (Player p : world.getPlayers())
+            if (p.getGameMode() != GameMode.SPECTATOR && !viewers.contains(p)) viewers.add(p);
+        for (Player v : viewers) {
+            // every race boat that is not the viewer's own (also a boat no longer linked to its racer)
+            Racer rv = racers.get(v.getUniqueId());
+            Entity own = rv == null ? null : rv.boat;
+            for (Entity e : spawned)
+                if (e instanceof Boat b && b != own && b.isValid() && !b.getPassengers().contains(v) && v.canSee(b)) v.hideEntity(plugin, b);
             for (Player o : on) {
                 if (o == v) continue;
                 if (ghost) {
@@ -1940,7 +1995,7 @@ final class RaceGame implements McmGame {
                     } catch (RuntimeException ignored) { }
                 } else if (v.canSee(o)) v.hidePlayer(plugin, o);
                 Racer ro = racers.get(o.getUniqueId());
-                if (ro != null && ro.boat != null && ro.boat.isValid() && v.canSee(ro.boat)) v.hideEntity(plugin, ro.boat);
+                if (ro != null && ro.boat != null && ro.boat.isValid() && ro.boat != v.getVehicle() && v.canSee(ro.boat)) v.hideEntity(plugin, ro.boat);
             }
         }
     }
@@ -2022,6 +2077,7 @@ final class RaceGame implements McmGame {
         for (Player p : Bukkit.getOnlinePlayers()) if (racers.containsKey(p.getUniqueId()) || (world != null && p.getWorld().equals(world))) all.add(p);
         for (Player p : all) {
             if (p.isInsideVehicle()) p.leaveVehicle();
+            oneHeart(p, false);                     // elytra maps: health back to normal after the round
             p.setGlowing(false);
             p.setCollidable(true);
             p.removePotionEffect(PotionEffectType.INVISIBILITY);
@@ -2123,10 +2179,34 @@ final class RaceGame implements McmGame {
     void onMove(Player p, Location from, Location to) {
         if (fx == null || !isRacing(p) || p.isInsideVehicle() || !p.isGliding()) return;
         MapFeatures mf = fx.features();
-        if (!mf.crashKills || !s.crashKills) return;
+        if (!mf.crashKills || !s.crashKills || cur.map.kit() == Kit.ELYTRA_FIREWORKS) return;   // owner 2026-12-06: see featureStep
         Racer r = racers.get(p.getUniqueId());
         if (r == null || tick - r.lastRespawnTick < 10 || tick - goTick < 10) return;
         crash.moveContact(p, from, to, mf, new double[]{lx(to.getX()), ly(to.getY()), lz(to.getZ())});
+    }
+
+    /**
+     * owner 2026-12-06 (every elytra map): racers have one heart and die only from a real collision - vanilla elytra kinetic damage
+     * (FLY_INTO_WALL) or a hard landing (FALL, only once they have glided since their last spawn, so the start drop and a gentle
+     * touch-down never count). Lethal damage is cancelled and becomes a normal Race crash (no death screen); smaller damage is
+     * vanilla. Returns true when the event was handled here (GameListener then leaves it alone).
+     */
+    boolean elytraImpact(Player p, org.bukkit.event.entity.EntityDamageEvent e) {
+        org.bukkit.event.entity.EntityDamageEvent.DamageCause c = e.getCause();
+        if (c != org.bukkit.event.entity.EntityDamageEvent.DamageCause.FLY_INTO_WALL && c != org.bukkit.event.entity.EntityDamageEvent.DamageCause.FALL) return false;
+        if (cur == null || cur.map.kit() != Kit.ELYTRA_FIREWORKS || !isRacing(p)) return false;
+        Racer r = racers.get(p.getUniqueId());
+        e.setCancelled(true);
+        if (r == null || tick < r.holdUntil || tick - r.lastRespawnTick < 10 || tick - goTick < 10) return true;
+        if (c == org.bukkit.event.entity.EntityDamageEvent.DamageCause.FALL && !r.glided) return true;
+        if (e.getFinalDamage() < p.getHealth()) { e.setCancelled(false); return true; }     // survivable: vanilla (half a heart left)
+        p.setFallDistance(0f);
+        deathCue(p);
+        boolean wall = c == org.bukkit.event.entity.EntityDamageEvent.DamageCause.FLY_INTO_WALL;
+        p.sendMessage("§c✖ Crash! §7You " + (wall ? "flew into a wall" : "hit the ground too hard") + ". §7Back to "
+                + (fx != null && fx.features().respawnAtStart ? "the start." : "your checkpoint."));
+        respawn(p, true, wall ? "§7flew into a wall." : "§7hit the ground too hard.");
+        return true;
     }
 
     boolean isRacing(Player p) {
@@ -2353,14 +2433,34 @@ final class RaceGame implements McmGame {
                 r.vel = l.toVector().subtract(r.lastLoc.toVector());
             else r.vel = new Vector();
             r.lastLoc = l;
-            if (p.getGameMode() == GameMode.SPECTATOR) { confine(p); continue; }
+            if (p.getGameMode() == GameMode.SPECTATOR) { oneHeart(p, false); confine(p); continue; }
             if (phase == Phase.PRE) {
                 boolean out = data.startStrip != null && !data.startStrip.contains(x, y, z) && !p.isInsideVehicle();
                 if (out || y < data.voidY) placeAtStart(p, r, r.spawnIdx, false);
                 continue;
             }
             if (phase == Phase.RUNNING) boatSettle(p, r);
+            if (r != null && r.finished) oneHeart(p, false);
             if (phase != Phase.RUNNING || r.finished) continue;
+            if (cur.map.kit() == Kit.ELYTRA_FIREWORKS) {
+                // owner 2026-12-06: put back at the start after GO = held on the spot for START_HOLD_TICKS, then the "floor" opens
+                if (r.holdUntil > tick && r.holdAt != null) {
+                    if (l.getWorld() != r.holdAt.getWorld() || l.distanceSquared(r.holdAt) > 0.04) {
+                        Location h = r.holdAt.clone(); h.setYaw(l.getYaw()); h.setPitch(l.getPitch());
+                        p.teleport(h);
+                    }
+                    p.setVelocity(new Vector()); p.setFallDistance(0f);
+                    if ((r.holdUntil - tick) % 20 == 0) McmFx.title(p, "", "§7Dropping in §f" + (r.holdUntil - tick) / 20 + "§7...", 0, 22, 4);
+                    continue;
+                }
+                // no rockets: a racer who has glided and then stands on the ground has no way up again - back to the start after a moment
+                @SuppressWarnings("deprecation") boolean ground = p.isOnGround();
+                if (p.isGliding()) { r.glided = true; r.groundTicks = 0; }
+                else if (r.glided && kitRockets() == 0 && (ground || p.isInWater()) && ++r.groundTicks >= LANDED_TICKS) {
+                    respawn(p, false, null, "§c§lLANDED", "§7Keep flying - landing sends you back to the start");
+                    continue;
+                } else if (!ground) r.groundTicks = 0;
+            }
             if (y < data.voidY || (data.playBounds != null && !data.playBounds.contains(x, y, z))) { respawn(p, false); continue; }
             // Race finish: crossing the finish line / gate volume (the map's pen region, 1 block of slack all round)
             if (s.finishLine && data.pen != null && (fx == null || fx.features().course == null) && (finishVolume(data.pen).contains(x, y, z)                          // E5: swept test (a fast glider can skip a thin volume)

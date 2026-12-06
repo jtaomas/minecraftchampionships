@@ -293,6 +293,7 @@ public final class ImportedMaps {
         // ---- elytra rules (all optional; absent = the old behaviour)
         f.crashKills = kit == Kit.ELYTRA_FIREWORKS;                    // every elytra map crashes on a solid block unless it says crash-kills: false
         if (y.contains("crash-kills")) f.crashKills = y.getBoolean("crash-kills");
+        f.respawnAtStart = y.getBoolean("respawn-at-start", false);
         if (y.contains("floor-kills")) f.floorKills = y.getBoolean("floor-kills");
         for (String b : y.getStringList("floor-blocks")) f.floorBlocks.add(b.contains(":") ? b.substring(b.indexOf(':') + 1) : b);
         for (int[] b : boxes(y, "floor-safe")) f.floorSafe.add(Region.of(b[0], b[1], b[2], b[3], b[4], b[5]));

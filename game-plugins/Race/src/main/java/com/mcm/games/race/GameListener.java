@@ -87,7 +87,9 @@ final class GameListener implements Listener {
     public void onDamage(EntityDamageEvent e) {
         Entity victim = e.getEntity();
         if (!in(victim)) return;
-        e.setCancelled(true);                       // no damage, ever
+        // elytra maps (owner 2026-12-06): one heart; wall / hard-landing damage is a crash (RaceGame.elytraImpact decides)
+        if (victim instanceof Player ep && game.elytraImpact(ep, e)) return;
+        e.setCancelled(true);                       // no other damage, ever
         if (victim instanceof Player p) { p.setFireTicks(0); }
         if (!(e instanceof EntityDamageByEntityEvent ev)) return;
         Entity damager = ev.getDamager();
@@ -262,9 +264,25 @@ final class GameListener implements Listener {
         if (!in(e.getVehicle())) return;
         if (e.getEntered() instanceof Player p) {
             if (game.isParticipant(p) && !game.isOwnBoat(p, e.getVehicle())) e.setCancelled(true);
+            else if (!game.isParticipant(p) && game.isRaceBoat(e.getVehicle())) e.setCancelled(true);   // onlookers never ride a racer's boat
         } else {
             e.setCancelled(true);                   // no chickens in boats
         }
+    }
+
+    /**
+     * owner 2026-12-06 (Frozen Canal: "I'm in an actual boat ... collisions are on"): only the game's own race boats (tagged in the spawn
+     * consumer, so the tag is already there when this fires) may exist in the race world. A boat placed by hand (an onlooker in creative)
+     * or from a dispenser is a vanilla hard collider that racers bump into and that its rider's client collides with, so it never spawns.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onStrayBoatPlace(org.bukkit.event.entity.EntityPlaceEvent e) {
+        if (in(e.getEntity()) && e.getEntity() instanceof org.bukkit.entity.Boat && !game.isRaceBoat(e.getEntity())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onStrayBoatSpawn(org.bukkit.event.entity.EntitySpawnEvent e) {
+        if (in(e.getEntity()) && e.getEntity() instanceof org.bukkit.entity.Boat && !game.isRaceBoat(e.getEntity())) e.setCancelled(true);
     }
 
     /** hide-racers: a race boat never pushes or is pushed by another entity (extra guard; the team rule already blocks vanilla pushes). */

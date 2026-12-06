@@ -71,6 +71,8 @@ public final class MapFeatures {
      * game every tick (CrashCheck), config {@code elytra.crash-kills}.
      */
     public boolean crashKills;
+    /** map.yml respawn-at-start (owner 2026-12-06, TSF): dying sends the racer back to the start of the map, never to a checkpoint. */
+    public boolean respawnAtStart;
     /** Optional floor rule (config {@code elytra.floor-kills}, default off): standing on one of these blocks = a crash. */
     public final java.util.Set<String> floorBlocks = new java.util.HashSet<>();
     /** ... except inside these regions (landing field, ledges). */
