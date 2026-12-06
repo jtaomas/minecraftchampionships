@@ -5,14 +5,14 @@ id: tsf_tunnel3
 name: "Terra Swoop Force: Tunnel 3"
 type: elytra
 credit: "Noxcrew"
-source: "Terra Swoop Force v1.1.5 (Noxcrew), Tunnel 3; source world x 206..421 z 5617..7143, origin [258, 20, 5689] (virtual coords)"
+source: "Terra Swoop Force v1.1.5 (Noxcrew), Tunnel 3; source world x 206..421 z 5617..7143, origin [258, 20, 5689] (virtual coords); rebuilt whole by tsf_rebuild_full.py (no route clip, original walls complete)"
 licence: "free map by Noxcrew; Read Me asks for credit (Noxcrew, https://noxcrew.com/tsf) in videos and streams; no redistribution terms stated"
 blocks: blocks.mcmi.gz
 rotation: true
 laps: 1
 round-seconds: 300
-void-y: -31
-play-bounds: [-66, -39, -30, 120, 274, 1456]
+void-y: -21
+play-bounds: [-26, -22, 0, 81, 218, 1451]   # owner 2026-12-06: tight round the real cave (tsf_leak_check.py); outside = back to the start
 overview: [28.5, 218, 14.0, 0, 25]
 start:     # owner 2026-12-06: the original start - stand on a solid floor at the map's own spawn, it opens at GO
   strip: [18, 212, 10, 38, 213, 17]
@@ -21,6 +21,7 @@ start:     # owner 2026-12-06: the original start - stand on a solid floor at th
   barrier-block: minecraft:glass
   barrier: [[17, 212, 9, 17, 214, 9], [17, 212, 10, 17, 214, 10], [17, 212, 11, 17, 214, 11], [17, 212, 12, 17, 214, 12], [17, 212, 13, 17, 214, 13], [17, 212, 14, 17, 214, 14], [17, 212, 15, 17, 214, 15], [17, 212, 16, 17, 214, 16], [17, 212, 17, 17, 214, 17], [17, 212, 18, 17, 214, 18], [18, 212, 9, 18, 214, 9], [18, 212, 18, 18, 214, 18], [19, 212, 9, 19, 214, 9], [19, 212, 18, 19, 214, 18], [20, 212, 9, 20, 214, 9], [20, 212, 18, 20, 214, 18], [21, 212, 9, 21, 214, 9], [21, 212, 18, 21, 214, 18], [22, 212, 9, 22, 214, 9], [22, 212, 18, 22, 214, 18], [23, 212, 9, 23, 214, 9], [23, 212, 18, 23, 214, 18], [24, 212, 9, 24, 214, 9], [24, 212, 18, 24, 214, 18], [25, 212, 9, 25, 214, 9], [25, 212, 18, 25, 214, 18], [26, 212, 9, 26, 214, 9], [26, 212, 18, 26, 214, 18], [27, 212, 9, 27, 214, 9], [27, 212, 18, 27, 214, 18], [28, 212, 9, 28, 214, 9], [28, 212, 18, 28, 214, 18], [29, 212, 9, 29, 214, 9], [29, 212, 18, 29, 214, 18], [30, 212, 9, 30, 214, 9], [30, 212, 18, 30, 214, 18], [31, 212, 9, 31, 214, 9], [31, 212, 18, 31, 214, 18], [32, 212, 9, 32, 214, 9], [32, 212, 18, 32, 214, 18], [33, 212, 9, 33, 214, 9], [33, 212, 18, 33, 214, 18], [34, 212, 9, 34, 214, 9], [34, 212, 18, 34, 214, 18], [35, 212, 9, 35, 214, 9], [35, 212, 18, 35, 214, 18], [36, 212, 9, 36, 214, 9], [36, 212, 18, 36, 214, 18], [37, 212, 9, 37, 214, 9], [37, 212, 18, 37, 214, 18], [38, 212, 9, 38, 214, 9], [38, 212, 18, 38, 214, 18], [39, 212, 9, 39, 214, 9], [39, 212, 10, 39, 214, 10], [39, 212, 11, 39, 214, 11], [39, 212, 12, 39, 214, 12], [39, 212, 13, 39, 214, 13], [39, 212, 14, 39, 214, 14], [39, 212, 15, 39, 214, 15], [39, 212, 16, 39, 214, 16], [39, 212, 17, 39, 214, 17], [39, 212, 18, 39, 214, 18]]
   drop-floor-block: minecraft:smooth_stone
+  drop-floor-open: {"axis": "z", "from": 10.0, "step-ticks": 2}   # owner 2026-12-06: the floor slides away from the pod edge, one row per 2 ticks
   drop-floor: [[18, 211, 10, 38, 211, 17]]
 # TODO(missed-ring): missed-ring handling for TSF maps is a new map.yml key (Race engine agent is adding it); add the key here once it is reported.
 crash-kills: false     # owner 2026-12-06: elytra maps die from real collisions only (1 heart, vanilla kinetic / fall damage)
@@ -31,15 +32,8 @@ course:
   strict-gates: false
   missed-title: "MISSED GATE"
   lap-line: {"at": [32.0, 1412.5], "dir": [0.0, 1.0], "width": 36.0, "depth": 3.0, "y": [-9.0, 14.0]}   # owner 2026-12-06: far edge of the original tunnel3_end zone (no arch in this tunnel; owner to confirm)
-# owner 2026-12-06: plugs (seal = fill only the empty cells of the box with stone, the cave walls stay as they are).
 # Openings out of the cave into the void / off the one route; the race line is 13+ blocks away from every box except the
 # back wall at the bend (6 blocks behind the line). Checked with a flood fill from the race line (Race agent, 2026-12-06).
-seal:
-  - [9, 172, 88, 11, 197, 120, "minecraft:stone"]   # feedback #59 (2026-12-01): right-hand side tunnel off gate 1 that leads into the void
-  - [14, 181, 132, 16, 185, 134, "minecraft:stone"]   # feedback #59: small hole beside it
-  - [0, 120, 256, 48, 185, 260, "minecraft:stone"]   # feedback #60: open back wall at the bend before gate 5 (void short cut around the corner)
-  - [4, 120, 256, 6, 185, 292, "minecraft:stone"]   # feedback #60: right-hand wall of the same section
-  - [22, 193, 309, 32, 195, 321, "minecraft:stone"]   # ceiling hole above gate 6 that opens to the sky
 checkpoints:
   - {"order": 1, "name": "gate 1", "gates": [{"gate": {"at": [20.5, 101.5], "dir": [0.0, 1.0], "width": 59.0, "depth": 3.0, "y": [171.0, 200.0]}, "spawn": [43, 186, 108, -28], "name": "gate 1"}]}
   - {"order": 2, "name": "gate 2", "gates": [{"gate": {"at": [63.0, 146.5], "dir": [0.0, 1.0], "width": 26.0, "depth": 3.0, "y": [150.0, 187.0]}, "spawn": [67, 165, 153, 17], "name": "gate 2"}]}
@@ -71,4 +65,4 @@ checkpoints:
   - {"order": 28, "name": "gate 28", "gates": [{"gate": {"at": [29.0, 1316.5], "dir": [0.0, 1.0], "width": 52.0, "depth": 3.0, "y": [-14.0, 28.0]}, "spawn": [18, 9, 1323, -12], "name": "gate 28"}]}
 notes:
   route: "28 gates + finish, about 1405 blocks of cave from platform to finish, descent 187 blocks"
-  guard: "the cave is a sealed shell in void: leaving it or dropping below void-y sends you back to the last gate"
+  guard: "the original cave shell is complete (no route clip); tsf_leak_check.py finds no way out below the start height; leaving play-bounds or dropping below void-y sends you back"

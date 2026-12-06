@@ -40,6 +40,7 @@ final class Overlays {
             d.startStrip = base.startStrip;
             d.startBarrier.addAll(base.startBarrier);
             d.dropFloor.addAll(base.dropFloor);
+            d.dropSlideAxis = base.dropSlideAxis; d.dropSlideFrom = base.dropSlideFrom; d.dropSlideStepTicks = base.dropSlideStepTicks;
             d.boatSpawns.addAll(base.boatSpawns);
             d.chickenSpawns.addAll(base.chickenSpawns);
             d.pen = base.pen;

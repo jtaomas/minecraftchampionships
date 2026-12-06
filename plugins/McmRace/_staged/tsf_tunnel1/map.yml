@@ -5,14 +5,14 @@ id: tsf_tunnel1
 name: "Terra Swoop Force: Tunnel 1"
 type: elytra
 credit: "Noxcrew"
-source: "Terra Swoop Force v1.1.5 (Noxcrew), Tunnel 1 cave glide; world x 230..430 z 660..2100, origin [300, 20, 660]"
+source: "Terra Swoop Force v1.1.5 (Noxcrew), Tunnel 1 cave glide; world x 230..430 z 660..2100, origin [300, 20, 660]; rebuilt whole by tsf_rebuild_full.py (no route clip, original walls complete)"
 licence: "free map by Noxcrew; Read Me asks for credit (Noxcrew, https://noxcrew.com/tsf) in videos and streams; no redistribution terms stated"
 blocks: blocks.mcmi.gz
 rotation: true
 laps: 1
 round-seconds: 300
-void-y: -31
-play-bounds: [-79, -39, -28, 115, 272, 1435]
+void-y: -20
+play-bounds: [-31, -21, 9, 105, 214, 1437]   # owner 2026-12-06: tight round the real cave (tsf_leak_check.py); outside = back to the start
 overview: [16.5, 214, 21.0, 0, 25]
 start:     # owner 2026-12-06: the original start - stand on a solid floor at the map's own spawn, it opens at GO
   strip: [10, 208, 16, 22, 209, 25]
@@ -21,7 +21,8 @@ start:     # owner 2026-12-06: the original start - stand on a solid floor at th
   barrier-block: minecraft:glass
   barrier: [[9, 208, 15, 9, 210, 15], [9, 208, 16, 9, 210, 16], [9, 208, 17, 9, 210, 17], [9, 208, 18, 9, 210, 18], [9, 208, 19, 9, 210, 19], [9, 208, 20, 9, 210, 20], [9, 208, 21, 9, 210, 21], [9, 208, 22, 9, 210, 22], [9, 208, 23, 9, 210, 23], [9, 208, 24, 9, 210, 24], [9, 208, 25, 9, 210, 25], [9, 208, 26, 9, 210, 26], [10, 208, 15, 10, 210, 15], [10, 208, 26, 10, 210, 26], [11, 208, 15, 11, 210, 15], [11, 208, 26, 11, 210, 26], [12, 208, 15, 12, 210, 15], [12, 208, 26, 12, 210, 26], [13, 208, 15, 13, 210, 15], [13, 208, 26, 13, 210, 26], [14, 208, 15, 14, 210, 15], [14, 208, 26, 14, 210, 26], [15, 208, 15, 15, 210, 15], [15, 208, 26, 15, 210, 26], [16, 208, 15, 16, 210, 15], [16, 208, 26, 16, 210, 26], [17, 208, 15, 17, 210, 15], [17, 208, 26, 17, 210, 26], [18, 208, 15, 18, 210, 15], [18, 208, 26, 18, 210, 26], [19, 208, 15, 19, 210, 15], [19, 208, 26, 19, 210, 26], [20, 208, 15, 20, 210, 15], [20, 208, 26, 20, 210, 26], [21, 208, 15, 21, 210, 15], [21, 208, 26, 21, 210, 26], [22, 208, 15, 22, 210, 15], [22, 208, 26, 22, 210, 26], [23, 208, 15, 23, 210, 15], [23, 208, 16, 23, 210, 16], [23, 208, 17, 23, 210, 17], [23, 208, 18, 23, 210, 18], [23, 208, 19, 23, 210, 19], [23, 208, 20, 23, 210, 20], [23, 208, 21, 23, 210, 21], [23, 208, 22, 23, 210, 22], [23, 208, 23, 23, 210, 23], [23, 208, 24, 23, 210, 24], [23, 208, 25, 23, 210, 25], [23, 208, 26, 23, 210, 26]]
   drop-floor-block: minecraft:iron_block
-  drop-floor: [[13, 207, 12, 19, 207, 12], [13, 207, 13, 20, 207, 13], [12, 207, 14, 20, 207, 14], [11, 207, 15, 21, 207, 15], [10, 207, 16, 23, 207, 16], [10, 207, 17, 23, 207, 17], [10, 207, 18, 23, 207, 18], [10, 207, 19, 23, 207, 19], [10, 207, 20, 23, 207, 20], [10, 207, 21, 23, 207, 21], [10, 207, 22, 23, 207, 22], [10, 207, 23, 23, 207, 23], [10, 207, 24, 22, 207, 24], [10, 207, 25, 22, 207, 25], [10, 207, 26, 21, 207, 26], [10, 207, 27, 20, 207, 27]]
+  drop-floor-open: {"axis": "x", "from": 17.0, "step-ticks": 2}   # owner 2026-12-06: the hatch slides open from its seam, one row per 2 ticks
+  drop-floor: [[9, 207, 12, 24, 207, 12], [7, 207, 13, 26, 207, 13], [7, 207, 14, 26, 207, 14], [7, 207, 15, 26, 207, 15], [7, 207, 16, 26, 207, 16], [7, 207, 17, 26, 207, 17], [7, 207, 18, 26, 207, 18], [7, 207, 19, 26, 207, 19], [7, 207, 20, 26, 207, 20], [7, 207, 21, 26, 207, 21], [7, 207, 22, 26, 207, 22], [7, 207, 23, 26, 207, 23], [7, 207, 24, 26, 207, 24], [7, 207, 25, 26, 207, 25], [7, 207, 26, 26, 207, 26], [9, 207, 27, 24, 207, 27]]
 crash-kills: false     # owner 2026-12-06: elytra maps die from real collisions only (1 heart, vanilla kinetic / fall damage)
 respawn-at-start: true # owner 2026-12-06: dying sends you back to the start of the map, not to a checkpoint
 rockets: 0             # owner 2026-12-06: TSF is flown with no fireworks, like MCC
@@ -61,4 +62,4 @@ checkpoints:
   - {"order": 28, "name": "gate 28", "gates": [{"gate": {"at": [23.0, 1316.5], "dir": [0.0, 1.0], "width": 72.0, "depth": 3.0, "y": [-5.0, 43.0]}, "spawn": [23, 18, 1323, 12], "name": "gate 28"}]}
 notes:
   route: "28 gates + finish, about 1419 blocks of cave from platform to finish, descent 186 blocks"
-  guard: "the cave is a sealed shell in void: leaving it or dropping below void-y sends you back to the last gate"
+  guard: "the original cave shell is complete (no route clip); tsf_leak_check.py finds no way out below the start height; leaving play-bounds or dropping below void-y sends you back"

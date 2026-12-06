@@ -44,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 
 /** The Race game: 6 rounds on 6 maps, race to punch a chicken. */
@@ -80,6 +81,7 @@ final class RaceGame implements McmGame {
         // elytra maps (owner 2026-12-06): a racer put back at the start after GO is held there (a "closed floor") until holdUntil;
         // glided = has glided since the last spawn (fall damage only counts after that); groundTicks = ticks standing after gliding
         long holdUntil; Location holdAt; boolean glided; int groundTicks;
+        boolean quietHold;   // hold on a sliding hatch (no "Dropping in" countdown title)
         // map features (reset every round): highest checkpoint, best bonus tier per gate group, refills taken this attempt
         int checkpoint = -1;
         /** Index (in MapFeatures.checkpoints) of the gate passed for {@link #checkpoint} (alternates differ in spawn) and the line it is on. */
@@ -550,8 +552,41 @@ final class RaceGame implements McmGame {
     private void dropFloor() {
         if (data.dropFloor.isEmpty()) return;
         int ox = plugin.placer().ox(cur.slot), oy = plugin.placer().oy(), oz = plugin.placer().oz(cur.slot);
-        for (TgMapData.Pos p : data.dropFloor) world.getBlockAt(ox + p.x(), oy + p.y(), oz + p.z()).setType(Material.AIR, false);
-        McmFx.sound(racingPlayers(), Sound.BLOCK_PISTON_CONTRACT, 1f, 0.6f);
+        if (data.dropSlideAxis == 0) {
+            for (TgMapData.Pos p : data.dropFloor) world.getBlockAt(ox + p.x(), oy + p.y(), oz + p.z()).setType(Material.AIR, false);
+            McmFx.sound(racingPlayers(), Sound.BLOCK_PISTON_CONTRACT, 1f, 0.6f);
+            return;
+        }
+        // owner 2026-12-06 (TSF, like MCC): the hatch slides open - rows retract one by one away from the seam, step-ticks apart.
+        // Every racer standing on it is held on the spot until the last cell under their feet has opened.
+        TreeMap<Integer, List<TgMapData.Pos>> byTick = new TreeMap<>();
+        for (TgMapData.Pos p : data.dropFloor) byTick.computeIfAbsent(data.dropOpenTicks(p), k -> new ArrayList<>()).add(p);
+        for (Player pl : racingPlayers()) {
+            Racer r = racers.get(pl.getUniqueId());
+            if (r == null || !pl.getWorld().equals(world)) continue;
+            Location l = pl.getLocation();
+            double x = lx(l.getX()), y = ly(l.getY()), z = lz(l.getZ());
+            int wait = -1;
+            for (TgMapData.Pos p : data.dropFloor) {
+                if (y < p.y() + 0.5 || y > p.y() + 2.5) continue;                       // feet within two blocks above the floor
+                if (x + 0.3 < p.x() || x - 0.3 > p.x() + 1 || z + 0.3 < p.z() || z - 0.3 > p.z() + 1) continue;
+                wait = Math.max(wait, data.dropOpenTicks(p));
+            }
+            if (wait > 0) { r.holdUntil = tick + wait; r.holdAt = l; r.quietHold = true; }
+        }
+        int r0 = round;
+        TgMapData d0 = data;
+        for (Map.Entry<Integer, List<TgMapData.Pos>> e : byTick.entrySet()) {
+            List<TgMapData.Pos> cells = e.getValue();
+            boolean first = e.getKey() == byTick.firstKey(), last = e.getKey().equals(byTick.lastKey());
+            Runnable open = () -> {
+                if (phase != Phase.RUNNING || round != r0 || data != d0) return;
+                for (TgMapData.Pos p : cells) world.getBlockAt(ox + p.x(), oy + p.y(), oz + p.z()).setType(Material.AIR, false);
+                if (first) McmFx.sound(racingPlayers(), Sound.BLOCK_PISTON_CONTRACT, 1f, 0.6f);
+                if (last) McmFx.sound(racingPlayers(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 1f, 0.7f);
+            };
+            if (e.getKey() <= 0) open.run(); else delay(e.getKey(), open);
+        }
     }
 
     private void endRound(String why) {
@@ -654,7 +689,7 @@ final class RaceGame implements McmGame {
         r.airPeakY = Double.NaN;
         r.lastLoc = null;
         r.vel = new Vector();
-        r.glided = false; r.groundTicks = 0; r.holdUntil = 0; r.holdAt = null;
+        r.glided = false; r.groundTicks = 0; r.holdUntil = 0; r.holdAt = null; r.quietHold = false;
         Kit kit = cur.map.kit();
         if (kit == Kit.ELYTRA_FIREWORKS) { oneHeart(p, true); p.setHealth(maxHealth(p)); } else oneHeart(p, false);
         if (first) {
@@ -697,8 +732,9 @@ final class RaceGame implements McmGame {
     private static final int IMMUNE_TICKS = 60;
     /** Elytra map, put back at the start after GO: held on the spot this long before dropping (respawn-at-start). */
     private static final int START_HOLD_TICKS = 40;
-    /** Elytra map: standing on the ground this long after having glided (no rockets, no way up again) sends the racer back. */
-    private static final int LANDED_TICKS = 60;
+    /** Elytra map: touching the ground after having glided (no rockets) sends the racer back. Owner 2026-12-06: instant, like
+     *  MCC's Terra Swoop Force (2 ticks only so a one-tick skim of a block edge is not a landing). */
+    private static final int LANDED_TICKS = 2;
 
     /** Course heading (Minecraft yaw) of the nearest map route point within 12 blocks of the local position, else {@code fallback}. */
     float courseYaw(double lxp, double lzp, float fallback) {
@@ -761,6 +797,7 @@ final class RaceGame implements McmGame {
         if (s.hideRacers) hideRacersSync();
         r.immuneUntil = tick + IMMUNE_TICKS;
         r.offTicks = 0; r.noBoatTicks = 0;
+        r.airTicks = 0; glide.reset(p.getUniqueId());             // a new boat starts with no grounded speed to restore
         if (plugin.getConfig().getBoolean("debug-hits", false))
             plugin.getLogger().info(String.format("Race seat: %s boat at local (%.1f, %.2f, %.1f) yaw %.0f", p.getName(), lx(bl.getX()), ly(bl.getY()), lz(bl.getZ()), bl.getYaw()));
     }
@@ -836,36 +873,41 @@ final class RaceGame implements McmGame {
 
     boolean isRaceBoat(Entity e) { return e instanceof Boat && e.getScoreboardTags().contains(ENT_TAG); }
 
+    /** Per-racer grounded speed and the in-air speed restore for race boats (boatSettle). */
+    private final BoatGlide glide = new BoatGlide();
+
     /**
-     * Boats have gravity OFF (boatNoCollide: a no-physics boat with gravity sinks into the floor on the server and the client is snapped into it),
-     * so after a step down or a slope a client-driven boat would hover where it was ("my boat is floating"). Gravity is switched on only while the
-     * boat is seen clearly above the floor (2 ticks in a row) and off again once it rests on it, so it falls to the ice, then keeps the 0.0004 seat
-     * inside the 0.001 floor-friction window. Boats over water are left alone.
+     * Boats have gravity OFF (boatNoCollide), so after a step down or a slope a client-driven boat would hover where it was ("my boat is
+     * floating"). The client simulates its own boat with the synced NoGravity flag, and a hovering boat is status IN_AIR (0.9 drag per tick),
+     * so the old rule (gravity on after 2 ticks seen above the floor, plus the ping before the flag arrives) bled half the speed before the
+     * boat even started to fall (owner 2026-12-06: "every time a boat goes down a block it loses its momentum").
+     * Now: gravity goes on as soon as the boat is above the floor OR a lower floor / gap is on its path within the next 2 + ping ticks, so the
+     * flag is on the client before the boat leaves the edge and it drops at once like a vanilla boat (gravity on a ridden boat is client-only
+     * physics: the server never simulates a ridden boat). It goes off again only once the boat rests on the floor (not falling) with no drop
+     * ahead, keeping the 0.0004 seat inside the 0.001 floor-friction window. While airborne, BoatGlide gives the boat back its grounded
+     * horizontal speed (never more), cancelling vanilla's 0.9 in-air drag. Boats over water are left alone.
      */
     private void boatSettle(Player p, Racer r) {
-        if (!(p.getVehicle() instanceof Boat boat) || !boat.getScoreboardTags().contains(ENT_TAG)) { r.airTicks = 0; return; }
+        if (!(p.getVehicle() instanceof Boat boat) || !boat.getScoreboardTags().contains(ENT_TAG)) { r.airTicks = 0; glide.reset(p.getUniqueId()); return; }
         MapFeatures mf = cur == null ? null : cur.map.features();
         if (mf != null && mf.boatCollision) return;                    // vanilla physics boats settle by themselves
         Location bl = boat.getLocation();
-        int bx = bl.getBlockX(), bz = bl.getBlockZ();
-        double sy = Double.NaN;
-        for (int y = (int) Math.floor(bl.getY() + 0.5); y >= (int) Math.floor(bl.getY()) - 12; y--) {
-            Block b = world.getBlockAt(bx, y, bz);
-            if (b.isLiquid()) return;
-            if (b.isPassable()) continue;
-            double top = b.getBoundingBox().getMaxY();
-            if (top <= 0) continue;
-            sy = top;
-            break;
-        }
-        if (Double.isNaN(sy)) return;
-        double gap = bl.getY() - sy;
-        if (gap > 0.12) {
-            if (++r.airTicks >= 2 && !boat.hasGravity()) boat.setGravity(true);
-        } else if (gap <= 0.03) {
+        double sy = BoatGlide.floorTop(world, bl.getX(), bl.getY(), bl.getZ());
+        if (sy == BoatGlide.LIQUID) return;
+        double gap = Double.isNaN(sy) ? 13.0 : bl.getY() - sy;          // no floor within 12 blocks: a deep drop, fall
+        int rtt = Math.max(0, Math.min(6, (int) Math.round(p.getPing() / 50.0)));
+        boolean ahead = BoatGlide.dropAhead(world, bl.getX(), bl.getY(), bl.getZ(), r.vel.getX(), r.vel.getZ(), 2 + rtt);
+        if (gap > 0.12 || ahead) {
+            r.airTicks++;
+            if (!boat.hasGravity()) boat.setGravity(true);
+        } else if (gap <= 0.03 && Math.abs(r.vel.getY()) < 0.01) {
             r.airTicks = 0;
             if (boat.hasGravity()) boat.setGravity(false);
         }
+        boolean pushed = glide.step(boat, p.getUniqueId(), r.vel, gap, rtt, tick >= r.slowUntil);
+        if (pushed && plugin.getConfig().getBoolean("debug-hits", false))
+            plugin.getLogger().info(String.format("Race glide: %s gap %.2f vel %.2f,%.2f,%.2f -> %.2f,%.2f,%.2f tick %d", p.getName(), gap,
+                    r.vel.getX(), r.vel.getY(), r.vel.getZ(), boat.getVelocity().getX(), boat.getVelocity().getY(), boat.getVelocity().getZ(), tick - goTick));
     }
 
     private static void boatTeamDrop(Boat b) {
@@ -1103,7 +1145,7 @@ final class RaceGame implements McmGame {
             // elytra start after GO: the start floor has already opened, so the racer is held on the spot for 2 s (a floor that
             // opens again under them) instead of dropping the instant they appear; see the hold in onTick
             if (phase == Phase.RUNNING && cur.map.kit() == Kit.ELYTRA_FIREWORKS && !data.dropFloor.isEmpty()) {
-                r.holdUntil = tick + START_HOLD_TICKS; r.holdAt = p.getLocation();
+                r.holdUntil = tick + START_HOLD_TICKS; r.holdAt = p.getLocation(); r.quietHold = false;
             }
         }
         if (phase == Phase.RUNNING) topUpRockets(p, r);
@@ -2451,14 +2493,14 @@ final class RaceGame implements McmGame {
                         p.teleport(h);
                     }
                     p.setVelocity(new Vector()); p.setFallDistance(0f);
-                    if ((r.holdUntil - tick) % 20 == 0) McmFx.title(p, "", "§7Dropping in §f" + (r.holdUntil - tick) / 20 + "§7...", 0, 22, 4);
+                    if (!r.quietHold && (r.holdUntil - tick) % 20 == 0) McmFx.title(p, "", "§7Dropping in §f" + (r.holdUntil - tick) / 20 + "§7...", 0, 22, 4);
                     continue;
                 }
                 // no rockets: a racer who has glided and then stands on the ground has no way up again - back to the start after a moment
                 @SuppressWarnings("deprecation") boolean ground = p.isOnGround();
                 if (p.isGliding()) { r.glided = true; r.groundTicks = 0; }
                 else if (r.glided && kitRockets() == 0 && (ground || p.isInWater()) && ++r.groundTicks >= LANDED_TICKS) {
-                    respawn(p, false, null, "§c§lLANDED", "§7Keep flying - landing sends you back to the start");
+                    respawn(p, false, null, "§c§lLANDED", "§7Keep flying - touching the ground sends you back");
                     continue;
                 } else if (!ground) r.groundTicks = 0;
             }

@@ -32,9 +32,9 @@ def hit(p, h=0.3):
     return False
 yml = open(os.path.join(D, "map.yml"), encoding="utf-8").read().splitlines()
 cps = [json.loads(l[4:]) for l in yml if l.startswith("  - {")]
-lap = json.loads([l for l in yml if l.startswith("  lap-line:")][0].split(":", 1)[1])
-strip = json.loads([l for l in yml if l.startswith("  strip:")][0].split(":", 1)[1])
-refills = json.loads([l for l in yml if l.startswith("refills:")][0].split(":", 1)[1])
+lap = json.loads([l for l in yml if l.startswith("  lap-line:")][0].split(":", 1)[1].split("#")[0])
+strip = json.loads([l for l in yml if l.startswith("  strip:")][0].split(":", 1)[1].split("#")[0])
+refills = ([json.loads(l.split(":", 1)[1].split("#")[0]) for l in yml if l.startswith("refills:")] or [[]])[0]   # TSF maps have no refills now
 bj = json.load(open(os.path.join(MY, "tsf_t%d_build.json" % N))); O = bj["origin"]
 path = np.array(json.load(open(os.path.join(MY, "t%d_path.json" % N))), float)
 path[:, 0] -= O[0]; path[:, 1] -= O[1]; path[:, 2] -= O[2]
@@ -43,7 +43,7 @@ def smooth(a, k=21):
 P = path.copy(); P[:, 0] = smooth(P[:, 0]); P[:, 1] = smooth(P[:, 1])
 def clear_box(b):
     a = np.array(b[:3]) - mn; c = np.array(b[3:]) - mn + 1; GR[a[0]:c[0], a[1]:c[1], a[2]:c[2]] = False
-dfl = json.loads([l for l in yml if l.startswith("  drop-floor:")][0].split(":", 1)[1]); bar = json.loads([l for l in yml if l.startswith("  barrier:")][0].split(":", 1)[1])
+dfl = json.loads([l for l in yml if l.startswith("  drop-floor:")][0].split(":", 1)[1].split("#")[0]); bar = json.loads([l for l in yml if l.startswith("  barrier:")][0].split(":", 1)[1].split("#")[0])
 for b in dfl + bar: clear_box(b)          # the floor drops and the glass barrier opens at GO
 sx, sy, sz = (strip[0] + strip[3]) / 2 + .5, strip[4] + 0.0, (strip[2] + strip[5]) / 2 + .5
 finz = lap["at"][1]

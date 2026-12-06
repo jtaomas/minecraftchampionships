@@ -6,7 +6,7 @@
   114
  ],
  "length": 3431.6598161621005,
- "blocks": 1572428,
+ "blocks": 1559447,
  "local_min": [
   -520,
   -34,
@@ -96,8 +96,13 @@
  ],
  "hazards": 498,
  "added": {
-  "hedge": 0,
-  "arch": 100
+  "arch": 100,
+  "chevron": 81,
+  "wall_marks": 0,
+  "posts": 12,
+  "barriers_deleted": 12985,
+  "barriers_to_glass": 5510,
+  "barriers_removed": 18495
  },
  "lane": [
   "minecraft:blue_ice",

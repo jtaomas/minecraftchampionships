@@ -129,6 +129,15 @@ public final class ImportedMaps {
             if (blocks.get(x, yy, z) == null) blocks.set(x, yy, z, floorBlock);
             d.dropFloor.add(new Pos(x, yy, z));
         });
+        // drop-floor-open: {axis: x|z, from: <local coord>, step-ticks: 2} = the floor slides open row by row from the seam (TSF hatches)
+        ConfigurationSection slide = st.getConfigurationSection("drop-floor-open");
+        if (slide != null) {
+            String ax = slide.getString("axis", "x").toLowerCase(java.util.Locale.ROOT);
+            if (!ax.equals("x") && !ax.equals("z")) throw new IOException("start.drop-floor-open.axis must be x or z");
+            d.dropSlideAxis = ax.charAt(0);
+            d.dropSlideFrom = slide.getDouble("from", 0);
+            d.dropSlideStepTicks = Math.max(1, slide.getInt("step-ticks", 2));
+        }
         if (kit == Kit.BOAT) {
             ConfigurationSection bg = y.getConfigurationSection("boats");
             if (bg == null) throw new IOException("boat map needs boats: {box, step, yaw}");

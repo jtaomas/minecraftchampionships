@@ -162,6 +162,21 @@ public final class TgMapData {
     public final List<Pos> startBarrier = new ArrayList<>();
     /** Blocks (present in {@link #blocks}) removed at GO, e.g. the elytra gantry floor or a drop hatch. */
     public final List<Pos> dropFloor = new ArrayList<>();
+    /**
+     * Sliding drop floor (owner 2026-12-06, TSF hatches): when {@code dropSlideAxis} is 'x' or 'z', the {@link #dropFloor} cells do not
+     * all vanish at once; a cell opens {@code floor(|coord + 0.5 - dropSlideFrom|) * dropSlideStepTicks} ticks after the drop, so rows
+     * retract one by one away from the seam / edge at {@code dropSlideFrom} (local coordinate on that axis). 0 = no slide.
+     */
+    public char dropSlideAxis = 0;
+    public double dropSlideFrom;
+    public int dropSlideStepTicks = 2;
+
+    /** Tick offset (after the drop starts) at which drop-floor cell {@code p} opens; 0 without a slide. */
+    public int dropOpenTicks(Pos p) {
+        if (dropSlideAxis != 'x' && dropSlideAxis != 'z') return 0;
+        double c = (dropSlideAxis == 'x' ? p.x() : p.z()) + 0.5;
+        return (int) Math.floor(Math.abs(c - dropSlideFrom)) * Math.max(1, dropSlideStepTicks);
+    }
     /** Boat maps: one boat per point, >= 40 (else startSpawns are used). */
     public final List<Spawn> boatSpawns = new ArrayList<>();
 
