@@ -27,6 +27,7 @@ round-seconds-by-map:        # per-map override (wins over map.yml and the cap);
   looplake: 240
   hylur_boat: 210
   frozen_canal: 330
+  hylur_rings: 310             # owner 2026-12-06: original Hylur elytra course, ~6.9 km (glide sim ~200 s)
 pre-round-seconds: 10        # in the start strip with the kit in hand; the last 3 s are the 3-2-1 title (was 15)
 intermission-seconds: 5      # round results before the next map (was 6); the next map is pasted during the round
 time-skip:
