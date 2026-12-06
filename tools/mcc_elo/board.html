@@ -90,7 +90,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,.pl:focus-visible{
 .bench .none{padding:12px 16px;color:var(--mut)}
 .addp{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .addp input{background:var(--box);border:0;border-radius:6px;padding:10px 12px;color:var(--txt);font:600 13px var(--ui);min-width:0}
-.addp input#newName{flex:1 1 180px}.addp input#newRating{width:110px}
+.addp input#newName{flex:1 1 180px}
+.acw{position:relative;flex:0 1 260px}.acw input{width:100%;box-sizing:border-box}
+.acl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:var(--box);border-radius:6px;box-shadow:0 8px 24px #0008;max-height:264px;overflow:auto;padding:4px 0}
+.acl .pl{cursor:pointer;touch-action:auto;padding:5px 12px}.acl .pl.on{background:#ffffff14}.addp input#newRating{width:110px}
 
 /* rating table */
 .tbl{background:var(--box);border-radius:6px;overflow-x:auto}
@@ -191,14 +194,14 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
   <div class="sect"><h2>Teams</h2><span class="sub" id="teamsSub"></span></div>
   <div class="teams" id="teams"></div>
 
-  <div class="sect"><h2>Looking for a team</h2><span class="sub">No team yet? Add your Minecraft name so a team short a player can pick you.</span></div>
+  <div class="sect"><h2>Looking for a team</h2></div>
   <div class="bench" id="lft"></div>
   <form class="addp" id="lftForm">
-    <input id="lftName" placeholder="Your Minecraft name" autocomplete="off" required maxlength="16" aria-label="Your Minecraft name">
+    <div class="acw"><input id="lftName" placeholder="Your Minecraft name" autocomplete="off" required maxlength="16" aria-label="Your Minecraft name" role="combobox" aria-autocomplete="list" aria-controls="lftList" aria-expanded="false"><div class="acl" id="lftList" role="listbox" hidden></div></div>
     <button class="btn" type="submit">I'm looking for a team</button>
   </form>
 
-  <div class="sect"><h2>Not on a team yet</h2><span class="sub">New players start at 2000 until the admin sets their rating.</span></div>
+  <div class="sect"><h2>Not on a team yet</h2></div>
   <div class="bench" id="bench" data-team=""></div>
   <form class="addp" id="addForm">
     <input id="newName" placeholder="Add a player who isn't on the list (Minecraft name)" autocomplete="off" required maxlength="16">
@@ -301,7 +304,7 @@ function render(){
   $("leadTitle").innerHTML="";$("leadTitle").appendChild(document.createTextNode("Choose your team for "));var b0=el("b",null,"MCC "+(srv.event||""));$("leadTitle").appendChild(b0);
   document.title="MCC ELO · Teams for MCC "+(srv.event||"");
   $("admBar").hidden=!isAdm;$("bAdmin").hidden=isAdm;$("newRating").hidden=!isAdm;
-  var set=s.rows.length;$("teamsSub").textContent=set+" of "+TEAMS.length+" set"+(set?", locked":"");
+  var set=s.rows.length;
   $("capV").textContent=fmt(s.cap);
   // axis
   var ax=$("axis");ax.innerHTML="";$("scaleNote").textContent="";
@@ -314,7 +317,6 @@ function render(){
     for(var v=lo;v<=hi;v+=200){var tk=el("div","tick",fmt(v));tk.style.left=X(v);ax.appendChild(tk)}
     [["cap","cap "+fmt(s.cap),s.cap]].forEach(function(m){var k=el("div","mk "+m[0]);k.style.left=X(m[2]);k.appendChild(el("span",null,m[1]));ax.appendChild(k)});
     s.rows.forEach(function(r){var d=el("div","dot");d.style.setProperty("--ti",icon(r.t));d.style.left=X(r.avg);d.title=r.t+" "+ANIMAL[r.t]+": "+fmt(r.avg);ax.appendChild(d)});
-    $("scaleNote").textContent="right of the red line = too strong to stay together";
   } else ax.appendChild(el("div","tick","No teams set yet")).style.left="50%";
   // teams
   var box=$("teams");box.innerHTML="";
@@ -504,6 +506,32 @@ function tapPlayer(n){
 document.addEventListener("click",function(ev){if(!pass||dlg)return;var p=ev.target.closest&&ev.target.closest("#teams .pl, #bench .pl");if(p)tapPlayer(p.dataset.name)});
 document.addEventListener("keydown",function(ev){if(!pass||dlg)return;var p=document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#teams .pl, #bench .pl");
   if(p&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();tapPlayer(p.dataset.name)}if(ev.key==="Escape"&&sel){sel=null;render()}});
+
+// owner 2026-12-06: the looking-for-a-team box suggests usernames that start with what's typed
+(function(){
+  var inp=$("lftName"), box=$("lftList"), hits=[], on=-1;
+  function hide(){box.hidden=true;inp.setAttribute("aria-expanded","false");on=-1}
+  function pick(n){inp.value=n;hide();inp.focus()}
+  function draw(){
+    var q=key(inp.value.trim());box.innerHTML="";
+    hits=q?allNames().filter(function(n){return key(n).indexOf(q)===0&&!teamOf(n)&&!isLft(n)}).sort(function(a,b){return key(a)<key(b)?-1:1}).slice(0,8):[];
+    if(!hits.length||(hits.length===1&&key(hits[0])===q)){hide();return}
+    if(on>=hits.length)on=hits.length-1;
+    hits.forEach(function(n,i){var r=playerRow(n,false);r.setAttribute("role","option");if(i===on)r.classList.add("on");
+      r.onmousedown=function(ev){ev.preventDefault();pick(n)};box.appendChild(r)});
+    box.hidden=false;inp.setAttribute("aria-expanded","true");
+  }
+  inp.addEventListener("input",function(){on=-1;draw()});
+  inp.addEventListener("focus",draw);
+  inp.addEventListener("blur",function(){setTimeout(hide,100)});
+  inp.addEventListener("keydown",function(ev){
+    if(box.hidden)return;
+    if(ev.key==="ArrowDown"){ev.preventDefault();on=Math.min(on+1,hits.length-1);draw()}
+    else if(ev.key==="ArrowUp"){ev.preventDefault();on=Math.max(on-1,0);draw()}
+    else if(ev.key==="Enter"&&on>=0){ev.preventDefault();pick(hits[on])}
+    else if(ev.key==="Escape")hide();
+  });
+})();
 
 // owner 2026-12-06: "looking for a team" sign-up
 $("lftForm").addEventListener("submit",function(ev){ev.preventDefault();
