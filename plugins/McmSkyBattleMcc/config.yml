@@ -25,17 +25,29 @@ border:
   start-margin: 8             # walls start at map radius + this
   # owner 2026-12-01: NO round time limit; the round ends when one team is left.
   walls-start: 0              # walls start closing at GO...
-  walls-at-mid: 300           # ...and reach the mid island (+ mid-margin) 5:00 after GO
+  walls-at-mid: 180           # ...and reach the mid island (+ mid-margin) 3:00 after GO (owner 2026-12-06: round over in ~5:00)
   mid-margin: 6
-  vertical-seconds: 30        # only then the ceiling lowers (over this many seconds)...
-  ceiling-above-island-top: 2 # ...down to this many blocks above the mid island's highest block, and no further
-  floor-end-below-centre: 14  # the floor rises to this many blocks below the mid island top at the same time
-  mid-hold-seconds: 30        # walls hold on the mid island this long...
-  final-seconds: 120          # ...then close down to 1 block over this many seconds
+  floor-end-below-centre: 14  # the floor rises (with the height limit) to this many blocks below the mid island floor
+  mid-hold-seconds: 60        # walls hold on the mid island this long (3:00-4:00)...
+  final-seconds: 60           # ...then close down to 1 block over this many seconds (4:00-5:00)
   damage-hp: 2.0              # hp per damage tick while outside (2 hp = 1 heart)
   damage-interval-ticks: 10
   warn-distance: 10
   particles-distance: 24
+
+# MCC height limit (owner 2026-12-06). Starts the moment the walls reach the mid island (border.walls-at-mid) and comes
+# down from above the highest build point to just above the centre island floor, pushing the last players into one fight.
+# Shown as a red boss bar (current limit Y) and a red particle layer; living players above it take damage (spectators never).
+# Defaults: Blizzard 39 blocks in ~52 s, Coral 61 in ~81 s, Metro 50 in ~67 s -> on the floor by 3:52-4:21, walls 1 block at 5:00.
+height-limit:
+  enabled: true
+  start-above-map-top: 26     # start Y = the map's highest block + this (2 above the build cap, map.build-height-above-map)
+  end-above-centre-floor: 5   # end Y = the centre island floor + this (room to stand and fight, no towering)
+  blocks-per-second: 0.75     # lowering speed...
+  max-seconds: 90             # ...but it always reaches the end within this many seconds (faster on taller maps)
+  damage-hp: 1.0              # hp per damage tick while above the limit (1 hp = half a heart)
+  damage-interval-ticks: 10   # -> 1 heart per second
+  warn-distance: 4            # action-bar warning when the limit is this close above your head
 
 skymart:
   enabled: true

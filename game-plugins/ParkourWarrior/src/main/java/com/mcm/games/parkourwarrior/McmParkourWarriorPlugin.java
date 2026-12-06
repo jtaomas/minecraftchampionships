@@ -136,7 +136,7 @@ public final class McmParkourWarriorPlugin extends JavaPlugin {
                 getConfig().set("ghost-players", on);
                 saveConfig();
                 game.setGhost(on);
-                sender.sendMessage(ChatColor.GREEN + "Ghost players " + (on ? "ON (runners translucent to each other)" : "OFF (runners fully visible)")
+                sender.sendMessage(ChatColor.GREEN + "Ghost players " + (on ? "ON (runners invisible, only their boots show)" : "OFF (runners fully visible)")
                         + ChatColor.GRAY + "; player collision stays off" + (game.running() ? ", applied to the running game." : "."));
             }
             case "map" -> {

@@ -10,6 +10,27 @@ rotation: true
 void-y: 4
 play-bounds: [-9, 4, -66, 116, 94, 64]
 overview: [-12, 40, 0, -90, 25]
+# owner 2026-12-06: both pools had no way out (every edge 2+ blocks above the water, nothing to climb) and blocks could
+# not be placed into water, so a racer who fell in was soft-locked. Placing into water now works (plugin), and each pool
+# also gets a ladder in its two far corners up the next wall (pool 1: Wall 2 face to the platform, y 27; pool 2: the
+# finish wall to its top, y 37; the wool stripe's 1-high slits are filled behind those two ladder columns only).
+add:
+  - [47, 15, -11, 47, 20, -11, "minecraft:ladder[facing=west,waterlogged=true]"]
+  - [47, 21, -11, 47, 26, -11, "minecraft:ladder[facing=west,waterlogged=false]"]
+  - [47, 15, 10, 47, 20, 10, "minecraft:ladder[facing=west,waterlogged=true]"]
+  - [47, 21, 10, 47, 26, 10, "minecraft:ladder[facing=west,waterlogged=false]"]
+  - [69, 29, -10, 69, 29, -10, "minecraft:light_gray_wool"]
+  - [69, 31, -10, 69, 31, -10, "minecraft:light_gray_wool"]
+  - [69, 33, -10, 69, 33, -10, "minecraft:light_gray_wool"]
+  - [69, 35, -10, 69, 35, -10, "minecraft:light_gray_wool"]
+  - [69, 29, 9, 69, 29, 9, "minecraft:light_gray_wool"]
+  - [69, 31, 9, 69, 31, 9, "minecraft:light_gray_wool"]
+  - [69, 33, 9, 69, 33, 9, "minecraft:light_gray_wool"]
+  - [69, 35, 9, 69, 35, 9, "minecraft:light_gray_wool"]
+  - [68, 12, -10, 68, 21, -10, "minecraft:ladder[facing=west,waterlogged=true]"]
+  - [68, 22, -10, 68, 36, -10, "minecraft:ladder[facing=west,waterlogged=false]"]
+  - [68, 12, 9, 68, 21, 9, "minecraft:ladder[facing=west,waterlogged=true]"]
+  - [68, 22, 9, 68, 36, 9, "minecraft:ladder[facing=west,waterlogged=false]"]
 start:
   strip: [-1, 23, -11, 1, 24, 10]
   yaw: -90

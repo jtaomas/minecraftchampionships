@@ -66,7 +66,7 @@ public final class MccSkyBattleGame implements McmGame {
     private boolean finished;
     private boolean roundScored;
     private int token;
-    private BukkitTask tickTask, finishTask, countdownTask, introTask, particleTask, damageTask, roundEndTask;
+    private BukkitTask tickTask, finishTask, countdownTask, introTask, particleTask, damageTask, roundEndTask, heightTask;
     private int lastSegment = Integer.MIN_VALUE;
     private int countdownLeft;
     private Map<Integer, ChatColor> wedgeColours = new HashMap<>();
@@ -140,7 +140,9 @@ public final class MccSkyBattleGame implements McmGame {
     /** Highest block players may place: the (lowering) ceiling of the border. */
     int buildCapY() {
         if (settings == null || map.model() == null) return 320;
-        return (int) Math.floor(ceilingY());
+        double c = ceilingY();
+        // while the height limit is down, a block may not be placed where standing on it would put you above the limit
+        return heightLimitOn() ? (int) Math.floor(c) - 1 : (int) Math.floor(c);
     }
     int voidY() { return map.minWorldY() - (settings == null ? 12 : settings.voidDepth); }
 
@@ -355,6 +357,12 @@ public final class MccSkyBattleGame implements McmGame {
         updateBorder();
         tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         damageTask = Bukkit.getScheduler().runTaskTimer(plugin, this::borderDamage, settings.borderDamageTicks, settings.borderDamageTicks);
+        lastSecondAt = System.currentTimeMillis();
+        heightDoneAnnounced = false;
+        heightTickCount = 0;
+        hideHeightBar();
+        if (heightTask != null) heightTask.cancel();
+        heightTask = Bukkit.getScheduler().runTaskTimer(plugin, this::heightTick, HEIGHT_TICK, HEIGHT_TICK);
         if (settings.borderEnabled && settings.particlesDistance > 0) {
             particleTask = Bukkit.getScheduler().runTaskTimer(plugin, this::borderParticles, 10L, 10L);
         }
@@ -380,10 +388,11 @@ public final class MccSkyBattleGame implements McmGame {
     }
 
     private void cancelTasks() {
-        for (BukkitTask t : new BukkitTask[]{tickTask, finishTask, countdownTask, introTask, particleTask, damageTask, roundEndTask}) {
+        for (BukkitTask t : new BukkitTask[]{tickTask, finishTask, countdownTask, introTask, particleTask, damageTask, roundEndTask, heightTask}) {
             if (t != null) try { t.cancel(); } catch (Throwable ignored) {}
         }
-        tickTask = finishTask = countdownTask = introTask = particleTask = damageTask = roundEndTask = null;
+        tickTask = finishTask = countdownTask = introTask = particleTask = damageTask = roundEndTask = heightTask = null;
+        hideHeightBar();
     }
 
     private void resetAll() {
@@ -434,6 +443,7 @@ public final class MccSkyBattleGame implements McmGame {
             return;
         }
         elapsed++;
+        lastSecondAt = System.currentTimeMillis();
         skymart.tick();
         updateBorder();
         guardPlayers();
@@ -458,44 +468,60 @@ public final class MccSkyBattleGame implements McmGame {
 
     // ---------------------------------------------------------------- border
 
-    /** Ceiling y (world) right now: lowers from the build cap to the mid island top + offset. */
+    /** Fixed build ceiling before the height limit comes down: the map's highest block + map.build-height-above-map. */
+    private double buildCeilingY() { return map.maxWorldY() + settings.buildAbove; }
+
+    /**
+     * Ceiling y (world) right now: the fixed build ceiling, or the (lower) MCC height limit once it is coming down.
+     * Players above it take height-limit damage; blocks cannot be placed above it.
+     */
     double ceilingY() {
-        double start = map.maxWorldY() + settings.buildAbove;
-        if (!settings.borderEnabled || overtime || state != State.LIVE) return start;
-        double end = map.baseY() + midTopY() + settings.ceilingEndAbove;
-        return lerp(start, Math.min(start, end), vFrac());
+        double base = buildCeilingY();
+        if (!heightLimitOn()) return base;
+        return Math.min(base, heightLimitY());
     }
 
-    /** Floor y (world): rises from "no floor" to the mid island top - offset. */
+    /** True while the height limit is in play this round (from the moment the walls reach the mid island). */
+    boolean heightLimitOn() {
+        return settings != null && settings.borderEnabled && settings.heightEnabled && !overtime && state == State.LIVE
+                && map.model() != null && elapsed >= settings.wallMid;
+    }
+
+    /** Height limit start y (world): above the highest build point. */
+    private double heightStartY() { return map.maxWorldY() + settings.heightStartAboveMapTop; }
+
+    /** Height limit end y (world): just above the centre island floor. */
+    private double heightEndY() { return map.baseY() + map.model().castleY + settings.heightEndAboveFloor; }
+
+    /** Seconds the height limit takes from start to end: at blocks-per-second, but never longer than max-seconds. */
+    private double heightSeconds() {
+        double drop = Math.max(0, heightStartY() - heightEndY());
+        return Math.max(1, Math.min(settings.heightMaxSeconds, drop / settings.heightBlocksPerSecond));
+    }
+
+    /** Height limit y (world) right now (start y before it starts). */
+    double heightLimitY() {
+        return lerp(heightStartY(), Math.min(heightStartY(), heightEndY()), vFrac());
+    }
+
+    /** Floor y (world): rises from "no floor" to the mid island top - offset, together with the height limit. */
     double floorY() {
         double start = map.minWorldY() - settings.voidDepth - 1000;
-        if (!settings.borderEnabled || overtime || state != State.LIVE) return start;
+        if (!heightLimitOn()) return start;
         double end = map.baseY() + map.model().castleY - settings.floorEndBelow;
         if (vFrac() <= 0) return start;
         double bottom = map.minWorldY() - settings.voidDepth;
         return lerp(bottom, end, vFrac());
     }
 
+    private long lastSecondAt;
+
+    /** Height-limit progress 0..1 (smooth between the 1-second ticks). */
     private double vFrac() {
-        if (elapsed <= settings.verticalStart) return 0;
-        if (elapsed >= settings.verticalEnd) return 1;
-        return (elapsed - settings.verticalStart) / (double) Math.max(1, settings.verticalEnd - settings.verticalStart);
-    }
-
-    private int midTopCache = Integer.MIN_VALUE;
-    private MapModel midTopModel;
-
-    /** Highest block of the mid island (model y), where the ceiling stops. */
-    private int midTopY() {
-        MapModel m = map.model();
-        if (m != midTopModel) {
-            midTopModel = m;
-            int r = Math.max(4, m.castleRadius);
-            int[] top = {m.castleY};
-            m.blocks.forEach((x, y, z, b) -> { if (x * x + z * z <= r * r && y > top[0] && !b.contains("light")) top[0] = y; });
-            midTopCache = top[0];
-        }
-        return midTopCache;
+        if (!heightLimitOn()) return 0;
+        double sub = Math.max(0, Math.min(1, (System.currentTimeMillis() - lastSecondAt) / 1000.0));
+        double t = elapsed - settings.wallMid + (elapsed > settings.wallMid ? sub : 0);
+        return Math.max(0, Math.min(1, t / heightSeconds()));
     }
 
     private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
@@ -514,7 +540,18 @@ public final class MccSkyBattleGame implements McmGame {
         WorldBorder wb = w.getWorldBorder();
         if (!settings.borderEnabled) { wb.setSize(59_999_968); return; }
         if (elapsed == Math.max(1, settings.wallStart)) { banner("BORDER SHRINKING!", "BORDER SHRINKING!"); ctx.setTimerLabel("BORDER SHRINKING", false); }
-        if (elapsed == settings.verticalStart) { banner("THE BORDER REACHED THE MIDDLE!", "BORDER LOWERING"); ctx.setTimerLabel("BORDER LOWERING", false); }
+        if (elapsed == settings.wallMid) {
+            if (heightLimitOn()) {
+                banner("THE BORDER REACHED THE MIDDLE! The height limit is coming down - get low!", "HEIGHT LIMIT LOWERING");
+                ctx.setTimerLabel("HEIGHT LIMIT LOWERING", false);
+                plugin.getLogger().info("[SBM] height limit y " + Math.round(heightStartY()) + " -> " + Math.round(heightEndY())
+                        + " over " + Math.round(heightSeconds()) + "s");
+            } else banner("THE BORDER REACHED THE MIDDLE!", "BORDER REACHED THE MIDDLE");
+        }
+        if (heightLimitOn() && !heightDoneAnnounced && elapsed >= settings.wallMid + heightSeconds()) {
+            heightDoneAnnounced = true;
+            banner("THE HEIGHT LIMIT REACHED THE MIDDLE ISLAND! Final fight!", "FINAL FIGHT!");
+        }
         if (elapsed == settings.wallFinalStart) { banner("THE BORDER IS CLOSING IN!", "THE BORDER IS CLOSING IN!"); ctx.setTimerLabel("BORDER CLOSING IN", false); }
         if (elapsed == settings.finalEnd) ctx.setTimerLabel("LAST TEAM STANDING", false);
         int seg = border.segmentAt(elapsed);
@@ -567,16 +604,94 @@ public final class MccSkyBattleGame implements McmGame {
                     }
                 }
             }
-            // ceiling / floor planes once they have started to move
+            // floor plane (cyan) once it has started to rise
             if (vFrac() > 0) {
-                double[] planes = {ceilingY(), floorY()};
-                for (double py2 : planes) {
-                    if (Math.abs(py2 - py) > 6) continue;
+                double fy = floorY();
+                if (Math.abs(fy - py) <= 6) {
                     for (int dx = -8; dx <= 8; dx += 4) for (int dz = -8; dz <= 8; dz += 4)
-                        p.spawnParticle(org.bukkit.Particle.DUST, Math.floor(px) + dx, py2, Math.floor(pz) + dz, 1, 0.3, 0, 0.3, 0, WALL_DUST);
+                        p.spawnParticle(org.bukkit.Particle.DUST, Math.floor(px) + dx, fy, Math.floor(pz) + dz, 1, 0.3, 0, 0.3, 0, WALL_DUST);
                 }
             }
         }
+        heightParticles();
+    }
+
+    private static final org.bukkit.Particle.DustOptions LIMIT_DUST =
+            new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(0xFF2020), 1.6f);
+
+    /** Red particle layer at the height limit around everyone in the world who is near it (spectators see it too). */
+    private void heightParticles() {
+        World w = map.world();
+        if (w == null || !heightLimitOn()) return;
+        double hy = heightLimitY();
+        int reach = 12;
+        for (Player p : w.getPlayers()) {
+            Location l = p.getLocation();
+            if (Math.abs(hy - l.getY()) > 14) continue;
+            double bx = Math.floor(l.getX()), bz = Math.floor(l.getZ());
+            for (int dx = -reach; dx <= reach; dx += 2) for (int dz = -reach; dz <= reach; dz += 2) {
+                if (dx * dx + dz * dz > reach * reach) continue;
+                p.spawnParticle(org.bukkit.Particle.DUST, bx + dx + 0.5, hy, bz + dz + 0.5, 1, 0.4, 0, 0.4, 0, LIMIT_DUST);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- height limit HUD + damage
+
+    private final net.kyori.adventure.bossbar.BossBar heightBar = net.kyori.adventure.bossbar.BossBar.bossBar(
+            net.kyori.adventure.text.Component.empty(), 1f,
+            net.kyori.adventure.bossbar.BossBar.Color.RED, net.kyori.adventure.bossbar.BossBar.Overlay.NOTCHED_10);
+    private final Set<UUID> heightBarViewers = new HashSet<>();
+    private boolean heightDoneAnnounced;
+
+    /** Every few ticks: boss bar with the current limit, warnings near it, damage for living players above it. */
+    private void heightTick() {
+        if (!heightLimitOn() || ctx == null) { hideHeightBar(); return; }
+        double hy = heightLimitY();
+        double frac = vFrac();
+        int shown = (int) Math.floor(hy);
+        net.kyori.adventure.text.Component title = net.kyori.adventure.text.Component.text(
+                "\u26A0 HEIGHT LIMIT: Y " + shown + (frac >= 1 ? "  - FINAL FIGHT" : "  \u25BC"),
+                net.kyori.adventure.text.format.NamedTextColor.RED, net.kyori.adventure.text.format.TextDecoration.BOLD);
+        heightBar.name(title);
+        heightBar.progress((float) Math.max(0, Math.min(1, 1 - frac)));
+        for (Player p : ctx.participants()) {
+            if (p.getWorld() != map.world()) continue;
+            if (heightBarViewers.add(p.getUniqueId())) p.showBossBar(heightBar);
+        }
+        double cap = ceilingY();
+        boolean damageNow = ++heightTickCount % Math.max(1, settings.heightDamageTicks / HEIGHT_TICK) == 0;
+        for (UUID u : new ArrayList<>(alive)) {
+            Player p = Bukkit.getPlayer(u);
+            if (p == null || p.getWorld() != map.world() || p.isDead()) continue;
+            GameMode gm = p.getGameMode();
+            if (gm != GameMode.SURVIVAL && gm != GameMode.ADVENTURE) continue;   // spectators / dead are never hurt
+            double y = p.getLocation().getY();
+            if (y > cap) {
+                if (outsideBy(p.getLocation()) > 0) continue;   // the wall damage already covers them
+                McmFx.actionBar(p, ChatColor.RED + "" + ChatColor.BOLD + "\u26A0 ABOVE THE HEIGHT LIMIT" + ChatColor.RESET + ChatColor.RED
+                        + " - get below Y " + (int) Math.floor(cap) + "!");
+                if (damageNow && settings.heightDamageHp > 0) {
+                    try { p.damage(settings.heightDamageHp, DamageSource.builder(DamageType.OUTSIDE_BORDER).build()); }
+                    catch (Throwable t) { p.damage(settings.heightDamageHp); }
+                }
+            } else if (cap - (y + 1.8) <= settings.heightWarnDistance && outsideBy(p.getLocation()) <= -settings.warnDistance) {
+                McmFx.actionBar(p, ChatColor.GOLD + "\u26A0 Height limit " + Math.max(0, (int) Math.floor(cap - y)) + " blocks above you");
+            }
+        }
+    }
+
+    private static final int HEIGHT_TICK = 5;
+    private int heightTickCount;
+
+    /** Remove the height-limit boss bar from everyone who was shown it (round end, stop, finish). */
+    private void hideHeightBar() {
+        if (heightBarViewers.isEmpty()) return;
+        for (UUID u : heightBarViewers) {
+            Player p = Bukkit.getPlayer(u);
+            if (p != null) p.hideBossBar(heightBar);
+        }
+        heightBarViewers.clear();
     }
 
     /** Border damage (spec: fast and consistent) every few ticks, plus the action-bar warnings. */
@@ -589,7 +704,9 @@ public final class MccSkyBattleGame implements McmGame {
             if (overtime || !settings.borderEnabled) continue;
             Location l = p.getLocation();
             double out = outsideBy(l);
-            boolean above = l.getY() > ceilingY() + 0.5, below = vFrac() > 0 && l.getY() < floorY();
+            // above the height limit: heightTick (own damage + warning). Before it comes down, the fixed build ceiling
+            // still hurts like the walls.
+            boolean above = !heightLimitOn() && l.getY() > ceilingY() + 0.5, below = vFrac() > 0 && l.getY() < floorY();
             if (out > 0 || above || below) {
                 String what = out > 0 ? "OUTSIDE THE BORDER" : above ? "ABOVE THE CEILING" : "BELOW THE FLOOR";
                 McmFx.actionBar(p, ChatColor.RED + "" + ChatColor.BOLD + "⚠ " + what + ChatColor.RESET + ChatColor.RED + " - get back in!");
@@ -598,7 +715,7 @@ public final class MccSkyBattleGame implements McmGame {
                 } catch (Throwable t) {
                     p.damage(settings.borderDamageHp);
                 }
-            } else if (out > -settings.warnDistance) {
+            } else if (out > -settings.warnDistance && !(heightLimitOn() && l.getY() > ceilingY())) {
                 McmFx.actionBar(p, ChatColor.GOLD + "⚠ Border " + (int) Math.ceil(-out) + " blocks away");
             }
         }
@@ -757,6 +874,8 @@ public final class MccSkyBattleGame implements McmGame {
         if (tickTask != null) { tickTask.cancel(); tickTask = null; }
         if (damageTask != null) { damageTask.cancel(); damageTask = null; }
         if (particleTask != null) { particleTask.cancel(); particleTask = null; }
+        if (heightTask != null) { heightTask.cancel(); heightTask = null; }
+        hideHeightBar();
         World w = map.world();
         if (w != null) w.getWorldBorder().setSize(w.getWorldBorder().getSize());
 

@@ -299,6 +299,8 @@ public final class ParkourWarriorGame implements McmGame {
             for (UUID t : e.getValue()) { Player tp = Bukkit.getPlayer(t); if (tp != null) v.showPlayer(plugin, tp); }
         }
         hiddenFrom.clear();
+        equipSig.clear();
+        maskTicks.clear();
         for (Run r : runs.values()) {
             Player p = Bukkit.getPlayer(r.id);
             if (p == null) continue;
@@ -342,10 +344,14 @@ public final class ParkourWarriorGame implements McmGame {
         p.setExp(0f);
         p.setLevel(0);
         for (PotionEffect pe : p.getActivePotionEffects()) p.removePotionEffect(pe.getType());
+        p.setGlowing(false);
+        p.setArrowsInBody(0, false);
+        p.setBeeStingersInBody(0);
         // no setCollidable(false): on Paper it also makes the player untargetable by projectiles; the ghost team's
         // COLLISION_RULE NEVER (ensureGhostTeams) turns player pushing off in both ghost modes
         if (s.translucent) p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false, false));
         p.getInventory().setBoots(teamBoots(p));
+        maskTicks.put(p.getUniqueId(), 3);
         BossBar b = bars.computeIfAbsent(p.getUniqueId(), k -> Bukkit.createBossBar("", BarColor.WHITE, BarStyle.SEGMENTED_10));
         b.addPlayer(p);
         if (inPlay()) giveItems(p, r);
@@ -542,6 +548,7 @@ public final class ParkourWarriorGame implements McmGame {
                 mr.tick(tick, live);
             }
             ensureGhostTeams();
+            maskEquipment();
             if (phase == Phase.COUNTDOWN) leash();
             if (inPlay()) {
                 for (Run r : new ArrayList<>(runs.values())) {
@@ -1023,8 +1030,10 @@ public final class ParkourWarriorGame implements McmGame {
     boolean ghost() { return s != null && s.translucent; }
 
     /**
-     * /pw ghost: ON = runners invisible + same team with "see friendly invisibles" (translucent to each other),
-     * OFF = fully visible. Collision stays off in both modes (team rule). Applies at once to a running game.
+     * /pw ghost: ON = runners truly invisible to each other (as in MCC: only their team-coloured leather boots float
+     * along) - invisibility without particles, the ghost team does NOT "see friendly invisibles" (that showed the
+     * translucent body and the name tag), name tags hidden, and held items / other armour masked per viewer by
+     * {@link #maskEquipment()}. OFF = fully visible. Collision stays off in both modes (team rule). Applies at once.
      */
     void setGhost(boolean on) {
         if (s != null) s.translucent = on;
@@ -1034,9 +1043,110 @@ public final class ParkourWarriorGame implements McmGame {
             Player p = Bukkit.getPlayer(r.id);
             if (p == null || p.getGameMode() == GameMode.SPECTATOR) continue;
             if (on) p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false, false));
-            else p.removePotionEffect(PotionEffectType.INVISIBILITY);
+            else { p.removePotionEffect(PotionEffectType.INVISIBILITY); showRealEquipment(p); }
+        }
+        equipSig.clear();
+        maskTicks.clear();
+        ensureGhostTeams();
+    }
+
+    // ---- boots only: everything else a runner wears or holds is masked for every other viewer ----
+
+    /** What other players are told a runner wears in these slots while ghost mode is on (boots stay real). */
+    private static Map<org.bukkit.inventory.EquipmentSlot, ItemStack> maskedEquipment() {
+        Map<org.bukkit.inventory.EquipmentSlot, ItemStack> m = new java.util.EnumMap<>(org.bukkit.inventory.EquipmentSlot.class);
+        for (org.bukkit.inventory.EquipmentSlot slot : MASKED_SLOTS) m.put(slot, new ItemStack(Material.AIR));
+        return m;
+    }
+
+    private static final org.bukkit.inventory.EquipmentSlot[] MASKED_SLOTS = {
+            org.bukkit.inventory.EquipmentSlot.HAND, org.bukkit.inventory.EquipmentSlot.OFF_HAND,
+            org.bukkit.inventory.EquipmentSlot.HEAD, org.bukkit.inventory.EquipmentSlot.CHEST,
+            org.bukkit.inventory.EquipmentSlot.LEGS};
+    private static final double MASK_RANGE_SQ = 160.0 * 160.0;   // beyond any entity-tracking range
+    /** Per runner: last equipment signature, and how many more ticks the mask is re-sent (after a change/re-track). */
+    private final Map<UUID, String> equipSig = new HashMap<>();
+    private final Map<UUID, Integer> maskTicks = new HashMap<>();
+
+    /** A viewer started tracking this runner (spawn packet = real equipment): mask again on the next ticks. */
+    void onTrack(Player viewer, Player target) {
+        if (!running() || !ghost() || viewer == target) return;
+        Run r = run(target);
+        if (r != null && r.online && r.status == Run.Status.ACTIVE) maskTicks.put(target.getUniqueId(), 3);
+    }
+
+    private static String equipSig(Player p) {
+        PlayerInventory inv = p.getInventory();
+        return inv.getHeldItemSlot() + "|" + itemSig(inv.getItemInMainHand()) + "|" + itemSig(inv.getItemInOffHand()) + "|"
+                + itemSig(inv.getHelmet()) + "|" + itemSig(inv.getChestplate()) + "|" + itemSig(inv.getLeggings());
+    }
+
+    private static String itemSig(ItemStack it) {
+        return it == null || it.getType().isAir() ? "-" : it.getType().name() + "x" + it.getAmount() + "#" + it.hashCode();
+    }
+
+    /**
+     * Every tick in ghost mode: a runner whose hand/armour changed (hotbar scroll, new items) or who was re-tracked by
+     * someone is masked again for 3 ticks (the server's own equipment packet goes out later in the same tick, so the
+     * next ticks overwrite it); all runners are re-masked once a second as a safety net. Never sent to the runner
+     * himself, so his own hand and hotbar look normal. Also keeps the invisibility on and strips glow, stuck arrows,
+     * bee stingers and fire, which would otherwise render on an invisible body.
+     */
+    private void maskEquipment() {
+        if (!ghost()) {
+            if (!equipSig.isEmpty()) { equipSig.clear(); maskTicks.clear(); }
+            return;
+        }
+        boolean full = tick % 20 == 0;
+        List<Player> send = new ArrayList<>();
+        for (Run r : runs.values()) {
+            if (!r.online || r.status != Run.Status.ACTIVE) continue;
+            Player t = Bukkit.getPlayer(r.id);
+            if (t == null || t.getGameMode() == GameMode.SPECTATOR) continue;
+            UUID id = t.getUniqueId();
+            String sig = equipSig(t);
+            if (!sig.equals(equipSig.put(id, sig))) maskTicks.put(id, 3);
+            Integer left = maskTicks.get(id);
+            if (left != null) { if (left <= 1) maskTicks.remove(id); else maskTicks.put(id, left - 1); }
+            if (full) keepInvisible(t);
+            if (full || left != null) send.add(t);
+        }
+        if (send.isEmpty()) return;
+        Map<org.bukkit.inventory.EquipmentSlot, ItemStack> masked = maskedEquipment();
+        for (Player t : send) {
+            Location tl = t.getLocation();
+            for (Player v : t.getWorld().getPlayers()) {
+                if (v == t || v.getLocation().distanceSquared(tl) > MASK_RANGE_SQ) continue;
+                try { v.sendEquipmentChange(t, masked); } catch (RuntimeException ignored) { }
+            }
         }
     }
+
+    private void keepInvisible(Player t) {
+        if (!t.hasPotionEffect(PotionEffectType.INVISIBILITY))
+            t.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false, false));
+        if (t.isGlowing()) t.setGlowing(false);
+        if (t.getArrowsInBody() > 0) t.setArrowsInBody(0, false);
+        if (t.getBeeStingersInBody() > 0) t.setBeeStingersInBody(0);
+        if (t.getFireTicks() > 0) t.setFireTicks(0);
+    }
+
+    /** Ghost mode switched off mid-game: tell everyone what this runner really wears again. */
+    private void showRealEquipment(Player t) {
+        PlayerInventory inv = t.getInventory();
+        Map<org.bukkit.inventory.EquipmentSlot, ItemStack> real = new java.util.EnumMap<>(org.bukkit.inventory.EquipmentSlot.class);
+        real.put(org.bukkit.inventory.EquipmentSlot.HAND, inv.getItemInMainHand());
+        real.put(org.bukkit.inventory.EquipmentSlot.OFF_HAND, inv.getItemInOffHand());
+        real.put(org.bukkit.inventory.EquipmentSlot.HEAD, orAir(inv.getHelmet()));
+        real.put(org.bukkit.inventory.EquipmentSlot.CHEST, orAir(inv.getChestplate()));
+        real.put(org.bukkit.inventory.EquipmentSlot.LEGS, orAir(inv.getLeggings()));
+        for (Player v : t.getWorld().getPlayers()) {
+            if (v == t) continue;
+            try { v.sendEquipmentChange(t, real); } catch (RuntimeException ignored) { }
+        }
+    }
+
+    private static ItemStack orAir(ItemStack it) { return it == null ? new ItemStack(Material.AIR) : it; }
 
     private void ensureGhostTeams() {
         List<String> names = new ArrayList<>();
@@ -1052,9 +1162,13 @@ public final class ParkourWarriorGame implements McmGame {
             if (t == null) {
                 t = sb.registerNewTeam(GHOST_TEAM);
                 t.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
-                t.setCanSeeFriendlyInvisibles(true);
                 t.setAllowFriendlyFire(false);
             }
+            // never "see friendly invisibles": with it every runner (all share this team) saw the others as a
+            // translucent body with a name tag. Name tags off too while ghost mode is on (only the boots show).
+            if (t.canSeeFriendlyInvisibles()) t.setCanSeeFriendlyInvisibles(false);
+            Team.OptionStatus tags = ghost() ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS;
+            if (t.getOption(Team.Option.NAME_TAG_VISIBILITY) != tags) t.setOption(Team.Option.NAME_TAG_VISIBILITY, tags);
             if (t.getSize() != names.size()) for (String n : names) if (!t.hasEntry(n)) t.addEntry(n);
         }
     }

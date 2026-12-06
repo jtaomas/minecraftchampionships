@@ -110,6 +110,8 @@ final class TgttosGame implements McmGame {
     private final List<UUID> finishOrder = new ArrayList<>();
     private final Set<String> bonusSides = new HashSet<>();
     private final Set<Long> placed = new HashSet<>();
+    /** Player blocks placed into something other than air (water, seagrass, ...): key -> what was there, put back on break / cleanup. */
+    private final Map<Long, org.bukkit.block.data.BlockData> placedOver = new HashMap<>();
     private final List<Entity> spawned = new ArrayList<>();
     private final List<Chicken> chickens = new ArrayList<>();
     private final List<Chicken> decoys = new ArrayList<>();
@@ -174,7 +176,7 @@ final class TgttosGame implements McmGame {
         running = true;
         finishCalled = false;
         phase = Phase.LOADING;
-        racers.clear(); sideMembers.clear(); placed.clear(); spawned.clear(); chickens.clear(); decoys.clear(); decoyHome.clear();
+        racers.clear(); sideMembers.clear(); placed.clear(); placedOver.clear(); spawned.clear(); chickens.clear(); decoys.clear(); decoyHome.clear();
         round = 0;
         resultRounds.clear();
         watchers.clear();
@@ -1243,7 +1245,9 @@ final class TgttosGame implements McmGame {
         if (world != null) {
             for (long k : placed) {
                 Block b = world.getBlockAt(TgMapData.SparseBlocks.kx(k), TgMapData.SparseBlocks.ky(k), TgMapData.SparseBlocks.kz(k));
-                if (b.getType().name().endsWith("_CONCRETE")) b.setType(Material.AIR, false);
+                if (!b.getType().name().endsWith("_CONCRETE")) continue;
+                org.bukkit.block.data.BlockData was = placedOver.get(k);
+                if (was != null) b.setBlockData(was, false); else b.setType(Material.AIR, false);
             }
             for (Entity e : world.getEntities()) {
                 if (e instanceof Player) continue;
@@ -1252,6 +1256,7 @@ final class TgttosGame implements McmGame {
             }
         }
         placed.clear();
+        placedOver.clear();
     }
 
     private void resetPlayers() {
@@ -1282,13 +1287,24 @@ final class TgttosGame implements McmGame {
         Racer r = racers.get(p.getUniqueId());
         if (r == null || r.finished) return false;
         if (!type.name().endsWith("_CONCRETE")) return false;
-        if (!(replaced == Material.AIR || replaced == Material.CAVE_AIR || replaced == Material.VOID_AIR)) return false;
+        // owner 2026-12-06: placing into water used to be refused (only air counted), so a racer who fell into a pool
+        // (Walls) could not build out and had to "ghost" pillar up - water and soft water plants are now replaceable too
+        if (!PLACE_INTO.contains(replaced)) return false;
         TgMapData.Region box = data.buildBounds != null ? data.buildBounds : data.playBounds;
         return box == null || box.contains(lx(b.getX() + 0.5), ly(b.getY() + 0.5), lz(b.getZ() + 0.5));
     }
 
-    void onPlaced(Player p, Block b) {
-        placed.add(key(b));
+    /** Cells a bridging block may be placed into (vanilla-replaceable, single-block, no tile entity). */
+    static final Set<Material> PLACE_INTO = java.util.EnumSet.of(Material.AIR, Material.CAVE_AIR, Material.VOID_AIR,
+            Material.WATER, Material.BUBBLE_COLUMN, Material.SEAGRASS, Material.LIGHT, Material.SHORT_GRASS, Material.FERN,
+            Material.DEAD_BUSH, Material.SNOW, Material.VINE, Material.GLOW_LICHEN);
+
+    void onPlaced(Player p, Block b, org.bukkit.block.data.BlockData replaced) {
+        long k = key(b);
+        placed.add(k);
+        Material rm = replaced == null ? Material.AIR : replaced.getMaterial();
+        if (rm == Material.AIR || rm == Material.CAVE_AIR || rm == Material.VOID_AIR) placedOver.remove(k);
+        else if (!placedOver.containsKey(k)) placedOver.put(k, rm == Material.BUBBLE_COLUMN ? Material.WATER.createBlockData() : replaced.clone());
         if (s.infiniteBlocks) scheduleRefill(p, b.getType());
     }
 
@@ -1348,7 +1364,19 @@ final class TgttosGame implements McmGame {
         return placed.contains(key(b));
     }
 
-    void onBroken(Block b) { placed.remove(key(b)); }
+    /** A player block was broken: the cell goes back to what it was (water stays water, no dry hole in a pool). */
+    void onBroken(Block b) {
+        long k = key(b);
+        placed.remove(k);
+        org.bukkit.block.data.BlockData was = placedOver.remove(k);
+        if (was == null) return;
+        World w = b.getWorld();
+        int x = b.getX(), y = b.getY(), z = b.getZ();
+        delay(1, () -> {
+            Block c = w.getBlockAt(x, y, z);
+            if (c.getType().isAir() && !placed.contains(k)) c.setBlockData(was, false);
+        });
+    }
 
     double lx(double wx) { return plugin.placer().lx(cur.slot, wx); }
     double ly(double wy) { return plugin.placer().ly(wy); }

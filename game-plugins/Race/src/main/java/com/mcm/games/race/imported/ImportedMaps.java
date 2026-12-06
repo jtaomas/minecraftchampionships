@@ -102,6 +102,15 @@ public final class ImportedMaps {
             for (int i = 0; i < 6; i++) b[i] = ((Number) l.get(i)).intValue();
             fillBox(d, b, String.valueOf(l.get(6)));
         }
+        // seal: [x1,y1,z1,x2,y2,z2,block] fills only the EMPTY cells of the box (plugs a side tunnel / hole, keeps its walls as they are)
+        for (Object o : y.getList("seal", List.of())) {
+            List<?> l = (List<?>) o;
+            if (l.size() != 7) throw new IOException("seal entries are [x1,y1,z1,x2,y2,z2,block]");
+            int[] b = new int[6];
+            for (int i = 0; i < 6; i++) b[i] = ((Number) l.get(i)).intValue();
+            String block = String.valueOf(l.get(6));
+            forBox(b, (x, yy, z) -> { if (blocks.get(x, yy, z) == null) blocks.set(x, yy, z, block); });
+        }
 
         // ---- start
         ConfigurationSection st = y.getConfigurationSection("start");

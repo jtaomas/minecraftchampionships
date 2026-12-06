@@ -30,6 +30,13 @@ course:
   strict-gates: false
   missed-title: "MISSED GATE"
   lap-line: {"at": [19.5, 1354.5], "dir": [0.0, 1.0], "width": 52.0, "depth": 3.0, "y": [-16.0, 27.0]}
+# owner 2026-12-06: plugs (seal = fill only the empty cells of the box with stone, the cave walls stay as they are).
+# Openings out of the cave into the void / off the one route; the race line is 13+ blocks away from every box except the
+# back wall at the bend (6 blocks behind the line). Checked with a flood fill from the race line (Race agent, 2026-12-06).
+seal:
+  - [-11, 72, 670, -9, 81, 681, "minecraft:stone"]   # feedback #62 (2026-12-01): first right-hand tunnel before the 4-block gap (gate 14) - leads into the void
+  - [11, 70, 711, 12, 87, 735, "minecraft:stone"]   # feedback #64: second right-hand tunnel after the gap - opens into the void
+  - [59, 69, 590, 60, 101, 624, "minecraft:stone"]   # feedback #61: hole in the left-hand side chamber at gate 12
 checkpoints:
   - {"order": 1, "name": "gate 1", "gates": [{"gate": {"at": [24.0, 101.5], "dir": [0.0, 1.0], "width": 28.0, "depth": 3.0, "y": [129.0, 163.0]}, "spawn": [30, 141, 108, 16], "name": "gate 1"}]}
   - {"order": 2, "name": "gate 2", "gates": [{"gate": {"at": [21.0, 146.5], "dir": [0.0, 1.0], "width": 30.0, "depth": 3.0, "y": [126.0, 158.0]}, "spawn": [27, 138, 153, 13], "name": "gate 2"}]}

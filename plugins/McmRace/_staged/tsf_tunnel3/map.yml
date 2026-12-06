@@ -24,10 +24,21 @@ start:
   drop-floor-block: minecraft:glass
   drop-floor: [[19, 186, 58, 29, 186, 66]]
 # TODO(missed-ring): missed-ring handling for TSF maps is a new map.yml key (Race engine agent is adding it); add the key here once it is reported.
+crash-kills: true
 course:
-  mandatory: true
+  mandatory: false      # owner 2026-12-01: TSF has several real routes, so gates are not forced (checkpoints still set the respawn)
+  strict-gates: false
   missed-title: "MISSED GATE"
   lap-line: {"at": [30.5, 1376.5], "dir": [0.0, 1.0], "width": 49.0, "depth": 3.0, "y": [-16.0, 17.0]}
+# owner 2026-12-06: plugs (seal = fill only the empty cells of the box with stone, the cave walls stay as they are).
+# Openings out of the cave into the void / off the one route; the race line is 13+ blocks away from every box except the
+# back wall at the bend (6 blocks behind the line). Checked with a flood fill from the race line (Race agent, 2026-12-06).
+seal:
+  - [9, 172, 88, 11, 197, 120, "minecraft:stone"]   # feedback #59 (2026-12-01): right-hand side tunnel off gate 1 that leads into the void
+  - [14, 181, 132, 16, 185, 134, "minecraft:stone"]   # feedback #59: small hole beside it
+  - [0, 120, 256, 48, 185, 260, "minecraft:stone"]   # feedback #60: open back wall at the bend before gate 5 (void short cut around the corner)
+  - [4, 120, 256, 6, 185, 292, "minecraft:stone"]   # feedback #60: right-hand wall of the same section
+  - [22, 193, 309, 32, 195, 321, "minecraft:stone"]   # ceiling hole above gate 6 that opens to the sky
 checkpoints:
   - {"order": 1, "name": "gate 1", "gates": [{"gate": {"at": [20.5, 101.5], "dir": [0.0, 1.0], "width": 59.0, "depth": 3.0, "y": [171.0, 200.0]}, "spawn": [43, 186, 108, -28], "name": "gate 1"}]}
   - {"order": 2, "name": "gate 2", "gates": [{"gate": {"at": [63.0, 146.5], "dir": [0.0, 1.0], "width": 26.0, "depth": 3.0, "y": [150.0, 187.0]}, "spawn": [67, 165, 153, 17], "name": "gate 2"}]}

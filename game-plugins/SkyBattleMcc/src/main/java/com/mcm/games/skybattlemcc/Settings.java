@@ -16,8 +16,12 @@ final class Settings {
     int killCreditSeconds, voidDepth;
     boolean borderEnabled;
     double borderStartMargin, wallFraction1, wallFraction2;
-    int wallStart, wallMid, verticalStart, verticalEnd, wallFinalStart;
-    double ceilingEndAbove, floorEndBelow, midMargin;
+    int wallStart, wallMid, wallFinalStart;
+    double floorEndBelow, midMargin;
+    // height limit (MCC): starts lowering when the walls reach the mid island (wallMid)
+    boolean heightEnabled;
+    double heightStartAboveMapTop, heightEndAboveFloor, heightBlocksPerSecond, heightDamageHp, heightWarnDistance;
+    int heightMaxSeconds, heightDamageTicks;
     int finalEnd;
     double borderDamageHp;
     int borderDamageTicks;
@@ -53,19 +57,25 @@ final class Settings {
 
         s.borderEnabled = c.getBoolean("border.enabled", true);
         s.borderStartMargin = c.getDouble("border.start-margin", 8);
-        // owner 2026-12-01: no round time limit. The walls close onto the mid island first (5:00 after GO); only THEN
-        // does the ceiling lower (down to just above the mid island's highest block, no further). The walls hold on the
-        // mid island for mid-hold-seconds, then keep closing down to a single block.
+        // owner 2026-12-01: no round time limit; the round ends when one team is left. The walls close onto the mid island
+        // first; only THEN does the height limit come down (owner 2026-12-06: MCC height limit, round over in ~5:00).
+        // The walls hold on the mid island for mid-hold-seconds, then keep closing down to a single block.
         s.wallStart = c.getInt("border.walls-start", 0);
-        s.wallMid = Math.max(s.wallStart + 10, c.getInt("border.walls-at-mid", 300));
+        s.wallMid = Math.max(s.wallStart + 10, c.getInt("border.walls-at-mid", 180));
         s.midMargin = c.getDouble("border.mid-margin", 6);
-        s.verticalStart = s.wallMid;
-        s.verticalEnd = s.verticalStart + Math.max(5, c.getInt("border.vertical-seconds", 30));
-        s.wallFinalStart = s.wallMid + Math.max(0, c.getInt("border.mid-hold-seconds", 30));
-        s.finalEnd = s.wallFinalStart + Math.max(10, c.getInt("border.final-seconds", 120));
+        s.wallFinalStart = s.wallMid + Math.max(0, c.getInt("border.mid-hold-seconds", 60));
+        s.finalEnd = s.wallFinalStart + Math.max(10, c.getInt("border.final-seconds", 60));
         s.wallFraction1 = 0; s.wallFraction2 = 0;
-        s.ceilingEndAbove = c.getDouble("border.ceiling-above-island-top", 2);
         s.floorEndBelow = c.getDouble("border.floor-end-below-centre", 14);
+
+        s.heightEnabled = c.getBoolean("height-limit.enabled", true);
+        s.heightStartAboveMapTop = c.getDouble("height-limit.start-above-map-top", 26);
+        s.heightEndAboveFloor = Math.max(2, c.getDouble("height-limit.end-above-centre-floor", 5));
+        s.heightBlocksPerSecond = Math.max(0.05, c.getDouble("height-limit.blocks-per-second", 0.75));
+        s.heightMaxSeconds = Math.max(5, c.getInt("height-limit.max-seconds", 90));
+        s.heightDamageHp = Math.max(0, c.getDouble("height-limit.damage-hp", 1.0));
+        s.heightDamageTicks = Math.max(2, c.getInt("height-limit.damage-interval-ticks", 10));
+        s.heightWarnDistance = Math.max(0, c.getDouble("height-limit.warn-distance", 4));
         s.borderDamageHp = c.getDouble("border.damage-hp", 2.0);
         s.borderDamageTicks = Math.max(2, c.getInt("border.damage-interval-ticks", 10));
         s.warnDistance = c.getDouble("border.warn-distance", 10);

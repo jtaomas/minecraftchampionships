@@ -267,6 +267,16 @@ final class GameListener implements Listener {
         }
     }
 
+    /** hide-racers: a race boat never pushes or is pushed by another entity (extra guard; the team rule already blocks vanilla pushes). */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onVehicleCollide(org.bukkit.event.vehicle.VehicleEntityCollisionEvent e) {
+        if (!in(e.getVehicle()) || !game.noRacerCollisions()) return;
+        if (game.isRaceBoat(e.getVehicle()) || game.isRaceBoat(e.getEntity()) || e.getEntity() instanceof Player) {
+            e.setCancelled(true);
+            e.setCollisionCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onVehicleDamage(VehicleDamageEvent e) { if (in(e.getVehicle())) e.setCancelled(true); }
 

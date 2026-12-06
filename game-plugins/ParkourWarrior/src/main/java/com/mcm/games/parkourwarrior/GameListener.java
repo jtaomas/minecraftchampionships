@@ -116,4 +116,10 @@ final class GameListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) { game.onQuit(e.getPlayer()); }
+
+    /** A player starts tracking a runner: the spawn packets carry the real hand/armour, so mask them again. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTrack(io.papermc.paper.event.player.PlayerTrackEntityEvent e) {
+        if (e.getEntity() instanceof Player target && inWorld(target)) game.onTrack(e.getPlayer(), target);
+    }
 }

@@ -663,10 +663,11 @@ final class RaceGame implements McmGame {
         } else if (p.getGameMode() != GameMode.SURVIVAL && p.getGameMode() != GameMode.ADVENTURE) {
             p.setGameMode(kit.bridging() ? GameMode.SURVIVAL : GameMode.ADVENTURE);
         }
-        // Must stay collidable: on CraftBukkit/Paper setCollidable(false) also makes a living entity un-pickable,
-        // so projectiles (our snowballs) fly straight through it. Player collision is already off via the
-        // scoreboard team COLLISION_RULE NEVER (ScoreTeams), which vanilla push logic honours on server and client.
-        p.setCollidable(true);
+        // Client-side pushing is off through the per-viewer COLLISION_RULE NEVER teams (ScoreTeams / core mcmn_*). Those live on the
+        // players' own scoreboards, which the SERVER's push logic never reads (it reads the main scoreboard), so with hide-racers the
+        // racer is also made non-collidable (no server push either). Snowball games keep it collidable: on Paper setCollidable(false)
+        // also makes a living entity un-pickable, so projectiles would fly straight through it.
+        p.setCollidable(racerCollidable());
         if (p.isGliding()) p.setGliding(false);
         if (kit == Kit.BOAT) {
             seatInBoat(p, r, boatSp == null ? sp : boatSp);
@@ -764,6 +765,13 @@ final class RaceGame implements McmGame {
         // server's "moved wrongly" check snaps the client's boat down into the floor ("boat glitches into the floor"). So gravity is off too.
         b.setNoPhysics(true);
         b.setGravity(false);
+        // owner 2026-12-06 ("invisible boats you get stuck inside"): a boat is a HARD collider (like a shulker: Boat#canBeCollidedWith is
+        // always true), and the server checks every client boat move against hard colliders (ServerGamePacketListenerImpl
+        // handleMoveVehicle -> hasNewCollision -> CollisionUtil.getEntityHardCollisions). Neither hideEntity (client only), the
+        // COLLISION_RULE team (push only) nor setNoPhysics (the boat's own server move) covers that check, so a racer driving into a
+        // hidden boat was snapped back every packet. Clearing the hard-collider flag BEFORE the boat is added to the world (this runs
+        // in the spawn consumer) keeps it out of the hard-collision lists for its whole life, so race boats never block anything.
+        noHardCollision(b);
         org.bukkit.scoreboard.Scoreboard sb = Bukkit.getScoreboardManager().getMainScoreboard();
         org.bukkit.scoreboard.Team t = sb.getTeam(BOAT_TEAM);
         if (t == null) {
@@ -772,6 +780,50 @@ final class RaceGame implements McmGame {
         }
         t.addEntry(b.getUniqueId().toString());
     }
+
+    private static java.lang.reflect.Field hardField;
+    private static boolean hardFieldFailed;
+
+    /**
+     * Paper 1.21.1 (Moonrise): NMS Entity.isHardColliding (private final, set in the constructor) decides whether an entity is put in
+     * the chunk sections' hard-collider lists and whether its own moves query every entity. Must be called before the entity is
+     * added to the world (spawn consumer), so add / remove from those lists stay consistent. Reflection on the Mojang-mapped
+     * server; logs once and does nothing if the field is not there (another server version).
+     */
+    private void noHardCollision(Entity e) {
+        if (hardFieldFailed) return;
+        try {
+            Object h = e.getClass().getMethod("getHandle").invoke(e);
+            if (hardField == null) {
+                Class<?> c = h.getClass();
+                while (c != null && hardField == null) {
+                    try { hardField = c.getDeclaredField("isHardColliding"); } catch (NoSuchFieldException ignored) { c = c.getSuperclass(); }
+                }
+                if (hardField == null) throw new NoSuchFieldException("isHardColliding");
+                hardField.setAccessible(true);
+            }
+            hardField.setBoolean(h, false);
+        } catch (Throwable t) {
+            hardFieldFailed = true;
+            plugin.getLogger().warning("Race: cannot clear the boat hard-collision flag (" + t + "); hidden boats may still block each other on this server version");
+        }
+    }
+
+    /** Racers never interact physically: race.hide-racers on and the map has not asked for real boat collisions. */
+    boolean noRacerCollisions() {
+        if (s == null || !s.hideRacers) return false;
+        MapFeatures mf = cur == null ? null : cur.map.features();
+        return mf == null || !mf.boatCollision;
+    }
+
+    /**
+     * Player pushing: off on the client through the NEVER teams (ScoreTeams, core mcmn_*); setCollidable(false) also stops the server's
+     * own push logic (Paper LivingEntity#isPushable / canCollideWithBukkit). It stays on when snowballs or punching are in play, because a
+     * non-collidable player is not hit by projectiles (and is not pickable).
+     */
+    private boolean racerCollidable() { return !noRacerCollisions() || s.raceSnowballs || s.punching; }
+
+    boolean isRaceBoat(Entity e) { return e instanceof Boat && e.getScoreboardTags().contains(ENT_TAG); }
 
     /**
      * Boats have gravity OFF (boatNoCollide: a no-physics boat with gravity sinks into the floor on the server and the client is snapped into it),
@@ -1170,6 +1222,10 @@ final class RaceGame implements McmGame {
                     topUpRockets(p, r);
                 }
             }
+            // owner 2026-12-06 (TSF 1-4 "literally no functioning ending"): with course.mandatory: false nothing ever tested the lap line
+            // (only courseStep did), and the plain pen finish in onTick is skipped for every map with a course: section, so nobody could
+            // finish. Free courses: crossing the lap line forwards finishes (laps: 1) or counts a lap once the last gate was passed.
+            if (course != null && freeLapStep(p, r, mf, course, x0, y0, z0, x1, y1, z1)) return true;
         }
         if (!immune) for (MapFeatures.Gate g : mf.noReverse)
             if (g.through(x0, y0, z0, x1, y1, z1) && !g.forward(x0, z0, x1, z1)) {
@@ -1441,6 +1497,40 @@ final class RaceGame implements McmGame {
         r.wrongTicks = 0;
         respawn(p, false, null, "§c§lWRONG WAY", "§7Back to your last ring");
         return true;
+    }
+
+    /**
+     * Finish / laps on a course with {@code mandatory: false} (gates only set the respawn): the lap line crossed forwards finishes the
+     * last lap; on an earlier lap it counts only after the lap's last gate (no lapping by hovering over the line). No lap line = the
+     * map's pen volume finishes. Returns true if the racer finished.
+     */
+    private boolean freeLapStep(Player p, Racer r, MapFeatures mf, MapFeatures.Course course,
+                                double x0, double y0, double z0, double x1, double y1, double z1) {
+        MapFeatures.Gate ll = course.lapLine();
+        if (ll == null) {
+            if (data.pen == null) return false;
+            TgMapData.Region fv = finishVolume(data.pen);
+            if (fv.contains(x1, y1, z1) || through(fv, x0, y0, z0, x1, y1, z1)) { whack(p, null); return true; }
+            return false;
+        }
+        if (!ll.through(x0, y0, z0, x1, y1, z1) || !ll.forward(x0, z0, x1, z1)) return false;
+        if (r.lap >= mf.laps) {
+            if (plugin.getConfig().getBoolean("debug-hits", false))
+                plugin.getLogger().info("Race finish (free course): " + p.getName() + " lap " + r.lap + " gate " + r.checkpoint + "/" + mf.lastOrder() + " tick " + (tick - goTick));
+            whack(p, null);
+            return true;
+        }
+        if (r.checkpoint < mf.lastOrder()) return false;
+        long now2 = System.currentTimeMillis();
+        long lapMs = now2 - (r.lapStartMs > 0 ? r.lapStartMs : goMillis);
+        r.lap++;
+        r.checkpoint = 0; r.cpIdx = -1; r.branch = null;
+        r.lapStartMs = now2;
+        fx.arrowsReset(p);
+        McmFx.title(p, "§e§lLAP " + r.lap + "/" + mf.laps, "§7Last lap: §f" + time(lapMs), 2, 35, 10);
+        McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
+        temp(r, "§e§lLAP " + r.lap + "/" + mf.laps);
+        return false;
     }
 
     private void missed(Player p, Racer r, int expected) {

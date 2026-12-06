@@ -140,7 +140,7 @@ final class GameListener implements Listener {
         if (game.canPlace(e.getPlayer(), b, b.getType(), e.getBlockReplacedState().getType())) {
             e.setCancelled(false);
             e.setBuild(true);
-            game.onPlaced(e.getPlayer(), b);
+            game.onPlaced(e.getPlayer(), b, e.getBlockReplacedState().getBlockData());
         } else {
             e.setCancelled(true);
         }
