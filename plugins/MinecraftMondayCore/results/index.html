@@ -70,6 +70,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .diff{position:absolute;left:14px;top:-4px;font:800 14px var(--num);color:var(--acc);pointer-events:none;animation:fadeOutUp 1.6s ease-out forwards}
 @keyframes fadeOutUp{from{opacity:1;transform:translate3d(0,0,0)}to{opacity:0;transform:translate3d(0,-100%,0)}}
 .mem{display:flex;padding-right:20px;gap:14px;flex:none}
+.memw{display:flex;flex-direction:column;align-items:flex-end;flex:none}.memw .mem{padding-right:0}.memw{padding-right:20px}
+.nerf{font:700 10px/12px "Open Sans",sans-serif;color:#ff7a70;white-space:nowrap;margin-bottom:3px;letter-spacing:.01em}
 .hd{position:relative;width:62px;height:62px;border-radius:50%;background:var(--head);flex:none;cursor:default}
 .hd img{width:100%;height:100%;border-radius:50%;display:block;image-rendering:pixelated;object-fit:cover;transition:opacity .3s}
 .mem:hover .hd img{opacity:.55}.mem .hd:hover img{opacity:1}
@@ -245,7 +247,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .db td:first-child{border-left:3px solid var(--tc,#555);white-space:nowrap}
 .db td img{width:22px;height:22px;image-rendering:pixelated;vertical-align:middle;margin-right:10px}
 @media(max-width:860px){.db .vs{grid-template-columns:1fr;gap:14px}.db .big{font-size:36px}.db table{font-size:12px}.db th,.db td{padding:6px 5px}}
-@media(max-width:860px){.container{padding:0 12px 40px}.top .in{padding:0 12px}.cols{flex-direction:column}.lb,.rc,.trow{width:100%}.mem{gap:4px;padding-right:8px}.hd{width:34px;height:34px}.lbl .trow{height:64px}.rk{width:34px;padding-left:12px}.ticon{width:32px;height:32px}.nb{padding-left:10px}.sc{font-size:14px}.row1{flex-wrap:wrap;height:auto}.games{flex-basis:100%;display:grid;grid-template-columns:repeat(7,1fr);height:auto;overflow:visible}.gb{width:auto;max-width:none;height:48px}.gb .ic{width:32px;height:32px}}
+@media(max-width:860px){.container{padding:0 12px 40px}.top .in{padding:0 12px}.cols{flex-direction:column}.lb,.rc,.trow{width:100%}.mem{gap:4px;padding-right:8px}.memw{padding-right:8px}.nerf{font-size:9px}.hd{width:34px;height:34px}.lbl .trow{height:64px}.rk{width:34px;padding-left:12px}.ticon{width:32px;height:32px}.nb{padding-left:10px}.sc{font-size:14px}.row1{flex-wrap:wrap;height:auto}.games{flex-basis:100%;display:grid;grid-template-columns:repeat(7,1fr);height:auto;overflow:visible}.gb{width:auto;max-width:none;height:48px}.gb .ic{width:32px;height:32px}}
 
 /* tabs, rounds, bingo, animation */
 .vtabs{display:flex;gap:32px;border-bottom:1px solid #ffffff14;overflow-x:auto;scrollbar-width:none;margin-top:6px}.vtabs::-webkit-scrollbar{display:none}
@@ -353,9 +355,12 @@ function baseCoins(d){
   var exact=!!d.boostRecorded,ts=d.teamSize||4,fac={},B={};
   if(!exact)d.games.forEach(function(g){var c={},pt=g.playerTeams||{};for(var u in pt){c[pt[u]]=(c[pt[u]]||0)+1}fac[g.index]=c});
   (d.payments||[]).forEach(function(p){var f=1;
-    if(exact)f=p.boost||1;else if(p.coins>0){var n=(fac[p.game]||{})[p.team]||ts;f=Math.max(1,ts/n)}
+    if(exact)f=(p.boost||1)*(p.nerf||1);else if(p.coins>0){var n=(fac[p.game]||{})[p.team]||ts;f=Math.max(1,ts/n)}
+    if(!exact&&p.nerf)f/=p.nerf;
     var m=B[p.game]||(B[p.game]={});m[p.uuid]=(m[p.uuid]||0)+p.coins/f});
   d._b=B;d._bExact=exact;return B}
+/* owner 2026-12-07: a team whose average ELO was over the cap earns fewer coins (5% per started 100 over); the core records it per team */
+function nerfOf(d,team){var t=(d.teams||[]).filter(function(x){return x.name===team})[0];return t&&t.eloNerfPercent?t:null}
 function baseOf(d,uuid,G,cum){var B=baseCoins(d),s=0;
   d.games.forEach(function(g,i){if(G&&(cum?i>game:i!==game))return;var m=B[g.index];if(m&&m[uuid])s+=m[uuid]});
   return Math.round(s)}
@@ -857,9 +862,10 @@ function render(){
     var sc=el("div","sc");sc.appendChild(el("span","",fmt(t.v)));sc.appendChild(coin());nb.appendChild(sc);
     var o=pv["t:"+t.name];if(o!=null&&t.v>o)diff(nb,t.v-o);np["t:"+t.name]=t.v;
     r.appendChild(nb);
-    var me=el("div","mem");
+    var me=el("div","mem"),mw=el("div","memw"),nt=nerfOf(d,t.name);
+    if(nt){var nl=el("div","nerf","−"+nt.eloNerfPercent+"% coins (over the ELO cap)");nl.title="This team's average ELO was "+nt.eloOver+" over the cap, so every coin it earns is reduced by "+nt.eloNerfPercent+"%. The 'No boost' view shows coins without it.";mw.appendChild(nl)}
     t.mem.forEach(function(p){var h=el("div","hd");h.appendChild(head(p.name,t.name,62));h.appendChild(el("span","tt",p.name));me.appendChild(h)});
-    r.appendChild(me);r.appendChild(chev());lst.appendChild(r);
+    mw.appendChild(me);r.appendChild(mw);r.appendChild(chev());lst.appendChild(r);
     var key="m:"+d.number+":"+(G?game:"all")+":"+t.name,dr=tdrop(t.name,md.pl.filter(function(p){return p.team===t.name&&(G?p.v>0||t.mem.indexOf(p)>=0:true)}),key);lst.appendChild(dr);toggler(r,dr,key)});
   lb.appendChild(lst);cols.appendChild(lb);
   var rc=el("div","rc");
@@ -876,10 +882,10 @@ function render(){
     rc.appendChild(gc)}
   var sb=el("div","statsBox"),sh3=el("h3","","Individual coin count");sb.appendChild(sh3);
   var bsw=seg("boost","sgc bsw",[["on","With boost"],["off","No boost"]],boostMode,function(v){boostMode=v;render()});
-  bsw.title="Short-team boost: a team with fewer players than the full team size gets its coins multiplied (3 of 4 = x1.33). 'No boost' shows every player's coins without it.";
+  bsw.title="Short-team boost: a team with fewer players than the full team size gets its coins multiplied (3 of 4 = x1.33). ELO-cap nerf: a team over the ELO cap has its coins reduced. 'No boost' shows every player's raw coins without either.";
   sh3.appendChild(bsw);
   var PL=boostMode==="off"?md.nb:md.pl;
-  if(boostMode==="off"){baseCoins(d);sb.appendChild(el("div","bnote",d._bExact?"Coins without the short-team boost.":"Coins without the short-team boost (estimated from team sizes; this event did not record each boost)."))}
+  if(boostMode==="off"){baseCoins(d);sb.appendChild(el("div","bnote",d._bExact?"Coins without the short-team boost and the ELO-cap nerf.":"Coins without the short-team boost and ELO-cap nerf (estimated from team sizes; this event did not record each boost)."))}
   var prank={};PL.forEach(function(p,i){prank[p.uuid]=i});
   msorted(PL,"p",function(p){return p.name}).forEach(function(p){var i=prank[p.uuid];
     var r=el("div","prow");r.style.setProperty("--tc",tc(p.team));r.dataset.k="p:"+p.uuid;r._v=p.v;

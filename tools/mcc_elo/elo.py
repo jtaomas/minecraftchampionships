@@ -104,6 +104,17 @@ def short_team_boosts(d):
     return out
 
 
+def elo_nerfs(d):
+    """{(game index, team): factor} of the ELO-cap coin nerf (owner 2026-12-07), exact: the core records "nerf" (0.9 = -10%)
+    on every payment it reduced. Older events have none."""
+    out = {}
+    for p in d.get('payments', []):
+        f = p.get('nerf')
+        if f:
+            out[(p.get('game'), p.get('team'))] = f
+    return out
+
+
 def load_events():
     files = sorted(glob.glob(os.path.join(RESULTS, 'mcc*.json')), key=lambda f: int(re.findall(r'\d+', os.path.basename(f))[0]))
     events = []
@@ -114,6 +125,7 @@ def load_events():
         for pay in d.get('payments', []):
             pays[(pay.get('game'), pay.get('uuid'))] = pays.get((pay.get('game'), pay.get('uuid')), 0) + 1
         boost = short_team_boosts(d)
+        nerf = elo_nerfs(d)
         games, absent = [], []
         for g in d.get('games', []):
             pc = g.get('playerCoins') or {}
@@ -123,6 +135,8 @@ def load_events():
             players = {u: c for u, c in pc.items() if pt.get(u)}
             # owner 2026-12-01: the core's short-team bonus (every coin x4/3 for a team of 3) says nothing about skill
             players = {u: c / boost.get((g.get('index'), pt[u]), 1.0) for u, c in players.items()}
+            # owner 2026-12-07: the same for the ELO-cap nerf (a team over the cap earned fewer coins on purpose, not because it played worse)
+            players = {u: c / nerf.get((g.get('index'), pt[u]), 1.0) for u, c in players.items()}
             # owner 2026-12-01: someone who left or went AFK shows up with almost no coins. A game where a player got far
             # fewer payments than the median player is not counted for them (it says nothing about their skill).
             cnt = {u: pays.get((g.get('index'), u), 0) for u in players}

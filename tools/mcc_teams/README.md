@@ -24,3 +24,8 @@ Owner 2026-12-03: one shared lineup for the next MCC, on the ELO page.
 `admin_set_team` (password-checked, SECURITY DEFINER) sets right before its insert. Public inserts still need exactly 4.
 Migration: `admin_three_player_teams`.
 - **Rename** (admin): a player added here by name gets a **rename** button in the full list; it changes their name to their Minecraft username in the list, their rating and this MCC's teams (RPC `admin_rename_player`).
+
+## ELO-cap coin nerf (owner 2026-12-07)
+A team over the ELO cap may lock in but earns fewer coins: 5% per started 100 over (1-100 = -5%, 101-200 = -10%, max 25%; config
+`coins.elo-cap-nerf` in the core). The page stores `teams.elo_avg` / `teams.elo_over` at lock time (and, in admin mode, refreshes them
+when ratings change). `/mcm team import` reads `elo_over`. Migration (not yet run): `tools/mcc_teams/elo_cap_nerf.sql`.

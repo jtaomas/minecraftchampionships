@@ -227,7 +227,7 @@ var ANIMAL={Red:"Rabbits",Orange:"Ocelots",Yellow:"Yaks",Lime:"Llamas",Green:"Ge
 var SIZE=4, NAME_RE=/^[A-Za-z0-9_]{3,16}$/;
 var lastEvent=null, model={min:1000,max:3000,new_player:2000,D:800}, rating={}, info={}, rankOf={};
 var bench0=null;   // owner 2026-12-03: the cap is fixed from the last MCC's teams (average rating of everyone on a team)
-var srv={event:null,teams:{},extra:{},over:{},lft:[]}, team={}, sel=null, pass=null, online=false, dlg=null, busy=false;
+var srv={stored:{},event:null,teams:{},extra:{},over:{},lft:[]}, team={}, sel=null, pass=null, online=false, dlg=null, busy=false;
 function $(id){return document.getElementById(id)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fmt(n){return Math.round(n).toLocaleString("en-US")}
@@ -236,6 +236,9 @@ function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");clearTi
 function ordinal(k){var t=k%100,s=(t>=11&&t<=13)?"th":({1:"st",2:"nd",3:"rd"}[k%10]||"th");return k+s}
 function key(n){return String(n).toLowerCase()}
 function R(n){var k=key(n);if(srv.over[k]!=null)return srv.over[k];if(rating[n]!=null)return rating[n];if(srv.extra[k]!=null)return srv.extra[k].rating;return model.new_player}
+// owner 2026-12-07: a team over the cap may stay together but earns fewer coins: 5% per started 100 over, at most 25%
+function overBy(a,cap){return a>cap?Math.ceil(a-cap):0}
+function nerfPct(over){return over>0?Math.min(25,5*Math.ceil(over/100)):0}
 function margin(){return model.D*Math.log10(1.5)}
 function members(t){return (srv.teams[t]||[]).slice().sort(function(x,y){return R(y)-R(x)})}  // highest rating first
 function avg(list){return list.length?list.reduce(function(s,n){return s+R(n)},0)/list.length:0}
@@ -270,15 +273,24 @@ function refresh(){
     api("looking_for_team?select=name,event,created_at&order=created_at")
   ]).then(function(r){
     srv.event=r[0]&&r[0][0]?r[0][0].event:(lastEvent||0)+1;
-    return api("teams?select=team,members&event=eq."+srv.event).then(function(ts){
-      var teams={};(ts||[]).forEach(function(x){teams[x.team]=x.members});
+    return api("teams?select=team,members,elo_over&event=eq."+srv.event).catch(function(){return api("teams?select=team,members&event=eq."+srv.event)}).then(function(ts){
+      var teams={};srv.stored={};(ts||[]).forEach(function(x){teams[x.team]=x.members;if(x.elo_over!=null)srv.stored[x.team]=x.elo_over});
       var ex={};(r[1]||[]).forEach(function(p){ex[key(p.name)]=p});
       var ov={};(r[2]||[]).forEach(function(p){ov[key(p.name)]=p.rating});
       srv.teams=teams;srv.extra=ex;srv.over=ov;srv.lft=(r[3]||[]).filter(function(x){return x.event===srv.event}).map(function(x){return x.name});
       team={};Object.keys(teams).forEach(function(t){teams[t].forEach(function(n){team[key(n)]=t})});
-      setLive(true);if(!busy)render();if(dlg)dlg.update();
+      setLive(true);if(!busy)render();if(dlg)dlg.update();syncNerf();
     });
   }).catch(function(e){setLive(false,e)});
+}
+// admin mode: keep every locked team's stored over-the-cap number in step with the current ratings (ratings can change after locking)
+var syncing=false;
+function syncNerf(){
+  if(!pass||syncing||busy||bench0==null||!Object.keys(srv.stored).length)return;
+  var s=stats(),todo=s.rows.filter(function(r){var o=overBy(r.avg,s.cap);return srv.stored[r.t]!=null&&srv.stored[r.t]!==o});
+  if(!todo.length)return;syncing=true;
+  todo.reduce(function(p,r){return p.then(function(){return rpc("admin_set_team_elo",{p_team:r.t,p_elo_avg:Math.round(r.avg*10)/10,p_elo_over:overBy(r.avg,s.cap)})})},Promise.resolve())
+    .then(function(){syncing=false;return refresh()}).catch(function(){syncing=false});
 }
 function setLive(ok,e){if(!ok&&online!==false)toast("Can't reach the team list, retrying ("+nice(e)+")");online=ok}
 
@@ -342,9 +354,10 @@ function render(){
     f.appendChild(el("div","l","Team total"));f.appendChild(el("div","tot",m.length?fmt(a*m.length):"–"));
     f.appendChild(el("div","l","Average"));f.appendChild(el("div","avg",m.length?fmt(a):"–"));
     if(m.length){
+      var ob=overBy(a,s.cap), np=nerfPct(ob);
       var p=el("div","pill "+(isOver?"bad":"ok"));
-      p.appendChild(el("span",null,isOver?"Over the cap":"Allowed"));
-      p.appendChild(el("span",null,isOver?fmt(a-s.cap)+" over":fmt(s.cap-a)+" under the cap"));
+      p.appendChild(el("span",null,isOver?"−"+np+"% coins":"Allowed"));
+      p.appendChild(el("span",null,isOver?ob+" over the cap":fmt(s.cap-a)+" under the cap"));
       f.appendChild(p);
     }
     c.appendChild(f);box.appendChild(c);
@@ -427,7 +440,7 @@ function openTeam(t){
     calc.innerHTML="";
     function c2(k,v,cls){var sp=el("span");sp.appendChild(document.createTextNode(k+" "));var bb=el("b",cls||null,v);sp.appendChild(bb);calc.appendChild(sp)}
     c2("Average",mine.length?fmt(a):"–");c2("Total",mine.length?fmt(a*mine.length):"–");
-    if(full()&&(others.length||bench0!=null)){c2("Cap "+fmt(cap)+":",a>cap?fmt(a-cap)+" over":fmt(cap-a)+" under",a>cap?"bad":"ok");if(a>cap)c2("","Over the cap: too strong to stay together","bad")}
+    if(full()&&(others.length||bench0!=null)){c2("Cap "+fmt(cap)+":",a>cap?overBy(a,cap)+" over":fmt(cap-a)+" under",a>cap?"bad":"ok");if(a>cap)c2("","−"+nerfPct(overBy(a,cap))+"% coins: "+overBy(a,cap)+" over the cap","bad")}
     ok.disabled=!full()||busy;
     if(!busy)ok.textContent=chosen.length===3?"Lock in team of 3":"Lock in team";
     // results
@@ -468,7 +481,13 @@ function openTeam(t){
     var chain=Promise.resolve();
     news.forEach(function(n){chain=chain.then(function(){return api("extra_players",{method:"POST",body:{name:n},prefer:"return=minimal"}).catch(function(e){if(!/already on the list/.test(nice(e)))throw e})})
       .then(function(){if(isAdm&&pending[key(n)]!=null)return rpc("admin_set_rating",{p_name:n,p_rating:pending[key(n)]})})});
-    chain=chain.then(function(){return isAdm?rpc("admin_set_team",{p_team:t,p_members:chosen}):api("teams",{method:"POST",body:{event:srv.event,team:t,members:chosen},prefer:"return=minimal"})});
+    // the team's average and how far it is over the cap go with it, so the server can apply the coin nerf (columns added by tools/mcc_teams/elo_cap_nerf.sql; older database: retried without)
+    var fs=stats(), others2=fs.rows.filter(function(r){return r.t!==t}), pool=[];others2.forEach(function(r){pool=pool.concat(r.m.map(R))});
+    var rt2=function(n){return pending[key(n)]!=null?pending[key(n)]:R(n)}, mine2=chosen.map(rt2), avg2=mine2.reduce(function(x,y){return x+y},0)/mine2.length;
+    var cap2=(bench0!=null?bench0:(pool.concat(mine2).reduce(function(x,y){return x+y},0)/pool.concat(mine2).length))+margin(), over2=overBy(avg2,cap2), avgR=Math.round(avg2*10)/10;
+    chain=chain.then(function(){return isAdm
+      ?rpc("admin_set_team",{p_team:t,p_members:chosen,p_elo_avg:avgR,p_elo_over:over2}).catch(function(e){if(/admin_set_team|schema cache|Could not find/.test(String(e.message)))return rpc("admin_set_team",{p_team:t,p_members:chosen});throw e})
+      :api("teams",{method:"POST",body:{event:srv.event,team:t,members:chosen,elo_avg:avgR,elo_over:over2},prefer:"return=minimal"}).catch(function(e){if(/elo_avg|elo_over|schema cache|Could not find/.test(String(e.message)))return api("teams",{method:"POST",body:{event:srv.event,team:t,members:chosen},prefer:"return=minimal"});throw e})});
     chain.then(function(){busy=false;close();toast(t+" "+ANIMAL[t]+" is set: "+chosen.join(", "));return refresh()})
       .catch(function(e){busy=false;ok.textContent="Lock in team";toast(nice(e));refresh().then(draw)});
   };
@@ -560,7 +579,7 @@ function howText(){
    ["Rating. ","Every player has one overall rating from "+fmt(model.min)+" (worst) to "+fmt(model.max)+" (best). MCC "+lastEvent+" set the first ratings: the best player there is "+fmt(model.max)+", the worst "+fmt(model.min)+". New players start at "+fmt(model.new_player)+" until the admin sets their rating. A rating moves by up to 1200 per MCC in your first 4 MCCs (while it is still a guess), then by up to 600. A game someone left or sat out (almost no coins) is not counted, and everyone's two worst games are dropped, so one disconnect or bad game doesn't sink a rating. A short team's coin bonus (a team of 3 earns x4/3) is taken back out first: it was a boost, not skill."],
    ["Individual games ","(TGTTOS, Hole in the Wall, Rocket Spleef, Ace Race, Parkour Warrior): your place among everyone against the place your rating predicted. Places, not raw coins, so multipliers don't matter."],
    ["Team games ","(Bingo, Build Mart, Grid Runners, Sands of Time): your team's place against the place its ratings predicted, plus how you scored inside your team against your teammates. A strong team's weakest scorer drops; a weak team that beats its prediction rises, its top scorer most. Survival Games, Sky Battle, Battle Box, Meltdown and Parkour Tag count both ways."],
-   ["Maximum average ELO. ","A team's average rating must be at most "+fmt((bench0||0)+margin())+". It is fixed from MCC "+lastEvent+": a team at that average would out-place an average MCC "+lastEvent+" team 60% of the time. A team above it is too strong to stay together; teams below it may stay together however weak they are. Each card shows how far the team is under or over the cap."]
+   ["Maximum average ELO. ","A team's average rating must be at most "+fmt((bench0||0)+margin())+". It is fixed from MCC "+lastEvent+": a team at that average would out-place an average MCC "+lastEvent+" team 60% of the time. A team above it may still stay together, but its players earn fewer coins: 5% fewer for every started 100 over the cap (1–100 over = −5%, 101–200 over = −10%, and so on, at most −25%). A team at or under the cap loses nothing. Each card shows how far the team is under or over the cap and its coin nerf; the results page shows it above the team's names. Rating changes use the coins without the nerf, so a strong team isn't punished twice."]
   ].forEach(function(x){var p=el("p");p.appendChild(el("b",null,x[0]));p.appendChild(document.createTextNode(x[1]));h.appendChild(p)});
 }
 
