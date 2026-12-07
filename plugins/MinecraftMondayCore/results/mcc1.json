@@ -6,7 +6,7 @@
  "mcc": true,
  "startTime": "2026-11-30T09:54:29.947Z",
  "endTime": "2026-11-30T12:53:26.182522800Z",
- "playerCount": 37,
+ "playerCount": 36,
  "teamCount": 10,
  "authoritativeTotals": "coins summed by the team each player was on in each game (corrected by hand for MCC 1 team switches)",
  "coinsMatchCore": true,
@@ -156,7 +156,6 @@
    "coinSum": 15477,
    "players": [
     "aesio",
-    "Vortorix",
     "Yugodo",
     "anemioa"
    ],
@@ -612,27 +611,6 @@
     165,
     520,
     260,
-    0,
-    0
-   ]
-  },
-  {
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "name": "Vortorix",
-   "team": "Cyan",
-   "total": 4355,
-   "perGame": [
-    307,
-    392,
-    120,
-    196,
-    1256,
-    272,
-    222,
-    320,
-    220,
-    555,
-    495,
     0,
     0
    ]
@@ -1134,7 +1112,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": 326,
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": 213,
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": 223,
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": 307,
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": 579,
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": 245,
     "e8a9fb17-8fff-4a59-9f46-b8d10668a0de": 162,
@@ -1173,7 +1150,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": "Green",
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": "Orange",
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": "Blue",
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": "Cyan",
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": "Orange",
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": "Yellow",
     "e8a9fb17-8fff-4a59-9f46-b8d10668a0de": "Purple",
@@ -1234,7 +1210,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": 1249,
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": 582,
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": 1082,
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": 392,
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": 1177,
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": 147,
     "e8a9fb17-8fff-4a59-9f46-b8d10668a0de": 588,
@@ -1274,7 +1249,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": "Green",
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": "Orange",
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": "Blue",
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": "Cyan",
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": "Orange",
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": "Yellow",
     "e8a9fb17-8fff-4a59-9f46-b8d10668a0de": "Purple",
@@ -1335,7 +1309,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": 1065,
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": 690,
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": 690,
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": 120,
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": 795,
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": 225,
     "e8a9fb17-8fff-4a59-9f46-b8d10668a0de": 920,
@@ -1374,7 +1347,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": "Green",
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": "Orange",
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": "Blue",
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": "Cyan",
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": "Orange",
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": "Yellow",
     "e8a9fb17-8fff-4a59-9f46-b8d10668a0de": "Purple",
@@ -1434,7 +1406,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": 297,
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": 222,
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": 342,
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": 196,
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": 357,
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": 276,
     "e8a9fb17-8fff-4a59-9f46-b8d10668a0de": 328,
@@ -1472,7 +1443,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": "Green",
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": "Orange",
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": "Blue",
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": "Cyan",
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": "Orange",
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": "Yellow",
     "e8a9fb17-8fff-4a59-9f46-b8d10668a0de": "Purple",
@@ -1532,7 +1502,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": 1170,
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": 486,
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": 1272,
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": 1256,
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": 1258,
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": 384,
     "e8a9fb17-8fff-4a59-9f46-b8d10668a0de": 232,
@@ -1570,7 +1539,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": "Green",
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": "Orange",
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": "Blue",
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": "Cyan",
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": "Orange",
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": "Yellow",
     "e8a9fb17-8fff-4a59-9f46-b8d10668a0de": "Purple",
@@ -1630,7 +1598,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": 446,
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": 742,
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": 504,
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": 272,
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": 332,
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": 294,
     "ec56f60c-d437-406b-bad7-da0ed66c92b5": 554,
@@ -1667,7 +1634,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": "Green",
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": "Orange",
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": "Blue",
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": "Cyan",
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": "Orange",
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": "Yellow",
     "ec56f60c-d437-406b-bad7-da0ed66c92b5": "Pink",
@@ -1725,7 +1691,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": 487,
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": 130,
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": 872,
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": 222,
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": 200,
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": 360,
     "ec56f60c-d437-406b-bad7-da0ed66c92b5": 167
@@ -1760,7 +1725,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": "Green",
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": "Orange",
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": "Blue",
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": "Cyan",
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": "Orange",
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": "Yellow",
     "ec56f60c-d437-406b-bad7-da0ed66c92b5": "Pink"
@@ -1817,7 +1781,6 @@
     "ccdb8a66-9026-40dd-bf54-bce7a79c82da": 680,
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": 1060,
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": 750,
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": 320,
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": 490,
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": 410,
     "ec56f60c-d437-406b-bad7-da0ed66c92b5": 220
@@ -1852,7 +1815,6 @@
     "ccdb8a66-9026-40dd-bf54-bce7a79c82da": "Red",
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": "Green",
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": "Blue",
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": "Cyan",
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": "Orange",
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": "Yellow",
     "ec56f60c-d437-406b-bad7-da0ed66c92b5": "Pink"
@@ -1907,7 +1869,6 @@
     "ccdb8a66-9026-40dd-bf54-bce7a79c82da": 235,
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": 230,
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": 267,
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": 220,
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": 248,
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": 105,
     "ec56f60c-d437-406b-bad7-da0ed66c92b5": 165
@@ -1940,7 +1901,6 @@
     "ccdb8a66-9026-40dd-bf54-bce7a79c82da": "Red",
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": "Green",
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": "Blue",
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": "Cyan",
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": "Orange",
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": "Yellow",
     "ec56f60c-d437-406b-bad7-da0ed66c92b5": "Pink"
@@ -1995,7 +1955,6 @@
     "ccdb8a66-9026-40dd-bf54-bce7a79c82da": 938,
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": 673,
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": 748,
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": 555,
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": 1097,
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": 110,
     "ec56f60c-d437-406b-bad7-da0ed66c92b5": 515
@@ -2028,7 +1987,6 @@
     "ccdb8a66-9026-40dd-bf54-bce7a79c82da": "Red",
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": "Green",
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": "Blue",
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": "Cyan",
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": "Red",
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": "Yellow",
     "ec56f60c-d437-406b-bad7-da0ed66c92b5": "Pink"
@@ -2077,7 +2035,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": 380,
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": 495,
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": 260,
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": 495,
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": 328,
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": 180
    },
@@ -2103,7 +2060,6 @@
     "ce2a0d9e-802f-4558-85c8-3c1fc097841f": "Green",
     "d204a5d6-c9ba-4a26-8bc3-b6cbeb1734a2": "Cyan",
     "d4532da4-2d4d-4640-bfa5-6e4275e2f91e": "Blue",
-    "d4a92a51-c364-4a78-82cf-ea2304ec04eb": "Cyan",
     "dbc81dca-8fe5-4686-8107-7751ff3b3bd9": "Red",
     "e045a6a3-3e4b-49ae-bd40-b72af8c57ea8": "Yellow"
    }
@@ -2224,15 +2180,6 @@
   {
    "t": "2026-11-30T09:56:27.068Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "skibertum was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:56:27.068Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 1,
    "round": 1,
    "coins": 2,
@@ -2547,15 +2494,6 @@
   },
   {
    "t": "2026-11-30T09:56:27.196Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "bicycl01 was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:56:27.196Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -2862,15 +2800,6 @@
   },
   {
    "t": "2026-11-30T09:56:29.125Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "di4mydns was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:56:29.125Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -3168,15 +3097,6 @@
   },
   {
    "t": "2026-11-30T09:56:30.465Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "ausoare was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:56:30.465Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -3456,15 +3376,6 @@
   },
   {
    "t": "2026-11-30T09:56:43.224Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "ant0511 was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:56:43.224Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -3727,15 +3638,6 @@
   {
    "t": "2026-11-30T09:56:43.226Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "anemioa was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:56:43.226Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 1,
    "round": 1,
    "coins": 3,
@@ -4014,15 +3916,6 @@
   },
   {
    "t": "2026-11-30T09:56:44.965Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "Spookyhi was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:56:44.965Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -4267,15 +4160,6 @@
   {
    "t": "2026-11-30T09:56:47.475Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "Azenami was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:56:47.475Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 1,
    "round": 1,
    "coins": 3,
@@ -4536,15 +4420,6 @@
   },
   {
    "t": "2026-11-30T09:57:00.225Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "yeetdapro was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:00.225Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -4771,15 +4646,6 @@
   {
    "t": "2026-11-30T09:57:00.257Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "aFein was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:00.257Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 1,
    "round": 1,
    "coins": 2,
@@ -5022,15 +4888,6 @@
   },
   {
    "t": "2026-11-30T09:57:03.306Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "mira911 was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:03.306Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -5256,15 +5113,6 @@
   },
   {
    "t": "2026-11-30T09:57:07.476Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "Pxstellix_ was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:07.476Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -5481,15 +5329,6 @@
   },
   {
    "t": "2026-11-30T09:57:09.036Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "DoubleARON2602 was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:09.036Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -5697,15 +5536,6 @@
   },
   {
    "t": "2026-11-30T09:57:18.138Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "Grenenk was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:18.138Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -5904,15 +5734,6 @@
   },
   {
    "t": "2026-11-30T09:57:30.137Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "ancan14 was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:30.137Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -6102,15 +5923,6 @@
   },
   {
    "t": "2026-11-30T09:57:32.377Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "ogkd was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:32.377Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -6291,15 +6103,6 @@
   },
   {
    "t": "2026-11-30T09:57:33.117Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "Suhji was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:33.117Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -6463,15 +6266,6 @@
   {
    "t": "2026-11-30T09:57:33.416Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "Tempest35722334 was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:33.416Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 1,
    "round": 1,
    "coins": 3,
@@ -6678,15 +6472,6 @@
   },
   {
    "t": "2026-11-30T09:57:39.034Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "BidoofForevers was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:39.034Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -6840,15 +6625,6 @@
   },
   {
    "t": "2026-11-30T09:57:42.148Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "RealBottomG was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:57:42.148Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -6976,15 +6752,6 @@
   {
    "t": "2026-11-30T09:58:02.259Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "shosh1n was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:58:02.259Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 1,
    "round": 1,
    "coins": 3,
@@ -7128,15 +6895,6 @@
   },
   {
    "t": "2026-11-30T09:58:02.413Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "wherewhyhow was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:58:02.413Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -7246,15 +7004,6 @@
   {
    "t": "2026-11-30T09:58:03.170Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "derlinmerit was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:58:03.170Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 1,
    "round": 1,
    "coins": 3,
@@ -7380,15 +7129,6 @@
   },
   {
    "t": "2026-11-30T09:58:22.111Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "xXMarksCraftXx was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:58:22.111Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -7497,15 +7237,6 @@
   },
   {
    "t": "2026-11-30T09:59:14.155Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "Sskyfi was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:59:14.155Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -7597,15 +7328,6 @@
   {
    "t": "2026-11-30T09:59:16.801Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "but_why_thou was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T09:59:16.801Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 1,
    "round": 1,
    "coins": 3,
@@ -7740,15 +7462,6 @@
   },
   {
    "t": "2026-11-30T10:00:12.765Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "SimiLesbian was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:00:12.765Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -7843,7 +7556,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Green"
   },
   {
@@ -7852,7 +7565,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Cyan"
   },
   {
@@ -7861,7 +7574,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Cyan"
   },
   {
@@ -7870,7 +7583,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Orange"
   },
   {
@@ -7879,7 +7592,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Orange"
   },
   {
@@ -7888,7 +7601,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Orange"
   },
   {
@@ -7897,7 +7610,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Blue"
   },
   {
@@ -7906,7 +7619,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Blue"
   },
   {
@@ -8335,15 +8048,6 @@
   {
    "t": "2026-11-30T10:03:54.278Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
-   "game": 1,
-   "round": 1,
-   "coins": 86,
-   "reason": "Team Placement #4",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:03:54.278Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 1,
    "round": 1,
    "coins": 86,
@@ -8631,15 +8335,6 @@
   },
   {
    "t": "2026-11-30T10:05:01.341Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "derlinmerit was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:05:01.341Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -8955,15 +8650,6 @@
   },
   {
    "t": "2026-11-30T10:05:12.541Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "ausoare was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:05:12.541Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -9253,15 +8939,6 @@
   {
    "t": "2026-11-30T10:05:17.937Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "Psyquack_ was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:05:17.937Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 1,
    "round": 1,
    "coins": 2,
@@ -9567,15 +9244,6 @@
   },
   {
    "t": "2026-11-30T10:05:19.757Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "leetdestroyer was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:05:19.757Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -9864,15 +9532,6 @@
   },
   {
    "t": "2026-11-30T10:05:23.588Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "mira911 was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:05:23.588Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -10152,15 +9811,6 @@
   },
   {
    "t": "2026-11-30T10:05:36.047Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "PineappleZeWiz was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:05:36.047Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -10431,15 +10081,6 @@
   },
   {
    "t": "2026-11-30T10:05:37.448Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "cwign was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:05:37.448Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -10701,15 +10342,6 @@
   },
   {
    "t": "2026-11-30T10:05:38.485Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "PixelFireBall was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:05:38.485Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -10962,15 +10594,6 @@
   },
   {
    "t": "2026-11-30T10:05:38.660Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "Grenenk was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:05:38.660Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -11160,15 +10783,6 @@
   },
   {
    "t": "2026-11-30T10:05:59.576Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 30,
-   "reason": "Coin Crate",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:05:59.576Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -11233,15 +10847,6 @@
   {
    "t": "2026-11-30T10:06:12.097Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "SimiLesbian was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:06:12.097Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 1,
    "round": 1,
    "coins": 3,
@@ -11484,15 +11089,6 @@
   },
   {
    "t": "2026-11-30T10:06:17.606Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "Tempest35722334 was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:06:17.606Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -11718,15 +11314,6 @@
   },
   {
    "t": "2026-11-30T10:06:51.038Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "Sskyfi was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:06:51.038Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -11943,15 +11530,6 @@
   },
   {
    "t": "2026-11-30T10:07:34.369Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "di4mydns was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:07:34.369Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -12150,15 +11728,6 @@
   },
   {
    "t": "2026-11-30T10:08:30.249Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "aesio was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:08:30.249Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -12345,15 +11914,6 @@
    "coins": 2,
    "reason": "upside_frown was eliminated",
    "team": "Green"
-  },
-  {
-   "t": "2026-11-30T10:08:33.261Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "upside_frown was eliminated",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T10:08:33.261Z",
@@ -12546,15 +12106,6 @@
   },
   {
    "t": "2026-11-30T10:08:45.547Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "Yugodo was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:08:45.547Z",
    "uuid": "3c9d1973-2e09-49c4-9bf2-9db6393d0317",
    "game": 1,
    "round": 1,
@@ -12735,15 +12286,6 @@
   },
   {
    "t": "2026-11-30T10:09:38.934Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "anemioa was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:09:38.934Z",
    "uuid": "3c9d1973-2e09-49c4-9bf2-9db6393d0317",
    "game": 1,
    "round": 1,
@@ -12915,15 +12457,6 @@
   },
   {
    "t": "2026-11-30T10:09:58.217Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 2,
-   "reason": "BidoofForevers was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:09:58.217Z",
    "uuid": "3c9d1973-2e09-49c4-9bf2-9db6393d0317",
    "game": 1,
    "round": 1,
@@ -13086,15 +12619,6 @@
   },
   {
    "t": "2026-11-30T10:10:07.942Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "nG91HKl was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:10:07.942Z",
    "uuid": "3c9d1973-2e09-49c4-9bf2-9db6393d0317",
    "game": 1,
    "round": 1,
@@ -13248,15 +12772,6 @@
   },
   {
    "t": "2026-11-30T10:10:08.147Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 3,
-   "reason": "yeetdapro was eliminated",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:10:08.147Z",
    "uuid": "3c9d1973-2e09-49c4-9bf2-9db6393d0317",
    "game": 1,
    "round": 1,
@@ -13360,7 +12875,7 @@
    "game": 1,
    "round": 1,
    "coins": 33,
-   "reason": "You eliminated Vortorix",
+   "reason": "You eliminated a player",
    "team": "Green"
   },
   {
@@ -13369,7 +12884,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Red"
   },
   {
@@ -13378,7 +12893,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Red"
   },
   {
@@ -13387,7 +12902,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Green"
   },
   {
@@ -13396,7 +12911,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Green"
   },
   {
@@ -13405,7 +12920,7 @@
    "game": 1,
    "round": 1,
    "coins": 3,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Pink"
   },
   {
@@ -13414,7 +12929,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Yellow"
   },
   {
@@ -13423,7 +12938,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Yellow"
   },
   {
@@ -13432,7 +12947,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Yellow"
   },
   {
@@ -13441,7 +12956,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Blue"
   },
   {
@@ -13450,7 +12965,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Blue"
   },
   {
@@ -13459,7 +12974,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Aqua"
   },
   {
@@ -13468,7 +12983,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Lime"
   },
   {
@@ -13477,7 +12992,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Lime"
   },
   {
@@ -13486,7 +13001,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Lime"
   },
   {
@@ -13495,7 +13010,7 @@
    "game": 1,
    "round": 1,
    "coins": 2,
-   "reason": "Vortorix was eliminated",
+   "reason": "a player was eliminated",
    "team": "Lime"
   },
   {
@@ -14823,15 +14338,6 @@
   },
   {
    "t": "2026-11-30T10:12:45.259Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 1,
-   "round": 1,
-   "coins": 65,
-   "reason": "Team Placement #8",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:12:45.259Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 1,
    "round": 1,
@@ -15497,15 +15003,6 @@
    "team": "Blue"
   },
   {
-   "t": "2026-11-30T10:21:15.480Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 2,
-   "round": 1,
-   "coins": 56,
-   "reason": "Finished in 13th place",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T10:21:17.431Z",
    "uuid": "8a9c5065-a07b-473c-b492-558168baa430",
    "game": 2,
@@ -15939,15 +15436,6 @@
   },
   {
    "t": "2026-11-30T10:23:54.021Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 2,
-   "round": 1,
-   "coins": 32,
-   "reason": "Finished in 25th place",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:23:54.021Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
    "game": 2,
    "round": 1,
@@ -15958,15 +15446,6 @@
   {
    "t": "2026-11-30T10:23:54.021Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 2,
-   "round": 1,
-   "coins": 26,
-   "reason": "Your whole team finished the race!",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:23:54.021Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 2,
    "round": 1,
    "coins": 26,
@@ -16245,15 +15724,6 @@
   },
   {
    "t": "2026-11-30T10:25:59.376Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 2,
-   "round": 1,
-   "coins": 30,
-   "reason": "Finished in 26th place",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:25:59.376Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
    "game": 2,
    "round": 1,
@@ -16264,15 +15734,6 @@
   {
    "t": "2026-11-30T10:25:59.376Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 2,
-   "round": 1,
-   "coins": 38,
-   "reason": "Your whole team finished the race!",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:25:59.376Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 2,
    "round": 1,
    "coins": 38,
@@ -16694,15 +16155,6 @@
    "team": "Yellow"
   },
   {
-   "t": "2026-11-30T10:27:13.827Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 2,
-   "round": 1,
-   "coins": 22,
-   "reason": "Finished in 30th place",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T10:27:13.874Z",
    "uuid": "60f55263-d2e0-4ed4-89d0-68012b89b319",
    "game": 2,
@@ -17115,15 +16567,6 @@
    "coins": 21,
    "reason": "Finished in 27th place",
    "team": "Blue"
-  },
-  {
-   "t": "2026-11-30T10:28:42.627Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 2,
-   "round": 1,
-   "coins": 26,
-   "reason": "Finished in 28th place",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T10:28:43.722Z",
@@ -17891,15 +17334,6 @@
    "team": "Orange"
   },
   {
-   "t": "2026-11-30T10:33:48.298Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 2,
-   "round": 1,
-   "coins": 34,
-   "reason": "Finished in 24th place",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T10:33:48.332Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
    "game": 2,
@@ -17920,15 +17354,6 @@
   {
    "t": "2026-11-30T10:33:48.332Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 2,
-   "round": 1,
-   "coins": 38,
-   "reason": "Your whole team finished the race!",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:33:48.332Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 2,
    "round": 1,
    "coins": 38,
@@ -18233,15 +17658,6 @@
    "team": "Yellow"
   },
   {
-   "t": "2026-11-30T10:36:01.931Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 2,
-   "round": 1,
-   "coins": 52,
-   "reason": "Finished in 15th place",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T10:36:02.486Z",
    "uuid": "3d3132d6-77ea-46da-aab4-17b3dd6a3a07",
    "game": 2,
@@ -18361,15 +17777,6 @@
   {
    "t": "2026-11-30T10:36:17.930Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 2,
-   "round": 1,
-   "coins": 38,
-   "reason": "Your whole team finished the race!",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:36:17.930Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 2,
    "round": 1,
    "coins": 38,
@@ -18639,15 +18046,6 @@
   },
   {
    "t": "2026-11-30T10:40:36.415Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 3,
-   "round": 1,
-   "coins": 20,
-   "reason": "Tempest35722334 burned to death",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:40:36.415Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 3,
    "round": 1,
@@ -18963,15 +18361,6 @@
   },
   {
    "t": "2026-11-30T10:40:54.697Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 3,
-   "round": 1,
-   "coins": 20,
-   "reason": "xXMarksCraftXx fell out of the world",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:40:54.697Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 3,
    "round": 1,
@@ -19270,15 +18659,6 @@
   {
    "t": "2026-11-30T10:41:23.993Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 3,
-   "round": 1,
-   "coins": 20,
-   "reason": "BidoofForevers fell out of the world",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:41:23.993Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 3,
    "round": 1,
    "coins": 20,
@@ -19593,15 +18973,6 @@
   },
   {
    "t": "2026-11-30T10:43:01.997Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 3,
-   "round": 1,
-   "coins": 20,
-   "reason": "ant0511 fell out of the world",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:43:01.997Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 3,
    "round": 1,
@@ -19882,15 +19253,6 @@
   {
    "t": "2026-11-30T10:43:25.297Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 3,
-   "round": 1,
-   "coins": 20,
-   "reason": "PixelFireBall fell out of the world",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:43:25.297Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 3,
    "round": 1,
    "coins": 20,
@@ -20187,15 +19549,6 @@
   },
   {
    "t": "2026-11-30T10:44:25.549Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 3,
-   "round": 1,
-   "coins": 20,
-   "reason": "Yugodo was shot by derlinmerit",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:44:25.549Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 3,
    "round": 1,
@@ -20263,7 +19616,7 @@
    "game": 3,
    "round": 1,
    "coins": 105,
-   "reason": "You eliminated Vortorix",
+   "reason": "You eliminated a player",
    "team": "Red"
   },
   {
@@ -20272,7 +19625,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Red"
   },
   {
@@ -20281,7 +19634,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Red"
   },
   {
@@ -20290,7 +19643,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Red"
   },
   {
@@ -20299,7 +19652,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Red"
   },
   {
@@ -20308,7 +19661,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Green"
   },
   {
@@ -20317,7 +19670,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Green"
   },
   {
@@ -20326,7 +19679,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Green"
   },
   {
@@ -20335,7 +19688,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Green"
   },
   {
@@ -20344,7 +19697,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Pink"
   },
   {
@@ -20353,7 +19706,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Pink"
   },
   {
@@ -20362,7 +19715,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Pink"
   },
   {
@@ -20371,7 +19724,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Pink"
   },
   {
@@ -20380,7 +19733,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Blue"
   },
   {
@@ -20389,7 +19742,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Blue"
   },
   {
@@ -20398,7 +19751,7 @@
    "game": 3,
    "round": 1,
    "coins": 20,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Purple"
   },
   {
@@ -20407,7 +19760,7 @@
    "game": 3,
    "round": 1,
    "coins": 20,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Purple"
   },
   {
@@ -20416,7 +19769,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Orange"
   },
   {
@@ -20425,7 +19778,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Orange"
   },
   {
@@ -20434,7 +19787,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Orange"
   },
   {
@@ -20443,7 +19796,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Orange"
   },
   {
@@ -20452,7 +19805,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Aqua"
   },
   {
@@ -20461,7 +19814,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Aqua"
   },
   {
@@ -20470,7 +19823,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Aqua"
   },
   {
@@ -20479,7 +19832,7 @@
    "game": 3,
    "round": 1,
    "coins": 20,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Cyan"
   },
   {
@@ -20488,7 +19841,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Yellow"
   },
   {
@@ -20497,7 +19850,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Yellow"
   },
   {
@@ -20506,7 +19859,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Yellow"
   },
   {
@@ -20515,7 +19868,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Lime"
   },
   {
@@ -20524,7 +19877,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Lime"
   },
   {
@@ -20533,7 +19886,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Lime"
   },
   {
@@ -20542,7 +19895,7 @@
    "game": 3,
    "round": 1,
    "coins": 15,
-   "reason": "Vortorix was slain by upside_frown",
+   "reason": "a player was slain by upside_frown",
    "team": "Lime"
   },
   {
@@ -25002,15 +24355,6 @@
   },
   {
    "t": "2026-11-30T10:58:14.642Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived di4mydns",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:58:14.642Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 4,
    "round": 1,
@@ -25300,15 +24644,6 @@
   {
    "t": "2026-11-30T10:58:15.040Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:58:15.040Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 4,
    "round": 1,
    "coins": 4,
@@ -25614,15 +24949,6 @@
   },
   {
    "t": "2026-11-30T10:58:22.040Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:58:22.040Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 4,
    "round": 1,
@@ -25912,15 +25238,6 @@
   {
    "t": "2026-11-30T10:58:29.779Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:58:29.779Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 4,
    "round": 1,
    "coins": 4,
@@ -26226,15 +25543,6 @@
   },
   {
    "t": "2026-11-30T10:58:42.045Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:58:42.045Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 4,
    "round": 1,
@@ -26524,15 +25832,6 @@
   {
    "t": "2026-11-30T10:58:50.488Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:58:50.488Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 4,
    "round": 1,
    "coins": 4,
@@ -26838,15 +26137,6 @@
   },
   {
    "t": "2026-11-30T10:58:56.091Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:58:56.091Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 4,
    "round": 1,
@@ -27144,15 +26434,6 @@
   },
   {
    "t": "2026-11-30T10:59:01.680Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:59:01.680Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 4,
    "round": 1,
@@ -27441,15 +26722,6 @@
   },
   {
    "t": "2026-11-30T10:59:10.996Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived upside_frown",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:59:10.996Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 4,
    "round": 1,
@@ -27721,15 +26993,6 @@
   {
    "t": "2026-11-30T10:59:11.043Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived anemioa",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:59:11.043Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 4,
    "round": 1,
    "coins": 4,
@@ -28017,15 +27280,6 @@
   },
   {
    "t": "2026-11-30T10:59:11.043Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived RealBottomG",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:59:11.043Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 4,
    "round": 1,
@@ -28288,15 +27542,6 @@
   {
    "t": "2026-11-30T10:59:11.193Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:59:11.193Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 4,
    "round": 1,
    "coins": 4,
@@ -28575,15 +27820,6 @@
   },
   {
    "t": "2026-11-30T10:59:23.987Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T10:59:23.987Z",
    "uuid": "a62d50aa-8f82-4146-b801-fcc442538a98",
    "game": 4,
    "round": 1,
@@ -28642,7 +27878,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Red"
   },
   {
@@ -28651,7 +27887,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Red"
   },
   {
@@ -28660,7 +27896,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Red"
   },
   {
@@ -28669,7 +27905,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Green"
   },
   {
@@ -28678,7 +27914,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Green"
   },
   {
@@ -28687,7 +27923,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Green"
   },
   {
@@ -28696,7 +27932,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Green"
   },
   {
@@ -28705,7 +27941,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Pink"
   },
   {
@@ -28714,7 +27950,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Pink"
   },
   {
@@ -28723,7 +27959,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Pink"
   },
   {
@@ -28732,7 +27968,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Blue"
   },
   {
@@ -28741,7 +27977,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Blue"
   },
   {
@@ -28750,7 +27986,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Blue"
   },
   {
@@ -28759,7 +27995,7 @@
    "game": 4,
    "round": 1,
    "coins": 4,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Purple"
   },
   {
@@ -28768,7 +28004,7 @@
    "game": 4,
    "round": 1,
    "coins": 4,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Purple"
   },
   {
@@ -28777,7 +28013,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Orange"
   },
   {
@@ -28786,7 +28022,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Orange"
   },
   {
@@ -28795,7 +28031,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Orange"
   },
   {
@@ -28804,7 +28040,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Aqua"
   },
   {
@@ -28813,7 +28049,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Aqua"
   },
   {
@@ -28822,7 +28058,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Aqua"
   },
   {
@@ -28831,7 +28067,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Aqua"
   },
   {
@@ -28840,7 +28076,7 @@
    "game": 4,
    "round": 1,
    "coins": 4,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Cyan"
   },
   {
@@ -28849,7 +28085,7 @@
    "game": 4,
    "round": 1,
    "coins": 4,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Cyan"
   },
   {
@@ -28858,7 +28094,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Yellow"
   },
   {
@@ -28867,7 +28103,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Yellow"
   },
   {
@@ -28876,7 +28112,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Yellow"
   },
   {
@@ -28885,7 +28121,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Yellow"
   },
   {
@@ -28894,7 +28130,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Lime"
   },
   {
@@ -28903,7 +28139,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Lime"
   },
   {
@@ -34668,15 +33904,6 @@
   },
   {
    "t": "2026-11-30T11:00:39.394Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived ausoare",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:00:39.394Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -34983,15 +34210,6 @@
   },
   {
    "t": "2026-11-30T11:00:39.797Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived mira911",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:00:39.797Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -35286,15 +34504,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:00:40.080Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:00:40.080Z",
@@ -35595,15 +34804,6 @@
   },
   {
    "t": "2026-11-30T11:00:52.341Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:00:52.341Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -35901,15 +35101,6 @@
   },
   {
    "t": "2026-11-30T11:00:58.892Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived PineappleZeWiz",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:00:58.892Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -36195,15 +35386,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:00:59.341Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:00:59.341Z",
@@ -36495,15 +35677,6 @@
   },
   {
    "t": "2026-11-30T11:01:06.346Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:01:06.346Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -36792,15 +35965,6 @@
   },
   {
    "t": "2026-11-30T11:01:11.797Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived ant0511",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:01:11.797Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -37080,15 +36244,6 @@
   },
   {
    "t": "2026-11-30T11:01:11.936Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived wherewhyhow",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:01:11.936Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -37359,15 +36514,6 @@
   },
   {
    "t": "2026-11-30T11:01:11.947Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived Yugodo",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:01:11.947Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -37626,15 +36772,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:01:11.947Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:01:11.947Z",
@@ -37899,15 +37036,6 @@
   },
   {
    "t": "2026-11-30T11:01:18.135Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:01:18.135Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -38169,15 +37297,6 @@
   },
   {
    "t": "2026-11-30T11:01:23.341Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived Grenenk",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:01:23.341Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -38427,15 +37546,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:01:23.739Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:01:23.739Z",
@@ -38691,15 +37801,6 @@
   },
   {
    "t": "2026-11-30T11:01:29.940Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:01:29.940Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -38949,15 +38050,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:01:43.641Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:01:43.641Z",
@@ -39213,15 +38305,6 @@
   },
   {
    "t": "2026-11-30T11:01:49.255Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:01:49.255Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -39471,15 +38554,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:01:58.429Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:01:58.429Z",
@@ -39735,15 +38809,6 @@
   },
   {
    "t": "2026-11-30T11:02:04.630Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:02:04.630Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -39996,15 +39061,6 @@
   },
   {
    "t": "2026-11-30T11:02:09.282Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:02:09.282Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -40254,15 +39310,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:02:13.496Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:02:13.496Z",
@@ -40518,15 +39565,6 @@
   },
   {
    "t": "2026-11-30T11:02:20.197Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:02:20.197Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -40776,15 +39814,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:02:24.397Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:02:24.397Z",
@@ -41040,15 +40069,6 @@
   },
   {
    "t": "2026-11-30T11:02:24.547Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived upside_frown",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:02:24.547Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -41292,15 +40312,6 @@
   },
   {
    "t": "2026-11-30T11:02:24.643Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived ogkd",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:02:24.643Z",
    "uuid": "dbc81dca-8fe5-4686-8107-7751ff3b3bd9",
    "game": 4,
    "round": 1,
@@ -41535,15 +40546,6 @@
   },
   {
    "t": "2026-11-30T11:02:24.701Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived Azenami",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:02:24.701Z",
    "uuid": "dbc81dca-8fe5-4686-8107-7751ff3b3bd9",
    "game": 4,
    "round": 1,
@@ -41683,7 +40685,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Aqua"
   },
   {
@@ -41692,7 +40694,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Yellow"
   },
   {
@@ -41701,7 +40703,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Pink"
   },
   {
@@ -41710,7 +40712,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Lime"
   },
   {
@@ -41719,7 +40721,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Red"
   },
   {
@@ -41728,7 +40730,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Green"
   },
   {
@@ -41737,7 +40739,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Blue"
   },
   {
@@ -41746,7 +40748,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Pink"
   },
   {
@@ -41755,7 +40757,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Yellow"
   },
   {
@@ -41764,7 +40766,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Red"
   },
   {
@@ -41773,7 +40775,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Orange"
   },
   {
@@ -41782,7 +40784,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Pink"
   },
   {
@@ -41791,7 +40793,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Blue"
   },
   {
@@ -41800,7 +40802,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Aqua"
   },
   {
@@ -41809,7 +40811,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Lime"
   },
   {
@@ -41818,7 +40820,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Yellow"
   },
   {
@@ -41827,7 +40829,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Red"
   },
   {
@@ -41836,7 +40838,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Lime"
   },
   {
@@ -41845,7 +40847,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Green"
   },
   {
@@ -41854,7 +40856,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Aqua"
   },
   {
@@ -41863,7 +40865,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Orange"
   },
   {
@@ -41872,7 +40874,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Green"
   },
   {
@@ -41881,7 +40883,7 @@
    "game": 4,
    "round": 1,
    "coins": 4,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Cyan"
   },
   {
@@ -41890,7 +40892,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Orange"
   },
   {
@@ -41899,7 +40901,7 @@
    "game": 4,
    "round": 1,
    "coins": 4,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Purple"
   },
   {
@@ -45441,15 +44443,6 @@
   },
   {
    "t": "2026-11-30T11:03:03.497Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Outlived ausoare",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:03:03.497Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -45753,15 +44746,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:03:05.291Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:03:05.291Z",
@@ -46071,15 +45055,6 @@
   },
   {
    "t": "2026-11-30T11:03:12.290Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:03:12.290Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -46383,15 +45358,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:03:19.292Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:03:19.292Z",
@@ -46701,15 +45667,6 @@
   },
   {
    "t": "2026-11-30T11:03:26.296Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:03:26.296Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -47013,15 +45970,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:03:31.886Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:03:31.886Z",
@@ -47331,15 +46279,6 @@
   },
   {
    "t": "2026-11-30T11:03:40.341Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:03:40.341Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -47643,15 +46582,6 @@
    "coins": 3,
    "reason": "Survived a wall",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:03:45.938Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:03:45.938Z",
@@ -47961,15 +46891,6 @@
   },
   {
    "t": "2026-11-30T11:03:54.387Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:03:54.387Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -48276,15 +47197,6 @@
   },
   {
    "t": "2026-11-30T11:04:02.853Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 4,
-   "round": 1,
-   "coins": 4,
-   "reason": "Survived a wall",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:04:02.853Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 4,
    "round": 1,
@@ -48505,7 +47417,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Aqua"
   },
   {
@@ -48514,7 +47426,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Yellow"
   },
   {
@@ -48523,7 +47435,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Pink"
   },
   {
@@ -48532,7 +47444,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Lime"
   },
   {
@@ -48541,7 +47453,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Red"
   },
   {
@@ -48550,7 +47462,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Green"
   },
   {
@@ -48559,7 +47471,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Blue"
   },
   {
@@ -48568,7 +47480,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Pink"
   },
   {
@@ -48577,7 +47489,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Yellow"
   },
   {
@@ -48586,7 +47498,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Red"
   },
   {
@@ -48595,7 +47507,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Lime"
   },
   {
@@ -48604,7 +47516,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Orange"
   },
   {
@@ -48613,7 +47525,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Green"
   },
   {
@@ -48622,7 +47534,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Pink"
   },
   {
@@ -48631,7 +47543,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Orange"
   },
   {
@@ -48640,7 +47552,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Blue"
   },
   {
@@ -48649,7 +47561,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Aqua"
   },
   {
@@ -48658,7 +47570,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Lime"
   },
   {
@@ -48667,7 +47579,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Yellow"
   },
   {
@@ -48676,7 +47588,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Yellow"
   },
   {
@@ -48685,7 +47597,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Red"
   },
   {
@@ -48694,7 +47606,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Blue"
   },
   {
@@ -48703,7 +47615,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Aqua"
   },
   {
@@ -48712,7 +47624,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Lime"
   },
   {
@@ -48721,7 +47633,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Green"
   },
   {
@@ -48730,7 +47642,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Aqua"
   },
   {
@@ -48739,7 +47651,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Orange"
   },
   {
@@ -48748,7 +47660,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Green"
   },
   {
@@ -48757,7 +47669,7 @@
    "game": 4,
    "round": 1,
    "coins": 4,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Cyan"
   },
   {
@@ -48766,7 +47678,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Red"
   },
   {
@@ -48775,7 +47687,7 @@
    "game": 4,
    "round": 1,
    "coins": 3,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Orange"
   },
   {
@@ -48784,7 +47696,7 @@
    "game": 4,
    "round": 1,
    "coins": 4,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Cyan"
   },
   {
@@ -48793,7 +47705,7 @@
    "game": 4,
    "round": 1,
    "coins": 4,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Purple"
   },
   {
@@ -48802,7 +47714,7 @@
    "game": 4,
    "round": 1,
    "coins": 4,
-   "reason": "Outlived Vortorix",
+   "reason": "Outlived a player",
    "team": "Purple"
   },
   {
@@ -55817,15 +54729,6 @@
    "team": "Red"
   },
   {
-   "t": "2026-11-30T11:07:47.721Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 5,
-   "round": 1,
-   "coins": 224,
-   "reason": "You whacked a chicken, finishing in 7th place!",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T11:07:48.501Z",
    "uuid": "c3a62165-c0f8-4994-8324-5821a6275dc6",
    "game": 5,
@@ -55986,15 +54889,6 @@
    "coins": 204,
    "reason": "You whacked a chicken, finishing in 4th place!",
    "team": "Orange"
-  },
-  {
-   "t": "2026-11-30T11:09:21.682Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 5,
-   "round": 1,
-   "coins": 256,
-   "reason": "You whacked a chicken, finishing in 5th place!",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:09:22.459Z",
@@ -56164,15 +55058,6 @@
    "game": 5,
    "round": 1,
    "coins": 51,
-   "reason": "Your whole team made it to the chicken!",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:09:32.419Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 5,
-   "round": 1,
-   "coins": 50,
    "reason": "Your whole team made it to the chicken!",
    "team": "Cyan"
   },
@@ -56472,15 +55357,6 @@
    "coins": 58,
    "reason": "You whacked a chicken, finishing in 12th place!",
    "team": "Aqua"
-  },
-  {
-   "t": "2026-11-30T11:10:52.163Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 5,
-   "round": 1,
-   "coins": 75,
-   "reason": "You whacked a chicken, finishing in 13th place!",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:10:53.419Z",
@@ -57023,15 +55899,6 @@
    "team": "Aqua"
   },
   {
-   "t": "2026-11-30T11:13:02.875Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 5,
-   "round": 1,
-   "coins": 61,
-   "reason": "You whacked a chicken, finishing in 18th place!",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T11:13:07.232Z",
    "uuid": "3c9d1973-2e09-49c4-9bf2-9db6393d0317",
    "game": 5,
@@ -57061,15 +55928,6 @@
   {
    "t": "2026-11-30T11:13:07.561Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 5,
-   "round": 1,
-   "coins": 35,
-   "reason": "Your whole team made it to the chicken!",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:13:07.561Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 5,
    "round": 1,
    "coins": 35,
@@ -57203,15 +56061,6 @@
    "team": "Cyan"
   },
   {
-   "t": "2026-11-30T11:14:10.162Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 5,
-   "round": 1,
-   "coins": 256,
-   "reason": "You whacked a chicken, finishing in 5th place!",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T11:14:16.204Z",
    "uuid": "ce2a0d9e-802f-4558-85c8-3c1fc097841f",
    "game": 5,
@@ -57277,15 +56126,6 @@
   {
    "t": "2026-11-30T11:14:23.008Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 5,
-   "round": 1,
-   "coins": 67,
-   "reason": "Your whole team made it to the chicken!",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:14:23.008Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 5,
    "round": 1,
    "coins": 67,
@@ -57804,15 +56644,6 @@
    "coins": 42,
    "reason": "You whacked a chicken, finishing in 20th place!",
    "team": "Orange"
-  },
-  {
-   "t": "2026-11-30T11:15:35.365Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 5,
-   "round": 1,
-   "coins": 53,
-   "reason": "You whacked a chicken, finishing in 21st place!",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:15:36.913Z",
@@ -58391,15 +57222,6 @@
    "team": "Purple"
   },
   {
-   "t": "2026-11-30T11:17:26.274Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 5,
-   "round": 1,
-   "coins": 35,
-   "reason": "You whacked a chicken, finishing in 28th place!",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T11:17:26.709Z",
    "uuid": "2ea0a3ad-1b93-4d69-889f-40ebd578f292",
    "game": 5,
@@ -58515,15 +57337,6 @@
    "coins": 132,
    "reason": "You whacked a chicken, finishing in 10th place!",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:18:37.413Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 5,
-   "round": 1,
-   "coins": 80,
-   "reason": "You whacked a chicken, finishing in 11th place!",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:18:38.197Z",
@@ -59021,15 +57834,6 @@
    "team": "Pink"
   },
   {
-   "t": "2026-11-30T11:20:37.004Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 5,
-   "round": 1,
-   "coins": 64,
-   "reason": "You whacked a chicken, finishing in 17th place!",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T11:20:49.020Z",
    "uuid": "c3a62165-c0f8-4994-8324-5821a6275dc6",
    "game": 5,
@@ -59163,15 +57967,6 @@
    "coins": 6,
    "reason": "Outlived a player",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:23:05.848Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:23:05.848Z",
@@ -59463,15 +58258,6 @@
   },
   {
    "t": "2026-11-30T11:23:20.647Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:23:20.647Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -59760,15 +58546,6 @@
   },
   {
    "t": "2026-11-30T11:23:29.034Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:23:29.034Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -60048,15 +58825,6 @@
   },
   {
    "t": "2026-11-30T11:23:40.998Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:23:40.998Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -60318,15 +59086,6 @@
   },
   {
    "t": "2026-11-30T11:23:52.147Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:23:52.147Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -60567,15 +59326,6 @@
    "coins": 6,
    "reason": "Outlived a player",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:24:07.039Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:24:07.039Z",
@@ -60831,15 +59581,6 @@
   },
   {
    "t": "2026-11-30T11:24:22.947Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:24:22.947Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -61071,15 +59812,6 @@
    "coins": 6,
    "reason": "Outlived a player",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:24:26.743Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:24:26.743Z",
@@ -61317,15 +60049,6 @@
   },
   {
    "t": "2026-11-30T11:24:43.797Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:24:43.797Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -61551,15 +60274,6 @@
   },
   {
    "t": "2026-11-30T11:24:59.986Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:24:59.986Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -61776,15 +60490,6 @@
   },
   {
    "t": "2026-11-30T11:25:17.343Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:25:17.343Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -61980,15 +60685,6 @@
    "coins": 6,
    "reason": "Outlived a player",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:25:26.285Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:25:26.285Z",
@@ -62190,15 +60886,6 @@
   },
   {
    "t": "2026-11-30T11:25:30.993Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:25:30.993Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -62388,15 +61075,6 @@
   },
   {
    "t": "2026-11-30T11:25:37.496Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:25:37.496Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -62574,15 +61252,6 @@
    "coins": 6,
    "reason": "Outlived a player",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:25:40.531Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:25:40.531Z",
@@ -64368,15 +63037,6 @@
   },
   {
    "t": "2026-11-30T11:27:34.150Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:27:34.150Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -64674,15 +63334,6 @@
   },
   {
    "t": "2026-11-30T11:27:52.197Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:27:52.197Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -64968,15 +63619,6 @@
    "coins": 6,
    "reason": "Outlived a player",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:27:55.836Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:27:55.836Z",
@@ -65268,15 +63910,6 @@
   },
   {
    "t": "2026-11-30T11:27:57.342Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:27:57.342Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -65556,15 +64189,6 @@
   },
   {
    "t": "2026-11-30T11:28:00.788Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:28:00.788Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -65823,15 +64447,6 @@
    "coins": 6,
    "reason": "Outlived a player",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:28:05.341Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:28:05.341Z",
@@ -66096,15 +64711,6 @@
   },
   {
    "t": "2026-11-30T11:28:05.989Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:28:05.989Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -66354,15 +64960,6 @@
    "coins": 6,
    "reason": "Outlived a player",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:28:16.445Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:28:16.445Z",
@@ -69813,15 +68410,6 @@
   },
   {
    "t": "2026-11-30T11:30:30.985Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:30:30.985Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -70128,15 +68716,6 @@
   },
   {
    "t": "2026-11-30T11:30:46.946Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:30:46.946Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -70434,15 +69013,6 @@
   },
   {
    "t": "2026-11-30T11:31:19.386Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:31:19.386Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -70713,15 +69283,6 @@
   },
   {
    "t": "2026-11-30T11:31:20.997Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:31:20.997Z",
    "uuid": "fe4afd73-1565-41ba-a950-ef6b7ea9fbbb",
    "game": 6,
    "round": 1,
@@ -70989,15 +69550,6 @@
    "coins": 6,
    "reason": "Outlived a player",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:31:36.980Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:31:36.980Z",
@@ -71271,15 +69823,6 @@
   },
   {
    "t": "2026-11-30T11:31:52.157Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:31:52.157Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 6,
    "round": 1,
@@ -71541,15 +70084,6 @@
   },
   {
    "t": "2026-11-30T11:32:10.487Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:32:10.487Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 6,
    "round": 1,
@@ -71793,15 +70327,6 @@
   },
   {
    "t": "2026-11-30T11:32:12.691Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:32:12.691Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 6,
    "round": 1,
@@ -72036,15 +70561,6 @@
   },
   {
    "t": "2026-11-30T11:32:44.892Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:32:44.892Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 6,
    "round": 1,
@@ -72270,15 +70786,6 @@
   },
   {
    "t": "2026-11-30T11:32:46.895Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:32:46.895Z",
    "uuid": "8e3c54d3-5811-4a09-a24a-cfaf3be3cc61",
    "game": 6,
    "round": 1,
@@ -72492,15 +70999,6 @@
    "coins": 6,
    "reason": "Outlived a player",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:32:47.690Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 6,
-   "round": 1,
-   "coins": 8,
-   "reason": "Outlived a player",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:32:47.690Z",
@@ -75339,15 +73837,6 @@
   },
   {
    "t": "2026-11-30T11:36:52.685Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 7,
-   "round": 1,
-   "coins": 21,
-   "reason": "Bingo: Birch Sapling",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:36:52.685Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 7,
    "round": 1,
@@ -75804,15 +74293,6 @@
    "coins": 12,
    "reason": "Bingo: Composter",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T11:37:22.192Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 7,
-   "round": 1,
-   "coins": 27,
-   "reason": "Bingo: Cactus",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:37:22.192Z",
@@ -76482,15 +74962,6 @@
   },
   {
    "t": "2026-11-30T11:38:22.686Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 7,
-   "round": 1,
-   "coins": 18,
-   "reason": "Bingo: Flint",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:38:22.686Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 7,
    "round": 1,
@@ -76505,15 +74976,6 @@
    "round": 1,
    "coins": 19,
    "reason": "Bingo: Flint",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:38:32.690Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 7,
-   "round": 1,
-   "coins": 24,
-   "reason": "Bingo: Blue Orchid",
    "team": "Cyan"
   },
   {
@@ -77109,15 +75571,6 @@
    "coins": 16,
    "reason": "Bingo: Oak Fence",
    "team": "Lime"
-  },
-  {
-   "t": "2026-11-30T11:39:53.688Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 7,
-   "round": 1,
-   "coins": 22,
-   "reason": "Bingo: Ink Sac",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:39:53.688Z",
@@ -77796,15 +76249,6 @@
   },
   {
    "t": "2026-11-30T11:41:38.681Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 7,
-   "round": 1,
-   "coins": 16,
-   "reason": "Bingo: Snow Block",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:41:38.681Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 7,
    "round": 1,
@@ -78000,15 +76444,6 @@
    "coins": 25,
    "reason": "Bingo: Scaffolding",
    "team": "Blue"
-  },
-  {
-   "t": "2026-11-30T11:42:28.828Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 7,
-   "round": 1,
-   "coins": 22,
-   "reason": "Bingo: Oak Fence",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:42:28.828Z",
@@ -78720,15 +77155,6 @@
    "coins": 12,
    "reason": "Bingo: Snow Block",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T11:43:55.681Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 7,
-   "round": 1,
-   "coins": 16,
-   "reason": "Bingo: Campfire",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:43:55.681Z",
@@ -79155,15 +77581,6 @@
   },
   {
    "t": "2026-11-30T11:45:31.197Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 7,
-   "round": 1,
-   "coins": 34,
-   "reason": "Bingo: Golden Helmet",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:45:31.197Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 7,
    "round": 1,
@@ -79287,15 +77704,6 @@
    "coins": 50,
    "reason": "Bingo line: Column 5",
    "team": "Blue"
-  },
-  {
-   "t": "2026-11-30T11:45:36.196Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 7,
-   "round": 1,
-   "coins": 22,
-   "reason": "Bingo: Netherrack",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:45:36.196Z",
@@ -79690,7 +78098,7 @@
    "game": 8,
    "round": 1,
    "coins": 30,
-   "reason": "You eliminated Vortorix",
+   "reason": "You eliminated a player",
    "team": "Red"
   },
   {
@@ -79915,7 +78323,7 @@
    "game": 8,
    "round": 1,
    "coins": 30,
-   "reason": "You eliminated Vortorix",
+   "reason": "You eliminated a player",
    "team": "Blue"
   },
   {
@@ -80351,15 +78759,6 @@
    "team": "Cyan"
   },
   {
-   "t": "2026-11-30T11:50:23.647Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 8,
-   "round": 1,
-   "coins": 107,
-   "reason": "Battle Box round win",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T11:50:24.097Z",
    "uuid": "60f55263-d2e0-4ed4-89d0-68012b89b319",
    "game": 8,
@@ -80500,7 +78899,7 @@
    "game": 8,
    "round": 1,
    "coins": 30,
-   "reason": "You eliminated Vortorix",
+   "reason": "You eliminated a player",
    "team": "Green"
   },
   {
@@ -80734,7 +79133,7 @@
    "game": 8,
    "round": 1,
    "coins": 30,
-   "reason": "You eliminated Vortorix",
+   "reason": "You eliminated a player",
    "team": "Orange"
   },
   {
@@ -81094,7 +79493,7 @@
    "game": 8,
    "round": 1,
    "coins": 30,
-   "reason": "You eliminated Vortorix",
+   "reason": "You eliminated a player",
    "team": "Lime"
   },
   {
@@ -81253,15 +79652,6 @@
   {
    "t": "2026-11-30T11:53:58.250Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 8,
-   "round": 1,
-   "coins": 107,
-   "reason": "Battle Box bye",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T11:53:58.250Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 8,
    "round": 1,
    "coins": 107,
@@ -81719,15 +80109,6 @@
    "team": "Cyan"
   },
   {
-   "t": "2026-11-30T11:55:39.746Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 8,
-   "round": 1,
-   "coins": 106,
-   "reason": "Battle Box round win",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T11:55:42.350Z",
    "uuid": "206f59c4-a097-4c16-862b-de89d838b194",
    "game": 8,
@@ -82039,7 +80420,7 @@
    "game": 8,
    "round": 1,
    "coins": 30,
-   "reason": "You eliminated Vortorix",
+   "reason": "You eliminated a player",
    "team": "Yellow"
   },
   {
@@ -82421,15 +80802,6 @@
    "team": "Green"
   },
   {
-   "t": "2026-11-30T11:59:20.382Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 14,
-   "reason": "Checkpoint 1 completed",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T11:59:20.939Z",
    "uuid": "dbc81dca-8fe5-4686-8107-7751ff3b3bd9",
    "game": 9,
@@ -82653,15 +81025,6 @@
    "coins": 10,
    "reason": "Checkpoint 3 completed",
    "team": "Pink"
-  },
-  {
-   "t": "2026-11-30T11:59:31.845Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 13,
-   "reason": "Checkpoint 2 completed",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T11:59:33.087Z",
@@ -82943,15 +81306,6 @@
    "team": "Aqua"
   },
   {
-   "t": "2026-11-30T11:59:48.185Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 13,
-   "reason": "Checkpoint 3 completed",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T11:59:48.533Z",
    "uuid": "ec56f60c-d437-406b-bad7-da0ed66c92b5",
    "game": 9,
@@ -83066,15 +81420,6 @@
    "round": 1,
    "coins": 16,
    "reason": "Checkpoint 5 completed",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:00:04.141Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 17,
-   "reason": "Checkpoint 4 completed",
    "team": "Cyan"
   },
   {
@@ -83337,15 +81682,6 @@
    "coins": 13,
    "reason": "Checkpoint 8 completed",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T12:00:26.945Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 17,
-   "reason": "Checkpoint 5 completed",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T12:00:31.296Z",
@@ -83625,15 +81961,6 @@
    "coins": 12,
    "reason": "Checkpoint 4 completed",
    "team": "Pink"
-  },
-  {
-   "t": "2026-11-30T12:00:51.390Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 16,
-   "reason": "Checkpoint 6 completed",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T12:00:52.034Z",
@@ -84113,15 +82440,6 @@
    "team": "Yellow"
   },
   {
-   "t": "2026-11-30T12:01:39.293Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 17,
-   "reason": "Checkpoint 7 completed",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T12:01:40.589Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
    "game": 9,
@@ -84500,15 +82818,6 @@
    "team": "Cyan"
   },
   {
-   "t": "2026-11-30T12:02:26.537Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 17,
-   "reason": "Checkpoint 8 completed",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T12:02:26.983Z",
    "uuid": "c3a62165-c0f8-4994-8324-5821a6275dc6",
    "game": 9,
@@ -84615,15 +82924,6 @@
    "coins": 15,
    "reason": "Checkpoint 12 completed",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T12:02:40.394Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 16,
-   "reason": "Checkpoint 9 completed",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T12:02:42.939Z",
@@ -85004,15 +83304,6 @@
    "team": "Red"
   },
   {
-   "t": "2026-11-30T12:03:37.386Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 20,
-   "reason": "Checkpoint 10 completed",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T12:03:38.038Z",
    "uuid": "2ea0a3ad-1b93-4d69-889f-40ebd578f292",
    "game": 9,
@@ -85083,15 +83374,6 @@
    "coins": 15,
    "reason": "Checkpoint 15 completed",
    "team": "Blue"
-  },
-  {
-   "t": "2026-11-30T12:03:50.840Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 20,
-   "reason": "Checkpoint 11 completed",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T12:03:51.595Z",
@@ -85373,15 +83655,6 @@
    "team": "Red"
   },
   {
-   "t": "2026-11-30T12:04:49.341Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 20,
-   "reason": "Checkpoint 12 completed",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T12:04:50.499Z",
    "uuid": "ccdb8a66-9026-40dd-bf54-bce7a79c82da",
    "game": 9,
@@ -85488,15 +83761,6 @@
    "coins": 15,
    "reason": "Checkpoint 13 completed",
    "team": "Blue"
-  },
-  {
-   "t": "2026-11-30T12:05:12.892Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 9,
-   "round": 1,
-   "coins": 20,
-   "reason": "Checkpoint 13 completed",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T12:05:14.997Z",
@@ -86382,15 +84646,6 @@
   },
   {
    "t": "2026-11-30T12:11:37.035Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
-   "reason": "You successfully survived for 10 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:11:37.035Z",
    "uuid": "31d7019b-4991-418d-860a-e322a18ad21e",
    "game": 10,
    "round": 1,
@@ -86670,15 +84925,6 @@
   },
   {
    "t": "2026-11-30T12:11:47.035Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
-   "reason": "You successfully survived for 20 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:11:47.035Z",
    "uuid": "721fd643-c01c-4250-87f5-6834fee86d5b",
    "game": 10,
    "round": 1,
@@ -86773,7 +85019,7 @@
    "game": 10,
    "round": 1,
    "coins": 10,
-   "reason": "You tagged Vortorix",
+   "reason": "You tagged a player",
    "team": "Lime"
   },
   {
@@ -87111,15 +85357,6 @@
   },
   {
    "t": "2026-11-30T12:13:00.037Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 6,
-   "reason": "You successfully survived for 10 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:13:00.037Z",
    "uuid": "2fe715bb-4a54-48e9-b6a3-94b1f43658a2",
    "game": 10,
    "round": 1,
@@ -87299,15 +85536,6 @@
    "team": "Cyan"
   },
   {
-   "t": "2026-11-30T12:13:09.308Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 100,
-   "reason": "Your team tagged all enemies first!",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T12:13:10.027Z",
    "uuid": "8a9c5065-a07b-473c-b492-558168baa430",
    "game": 10,
@@ -87351,15 +85579,6 @@
    "coins": 5,
    "reason": "You successfully survived for 20 seconds.",
    "team": "Pink"
-  },
-  {
-   "t": "2026-11-30T12:13:10.027Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
-   "reason": "You successfully survived for 20 seconds.",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T12:13:10.027Z",
@@ -87615,15 +85834,6 @@
   },
   {
    "t": "2026-11-30T12:13:20.030Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
-   "reason": "You successfully survived for 30 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:13:20.030Z",
    "uuid": "7ed44f55-f08c-44ca-aaa8-f6f100c51590",
    "game": 10,
    "round": 1,
@@ -87741,15 +85951,6 @@
   },
   {
    "t": "2026-11-30T12:13:30.022Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 6,
-   "reason": "You successfully survived for 40 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:13:30.022Z",
    "uuid": "7ed44f55-f08c-44ca-aaa8-f6f100c51590",
    "game": 10,
    "round": 1,
@@ -87813,15 +86014,6 @@
   },
   {
    "t": "2026-11-30T12:13:40.036Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
-   "reason": "You successfully survived for 50 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:13:40.036Z",
    "uuid": "7ed44f55-f08c-44ca-aaa8-f6f100c51590",
    "game": 10,
    "round": 1,
@@ -87862,7 +86054,7 @@
    "game": 10,
    "round": 1,
    "coins": 2,
-   "reason": "You tagged Vortorix",
+   "reason": "You tagged a player",
    "team": "Blue"
   },
   {
@@ -88033,15 +86225,6 @@
    "game": 10,
    "round": 1,
    "coins": 6,
-   "reason": "You successfully survived for 10 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:14:23.034Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
    "reason": "You successfully survived for 10 seconds.",
    "team": "Cyan"
   },
@@ -88281,15 +86464,6 @@
   },
   {
    "t": "2026-11-30T12:14:33.027Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 6,
-   "reason": "You successfully survived for 20 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:14:33.027Z",
    "uuid": "8a9c5065-a07b-473c-b492-558168baa430",
    "game": 10,
    "round": 1,
@@ -88460,26 +86634,8 @@
    "team": "Cyan"
   },
   {
-   "t": "2026-11-30T12:14:42.149Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 100,
-   "reason": "Your team tagged all enemies first!",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T12:14:43.026Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
-   "reason": "You successfully survived for 30 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:14:43.026Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 10,
    "round": 1,
    "coins": 7,
@@ -88668,15 +86824,6 @@
   },
   {
    "t": "2026-11-30T12:14:53.034Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
-   "reason": "You successfully survived for 40 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:14:53.034Z",
    "uuid": "8a9c5065-a07b-473c-b492-558168baa430",
    "game": 10,
    "round": 1,
@@ -88753,15 +86900,6 @@
    "game": 10,
    "round": 1,
    "coins": 7,
-   "reason": "You successfully survived for 50 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:15:03.029Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 6,
    "reason": "You successfully survived for 50 seconds.",
    "team": "Cyan"
   },
@@ -88902,25 +87040,7 @@
   },
   {
    "t": "2026-11-30T12:15:13.037Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
-   "reason": "You successfully survived for 60 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:15:13.037Z",
    "uuid": "78016dd4-9853-42b2-9d0f-242a294158a5",
-   "game": 10,
-   "round": 1,
-   "coins": 75,
-   "reason": "Your team outlasted the hunter! Well played!",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:15:13.037Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
    "game": 10,
    "round": 1,
    "coins": 75,
@@ -89163,15 +87283,6 @@
   },
   {
    "t": "2026-11-30T12:15:46.023Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
-   "reason": "You successfully survived for 10 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:15:46.023Z",
    "uuid": "146bade1-e8e9-4e89-a463-59c1d8f9a2b7",
    "game": 10,
    "round": 1,
@@ -89342,15 +87453,6 @@
    "team": "Cyan"
   },
   {
-   "t": "2026-11-30T12:15:48.109Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 100,
-   "reason": "Your team tagged all enemies first!",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T12:15:48.468Z",
    "uuid": "ce2a0d9e-802f-4558-85c8-3c1fc097841f",
    "game": 10,
@@ -89439,15 +87541,6 @@
    "coins": 5,
    "reason": "You successfully survived for 20 seconds.",
    "team": "Pink"
-  },
-  {
-   "t": "2026-11-30T12:15:56.028Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 6,
-   "reason": "You successfully survived for 20 seconds.",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T12:15:56.028Z",
@@ -89541,15 +87634,6 @@
   },
   {
    "t": "2026-11-30T12:16:06.029Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
-   "reason": "You successfully survived for 30 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:16:06.029Z",
    "uuid": "146bade1-e8e9-4e89-a463-59c1d8f9a2b7",
    "game": 10,
    "round": 1,
@@ -89590,7 +87674,7 @@
    "game": 10,
    "round": 1,
    "coins": 7,
-   "reason": "You tagged Vortorix",
+   "reason": "You tagged a player",
    "team": "Aqua"
   },
   {
@@ -89914,7 +87998,7 @@
    "game": 10,
    "round": 1,
    "coins": 15,
-   "reason": "You tagged Vortorix",
+   "reason": "You tagged a player",
    "team": "Yellow"
   },
   {
@@ -91241,15 +89325,6 @@
    "team": "Blue"
   },
   {
-   "t": "2026-11-30T12:18:44.206Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 13,
-   "reason": "You tagged aFein",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T12:18:44.472Z",
    "uuid": "dbc81dca-8fe5-4686-8107-7751ff3b3bd9",
    "game": 10,
@@ -91475,24 +89550,6 @@
    "team": "Yellow"
   },
   {
-   "t": "2026-11-30T12:18:57.597Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 7,
-   "reason": "You tagged bicycl01",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:18:57.604Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 47,
-   "reason": "You've tagged all enemies! Good job!",
-   "team": "Cyan"
-  },
-  {
    "t": "2026-11-30T12:19:05.053Z",
    "uuid": "31d7019b-4991-418d-860a-e322a18ad21e",
    "game": 10,
@@ -91525,7 +89582,7 @@
    "game": 10,
    "round": 1,
    "coins": 15,
-   "reason": "You tagged Vortorix",
+   "reason": "You tagged a player",
    "team": "Green"
   },
   {
@@ -92457,15 +90514,6 @@
   },
   {
    "t": "2026-11-30T12:21:02.035Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 10,
-   "round": 1,
-   "coins": 6,
-   "reason": "You successfully survived for 10 seconds.",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:21:02.035Z",
    "uuid": "7ed44f55-f08c-44ca-aaa8-f6f100c51590",
    "game": 10,
    "round": 1,
@@ -92488,7 +90536,7 @@
    "game": 10,
    "round": 1,
    "coins": 13,
-   "reason": "You tagged Vortorix",
+   "reason": "You tagged a player",
    "team": "Lime"
   },
   {
@@ -93006,15 +91054,6 @@
   },
   {
    "t": "2026-11-30T12:26:51.686Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 11,
-   "round": 1,
-   "coins": 75,
-   "reason": "Your team was 1st to complete The Mighty Piston",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:26:51.686Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
    "game": 11,
    "round": 1,
@@ -93111,15 +91150,6 @@
    "coins": 70,
    "reason": "Your team was 2nd to complete The Mighty Piston",
    "team": "Blue"
-  },
-  {
-   "t": "2026-11-30T12:27:44.839Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 11,
-   "round": 1,
-   "coins": 75,
-   "reason": "Your team was 1st to complete Duckie",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T12:27:44.839Z",
@@ -93402,15 +91432,6 @@
   },
   {
    "t": "2026-11-30T12:31:09.330Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 11,
-   "round": 1,
-   "coins": 70,
-   "reason": "Your team was 2nd to complete Monument",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:31:09.330Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
    "game": 11,
    "round": 1,
@@ -93471,15 +91492,6 @@
    "coins": 60,
    "reason": "Your team was 4th to complete Tick Tock",
    "team": "Yellow"
-  },
-  {
-   "t": "2026-11-30T12:31:25.027Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 11,
-   "round": 1,
-   "coins": 65,
-   "reason": "Your team was 3rd to complete Duck?",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T12:31:25.027Z",
@@ -93798,15 +91810,6 @@
   },
   {
    "t": "2026-11-30T12:34:42.629Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 11,
-   "round": 1,
-   "coins": 50,
-   "reason": "Your team was 6th to complete Tick Tock",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:34:42.629Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
    "game": 11,
    "round": 1,
@@ -93834,15 +91837,6 @@
   },
   {
    "t": "2026-11-30T12:35:06.535Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 11,
-   "round": 1,
-   "coins": 45,
-   "reason": "Your team was 7th to complete The Mighty Piston",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:35:06.535Z",
    "uuid": "b5106c60-8120-464b-b4fd-04f0a8d42770",
    "game": 11,
    "round": 1,
@@ -93866,15 +91860,6 @@
    "round": 1,
    "coins": 45,
    "reason": "Your team was 7th to complete The Mighty Piston",
-   "team": "Cyan"
-  },
-  {
-   "t": "2026-11-30T12:35:24.839Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 11,
-   "round": 1,
-   "coins": 45,
-   "reason": "Your team was 7th to complete Tick Tock",
    "team": "Cyan"
   },
   {
@@ -94083,15 +92068,6 @@
    "coins": 8,
    "reason": "Unfinished builds filled in",
    "team": "Red"
-  },
-  {
-   "t": "2026-11-30T12:35:47.101Z",
-   "uuid": "d4a92a51-c364-4a78-82cf-ea2304ec04eb",
-   "game": 11,
-   "round": 1,
-   "coins": 70,
-   "reason": "Unfinished builds filled in",
-   "team": "Cyan"
   },
   {
    "t": "2026-11-30T12:35:47.101Z",
