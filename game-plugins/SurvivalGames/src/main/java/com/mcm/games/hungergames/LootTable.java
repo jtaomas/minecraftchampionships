@@ -57,6 +57,12 @@ public final class LootTable {
     /** Each diamond piece (sword, helmet, chestplate, leggings, boots) has its own flat chance in every chest. */
     public static final double DIAMOND_PIECE_CHANCE = 0.05;
     public static final double STRING_CHANCE = 0.03;
+    /**
+     * Owner 2026-12-07: lapis is rare (the enchanting tables no longer get free lapis), so an enchant is uncommon.
+     * A flat 4 % per chest (every tier, centre refill included) for 1-3 lapis, on top of the normal roll.
+     */
+    public static final double LAPIS_CHANCE = 0.04;
+    public static final int LAPIS_MIN = 1, LAPIS_MAX = 3;
     private static final Material[] DIAMOND_PIECES = {Material.DIAMOND_SWORD, Material.DIAMOND_HELMET,
             Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS};
 
@@ -201,6 +207,7 @@ public final class LootTable {
             }
         }
         if (rng.nextDouble() < STRING_CHANCE && extra < slots.size()) inv.setItem(slots.get(extra++), new ItemStack(Material.STRING, between(rng, 1, 2)));
+        if (rng.nextDouble() < LAPIS_CHANCE && extra < slots.size()) inv.setItem(slots.get(extra++), new ItemStack(Material.LAPIS_LAZULI, between(rng, LAPIS_MIN, LAPIS_MAX)));
         for (; idx < count && idx < slots.size(); idx++) {
             Entry e = rollDistinct(rng, tier, usedIds, usedArmour);
             if (e == null) break;

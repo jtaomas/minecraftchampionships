@@ -10,7 +10,7 @@ and drop floor open). Cells are 1x1x1; a cell is open if it holds nothing a play
             after gliding is a LANDED respawn); a second pass lists the extra leaks that exist only through water.
 Prints the leaks (clustered), the inside bounding box (-> play-bounds, + MARGIN), whether every gate spawn and the lap line are inside.
 
-  python -E tsf_leak_check.py <N> [map_dir] [--json out.json]
+  python -E tsf_leak_check.py <N> [map_dir] [--json out.json] [--plug] [--cap-up K]
 """
 import sys, os, re, json, time
 sys.path.append(os.path.expanduser(r"~\AppData\Roaming\Python\Python313\site-packages"))
@@ -23,6 +23,9 @@ N = int(sys.argv[1])
 D = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else os.path.join(ROOT, "plugins", "McmRace", "imported", "tsf_tunnel%d" % N)
 JOUT = sys.argv[sys.argv.index("--json") + 1] if "--json" in sys.argv else None
 CAP_UP = 2; MARGIN = 3
+# --cap-up K: let the flood climb K blocks above the strip top (default 2: no rockets, a glider never climbs above where it
+# started). A large K (e.g. 60) floods the start cave up to its ceiling: proves the cave is closed above the start too.
+if "--cap-up" in sys.argv: CAP_UP = int(sys.argv[sys.argv.index("--cap-up") + 1])
 OPEN_RE = re.compile(r"air$|^light$|short_grass|^grass$|tall_grass|fern|flower|allium|orchid|bluet|tulip|daisy|poppy|dandelion|"
                      r"cornflower|rose|peony|lilac|vine|torch|carpet|lily_pad|sapling|bush|button|sign|banner|rail|kelp|seagrass|"
                      r"cobweb|tripwire|string|lichen|roots|sprouts|petals|bubble|structure_void|redstone_wire|lever|pressure_plate|"

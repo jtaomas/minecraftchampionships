@@ -28,6 +28,18 @@ border:
     # 3:00 shrink to 55% (60 s), 4:30 warning, 5:00 chest refill + final shrink to Last Stand size, reached at 7:30 (same end as before).
     - { wait: 143, shrink: 60, radius-percent: 55 }
     - { wait: 60, shrink: 150, radius-percent: 0 }
+  # Height limit after the final shrink (owner 2026-12-07, like Sky Battle): when Last Stand starts, a ceiling comes down
+  # from just above the highest block in the Last Stand area to a few blocks above its ground, so nobody can camp on a
+  # roof. Living players whose feet are above it take damage (like outside the border) and get a TOO HIGH title +
+  # action-bar warning; blocks cannot be placed above it. Shown as a red boss bar (current Y) and a red particle layer.
+  # Keeps going in overtime. Never drops below a coin crate that is still in play.
+  height-limit:
+    enabled: true
+    start-above-top: 2          # start Y = the Last Stand area's highest block + 1 + this
+    end-above-ground: 4         # end Y = the map centre's standing level (pad floor + 1) + this
+    seconds: 75                 # time to come down from start to end
+    damage-hp: 1.0              # hp per damage tick while above it (1 hp = half a heart)...
+    damage-interval-ticks: 10   # ...every this many ticks (-> 1 heart per second)
 
 combat:
   mace-max-damage: 11.0
@@ -53,3 +65,12 @@ glowing:
 # Void / lava / mid-air deaths use the nearest safe ground (or the player's last safe spot).
 graves:
   enabled: true
+
+# Owner 2026-12-07: enchanting tables no longer get free lapis; lapis is a rare chest drop (4 % per chest, 1-3).
+# true = the old behaviour (64 lapis in every table, slot locked).
+enchanting:
+  free-lapis: false
+
+# Owner 2026-12-07: ~20 anvils per map (map.yml anvils:, placed at round start). true = they never chip or break.
+anvils:
+  unbreakable: true

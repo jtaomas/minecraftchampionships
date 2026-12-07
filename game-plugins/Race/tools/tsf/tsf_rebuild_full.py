@@ -129,7 +129,7 @@ def update_yml(leak_json):
     for base in COPIES:
         d = os.path.join(base, "tsf_tunnel%d" % N); fn = os.path.join(d, "map.yml")
         s = open(fn, "rb").read().decode("utf-8"); nl = "\r\n" if "\r\n" in s else "\n"; L = s.replace("\r\n", "\n").split("\n")
-        out = []; i = 0
+        out = []; i = 0; has_open = any(l.startswith("  drop-floor-open:") for l in L)
         while i < len(L):
             l = L[i]
             if l.startswith("seal:"):
@@ -144,15 +144,15 @@ def update_yml(leak_json):
                 out.append(re.sub(r'"$', '; rebuilt whole by tsf_rebuild_full.py (no route clip, original walls complete)"', l) if "rebuilt whole" not in l else l)
             elif l.startswith("  drop-floor:") and info.get("hatch"):
                 out.append("  drop-floor: %s" % json.dumps(info["hatch"]["rows"]))
-            elif l.startswith("  drop-floor-open:"):
-                pass
+            elif l.startswith("  drop-floor-open:") and (info.get("hatch") or has_open):
+                if not info.get("hatch"): out.append(l)          # tunnels 2 / 3: keep the slide set by tsf_high_start.py
             elif l.startswith("  drop-floor-block:"):
                 out.append(l)
                 h = info.get("hatch")
                 if h: out.append('  drop-floor-open: {"axis": "x", "from": %.1f, "step-ticks": 2}   # owner 2026-12-06: the hatch slides open from its seam, one row per 2 ticks' % h["seam"])
-                else: out.append('  drop-floor-open: {"axis": "z", "from": 10.0, "step-ticks": 2}   # owner 2026-12-06: the floor slides away from the pod edge, one row per 2 ticks')
+                elif not has_open: out.append('  drop-floor-open: {"axis": "z", "from": 10.0, "step-ticks": 2}   # owner 2026-12-06: the floor slides away from the pod edge, one row per 2 ticks')
             elif l.startswith("  guard:"):
-                out.append('  guard: "the original cave shell is complete (no route clip); tsf_leak_check.py finds no way out below the start height; leaving play-bounds or dropping below void-y sends you back"')
+                out.append('  guard: "the original cave shell is complete (no route clip); tsf_leak_check.py finds no way out of the start cave or below the start height; leaving play-bounds or dropping below void-y sends you back"')
             else: out.append(l)
             i += 1
         open(fn, "wb").write(nl.join(out).encode("utf-8"))

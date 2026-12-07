@@ -12,17 +12,17 @@ rotation: true
 laps: 1
 round-seconds: 300
 void-y: -21
-play-bounds: [-26, -22, 0, 81, 218, 1451]   # owner 2026-12-06: tight round the real cave (tsf_leak_check.py); outside = back to the start
-overview: [28.5, 218, 14.0, 0, 25]
-start:     # owner 2026-12-06: the original start - stand on a solid floor at the map's own spawn, it opens at GO
-  strip: [18, 212, 10, 38, 213, 17]
+play-bounds: [-26, -22, 0, 81, 236, 1451]   # owner 2026-12-06: tight round the real cave (tsf_leak_check.py); outside = back to the start
+overview: [28.0, 230, 10.5, 0, 25]
+start:     # owner 2026-12-07: start as high as the start cave allows (tsf_high_start.py: floor y 229, was 211; 3 empty cells above it); the floor slides open at GO
+  strip: [23, 230, 10, 32, 231, 13]
   yaw: 0
   spawn-step: 1.0
   barrier-block: minecraft:glass
-  barrier: [[17, 212, 9, 17, 214, 9], [17, 212, 10, 17, 214, 10], [17, 212, 11, 17, 214, 11], [17, 212, 12, 17, 214, 12], [17, 212, 13, 17, 214, 13], [17, 212, 14, 17, 214, 14], [17, 212, 15, 17, 214, 15], [17, 212, 16, 17, 214, 16], [17, 212, 17, 17, 214, 17], [17, 212, 18, 17, 214, 18], [18, 212, 9, 18, 214, 9], [18, 212, 18, 18, 214, 18], [19, 212, 9, 19, 214, 9], [19, 212, 18, 19, 214, 18], [20, 212, 9, 20, 214, 9], [20, 212, 18, 20, 214, 18], [21, 212, 9, 21, 214, 9], [21, 212, 18, 21, 214, 18], [22, 212, 9, 22, 214, 9], [22, 212, 18, 22, 214, 18], [23, 212, 9, 23, 214, 9], [23, 212, 18, 23, 214, 18], [24, 212, 9, 24, 214, 9], [24, 212, 18, 24, 214, 18], [25, 212, 9, 25, 214, 9], [25, 212, 18, 25, 214, 18], [26, 212, 9, 26, 214, 9], [26, 212, 18, 26, 214, 18], [27, 212, 9, 27, 214, 9], [27, 212, 18, 27, 214, 18], [28, 212, 9, 28, 214, 9], [28, 212, 18, 28, 214, 18], [29, 212, 9, 29, 214, 9], [29, 212, 18, 29, 214, 18], [30, 212, 9, 30, 214, 9], [30, 212, 18, 30, 214, 18], [31, 212, 9, 31, 214, 9], [31, 212, 18, 31, 214, 18], [32, 212, 9, 32, 214, 9], [32, 212, 18, 32, 214, 18], [33, 212, 9, 33, 214, 9], [33, 212, 18, 33, 214, 18], [34, 212, 9, 34, 214, 9], [34, 212, 18, 34, 214, 18], [35, 212, 9, 35, 214, 9], [35, 212, 18, 35, 214, 18], [36, 212, 9, 36, 214, 9], [36, 212, 18, 36, 214, 18], [37, 212, 9, 37, 214, 9], [37, 212, 18, 37, 214, 18], [38, 212, 9, 38, 214, 9], [38, 212, 18, 38, 214, 18], [39, 212, 9, 39, 214, 9], [39, 212, 10, 39, 214, 10], [39, 212, 11, 39, 214, 11], [39, 212, 12, 39, 214, 12], [39, 212, 13, 39, 214, 13], [39, 212, 14, 39, 214, 14], [39, 212, 15, 39, 214, 15], [39, 212, 16, 39, 214, 16], [39, 212, 17, 39, 214, 17], [39, 212, 18, 39, 214, 18]]
+  barrier: [[22, 230, 9, 22, 230, 9], [22, 230, 10, 22, 232, 10], [22, 230, 11, 22, 232, 11], [22, 230, 12, 22, 232, 12], [22, 230, 13, 22, 231, 13], [22, 230, 14, 22, 231, 14], [23, 230, 9, 23, 230, 9], [23, 230, 14, 23, 231, 14], [24, 230, 9, 24, 231, 9], [24, 230, 14, 24, 231, 14], [25, 230, 9, 25, 231, 9], [25, 230, 14, 25, 231, 14], [26, 230, 9, 26, 231, 9], [26, 230, 14, 26, 231, 14], [27, 230, 9, 27, 231, 9], [27, 230, 14, 27, 231, 14], [28, 230, 9, 28, 231, 9], [28, 230, 14, 28, 231, 14], [29, 230, 9, 29, 231, 9], [29, 230, 14, 29, 232, 14], [30, 230, 9, 30, 231, 9], [30, 230, 14, 30, 232, 14], [31, 230, 9, 31, 231, 9], [31, 230, 14, 31, 232, 14], [32, 230, 9, 32, 231, 9], [32, 230, 14, 32, 232, 14], [33, 230, 9, 33, 230, 9], [33, 232, 9, 33, 232, 9], [33, 230, 10, 33, 231, 10], [33, 230, 11, 33, 232, 11], [33, 230, 12, 33, 232, 12], [33, 230, 13, 33, 232, 13], [33, 230, 14, 33, 232, 14]]
   drop-floor-block: minecraft:smooth_stone
-  drop-floor-open: {"axis": "z", "from": 10.0, "step-ticks": 2}   # owner 2026-12-06: the floor slides away from the pod edge, one row per 2 ticks
-  drop-floor: [[18, 211, 10, 38, 211, 17]]
+  drop-floor-open: {"axis": "z", "from": 10.0, "step-ticks": 2}   # owner 2026-12-06: the floor slides away from its back row (pod side), one row per 2 ticks
+  drop-floor: [[23, 229, 10, 32, 229, 13]]
 # TODO(missed-ring): missed-ring handling for TSF maps is a new map.yml key (Race engine agent is adding it); add the key here once it is reported.
 crash-kills: false     # owner 2026-12-06: elytra maps die from real collisions only (1 heart, vanilla kinetic / fall damage)
 respawn-at-start: true # owner 2026-12-06: dying sends you back to the start of the map, not to a checkpoint
@@ -65,4 +65,4 @@ checkpoints:
   - {"order": 28, "name": "gate 28", "gates": [{"gate": {"at": [29.0, 1316.5], "dir": [0.0, 1.0], "width": 52.0, "depth": 3.0, "y": [-14.0, 28.0]}, "spawn": [18, 9, 1323, -12], "name": "gate 28"}]}
 notes:
   route: "28 gates + finish, about 1405 blocks of cave from platform to finish, descent 187 blocks"
-  guard: "the original cave shell is complete (no route clip); tsf_leak_check.py finds no way out below the start height; leaving play-bounds or dropping below void-y sends you back"
+  guard: "the original cave shell is complete (no route clip); tsf_leak_check.py finds no way out of the start cave or below the start height; leaving play-bounds or dropping below void-y sends you back"

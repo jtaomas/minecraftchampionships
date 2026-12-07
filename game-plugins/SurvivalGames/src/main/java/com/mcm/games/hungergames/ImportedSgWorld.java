@@ -24,8 +24,13 @@ public record ImportedSgWorld(
         List<ChestSpec> chests,
         List<int[]> crateSites,
         List<CartSpec> carts,
-        List<int[]> borderSchedule
+        List<int[]> borderSchedule,
+        List<BlockSpec> anvils,
+        List<BlockSpec> enchantingTables
 ) {
+    /** A block the plugin adds to the round's world copy at round start (map.yml {@code anvils:} / {@code enchanting_tables:}). */
+    public record BlockSpec(int x, int y, int z, String facing) {}
+
     /** A fixed team pad built into the map: centre block (cx, y, cz) is the top surface; half 2 = 5x5. */
     public record PadSpec(int cx, int y, int cz, int half, float yaw) {}
 

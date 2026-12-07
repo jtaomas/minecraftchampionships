@@ -12,17 +12,17 @@ rotation: true
 laps: 1
 round-seconds: 300
 void-y: -20
-play-bounds: [-62, -21, 0, 101, 219, 1449]   # owner 2026-12-06: tight round the real cave (tsf_leak_check.py); outside = back to the start
-overview: [25.5, 219, 14.0, 0, 25]
-start:     # owner 2026-12-06: the original start - stand on a solid floor at the map's own spawn, it opens at GO
-  strip: [15, 213, 10, 35, 214, 17]
+play-bounds: [-62, -21, 0, 101, 236, 1449]   # owner 2026-12-06: tight round the real cave (tsf_leak_check.py); outside = back to the start
+overview: [26.0, 229, 9.5, 0, 25]
+start:     # owner 2026-12-07: start as high as the start cave allows (tsf_high_start.py: floor y 228, was 212; 3 empty cells above it); the floor slides open at GO
+  strip: [19, 229, 9, 32, 230, 11]
   yaw: 0
   spawn-step: 1.0
   barrier-block: minecraft:glass
-  barrier: [[14, 213, 9, 14, 215, 9], [14, 213, 10, 14, 215, 10], [14, 213, 11, 14, 215, 11], [14, 213, 12, 14, 215, 12], [14, 213, 13, 14, 215, 13], [14, 213, 14, 14, 215, 14], [14, 213, 16, 14, 215, 16], [14, 213, 17, 14, 215, 17], [14, 213, 18, 14, 215, 18], [15, 213, 9, 15, 215, 9], [15, 213, 18, 15, 215, 18], [16, 213, 9, 16, 215, 9], [16, 213, 18, 16, 215, 18], [17, 213, 9, 17, 215, 9], [17, 213, 18, 17, 215, 18], [18, 213, 9, 18, 215, 9], [18, 213, 18, 18, 215, 18], [19, 213, 9, 19, 215, 9], [19, 213, 18, 19, 215, 18], [20, 213, 9, 20, 215, 9], [20, 213, 18, 20, 215, 18], [21, 213, 9, 21, 215, 9], [21, 213, 18, 21, 215, 18], [22, 213, 9, 22, 215, 9], [22, 213, 18, 22, 215, 18], [23, 213, 9, 23, 215, 9], [23, 213, 18, 23, 215, 18], [24, 213, 9, 24, 215, 9], [24, 213, 18, 24, 215, 18], [25, 213, 9, 25, 215, 9], [25, 213, 18, 25, 215, 18], [26, 213, 9, 26, 215, 9], [26, 213, 18, 26, 215, 18], [27, 213, 9, 27, 215, 9], [27, 213, 18, 27, 215, 18], [28, 213, 9, 28, 215, 9], [28, 213, 18, 28, 215, 18], [29, 213, 9, 29, 215, 9], [29, 213, 18, 29, 215, 18], [30, 213, 9, 30, 215, 9], [30, 213, 18, 30, 215, 18], [31, 213, 9, 31, 215, 9], [31, 213, 18, 31, 215, 18], [32, 213, 9, 32, 215, 9], [32, 213, 18, 32, 215, 18], [33, 213, 9, 33, 215, 9], [33, 213, 18, 33, 215, 18], [34, 213, 9, 34, 215, 9], [34, 213, 18, 34, 215, 18], [35, 213, 9, 35, 215, 9], [35, 213, 18, 35, 215, 18], [36, 213, 9, 36, 215, 9], [36, 213, 16, 36, 215, 16], [36, 213, 17, 36, 215, 17], [36, 213, 18, 36, 215, 18]]
+  barrier: [[18, 229, 9, 18, 231, 9], [18, 229, 10, 18, 229, 10], [18, 231, 10, 18, 231, 10], [18, 229, 11, 18, 230, 11], [18, 229, 12, 18, 230, 12], [19, 229, 12, 19, 231, 12], [20, 229, 12, 20, 231, 12], [21, 229, 8, 21, 229, 8], [21, 229, 12, 21, 231, 12], [22, 229, 8, 22, 229, 8], [22, 229, 12, 22, 231, 12], [23, 229, 8, 23, 229, 8], [23, 229, 12, 23, 231, 12], [24, 229, 8, 24, 229, 8], [24, 229, 12, 24, 231, 12], [25, 229, 8, 25, 229, 8], [25, 229, 12, 25, 231, 12], [26, 229, 8, 26, 229, 8], [26, 229, 12, 26, 231, 12], [27, 229, 8, 27, 229, 8], [27, 229, 12, 27, 231, 12], [28, 229, 8, 28, 229, 8], [28, 229, 12, 28, 230, 12], [29, 229, 8, 29, 229, 8], [29, 229, 12, 29, 230, 12], [30, 229, 12, 30, 231, 12], [31, 229, 12, 31, 231, 12], [32, 229, 12, 32, 231, 12], [33, 229, 9, 33, 230, 9], [33, 229, 10, 33, 231, 10], [33, 229, 11, 33, 231, 11], [33, 229, 12, 33, 231, 12]]
   drop-floor-block: minecraft:smooth_stone
-  drop-floor-open: {"axis": "z", "from": 10.0, "step-ticks": 2}   # owner 2026-12-06: the floor slides away from the pod edge, one row per 2 ticks
-  drop-floor: [[15, 212, 10, 35, 212, 17]]
+  drop-floor-open: {"axis": "z", "from": 9.0, "step-ticks": 2}   # owner 2026-12-06: the floor slides away from its back row (pod side), one row per 2 ticks
+  drop-floor: [[19, 228, 9, 32, 228, 11]]
 # TODO(missed-ring): missed-ring handling for TSF maps is a new map.yml key (Race engine agent is adding it); add the key here once it is reported.
 crash-kills: false     # owner 2026-12-06: elytra maps die from real collisions only (1 heart, vanilla kinetic / fall damage)
 respawn-at-start: true # owner 2026-12-06: dying sends you back to the start of the map, not to a checkpoint
@@ -63,4 +63,4 @@ checkpoints:
   - {"order": 28, "name": "gate 28", "gates": [{"gate": {"at": [26.0, 1316.5], "dir": [0.0, 1.0], "width": 50.0, "depth": 3.0, "y": [-9.0, 226.0]}, "spawn": [35, 5, 1323, 13], "name": "gate 28"}]}
 notes:
   route: "28 gates + finish, about 1433 blocks of cave from platform to finish, descent 198 blocks"
-  guard: "the original cave shell is complete (no route clip); tsf_leak_check.py finds no way out below the start height; leaving play-bounds or dropping below void-y sends you back"
+  guard: "the original cave shell is complete (no route clip); tsf_leak_check.py finds no way out of the start cave or below the start height; leaving play-bounds or dropping below void-y sends you back"
