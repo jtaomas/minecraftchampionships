@@ -1,0 +1,187 @@
+# Lobby extras (core, LobbyExtras/LobbyFlight/LobbyParkour). Restart or /lobby parkour reload (op) to apply.
+# lobby.flight: every player in the lobby worlds gets an elytra (chest slot) and fireworks refilled to 64 while no
+#   game or Decision Dome vote is running; both are removed as soon as they leave the lobby or a game starts.
+# lobby.parkour: the imported Christmas Parkour tower (by TryzzMC, credit required by its terms of use) pasted into
+#   the MCC hub on startup when it is missing; start plate, 13 checkpoints, finish with time and best-time board.
+#   While a player is on a parkour run the lobby elytra and fireworks are taken away (given back when the run ends).
+# lobby.builds: imported third-party builds around the hub (files in lobby-builds/, credit hologram at each).
+#   Nothing pastes while lobby.builds.enabled is false; each entry also needs enabled: true. lobby.builds.ocean
+#   carries the hub's sea on past its edge (area [x1, z1, x2, z2]) to cover the sea islands; it pastes first.
+#   A paste is permanent world editing (re-pastes only when the file or origin changes, lobby-builds/pasted.yml).
+
+lobby:
+  builds:
+    ocean:
+      enabled: true
+      area:
+      - -700
+      - -640
+      - 329
+      - 329
+      floor-y: 51
+    enabled: true # owner 2026-12-07: approved after the cohesion pass ("Yes, restart")
+    blocks-per-tick: 20000
+    list:
+    - id: castle_island
+      enabled: true
+      name: Castle Island
+      author: SirDrake2
+      url: curseforge.com/projects/1458472
+      license: SirDrake2 (free to use with credit, not for resale or to pass off as
+        your own)
+      file: lobby-builds/castle_island.mcmi.gz
+      origin:
+      - -500
+      - 62
+      - 0
+    - id: buccaneer_island
+      enabled: true
+      name: Buccaneer Island
+      author: SirDrake2
+      url: curseforge.com/projects/1458501
+      license: SirDrake2 (free to use with credit, not for resale or to pass off as
+        your own)
+      file: lobby-builds/buccaneer_island.mcmi.gz
+      origin:
+      - 0
+      - 62
+      - -480
+    - id: village_island
+      enabled: true
+      name: Village Island Lobby
+      author: SirDrake2
+      url: curseforge.com/projects/1730557
+      license: SirDrake2 (free to use with credit, not for resale or to pass off as
+        your own)
+      file: lobby-builds/village_island.mcmi.gz
+      origin:
+      - -240
+      - 62
+      - -240
+    - id: epickia
+      enabled: true
+      name: Epickia
+      author: SirDrake2
+      url: curseforge.com/projects/1459031
+      license: SirDrake2 (free to use with credit, not for resale or to pass off as
+        your own)
+      file: lobby-builds/epickia.mcmi.gz
+      origin:
+      - -235
+      - 160
+      - 240
+    - id: balloon_witch
+      enabled: true
+      name: Hot Air Balloon (Witch)
+      author: meowbeard
+      url: curseforge.com/projects/616645
+      license: meowbeard (shared for download; no explicit licence - owner to confirm)
+      file: lobby-builds/balloon_witch.mcmi.gz
+      origin:
+      - -300
+      - 150
+      - 40
+    - id: balloon_pig
+      enabled: true
+      name: Hot Air Balloon (Pig)
+      author: meowbeard
+      url: curseforge.com/projects/616645
+      license: meowbeard (shared for download; no explicit licence - owner to confirm)
+      file: lobby-builds/balloon_pig.mcmi.gz
+      origin:
+      - -110
+      - 140
+      - -290
+    - id: balloon_mooshroom
+      enabled: true
+      name: Hot Air Balloon (Mooshroom)
+      author: meowbeard
+      url: curseforge.com/projects/616645
+      license: meowbeard (shared for download; no explicit licence - owner to confirm)
+      file: lobby-builds/balloon_mooshroom.mcmi.gz
+      origin:
+      - -100
+      - 155
+      - 295
+    - id: balloon_axolotl
+      enabled: true
+      name: Hot Air Balloon (Axolotl)
+      author: meowbeard
+      url: curseforge.com/projects/616645
+      license: meowbeard (shared for download; no explicit licence - owner to confirm)
+      file: lobby-builds/balloon_axolotl.mcmi.gz
+      origin:
+      - -300
+      - 140
+      - -95
+    - id: balloon_bee
+      enabled: true
+      name: Hot Air Balloon (Bee)
+      author: meowbeard
+      url: curseforge.com/projects/616645
+      license: meowbeard (shared for download; no explicit licence - owner to confirm)
+      file: lobby-builds/balloon_bee.mcmi.gz
+      origin:
+      - 160
+      - 145
+      - -285
+    - id: balloon_creeper
+      enabled: true
+      name: Hot Air Balloon (Creeper)
+      author: meowbeard
+      url: curseforge.com/projects/616645
+      license: meowbeard (shared for download; no explicit licence - owner to confirm)
+      file: lobby-builds/balloon_creeper.mcmi.gz
+      origin:
+      - 295
+      - 150
+      - -160
+    - id: balloon_enderman
+      enabled: true
+      name: Hot Air Balloon (Enderman)
+      author: meowbeard
+      url: curseforge.com/projects/616645
+      license: meowbeard (shared for download; no explicit licence - owner to confirm)
+      file: lobby-builds/balloon_enderman.mcmi.gz
+      origin:
+      - 60
+      - 160
+      - -300
+  flight:
+    enabled: true
+    worlds:
+    - mcc_lobby
+    firework-slot: 2
+    firework-flight-duration: 1
+    check-ticks: 10
+  parkour:
+    restore-file: lobby-parkour/restore_margin.mcmi.gz
+    start-spawn-offset:
+    - -2.0
+    - 0.0
+    - 0.0
+    start-spawn-yaw: -90.0
+    enabled: true
+    file: lobby-parkour/christmas_parkour.mcmi.gz
+    origin:
+      x: -10
+      y: 73
+      z: 178
+    paste-on-startup: true
+    clear-from-y: 63
+    clear-margin: 0
+    radius: 35
+    fall-margin: 7
+    leave-distance: 20
+    teleport-to-start-after-finish: true
+    leaderboard-size: 10
+    title-offset:
+    - 0.5
+    - 2.7
+    - 0.5
+    leaderboard-offset:
+    - 6.5
+    - 3.2
+    - -3.5
+    name: Christmas Parkour
+    credit: 'Map: Christmas Parkour by TryzzMC - curseforge.com/minecraft/worlds/christmas-parkour'

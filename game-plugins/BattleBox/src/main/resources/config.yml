@@ -31,3 +31,7 @@ coins:
 # Uneven teams: the bigger side benches (bigger - smaller) random players each match (fair rotation); they spectate their
 # own arena and earn no coins. false = play uneven.
 bench-uneven-teams: true
+
+# Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
+# glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
+team-glow: true

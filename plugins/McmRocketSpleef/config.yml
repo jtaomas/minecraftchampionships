@@ -64,3 +64,7 @@ coins:
   elimination: 10             # [MCC] Rush: 10 per elimination, last hit (was 20)
   placement: [150, 125, 110, 100, 90, 85, 80, 75, 70, 65]  # [MCC] Rush: per place 1st-10th; out-order, survivors at round end ranked by height
   sole-team-survival: 0       # [MCC] off (was OURS 250 to each survivor when all survivors are one team)
+
+# Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
+# glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
+team-glow: true

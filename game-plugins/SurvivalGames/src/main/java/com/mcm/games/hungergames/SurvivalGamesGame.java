@@ -362,7 +362,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     }
 
     private List<String> selectRoundMaps() {
-        int rounds = Math.max(1, plugin.getConfig().getInt("rounds", 2));
+        int rounds = Math.max(1, plugin.getConfig().getInt("rounds", 3));
         Map<String, ImportedSgWorld> imported = plugin.getImportedWorlds();
         List<String> available = maps();
         List<String> chosen = new ArrayList<>();
@@ -393,19 +393,28 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
 
         if (chosen.size() < rounds) {
+            // Fewer usable round-maps than rounds: fill with other maps, imported (real) maps first when
+            // prefer-imported-maps is on (each group shuffled on its own), then the generated arenas.
             List<String> pool = new ArrayList<>();
             if (plugin.getConfig().getBoolean("prefer-imported-maps", true) && !imported.isEmpty()) {
-                pool.addAll(imported.keySet());
+                List<String> imp = new ArrayList<>(imported.keySet());
+                java.util.Collections.shuffle(imp, ThreadLocalRandom.current());
+                pool.addAll(imp);
             }
-            for (String id : SgMapRegistry.ids()) if (!pool.contains(id)) pool.add(id);
-            for (String id : available) if (!pool.contains(id)) pool.add(id);
-            java.util.Collections.shuffle(pool, ThreadLocalRandom.current());
+            List<String> rest = new ArrayList<>();
+            for (String id : SgMapRegistry.ids()) if (!pool.contains(id) && !rest.contains(id)) rest.add(id);
+            for (String id : available) if (!pool.contains(id) && !rest.contains(id)) rest.add(id);
+            java.util.Collections.shuffle(rest, ThreadLocalRandom.current());
+            pool.addAll(rest);
             for (String id : pool) {
                 if (chosen.size() >= rounds) break;
                 if (!chosen.contains(id)) chosen.add(id);
             }
-            while (chosen.size() < rounds && !available.isEmpty()) {
-                chosen.add(available.get(chosen.size() % available.size()));
+            // Still short (fewer maps installed than rounds): cycle through the chosen maps again in order (A B A ...),
+            // so the same map never plays twice in a row when there is more than one.
+            List<String> base = new ArrayList<>(chosen);
+            for (int k = 0; chosen.size() < rounds && !base.isEmpty(); k++) {
+                chosen.add(base.get(k % base.size()));
             }
         }
         return chosen;
@@ -453,6 +462,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             importedRuntimeWorld = null;
         }
 
+        // loot.* (raw resources, diamond / trident / multishot chances) can be tuned in config.yml without a rebuild
+        LootTable.configure(plugin.getConfig().getConfigurationSection("loot"));
+
         String mapId = roundMaps.get(roundIndex);
         Map<String, ImportedSgWorld> imported = plugin.getImportedWorlds();
         if (imported.containsKey(mapId)) {
@@ -498,6 +510,11 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void prepareAndLoadImportedWorld(ImportedSgWorld imp, int gen) {
         String runtimeName = "mcc_hg_" + imp.id();
         World existing = Bukkit.getWorld(runtimeName);
+        if (existing != null && existing == previousRuntimeToUnload) {
+            // same map as the previous round: it is unloaded right here, so it must not be unloaded again later
+            // (by name that would hit the fresh copy loaded below)
+            previousRuntimeToUnload = null;
+        }
         if (existing != null) {
             Location fallback = Bukkit.getWorlds().get(0).getSpawnLocation();
             for (Player p : new ArrayList<>(existing.getPlayers())) {
@@ -1253,8 +1270,11 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
 
         int elapsed = activeElapsed;
+        // Owner 2026-12-07: the middle-chest refill is off (too strong); timings.refill-middle: true brings it back,
+        // announcements included. Off = no refill and no chat / title.
         int refillAt = plugin.getConfig().getInt("timings.refill-at-elapsed-seconds", 0);
-        if (refillAt > 0 && !chestsRefilled && elapsed >= refillAt) {
+        if (plugin.getConfig().getBoolean("timings.refill-middle", false)
+                && refillAt > 0 && !chestsRefilled && elapsed >= refillAt) {
             chestsRefilled = true;
             refillActiveChests();
             ctx.broadcast(ChatColor.AQUA + "[!] " + ChatColor.GRAY + "The middle chests have been restocked! Fresh loot in the centre, go fight for it.");

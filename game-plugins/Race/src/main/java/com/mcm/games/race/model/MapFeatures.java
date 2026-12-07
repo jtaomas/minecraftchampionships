@@ -82,6 +82,17 @@ public final class MapFeatures {
      * empty {@link #floorBlocks}, ANY ground outside {@link #floorSafe} counts (TSF: touching the ground inside a tunnel = death).
      */
     public Boolean floorKills = null;
+    /**
+     * map.yml respawn-sections (owner 2026-12-07, TSF: "every map is split into like 4 distinct areas - a nether area, a slime area ...
+     * put a checkpoint between every area ... you get set back to the start of your current section"). In order; section k starts once
+     * the racer has passed checkpoint {@link Section#fromCheckpoint()} (0 = the start). A death / crash / landing puts the racer at the
+     * start of the section they are in (spawn null = the map start); the fine checkpoints only feed the place / gap HUD.
+     */
+    public final List<Section> sections = new ArrayList<>();
+    /** Owner 2026-12-07 (TSF): firework rockets given on every respawn after GO, never more than this many in the inventory (0 = off). */
+    public int respawnRockets = 0;
+    /** ... and how long (ticks) their elytra boost lasts (0 = vanilla; a flight-1 rocket boosts about 20 to 31 ticks). */
+    public int respawnRocketBoostTicks = 0;
     /** E3: rocket floor. A racer holding fewer firework rockets than this after a checkpoint or a respawn is topped up (0 = off). */
     public int minRockets = 0;
     /** Firework rockets in the elytra kit for this map (null = config {@code kit.fireworks}; 0 = a pure glide map, no rockets). */
@@ -108,7 +119,7 @@ public final class MapFeatures {
     public int lastOrder() { int m = 0; for (Checkpoint c : checkpoints) m = Math.max(m, c.order()); return m; }
 
     public boolean isEmpty() {
-        return movers.isEmpty() && toggles.isEmpty() && gates.isEmpty() && checkpoints.isEmpty() && refills.isEmpty() && depots.isEmpty() && traps.isEmpty() && zones.isEmpty() && lamps.isEmpty() && noReverse.isEmpty() && arrows.isEmpty() && routes.isEmpty() && course == null && laneGuard == null && !crashKills;
+        return movers.isEmpty() && toggles.isEmpty() && gates.isEmpty() && checkpoints.isEmpty() && refills.isEmpty() && depots.isEmpty() && traps.isEmpty() && zones.isEmpty() && lamps.isEmpty() && noReverse.isEmpty() && arrows.isEmpty() && routes.isEmpty() && course == null && laneGuard == null && !crashKills && sections.isEmpty();
     }
 
     // ================================================================== bonus, checkpoints, refills, depots
@@ -121,6 +132,9 @@ public final class MapFeatures {
      * satisfies that order, and the racer respawns at the spawn of the gate they actually passed. {@code branch} names the line
      * ("F2 hard", "F2 easy"; null = shared course).
      */
+    /** A respawn section: name, checkpoint order that opens it (0 = start) and where a racer in it respawns (null = the map start). */
+    public record Section(String name, int fromCheckpoint, Spawn spawn) {}
+
     public record Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate, String branch, double airSpeed) {
         public Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate, String branch) { this(order, name, trigger, spawns, boats, gate, branch, 0); }
         public Checkpoint(int order, String name, Region trigger, List<Spawn> spawns, List<Spawn> boats, Gate gate) { this(order, name, trigger, spawns, boats, gate, null, 0); }

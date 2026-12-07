@@ -43,7 +43,7 @@ final class Wall {
     final int tier;
     final List<WallPatterns.Pattern> pool;
     String patternName = "?";
-    int cooldown;
+    double cooldown;
     int pause;
     boolean removed;
     /** The wall reached the platform (counts as a wall dodged by everyone still standing when it is gone). */
@@ -207,23 +207,28 @@ final class Wall {
             game.wallEvent(this, "sike-go");
             return;
         }
-        if (--cooldown > 0) return;
-        int n = waltz ? 2 : 1;
-        for (int i = 0; i < n && !removed && pause == 0 && sikeState != 1; i++) {
-            if (danceBackDue()) { stepBack(game); break; }
-            stepOnce(game);
+        cooldown -= 1;
+        // owner 2026-12-07: with the speed ramp a wall can move more than one block per tick (fractional intervals)
+        for (int guard = 0; cooldown <= 0 && guard < 6 && !removed && pause == 0 && sikeState != 1; guard++) {
+            int n = waltz ? 2 : 1;
+            for (int i = 0; i < n && !removed && pause == 0 && sikeState != 1; i++) {
+                if (danceBackDue()) { stepBack(game); break; }
+                stepOnce(game);
+            }
+            cooldown += nextInterval(game);
         }
-        cooldown = nextInterval();
+        if (cooldown <= 0) cooldown = nextInterval(game);
     }
 
-    private int nextInterval() {
-        int iv = baseInterval;
-        if (types.contains(WallType.TRICK)) iv = progress < ENTRY - 6 ? iv : 1;
-        if (types.contains(WallType.RUSH)) iv = progress < ENTRY - 1 ? Math.max(1, iv / 3) : iv * 3 / 2 + 1;
-        if (types.contains(WallType.SPRINT)) iv = ((progress / 3) % 2 == 0) ? iv * 2 : Math.max(1, iv / 2);
+    private double nextInterval(HoleInTheWallGame game) {
+        double live = game == null ? -1 : game.liveInterval();
+        double iv = live > 0 ? live : baseInterval;
+        if (types.contains(WallType.TRICK)) iv = progress < ENTRY - 6 ? iv : Math.min(iv, 1);
+        if (types.contains(WallType.RUSH)) iv = progress < ENTRY - 1 ? iv / 3 : iv * 1.5 + 1;
+        if (types.contains(WallType.SPRINT)) iv = ((progress / 3) % 2 == 0) ? iv * 2 : iv / 2;
         if (types.contains(WallType.DANCE) && danceBacks < danceMax && progress >= ENTRY - 1) iv = iv + 2;
         if (waltz) iv = iv * 2;   // MCC: "moves by two blocks at a time" (same average speed)
-        return Math.max(1, iv);
+        return Math.max(live > 0 ? 0.2 : 1, iv);
     }
 
     private boolean danceBackDue() {

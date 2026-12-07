@@ -98,3 +98,7 @@ mcc:
     townhouse:                   # Townhouse Slide (shoot all targets)
       enabled: true
       shaft-only: true           # a target only counts when the shot was fired from inside a honey shaft (sliding), not from the deck
+
+# Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
+# glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
+team-glow: true

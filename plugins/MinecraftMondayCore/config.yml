@@ -3,7 +3,7 @@ recap:
   top-players: 5
   times-shown: 10
 mcc-championship-games: 8 # MCC championship length: this many games (picked in the Decision Dome from the playlist), then the finale (Dodgebolt) between the top 2 teams. 0 = every playlist game.
-health-below-name-games: # Game ids that show each player's health under their name (20 full, 0 dead). PvP games.
+health-below-name-games: # Game ids that show each player's health in hearts under their name ('10 ❤' full, '0 ❤' dead). PvP games only; off in the lobby and every other game.
   - hungergames
   - sg
   - kitpvp
@@ -11,6 +11,8 @@ health-below-name-games: # Game ids that show each player's health under their n
   - skybattle
   - battlebox
   - wizardbattle
+  - dodgebolt
+  - oneshot
 results:
   enabled: true
   min-players: 24
@@ -121,6 +123,13 @@ coins:
       - dodgebolt
       - decisiondome
     outside-championship: 1.0 # Multiplier for a single game started with /mcm play (not part of a championship). Staging tests can set e.g. 2.5.
+  elo-cap-nerf:
+    enabled: true # ELO-cap coin nerf (owner 2026-12-07): a team whose average ELO is over the website's cap earns fewer coins.
+                  # nerf % = percent-per-100 x ceil(points over / 100), at most max-percent (1-100 over = -5%, 101-200 = -10%, ...).
+                  # The 'points over' per team come from the website (/mcm team import confirm). Every positive coin credit of the team is multiplied by (1 - nerf);
+                  # recorded per payment in the results JSON as "nerf". Teams at or under the cap, and weak teams, are unchanged.
+    percent-per-100: 5
+    max-percent: 25
 resource-pack:
   enabled: true # Serve the MCC resource pack over HTTP and send it to players on join.
   file: pack/BlockShowdown_Pack.zip # Path under plugins/MinecraftMondayCore/ (falls back to resourcepack/dist/BlockShowdownPack.zip).
@@ -135,3 +144,4 @@ briefing:
 team-import:
   url: https://ystogmijufplflrmmcny.supabase.co/rest/v1/
   key: sb_publishable_4jblNixoDbnPNKE9_5GdrQ_eWPeOv4M # /mcm team import: reads the teams players picked on the website (Supabase REST, public read-only anon key).
+health-below-name-games-rev: 2

@@ -215,7 +215,8 @@ final class AdminTools implements Listener {
             if (e.getClickedInventory() == top && p.isOp()) {
                 int slot = e.getRawSlot();
                 boolean right = e.isRightClick();
-                Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) menuClick(p, menu, slot, right); });
+                boolean shift = e.isShiftClick();
+                Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) { lastShift = shift; menuClick(p, menu, slot, right); } });
             }
             return;
         }
@@ -271,7 +272,7 @@ final class AdminTools implements Listener {
 
     // ------------------------------------------------------------------ menus
 
-    private enum Kind { MAIN, START_PICK, MAP_GAME_PICK, MAPS, MOVE_PLAYER, MOVE_UNTEAMED, MOVE_TEAM }
+    private enum Kind { MAIN, START_PICK, MAP_GAME_PICK, MAPS, MOVE_PLAYER, MOVE_UNTEAMED, MOVE_TEAM, BOOST }
 
     private static final class Menu implements InventoryHolder {
         final Kind kind;
@@ -282,6 +283,8 @@ final class AdminTools implements Listener {
         Menu(Kind kind, String gameId) { this.kind = kind; this.gameId = gameId; }
         @Override public Inventory getInventory() { return inv; }
     }
+
+    private boolean lastShift;
 
     private static final String T_MAIN = ChatColor.DARK_RED + "" + ChatColor.BOLD + "Admin Tools";
     private static final int BACK_SLOT = 49;
@@ -375,6 +378,10 @@ final class AdminTools implements Listener {
                 ChatColor.GRAY + "Works while the championship runs; ignores", ChatColor.GRAY + "the team size. Players cannot switch themselves.",
                 ChatColor.DARK_GRAY + "/mcm team set <player> <team|none> force",
                 ChatColor.DARK_GRAY + "/mcm team import [confirm]: load the website teams"));
+        inv.setItem(27, button(Material.GOLD_INGOT, ChatColor.GOLD + "" + ChatColor.BOLD + "Coin boosts",
+                ChatColor.GRAY + "Short-team boost per team (a trio normally",
+                ChatColor.GRAY + "gets x1.33). Set your own, e.g. x1.15.",
+                ChatColor.DARK_GRAY + "/mcm boost <team> <1.0-4.0|auto>"));
         inv.setItem(33, button(Material.RED_WOOL, ChatColor.GREEN + "" + ChatColor.BOLD + "Auto-balance teams",
                 ChatColor.GRAY + "Spread every online non-staff player across the",
                 ChatColor.GRAY + "" + count + " teams in use, up to " + size + " each.",
@@ -591,6 +598,7 @@ final class AdminTools implements Listener {
                     case 31 -> { plugin.adminSetTeamSize(plugin.adminTeamSize() + (right ? -1 : 1)); openMain(p); }
                     case 33 -> { p.closeInventory(); plugin.adminAutoBalance(); }
                     case 35 -> openMovePlayer(p);
+                    case 27 -> openBoost(p);
                     default -> { return; }
                 }
                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
@@ -621,6 +629,21 @@ final class AdminTools implements Listener {
                 plugin.adminMoveTeam(p, m.gameId, t.equals("none") ? null : t);
                 Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) openMovePlayer(p); }, 2L);
             }
+            case BOOST -> {
+                if (slot == 22) { openMain(p); return; }
+                if (slot == 20) { plugin.adminBoostClear(); openBoost(p); return; }
+                String t = m.slots.get(slot);
+                if (t == null) return;
+                if (lastShift) plugin.adminSetBoost(t, null);
+                else {
+                    Double cur = plugin.adminBoostOverride(t);
+                    double base = cur != null ? cur : plugin.adminAutoBoost(t) > 1.0 ? plugin.adminAutoBoost(t) : 1.0;
+                    double next = Math.round((base + (right ? -0.05 : 0.05)) * 100.0) / 100.0;
+                    plugin.adminSetBoost(t, Math.max(1.0, Math.min(4.0, next)));
+                }
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
+                openBoost(p);
+            }
             case MAPS -> {
                 if (slot == BACK_SLOT) {
                     if (plugin.runningGameId() != null) openMain(p); else openGamePicker(p, Kind.MAP_GAME_PICK);
@@ -630,6 +653,34 @@ final class AdminTools implements Listener {
                 if (plugin.forceMap(p, m.gameId, m.ids.get(slot))) p.closeInventory();
             }
         }
+    }
+
+    /** owner 2026-12-07: per-team short-team coin boost (same as /mcm boost). */
+    private void openBoost(Player p) {
+        Menu m = new Menu(Kind.BOOST, null);
+        Inventory inv = Bukkit.createInventory(m, 27, ChatColor.DARK_RED + "Admin Tools " + ChatColor.DARK_GRAY + "- Coin boosts");
+        m.inv = inv;
+        Material[] wools = TeamScoring.TEAM_WOOLS;
+        for (int i = 0; i < TeamScoring.TEAM_NAMES.length && i < 10; i++) {
+            String t = TeamScoring.TEAM_NAMES[i];
+            int slot = i < 5 ? 2 + i : 11 + (i - 5) - 2 + 2;   // two rows of five: 2-6, 11-15
+            if (i >= 5) slot = 11 + (i - 5);
+            double auto = plugin.adminAutoBoost(t);
+            Double o = plugin.adminBoostOverride(t);
+            String live = plugin.adminTeamLive(t);
+            m.slots.put(slot, t);
+            inv.setItem(slot, button(wools[i], ChatColor.WHITE + "" + ChatColor.BOLD + t
+                            + (o != null ? ChatColor.AQUA + "  x" + String.format(java.util.Locale.ROOT, "%.2f", o) : ChatColor.GRAY + "  auto"),
+                    ChatColor.GRAY + "Playing: " + live,
+                    ChatColor.GRAY + "Automatic boost now: x" + String.format(java.util.Locale.ROOT, "%.2f", auto),
+                    o != null ? ChatColor.AQUA + "Your boost: x" + String.format(java.util.Locale.ROOT, "%.2f", o)
+                            + (auto > 1.0 ? " (in use)" : " (used once the team is short)") : ChatColor.GRAY + "Your boost: none (automatic)",
+                    ChatColor.YELLOW + "Left-click +0.05   Right-click -0.05",
+                    ChatColor.YELLOW + "Shift-click: back to automatic"));
+        }
+        inv.setItem(20, button(Material.MILK_BUCKET, ChatColor.GREEN + "" + ChatColor.BOLD + "All automatic", ChatColor.GRAY + "Clear every team's boost (/mcm boost clear)"));
+        inv.setItem(22, button(Material.OAK_DOOR, ChatColor.WHITE + "Back"));
+        p.openInventory(inv);
     }
 
     /** Re-render open main menus (e.g. after /mcm fast). */

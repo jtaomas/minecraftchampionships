@@ -1,0 +1,202 @@
+{
+ "1": [
+  {
+   "name": "Spruce Hollow",
+   "from": 0
+  },
+  {
+   "name": "Granite Quarry",
+   "from": 6,
+   "spawn": [
+    10.5,
+    165.0,
+    329.5,
+    -11,
+    0
+   ]
+  },
+  {
+   "name": "Prismarine Works",
+   "from": 11,
+   "spawn": [
+    18.5,
+    122.0,
+    554.5,
+    10,
+    0
+   ]
+  },
+  {
+   "name": "Terracotta Canyon",
+   "from": 18,
+   "spawn": [
+    33.5,
+    95.0,
+    869.5,
+    -18,
+    0
+   ]
+  },
+  {
+   "name": "River Caves",
+   "from": 24,
+   "spawn": [
+    3.5,
+    45.0,
+    1139.5,
+    -5,
+    0
+   ]
+  }
+ ],
+ "2": [
+  {
+   "name": "Mine Works",
+   "from": 0
+  },
+  {
+   "name": "Jungle",
+   "from": 5,
+   "spawn": [
+    39.5,
+    163.0,
+    284.5,
+    13,
+    0
+   ]
+  },
+  {
+   "name": "Garden Grotto",
+   "from": 13,
+   "spawn": [
+    31.5,
+    109.0,
+    644.5,
+    16,
+    0
+   ]
+  },
+  {
+   "name": "Ice Cavern",
+   "from": 18,
+   "spawn": [
+    31.5,
+    72.0,
+    869.5,
+    -5,
+    0
+   ]
+  },
+  {
+   "name": "Earth Caves",
+   "from": 24,
+   "spawn": [
+    29.5,
+    51.0,
+    1139.5,
+    35,
+    0
+   ]
+  }
+ ],
+ "3": [
+  {
+   "name": "Clay Caves",
+   "from": 0
+  },
+  {
+   "name": "Slime Grotto",
+   "from": 6,
+   "spawn": [
+    19.5,
+    167.0,
+    329.5,
+    -16,
+    0
+   ]
+  },
+  {
+   "name": "Nether",
+   "from": 12,
+   "spawn": [
+    25.5,
+    120.0,
+    599.5,
+    -19,
+    0
+   ]
+  },
+  {
+   "name": "Coal Mine",
+   "from": 17,
+   "spawn": [
+    27.5,
+    81.0,
+    824.5,
+    4,
+    0
+   ]
+  },
+  {
+   "name": "Nether Fortress",
+   "from": 23,
+   "spawn": [
+    27.5,
+    43.0,
+    1100.5,
+    -13,
+    0
+   ]
+  }
+ ],
+ "4": [
+  {
+   "name": "Frozen Hollow",
+   "from": 0
+  },
+  {
+   "name": "Granite Quarry",
+   "from": 6,
+   "spawn": [
+    19.5,
+    134.0,
+    329.5,
+    -10,
+    0
+   ]
+  },
+  {
+   "name": "Prismarine Works",
+   "from": 11,
+   "spawn": [
+    26.5,
+    102.0,
+    554.5,
+    -4,
+    0
+   ]
+  },
+  {
+   "name": "Terracotta Canyon",
+   "from": 18,
+   "spawn": [
+    41.5,
+    80.0,
+    869.5,
+    -18,
+    0
+   ]
+  },
+  {
+   "name": "Magma Depths",
+   "from": 24,
+   "spawn": [
+    10.5,
+    28.0,
+    1146.5,
+    -13,
+    0
+   ]
+  }
+ ]
+}

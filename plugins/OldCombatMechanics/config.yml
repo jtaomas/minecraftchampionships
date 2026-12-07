@@ -137,6 +137,7 @@ worlds:
   mcc_hg_balrog: [ "vanilla" ]
   mcc_hg_imaginaerum: [ "vanilla" ]
   mcc_hg_winter_wonderland: [ "vanilla" ]
+  mcc_hg_pixar: [ "vanilla" ]           # owner 2026-12-07: Pixar SG map uses Java combat like the other SG maps
   mcc_skybattlemcc: [ "vanilla" ]
   mcc_findthebutton: [ "vanilla" ]
   # world: [ "old", "new" ]

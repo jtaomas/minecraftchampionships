@@ -523,8 +523,11 @@ final class McmHud {
      * team that holds one MCC team only gets our colour + icon; a mixed game team (ghost/karma) is left alone. Never throws.
      */
     /**
-     * owner 2026-12-04: health under every name in PvP games ("20 ❤" full, 10 at half, 0 dead), on this viewer's current
-     * board (same board choice as {@link #nametags}). {@code on=false} removes it. Scores are pushed by {@link #health}.
+     * owner 2026-12-04 / 2026-12-07: health under every name in PvP games, as health points ("20 ❤" full, "19 ❤" after
+     * one half heart, "0 ❤" dead; owner 2026-12-07, was the heart count), on this viewer's current board (same board choice as {@link #nametags}), so it follows
+     * whichever board the viewer is really looking at. The score is the raw HP (0-20); each score carries a fixed number
+     * format with the heart count, and the objective's display name is the red heart. {@code on=false} removes it.
+     * Scores are pushed by {@link #health} on damage / heal / respawn / death and refreshed here every HUD pass.
      */
     void healthBelowName(Player viewer, boolean on) {
         try {
@@ -536,7 +539,7 @@ final class McmHud {
                 o = sb.registerNewObjective("mcmhp", Criteria.DUMMY, Component.text("❤", NamedTextColor.RED));
                 o.setDisplaySlot(DisplaySlot.BELOW_NAME);
             } else if (o.getDisplaySlot() != DisplaySlot.BELOW_NAME) o.setDisplaySlot(DisplaySlot.BELOW_NAME);
-            for (Player t : Bukkit.getOnlinePlayers()) o.getScore(t.getName()).setScore(hp(t));
+            for (Player t : Bukkit.getOnlinePlayers()) setHp(o, t, hp(t));
         } catch (RuntimeException ignored) { }
     }
 
@@ -547,8 +550,18 @@ final class McmHud {
             try {
                 Scoreboard sb = boardOf(viewer);
                 Objective o = sb == null ? null : sb.getObjective("mcmhp");
-                if (o != null) o.getScore(target.getName()).setScore(v);
+                if (o != null) setHp(o, target, v);
             } catch (RuntimeException ignored) { }
+        }
+    }
+
+    /** Score = HP; shown as the heart count ("10", "9.5") in white, followed by the objective's red heart. */
+    private static void setHp(Objective o, Player t, int hp) {
+        Score sc = o.getScore(t.getName());
+        if (!sc.isScoreSet() || sc.getScore() != hp || sc.numberFormat() == null) {
+            sc.setScore(hp);
+            // owner 2026-12-07: show the raw health out of 20 ("20 ❤" full), not the heart count (was "10 ❤")
+            sc.numberFormat(NumberFormat.fixed(Component.text(String.valueOf(hp), NamedTextColor.WHITE)));
         }
     }
 
@@ -609,6 +622,17 @@ final class McmHud {
             if (first == null) first = t; else if (!first.equals(t)) return false;
         }
         return first != null;
+    }
+
+    /**
+     * owner 2026-12-07: join / leave line in place of the vanilla "joined the game": team icon + name in the team colour
+     * + " joined" / " left" in grey. No team (spectator, staff, unassigned): the whole line in grey, no icon.
+     */
+    Component presence(String name, String team, boolean joined, boolean viewerPack) {
+        Component verb = Component.text(joined ? " joined" : " left", NamedTextColor.GRAY);
+        if (team == null) return Component.text(name, NamedTextColor.GRAY).append(verb);
+        return teamIcon(team, viewerPack).append(Component.space())
+                .append(Component.text(name, color(scoring.teamColor(team)))).append(verb);
     }
 
     Component chat(Player source, Component message, boolean viewerPack) {

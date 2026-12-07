@@ -89,3 +89,15 @@ coins:
   outlive: 2               # MCC: every time another player falls while you are still standing
   wall: 2                  # [MCC] per wall survived (was 3)
   placement: [100, 70, 30] # MCC: 1st / 2nd / 3rd; players tied for places split the sum of those places
+
+# owner 2026-12-07: never two walls at once - the next wall launches once the last one is gone (double/triple and
+# Sandwich walls are off). The schedule's double/triple chances are ignored while this is on.
+single-wall:
+  enabled: true
+  gap-seconds: 0.0             # owner 2026-12-07 (MCC): the next wall launches as soon as the last one is fully past the platform
+# owner 2026-12-07: the wall speed keeps ramping up for the whole round instead of stepping (the schedule's 'speed' is ignored).
+speed-ramp:
+  enabled: true
+  start-blocks-per-second: 3.3   # at GO (the old Easy speed 6 = 3.3 blocks/s)
+  increase-per-second: 0.025     # owner 2026-12-07 slower: +1.5 blocks/s per minute: ~4.8 at 1:00, ~6.3 at 2:00, ~7.8 at 3:00, ~10.8 at 5:00
+  max-blocks-per-second: 40

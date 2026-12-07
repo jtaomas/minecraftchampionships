@@ -24,11 +24,31 @@ public final class RaceHud {
         ));   // HUD audit: no "ACE RACE" (the sidebar title names the game) and no "Time" (the top bar is the timer)
     }
 
-    public void action(Player p, int lap, int laps, int cp, int cps, int place) {
+    /**
+     * Race line on the action bar. {@code pos} is the position HUD text from {@link #position} (owner 2026-12-07, hud.position:
+     * place and split gap to the leader, shown first as in the Race game); null = the plain place at the end as before.
+     */
+    public void action(Player p, int lap, int laps, int cp, int cps, int place, String pos) {
         if (p == null || !p.isOnline()) return;
-        McmFx.actionBar(p, ChatColor.YELLOW + "Lap " + lap + "/" + laps
-                + ChatColor.GRAY + "  |  " + ChatColor.WHITE + "CP " + cp + "/" + cps
+        String line = ChatColor.YELLOW + "Lap " + lap + "/" + laps
+                + ChatColor.GRAY + "  |  " + ChatColor.WHITE + "CP " + cp + "/" + cps;
+        if (pos != null) { McmFx.actionBar(p, pos + ChatColor.GRAY + "  |  " + line); return; }
+        McmFx.actionBar(p, line
                 + ChatColor.GRAY + "  |  " + ChatColor.WHITE + place + getPlaceSuffix(place));   // was place + "th" (1th/2th/3th)
+    }
+
+    /** "3rd • +4.2s" / "1st" (gold, white, red for the podium); null gap = place only. Same text as the Race game. */
+    public static String position(int place, Long gapMs) {
+        String col = place == 1 ? "§6" : place == 2 ? "§f" : place == 3 ? "§c" : "§e";
+        return col + "§l" + place + getPlaceSuffix(place) + (gapMs == null ? "" : " §7• §f+" + gap(gapMs));
+    }
+
+    /** 4.2s, 1:04.2 over a minute. */
+    public static String gap(long ms) {
+        long tenths = Math.max(0, ms) / 100;
+        if (tenths < 600) return (tenths / 10) + "." + (tenths % 10) + "s";
+        long sec = tenths / 10;
+        return (sec / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", sec % 60) + "." + (tenths % 10);
     }
 
     public void checkpoint(Player p, int cp, int total, double splitSeconds, boolean show) {

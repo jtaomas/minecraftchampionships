@@ -17,7 +17,7 @@ const logSize = () => fs.statSync(LOG).size, logFrom = o => fs.readFileSync(LOG)
 const res = []; const say = (...a) => console.log(...a);
 const check = (n, ok, ev) => { res.push([n, ok]); say((ok ? 'PASS ' : 'FAIL ') + n + (ev ? '  | ' + ev : '')); };
 const yml = fs.readFileSync(path.join(MAPDIR, 'map.yml'), 'utf8').split('\n');
-const cps = yml.filter(l => l.startsWith('  - {')).map(l => JSON.parse(l.slice(4)));
+const cps = yml.filter(l => l.startsWith('  - {"order"')).map(l => JSON.parse(l.slice(4)));
 const J = k => JSON.parse(yml.find(l => l.startsWith(k)).split(':').slice(1).join(':'));
 const lap = J('  lap-line:'), strip = J('  strip:'), voidY = +yml.find(l => l.startsWith('void-y:')).split(':')[1];
 const mk = name => new Promise(r => {

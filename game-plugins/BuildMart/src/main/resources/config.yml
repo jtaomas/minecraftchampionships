@@ -40,3 +40,7 @@ gold:
   every-seconds: 120         # MCC: rotated every 2:00
   window-seconds: 180        # Ours: 3:00 (MCC uses 2:00, too hard for us); then the blocks on the gold plot are removed
   stars: 7                   # MCC: a Gold Build is a 7-star build
+
+# Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
+# glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
+team-glow: true

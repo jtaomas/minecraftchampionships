@@ -86,6 +86,7 @@ final class ChickenService {
         entity.getPersistentDataContainer().set(keyTeam, PersistentDataType.STRING, logical.team());
         entity.getPersistentDataContainer().set(keyKind, PersistentDataType.STRING, logical.kind().name());
         entity.getPersistentDataContainer().set(keyWeight, PersistentDataType.INTEGER, logical.value());
+        teamTint(entity, logical);
 
         World w = venue.world();
         w.spawnParticle(Particle.CRIT, at.clone().add(0, 0.35, 0), 8, 0.25, 0.25, 0.25, 0.03);
@@ -150,16 +151,16 @@ final class ChickenService {
             world.spawnParticle(Particle.POOF, entity.getLocation().add(0, 0.3, 0), 6, 0.2, 0.2, 0.2, 0.02);
             world.playSound(entity.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.4f, 1.5f);
         }
-        entity.remove();
+        { untint(entity); entity.remove(); }
     }
 
     void removeAll(World world) {
-        for (Entity entity : visuals.values()) if (entity != null && entity.isValid()) entity.remove();
+        for (Entity entity : visuals.values()) if (entity != null && entity.isValid()) { untint(entity); entity.remove(); }
         visuals.clear();
         if (world != null) {
             String tag = DomeArena.TAG + ":" + sessionId + ":chicken";
             for (Entity e : world.getEntities()) {
-                if (e.getScoreboardTags().contains(tag)) e.remove();
+                if (e.getScoreboardTags().contains(tag)) { untint(e); e.remove(); }
             }
         }
     }
@@ -186,7 +187,56 @@ final class ChickenService {
                     break;
                 }
             }
-            if (stale) e.remove();
+            if (stale) { untint(e); e.remove(); }
         }
+    }
+
+    // owner 2026-12-07: a thrown vote mob glows in the colour of the thrower's team, so everyone can see whose vote it is
+    private static final String TINT_PREFIX = "dome_tint_";
+
+    private void teamTint(Entity entity, Chicken logical) {
+        try {
+            org.bukkit.scoreboard.Scoreboard sb = org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard();
+            net.kyori.adventure.text.format.NamedTextColor col = null;
+            if (logical.owner() != null) {
+                String n = org.bukkit.Bukkit.getOfflinePlayer(logical.owner()).getName();
+                org.bukkit.scoreboard.Team t = n == null ? null : sb.getEntryTeam(n);
+                if (t != null && !t.getName().startsWith(TINT_PREFIX)) {
+                    try {
+                        if (t.color() instanceof net.kyori.adventure.text.format.NamedTextColor c) col = c;
+                    } catch (IllegalStateException ignored) { }
+                }
+            }
+            if (col == null || col == net.kyori.adventure.text.format.NamedTextColor.WHITE) {
+                String k = logical.team().toLowerCase(java.util.Locale.ROOT).replace("team", "").replace("_", " ").trim().replace(' ', '_');
+                net.kyori.adventure.text.format.NamedTextColor byName = net.kyori.adventure.text.format.NamedTextColor.NAMES.value(k);
+                if (byName == null && k.equals("pink")) byName = net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE;
+                if (byName == null && k.equals("cyan")) byName = net.kyori.adventure.text.format.NamedTextColor.DARK_AQUA;
+                if (byName == null && k.equals("orange")) byName = net.kyori.adventure.text.format.NamedTextColor.GOLD;
+                if (byName == null && k.equals("purple")) byName = net.kyori.adventure.text.format.NamedTextColor.DARK_PURPLE;
+                if (byName != null) col = byName;
+            }
+            if (col == null) return;
+            String tn = TINT_PREFIX + col.toString();
+            org.bukkit.scoreboard.Team tt = sb.getTeam(tn);
+            if (tt == null) {
+                tt = sb.registerNewTeam(tn);
+                tt.color(col);
+                tt.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+                tt.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+            }
+            tt.addEntry(entity.getUniqueId().toString());
+            entity.setGlowing(true);
+        } catch (Throwable t) {
+            plugin.getLogger().fine("Dome: could not tint vote mob: " + t);
+        }
+    }
+
+    private static void untint(Entity entity) {
+        try {
+            org.bukkit.scoreboard.Scoreboard sb = org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard();
+            org.bukkit.scoreboard.Team t = sb.getEntryTeam(entity.getUniqueId().toString());
+            if (t != null && t.getName().startsWith(TINT_PREFIX)) t.removeEntry(entity.getUniqueId().toString());
+        } catch (Throwable ignored) { }
     }
 }

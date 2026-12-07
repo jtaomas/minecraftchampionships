@@ -117,7 +117,14 @@ public final class BingoGame implements McmGame, Listener {
         this.worldMgr = worldMgr;
         this.lockout = lockout;
         this.finder = new CaveFinder(plugin);
+        this.teamGlow = new TeamGlow(plugin,
+                () -> ctx == null ? List.<Player>of() : ctx.participants(),
+                p -> sideOf.get(p.getUniqueId()),
+                p -> (phase == Phase.COUNTDOWN || phase == Phase.PLAYING) && world != null && p.getWorld().equals(world));
     }
+
+    /** Owner 2026-12-07: teammates glow for each other (per viewer, config team-glow). */
+    private final TeamGlow teamGlow;
 
     // ================================================================ McmGame
 
@@ -183,6 +190,7 @@ public final class BingoGame implements McmGame, Listener {
         ctx.setTimerLabel("PREPARING THE WORLD...", false);
         ctx.setSidebarLines(List.of("§7Preparing the world..."));
         ctx.broadcast("§6" + displayName() + " §7- preparing a fresh area of the world, one moment...");
+        teamGlow.start();
         preloadArea(++prepGen);
     }
 
@@ -550,6 +558,7 @@ public final class BingoGame implements McmGame, Listener {
         releaseTickets();
         worldMgr.donePreparing();
         if (task != null) { task.cancel(); task = null; }
+        teamGlow.stop();
         phase = Phase.IDLE;
         McmGameContext c = ctx;
         ctx = null;

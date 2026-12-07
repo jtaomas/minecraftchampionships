@@ -5,19 +5,20 @@ prefer-imported-maps: true
 # Empty = random map when round-maps is empty.
 default-map: ""
 
-rounds: 2
+rounds: 3
 round-maps:
   - balrog
   - winter_wonderland
 
 timings:
   countdown-seconds: 12                # ~12s start countdown (fast opening)
-  grace-seconds: 20                    # ~20s grace period
-  game-seconds: 448                    # ~7m28s active + 12s countdown + 20s grace = 8:00 per round
-  round-intermission-seconds: 8        # Pause between Round 1 and Round 2
-  refill-at-elapsed-seconds: 268        # chest refill + announcement at 5:00 round clock (12 s countdown + 20 s grace + 268 s)
+  grace-seconds: 25                    # 25 s grace period
+  game-seconds: 350                    # fight time after grace; Last Stand starts at 290 s, 60 s before it ends
+  round-intermission-seconds: 8        # Pause between rounds
+  refill-middle: false                 # middle (cornucopia) chest refill off (too strong); true = refill + announcement
+  refill-at-elapsed-seconds: 263       # only with refill-middle: true; seconds after PvP starts
   crate-count: 4                       # 4 Coin Crates per round
-  crate-drop-seconds: 16               # Faster crate descent to fit 8-min round pace
+  crate-drop-seconds: 16               # Faster crate descent to fit the short round
   crate-break-seconds: 6               # Fixed break duration (tools do not speed up)
   last-stand-decay-interval-seconds: 3 # MCC 25+: -0.5 heart every 3s down to 1 heart
 
@@ -25,10 +26,10 @@ border:
   initial-radius: 124
   last-stand-radius: 20                # MCC 25+: larger Last Stand arena (not 1 block)
   stages:
-    # Round clock = 12 s countdown + 20 s grace + fight time. Two-step shrink so the middle of the round has fights:
-    # 3:00 shrink to 55% (60 s), 4:30 warning, 5:00 chest refill + final shrink to Last Stand size, reached at 7:30 (same end as before).
-    - { wait: 148, shrink: 60, radius-percent: 55 }
-    - { wait: 60, shrink: 150, radius-percent: 0 }
+    # Waits count from the end of grace. After GO: 1:45 shrink to 55 % (45 s), 3:15 final shrink to the Last Stand
+    # radius (120 s), Last Stand at 5:15, round timer ends 6:15.
+    - { wait: 80, shrink: 45, radius-percent: 55 }
+    - { wait: 45, shrink: 120, radius-percent: 0 }
   # Height limit after the final shrink (like Sky Battle): a ceiling comes down over the Last Stand area; players above
   # it take damage, no blocks above it. Keeps going in overtime.
   height-limit:
@@ -46,11 +47,28 @@ combat:
 
 # MCC coins (base x1.0; core applies event multiplier). Source: MCC Wiki Survival Games (MCC 19+).
 coins:
-  scale-for-multi-round: true          # [MCC] every value below is MCC's one-game value, divided by the rounds played (2 rounds = half each)
-  kill: 65                   # [MCC] per elimination (was 150; 2 rounds -> 32.5 per kill)
-  outlive: 3                 # [MCC] each time another player is eliminated while you are alive (was 2; 2 rounds -> 1.5)
-  airdrop: 180               # [MCC] team pool per crate (was 300 unscaled; now also split by rounds -> 90 per crate in 2 rounds)
-  placement: [650, 600, 560, 520, 480, 450, 420, 390, 360, 330]   # [MCC] team placement, shared (was 250..130; 2 rounds -> 325..165 each)
+  scale-for-multi-round: true          # [MCC] every value below is MCC's one-game value, divided by the rounds played (3 rounds = a third each)
+  kill: 65                   # [MCC] per elimination
+  outlive: 3                 # [MCC] each time another player is eliminated while you are alive
+  airdrop: 180               # [MCC] team pool per crate, split by rounds
+  placement: [650, 600, 560, 520, 480, 450, 420, 390, 360, 330]   # [MCC] team placement, shared
+
+# Chest loot extras: each line is its own flat chance per chest on top of the normal 5-10 weighted items (never
+# overflows the 27 slots). Read at every round start.
+loot:
+  diamond-piece-chance: 0.02           # each diamond sword / helmet / chestplate / leggings / boots
+  trident-chance: 0.01                 # Loyalty I trident
+  multishot-book-chance: 0.02          # Multishot I book
+  raw:
+    sticks:      { chance: 0.60, min: 3, max: 8 }
+    iron-ingots: { chance: 0.30, min: 8, max: 12 }
+    gold-ingots: { chance: 0.20, min: 3, max: 6 }
+    leather:     { chance: 0.15, min: 8, max: 12 }
+    string:      { chance: 0.20, min: 3, max: 6 }
+    feathers:    { chance: 0.20, min: 4, max: 8 }
+    flint:       { chance: 0.15, min: 2, max: 4 }
+    lapis:       { chance: 0.12, min: 2, max: 4 }
+    diamonds:    { chance: 0.04, min: 1, max: 2 }
 
 # MCC death graves: on death the player's items go into a grave chest (+ their head on top) at the death spot instead of
 # dropping on the ground; anyone alive opens it and takes what they want; it vanishes once empty and at the end of the round.
@@ -58,7 +76,7 @@ coins:
 graves:
   enabled: true
 
-# Lapis is a rare chest drop; true = 64 free lapis in every enchanting table (old behaviour).
+# Lapis is a chest drop (loot.raw.lapis); true = 64 free lapis in every enchanting table (old behaviour).
 enchanting:
   free-lapis: false
 

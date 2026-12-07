@@ -2,6 +2,7 @@ package com.mcm.games.hungergames;
 
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -54,17 +55,74 @@ public final class LootTable {
     private static final int GOOD_MIN = 6, GOOD_MAX = 8;
     private static final int CENTRE_MIN = 7, CENTRE_MAX = 10;
     public static final double HEAVY_MACE_CHANCE = 0.06;
-    /** Each diamond piece (sword, helmet, chestplate, leggings, boots) has its own flat chance in every chest. */
-    public static final double DIAMOND_PIECE_CHANCE = 0.05;
-    public static final double STRING_CHANCE = 0.03;
     /**
-     * Owner 2026-12-07: lapis is rare (the enchanting tables no longer get free lapis), so an enchant is uncommon.
-     * A flat 4 % per chest (every tier, centre refill included) for 1-3 lapis, on top of the normal roll.
+     * Owner 2026-12-07: each diamond piece (sword, helmet, chestplate, leggings, boots) is a flat 2 % extra in every
+     * chest (was 5 %, ~23 % of chests with a piece; now ~10 %). Config: loot.diamond-piece-chance.
      */
-    public static final double LAPIS_CHANCE = 0.04;
-    public static final int LAPIS_MIN = 1, LAPIS_MAX = 3;
+    public static final double DEFAULT_DIAMOND_PIECE_CHANCE = 0.02;
+    /** Owner 2026-12-07: the Loyalty I trident is a really rare flat extra (~1 % per chest), not in the weighted pool. */
+    public static final double DEFAULT_TRIDENT_CHANCE = 0.01;
+    /** Owner 2026-12-07: Multishot I book, flat ~2 % per chest. */
+    public static final double DEFAULT_MULTISHOT_BOOK_CHANCE = 0.02;
     private static final Material[] DIAMOND_PIECES = {Material.DIAMOND_SWORD, Material.DIAMOND_HELMET,
             Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS};
+
+    /** A raw crafting resource rolled as its own flat extra in every chest (on top of the normal item count). */
+    public record RawExtra(String key, Material material, double chance, int min, int max) {}
+
+    /**
+     * Owner 2026-12-07: raw resources buffed a lot and made flat independent extras (like the diamond pieces).
+     * Defaults; config.yml loot.raw.&lt;key&gt;: {chance, min, max} overrides them (read at every round start).
+     */
+    public static final List<RawExtra> DEFAULT_RAW = List.of(
+            new RawExtra("sticks", Material.STICK, 0.60, 3, 8),
+            new RawExtra("iron-ingots", Material.IRON_INGOT, 0.30, 8, 12),
+            new RawExtra("gold-ingots", Material.GOLD_INGOT, 0.20, 3, 6),
+            new RawExtra("leather", Material.LEATHER, 0.15, 8, 12),
+            new RawExtra("string", Material.STRING, 0.20, 3, 6),
+            new RawExtra("feathers", Material.FEATHER, 0.20, 4, 8),
+            new RawExtra("flint", Material.FLINT, 0.15, 2, 4),
+            new RawExtra("lapis", Material.LAPIS_LAZULI, 0.12, 2, 4),
+            new RawExtra("diamonds", Material.DIAMOND, 0.04, 1, 2));
+
+    private static volatile double diamondPieceChance = DEFAULT_DIAMOND_PIECE_CHANCE;
+    private static volatile double tridentChance = DEFAULT_TRIDENT_CHANCE;
+    private static volatile double multishotBookChance = DEFAULT_MULTISHOT_BOOK_CHANCE;
+    private static volatile List<RawExtra> raw = DEFAULT_RAW;
+
+    /**
+     * Reads the tunable flat chances from config.yml's {@code loot:} section (null = defaults). Missing keys keep
+     * their defaults; chances are clamped to 0..1 and amounts to 1..64.
+     */
+    public static void configure(ConfigurationSection loot) {
+        if (loot == null) {
+            diamondPieceChance = DEFAULT_DIAMOND_PIECE_CHANCE;
+            tridentChance = DEFAULT_TRIDENT_CHANCE;
+            multishotBookChance = DEFAULT_MULTISHOT_BOOK_CHANCE;
+            raw = DEFAULT_RAW;
+            return;
+        }
+        diamondPieceChance = clamp01(loot.getDouble("diamond-piece-chance", DEFAULT_DIAMOND_PIECE_CHANCE));
+        tridentChance = clamp01(loot.getDouble("trident-chance", DEFAULT_TRIDENT_CHANCE));
+        multishotBookChance = clamp01(loot.getDouble("multishot-book-chance", DEFAULT_MULTISHOT_BOOK_CHANCE));
+        ConfigurationSection rs = loot.getConfigurationSection("raw");
+        List<RawExtra> out = new ArrayList<>();
+        for (RawExtra d : DEFAULT_RAW) {
+            ConfigurationSection c = rs == null ? null : rs.getConfigurationSection(d.key());
+            if (c == null) { out.add(d); continue; }
+            int min = Math.max(1, Math.min(64, c.getInt("min", d.min())));
+            int max = Math.max(min, Math.min(64, c.getInt("max", d.max())));
+            out.add(new RawExtra(d.key(), d.material(), clamp01(c.getDouble("chance", d.chance())), min, max));
+        }
+        raw = List.copyOf(out);
+    }
+
+    private static double clamp01(double v) { return Double.isNaN(v) ? 0.0 : Math.max(0.0, Math.min(1.0, v)); }
+
+    public static double diamondPieceChance() { return diamondPieceChance; }
+    public static double tridentChance() { return tridentChance; }
+    public static double multishotBookChance() { return multishotBookChance; }
+    public static List<RawExtra> raw() { return raw; }
 
     private static final List<Entry> ENTRIES = new ArrayList<>();
 
@@ -96,7 +154,7 @@ public final class LootTable {
         add("arrows", 3, 3, 4, r -> new ItemStack(Material.ARROW, between(r, 8, 16)));
         add("spectral_arrows", 1, 2, 2, r -> new ItemStack(Material.SPECTRAL_ARROW, between(r, 4, 8)));
         add("tipped_slowness", 0, 1, 2, r -> tippedArrow(PotionType.SLOWNESS, between(r, 4, 6))); 
-        add("trident", 0, 1, 1, r -> enchanted(Material.TRIDENT, Enchantment.LOYALTY, 1));
+        // trident: no longer weighted; a flat ~1 % extra (owner 2026-12-07), see tridentChance
         add("fishing_rod", 1, 1, 1, Material.FISHING_ROD);
 
         // ---- armour (distinct slot per chest; 1.21 tiers & enchantments)
@@ -139,14 +197,14 @@ public final class LootTable {
         add("book_prot", 0, 1, 2, r -> book(Enchantment.PROTECTION, 1));
         add("book_sharp", 0, 1, 2, r -> book(Enchantment.SHARPNESS, 1));
         add("book_power", 0, 1, 1, r -> book(Enchantment.POWER, 1));
-        add("book_qc", 0, 1, 1, r -> book(Enchantment.QUICK_CHARGE, 1));  
+        add("book_qc", 0, 1, 1, r -> book(Enchantment.QUICK_CHARGE, 1));
+        add("book_flame", 0, 1, 1, r -> book(Enchantment.FLAME, 1));   // owner 2026-12-07: same weights as Power I / Quick Charge I
+        add("book_loyalty", 0, 1, 1, r -> book(Enchantment.LOYALTY, 1));   // owner 2026-12-07: Loyalty I book, same weights as Power I / Flame I
         add("oak_planks", 2, 2, 0, r -> new ItemStack(Material.OAK_PLANKS, between(r, 8, 14)));
         add("cobblestone", 2, 2, 0, r -> new ItemStack(Material.COBBLESTONE, between(r, 8, 14))); 
         add("snowball", 2, 1, 1, r -> new ItemStack(Material.SNOWBALL, between(r, 4, 8))); 
-        // crafting materials (owner 2026-11-30): players can craft their own gear and shields
-        add("iron_ingot", 1, 1, 1, r -> new ItemStack(Material.IRON_INGOT, between(r, 1, 3)));
-        add("leather", 1, 1, 0, r -> new ItemStack(Material.LEATHER, between(r, 2, 4)));
-        add("string", 0, 0, 0, Material.STRING); // very rare: rolled on its own, see STRING_CHANCE
+        // crafting materials (iron, gold, leather, string, sticks, feathers, flint, lapis, diamonds) are flat
+        // extras since 2026-12-07, see DEFAULT_RAW / loot.raw
         add("tactical_tnt", 0, 1, 2, r -> tacticalTnt(between(r, 1, 2)));
     }
 
@@ -197,17 +255,28 @@ public final class LootTable {
         }
         Set<String> usedIds = new HashSet<>();
         Set<String> usedArmour = new HashSet<>();
-        // flat extras on top of the normal roll (do not use up the chest's item count)
+        // Flat extras on top of the normal roll (they do not use up the chest's item count). They go into the slots
+        // after the first `count`, so they never overwrite a rolled item; worst case 10 + 5 + 2 + 9 = 26 < 27, and the
+        // size check below stops them early if a refill only has a few empty slots.
         int extra = count;
         for (Material d : DIAMOND_PIECES) {
-            if (rng.nextDouble() < DIAMOND_PIECE_CHANCE && extra < slots.size()) {
+            if (rng.nextDouble() < diamondPieceChance && extra < slots.size()) {
                 inv.setItem(slots.get(extra++), new ItemStack(d));
                 String arm = armourSlot(d.name().toLowerCase(java.util.Locale.ROOT));
                 if (arm != null) usedArmour.add(arm);
             }
         }
-        if (rng.nextDouble() < STRING_CHANCE && extra < slots.size()) inv.setItem(slots.get(extra++), new ItemStack(Material.STRING, between(rng, 1, 2)));
-        if (rng.nextDouble() < LAPIS_CHANCE && extra < slots.size()) inv.setItem(slots.get(extra++), new ItemStack(Material.LAPIS_LAZULI, between(rng, LAPIS_MIN, LAPIS_MAX)));
+        if (rng.nextDouble() < tridentChance && extra < slots.size()) {
+            inv.setItem(slots.get(extra++), enchanted(Material.TRIDENT, Enchantment.LOYALTY, 1));
+        }
+        if (rng.nextDouble() < multishotBookChance && extra < slots.size()) {
+            inv.setItem(slots.get(extra++), book(Enchantment.MULTISHOT, 1));
+        }
+        for (RawExtra rx : raw) {
+            if (rng.nextDouble() < rx.chance() && extra < slots.size()) {
+                inv.setItem(slots.get(extra++), new ItemStack(rx.material(), between(rng, rx.min(), rx.max())));
+            }
+        }
         for (; idx < count && idx < slots.size(); idx++) {
             Entry e = rollDistinct(rng, tier, usedIds, usedArmour);
             if (e == null) break;

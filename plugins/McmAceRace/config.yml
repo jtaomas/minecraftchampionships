@@ -24,3 +24,9 @@ rotation:
   - clouds2
 # owner 2026-12-04: removed entirely (not loaded, not forceable)
 removed-maps: [mcc15, spacerace, yetisetgo]
+
+# owner 2026-12-07: action bar while racing. position: your place and split gap to the leader in front of the lap/CP line
+# ("3rd • +4.2s", leader "1st"; same as the Race game). false = the old "Lap | CP | place" line.
+hud:
+  position: true
+  refresh-ticks: 5           # how often the action bar is refreshed while racing (2-20)

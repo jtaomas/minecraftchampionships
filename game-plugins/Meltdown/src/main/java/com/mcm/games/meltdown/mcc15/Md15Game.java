@@ -113,6 +113,8 @@ public final class Md15Game implements McmGame {
     private final Set<UUID> rejoined = new HashSet<>();
 
     final Md15Teams teams = new Md15Teams();
+    /** Owner 2026-12-07: living teammates glow for each other (per viewer, config team-glow). */
+    private final TeamGlow teamGlow;
     final Md15Journal journal = new Md15Journal();
     final Md15Meltdown meltdown = new Md15Meltdown(this);
     final Md15Combat combat = new Md15Combat(this);
@@ -133,6 +135,11 @@ public final class Md15Game implements McmGame {
         this.roomKey = new NamespacedKey(plugin, "md15_room");
         this.itemKey = new NamespacedKey(plugin, "md15_item");
         this.labBuild = new Md15LabBuild(plugin);
+        this.teamGlow = new TeamGlow(plugin,
+                () -> { List<Player> l = new ArrayList<>(); for (UUID id : teams.sideOf.keySet()) { Player p = Bukkit.getPlayer(id); if (p != null) l.add(p); } return l; },
+                p -> teams.sideOf.get(p.getUniqueId()),
+                p -> (phase == Phase.PRE_ROUND || phase == Phase.RUNNING || phase == Phase.OVERTIME)
+                        && teams.alive.contains(p.getUniqueId()) && p.getWorld() == world);
     }
 
     /** Plugin enable: build (or check) the Laboratory world in the background so it is ready for the first game. */
@@ -256,6 +263,7 @@ public final class Md15Game implements McmGame {
         round = 1;
         secondTask = Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
         fastTask = Bukkit.getScheduler().runTaskTimer(plugin, this::fastTick, 2L, 2L);
+        teamGlow.start();
         beginPreRound();
     }
 
@@ -390,6 +398,7 @@ public final class Md15Game implements McmGame {
         if (secondTask != null) { secondTask.cancel(); secondTask = null; }
         if (fastTask != null) { fastTask.cancel(); fastTask = null; }
         if (restoreTask != null) { restoreTask.cancel(); restoreTask = null; }
+        teamGlow.stop();
     }
 
     private void finishOnce(String reason) {

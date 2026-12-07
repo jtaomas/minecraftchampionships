@@ -204,6 +204,19 @@ final class GameListener implements Listener {
             e.setUseInteractedBlock(Event.Result.DENY);
     }
 
+    /**
+     * Owner 2026-12-07 (TSF): the rocket given on a respawn is "a nerfed firework, barely anything". Its elytra boost is cut to
+     * map.yml respawn-rocket.boost-ticks (Firework#setTicksToDetonate: the rocket stops pushing and pops after that many ticks;
+     * a normal flight-1 rocket pushes 20 to 31 ticks, so 9 ticks is about a third of its climb).
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onElytraBoost(com.destroystokyo.paper.event.player.PlayerElytraBoostEvent e) {
+        Player p = e.getPlayer();
+        if (!in(p)) return;
+        int t = game.rocketBoostTicks(p);
+        if (t > 0) e.getFirework().setTicksToDetonate(t);
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteractEntity(PlayerInteractEntityEvent e) {
         if (!in(e.getPlayer())) return;

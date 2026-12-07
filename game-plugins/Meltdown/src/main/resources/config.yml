@@ -91,3 +91,7 @@ mcc15:
     freeze: 25                    # MCC: per freeze, taken back if the player is thawed
     placement: [210, 190, 170, 150, 125, 100, 80, 60, 45, 30]   # MCC team pool per round by survival order
     shatter: 3                    # only used with mobs.enabled
+
+# Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
+# glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
+team-glow: true

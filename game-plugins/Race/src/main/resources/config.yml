@@ -104,6 +104,10 @@ coins:
 bonus:                       # line bonus (maps with colour-coded gates: Kite Festival, Frozen Canal); coins under coins.line-bonus-*
   enabled: false              # owner 2026-12-04: no path/line bonuses; only finishing order pays
 
+hud:                         # owner 2026-12-07: action bar while racing
+  position: true             # your place and split gap to the leader in front of the race line ("3rd • +4.2s", leader "1st")
+  refresh-ticks: 5           # how often the action bar is refreshed while racing (2-20)
+
 chickens:
   count: 10                  # minimum; a map's finish row gets one chicken on every spot (owner, feedback 3)
   wander: false              # owner (feedback 3): the chickens stand in a row along the finish line (AI off; put back if pushed)

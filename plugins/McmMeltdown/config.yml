@@ -101,3 +101,7 @@ mcc15:
     room: 10                    # per player, for every meltdown escaped (7 doors)
     escape: 30                  # per player, walking out of the facility exit
     shatter: 3                  # per frozen monster punched (the original's +3)
+
+# Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
+# glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
+team-glow: true

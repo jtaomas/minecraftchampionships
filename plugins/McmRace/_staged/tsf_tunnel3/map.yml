@@ -12,23 +12,32 @@ rotation: true
 laps: 1
 round-seconds: 300
 void-y: -21
-play-bounds: [-26, -22, 0, 81, 236, 1451]   # owner 2026-12-06: tight round the real cave (tsf_leak_check.py); outside = back to the start
-overview: [28.0, 230, 10.5, 0, 25]
-start:     # owner 2026-12-07: start as high as the start cave allows (tsf_high_start.py: floor y 229, was 211; 3 empty cells above it); the floor slides open at GO
-  strip: [23, 230, 10, 32, 231, 13]
+play-bounds: [-26, -22, 0, 81, 239, 1451]   # owner 2026-12-06: tight round the real cave (tsf_leak_check.py); 2026-12-07 raised over the hatch silo; outside = back to the start
+overview: [29.0, 236, 7.5, 0, 40]
+start:     # owner 2026-12-07: tunnel 1's original sliding hatch copied in (tsf_hatch_start.py): a closed oval silo on top of the start cave, hatch floor y 230, 130 standing spots (40 racers); the hatch slides open from its seam at GO
+  strip: [22, 231, 10, 34, 232, 19]
   yaw: 0
   spawn-step: 1.0
   barrier-block: minecraft:glass
-  barrier: [[22, 230, 9, 22, 230, 9], [22, 230, 10, 22, 232, 10], [22, 230, 11, 22, 232, 11], [22, 230, 12, 22, 232, 12], [22, 230, 13, 22, 231, 13], [22, 230, 14, 22, 231, 14], [23, 230, 9, 23, 230, 9], [23, 230, 14, 23, 231, 14], [24, 230, 9, 24, 231, 9], [24, 230, 14, 24, 231, 14], [25, 230, 9, 25, 231, 9], [25, 230, 14, 25, 231, 14], [26, 230, 9, 26, 231, 9], [26, 230, 14, 26, 231, 14], [27, 230, 9, 27, 231, 9], [27, 230, 14, 27, 231, 14], [28, 230, 9, 28, 231, 9], [28, 230, 14, 28, 231, 14], [29, 230, 9, 29, 231, 9], [29, 230, 14, 29, 232, 14], [30, 230, 9, 30, 231, 9], [30, 230, 14, 30, 232, 14], [31, 230, 9, 31, 231, 9], [31, 230, 14, 31, 232, 14], [32, 230, 9, 32, 231, 9], [32, 230, 14, 32, 232, 14], [33, 230, 9, 33, 230, 9], [33, 232, 9, 33, 232, 9], [33, 230, 10, 33, 231, 10], [33, 230, 11, 33, 232, 11], [33, 230, 12, 33, 232, 12], [33, 230, 13, 33, 232, 13], [33, 230, 14, 33, 232, 14]]
-  drop-floor-block: minecraft:smooth_stone
-  drop-floor-open: {"axis": "z", "from": 10.0, "step-ticks": 2}   # owner 2026-12-06: the floor slides away from its back row (pod side), one row per 2 ticks
-  drop-floor: [[23, 229, 10, 32, 229, 13]]
+  barrier: [[21, 231, 9, 21, 233, 9], [21, 231, 10, 21, 233, 10], [21, 231, 11, 21, 233, 11], [21, 231, 12, 21, 233, 12], [21, 231, 13, 21, 233, 13], [21, 231, 14, 21, 233, 14], [21, 231, 15, 21, 233, 15], [21, 231, 16, 21, 233, 16], [21, 231, 17, 21, 233, 17], [21, 231, 18, 21, 233, 18], [21, 231, 19, 21, 233, 19], [21, 231, 20, 21, 233, 20], [22, 231, 9, 22, 233, 9], [22, 231, 20, 22, 233, 20], [23, 231, 9, 23, 233, 9], [23, 231, 20, 23, 233, 20], [24, 231, 9, 24, 233, 9], [24, 231, 20, 24, 233, 20], [25, 231, 9, 25, 233, 9], [25, 231, 20, 25, 233, 20], [26, 231, 9, 26, 233, 9], [26, 231, 20, 26, 233, 20], [27, 231, 9, 27, 233, 9], [27, 231, 20, 27, 233, 20], [28, 231, 9, 28, 233, 9], [28, 231, 20, 28, 233, 20], [29, 231, 9, 29, 233, 9], [29, 231, 20, 29, 233, 20], [30, 231, 9, 30, 233, 9], [30, 231, 20, 30, 233, 20], [31, 231, 9, 31, 233, 9], [31, 231, 20, 31, 233, 20], [32, 231, 9, 32, 233, 9], [32, 231, 20, 32, 233, 20], [33, 231, 9, 33, 233, 9], [33, 231, 20, 33, 233, 20], [34, 231, 9, 34, 233, 9], [34, 231, 20, 34, 233, 20], [35, 231, 9, 35, 233, 9], [35, 231, 10, 35, 233, 10], [35, 231, 11, 35, 233, 11], [35, 231, 12, 35, 233, 12], [35, 231, 13, 35, 233, 13], [35, 231, 14, 35, 233, 14], [35, 231, 15, 35, 233, 15], [35, 231, 16, 35, 233, 16], [35, 231, 17, 35, 233, 17], [35, 231, 18, 35, 233, 18], [35, 231, 19, 35, 233, 19], [35, 231, 20, 35, 233, 20]]
+  drop-floor-block: minecraft:iron_block
+  drop-floor-open: {"axis": "x", "from": 29.0, "step-ticks": 2}   # owner 2026-12-07: like tunnel 1 - the hatch slides open from its seam, one row per 2 ticks
+  drop-floor: [[21, 230, 6, 36, 230, 6], [19, 230, 7, 38, 230, 7], [19, 230, 8, 38, 230, 8], [19, 230, 9, 38, 230, 9], [19, 230, 10, 38, 230, 10], [19, 230, 11, 38, 230, 11], [19, 230, 12, 38, 230, 12], [19, 230, 13, 38, 230, 13], [19, 230, 14, 38, 230, 14], [19, 230, 15, 38, 230, 15], [19, 230, 16, 38, 230, 16], [19, 230, 17, 38, 230, 17], [19, 230, 18, 38, 230, 18], [19, 230, 19, 38, 230, 19], [19, 230, 20, 38, 230, 20], [21, 230, 21, 36, 230, 21]]
 # TODO(missed-ring): missed-ring handling for TSF maps is a new map.yml key (Race engine agent is adding it); add the key here once it is reported.
 crash-kills: false     # owner 2026-12-06: elytra maps die from real collisions only (1 heart, vanilla kinetic / fall damage)
-respawn-at-start: true # owner 2026-12-06: dying sends you back to the start of the map, not to a checkpoint
-rockets: 0             # owner 2026-12-06: TSF is flown with no fireworks, like MCC
+respawn-at-start: false # owner 2026-12-07: dying sends you to the start of your current section (respawn-sections), not to the map start
+# owner 2026-12-07 (sections): "put a checkpoint between every single area ... you get set back to the start of your current section";
+# from = the gate (checkpoint order) that opens the section, 0 = the start; spawn = [x, y, z, yaw, pitch] (tsf_sections.py)
+respawn-sections:
+  - {"name": "Clay Caves", "from": 0}
+  - {"name": "Slime Grotto", "from": 6, "spawn": [19.5, 167.0, 329.5, -16, 0]}
+  - {"name": "Nether", "from": 12, "spawn": [25.5, 120.0, 599.5, -19, 0]}
+  - {"name": "Coal Mine", "from": 17, "spawn": [27.5, 81.0, 824.5, 4, 0]}
+  - {"name": "Nether Fortress", "from": 23, "spawn": [27.5, 43.0, 1100.5, -13, 0]}
+respawn-rocket: {"amount": 1, "boost-ticks": 9}   # owner 2026-12-07: one weak rocket after every death (never more than 1), its boost cut to ~1/3 of a normal rocket
+rockets: 0             # owner 2026-12-06: TSF is flown with no fireworks, like MCC (2026-12-07: only the weak respawn rocket)
 course:
-  mandatory: false      # owner 2026-12-01: TSF has several real routes, so gates are not forced (checkpoints still set the respawn)
+  mandatory: false      # owner 2026-12-01: TSF has several real routes, so gates are not forced (checkpoints only feed the place / gap HUD; respawn-sections set the respawn, 2026-12-07)
   strict-gates: false
   missed-title: "MISSED GATE"
   lap-line: {"at": [32.0, 1412.5], "dir": [0.0, 1.0], "width": 36.0, "depth": 3.0, "y": [-9.0, 14.0]}   # owner 2026-12-06: far edge of the original tunnel3_end zone (no arch in this tunnel; owner to confirm)

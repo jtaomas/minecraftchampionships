@@ -108,7 +108,14 @@ public final class SkyBlockleGame implements McmGame {
         this.plugin = plugin;
         this.map = new MapWorld(plugin);
         this.graves = new Graves(map);
+        this.teamGlow = new TeamGlow(plugin,
+                () -> ctx == null ? List.<Player>of() : ctx.participants(),
+                p -> sideOf.get(p.getUniqueId()),
+                p -> (state == State.COUNTDOWN || state == State.LIVE) && alive.contains(p.getUniqueId()));
     }
+
+    /** Owner 2026-12-07: living teammates glow for each other (per viewer, config team-glow). */
+    private final TeamGlow teamGlow;
 
     @Override public String id() { return "skyblockle"; }
     @Override public String displayName() { return "Sky Blockle"; }
@@ -191,6 +198,7 @@ public final class SkyBlockleGame implements McmGame {
             return;
         }
         state = State.PREPARING;
+        teamGlow.start();
         context.setTimer(settings.gameSeconds, settings.gameSeconds, McmGameContext.GAME_STARTING_IN);
         context.setSidebarLines(List.of(ChatColor.GRAY + "Generating the sky...", ChatColor.GRAY + "Sides: " + ChatColor.WHITE + totalSides));
         context.broadcast(ChatColor.AQUA + "Sky Blockle: generating the map...");
@@ -340,6 +348,7 @@ public final class SkyBlockleGame implements McmGame {
             if (t != null) try { t.cancel(); } catch (Throwable ignored) {}
         }
         tickTask = finishTask = countdownTask = introTask = celebrateTask = particleTask = null;
+        teamGlow.stop();
     }
 
     private void resetData() {

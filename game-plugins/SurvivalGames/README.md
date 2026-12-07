@@ -16,7 +16,7 @@ MCC-style Survival Games for **MinecraftMondayCore** (Paper 1.21.1, Java 21). Th
 ## Game flow (MCC)
 1. **Team spawn pads** (build step). One coloured concrete pad per team on a ring around the map centre (distance 24-48 from the centre, inside the map). Players of a team spawn on distinct blocks of their own pad, 2 blocks apart: a team of up to 4 uses a 5x5 pad with a 2x2 grid, up to 9 a 7x7 pad with 3x3. 10 teams x 4 = 40 distinct spawn blocks, no stacking and no mixing. Sites are scored so pads avoid chests, liquids and buildings; whatever a pad overwrites is journalled (`plugins/McmSurvivalGames/team-pads.journal`) and restored at the end of the game or after a crash.
 2. **Countdown** (15 s) -> **Grace** (25 s, no PvP).
-3. **11:00 game clock**, starting when grace ends. **Staged border:** `NEXT SHRINK` (30 s chat warning, bell) -> `SHRINKING` (title `BORDER SHRINKING!`, raid horn) -> ... -> `FINAL SHRINK` -> **Last Stand** (starts when the final shrink ends; max health -0.5 heart every 3 s down to 1 heart).
+3. **Game clock** (`game-seconds`, 5:50 since 2026-12-07), starting when grace ends. **Staged border:** `NEXT SHRINK` (30 s chat warning, bell) -> `SHRINKING` (title `BORDER SHRINKING!`, raid horn) -> ... -> `FINAL SHRINK` -> **Last Stand** (starts when the final shrink ends; max health -0.5 heart every 3 s down to 1 heart).
 4. **Overtime.** At 0:00 with two or more teams alive the banner becomes `OVERTIME!` and play continues (border and Last Stand rules keep going) until one team is left. Placements go by the order whole teams are eliminated; there is no tie averaging. A single-team test game has no opponent and ends at 0:00.
 5. **Coin crates** (4 per game, coins only, see below).
 
@@ -37,7 +37,11 @@ MCC-style Survival Games for **MinecraftMondayCore** (Paper 1.21.1, Java 21). Th
 - Quit during PvP phases: elimination as before (kill credit within 10 s of the last hit).
 
 ### Chest refill
-Refill at `refill-at-elapsed-seconds: 268` (5:00 round clock; 0 = off). If an admin turns it on, empty slots are restocked and nothing a player stashed is deleted.
+Off since 2026-12-07 (owner: the middle refill was too strong): `timings.refill-middle: false`, so there is no refill and no chat / title announcement. With `refill-middle: true` the middle (cornucopia) chests are restocked at `refill-at-elapsed-seconds` after PvP starts (empty slots only; nothing a player stashed is deleted) and the announcement comes back.
+
+### Rounds and border timing (owner 2026-12-07)
+- `rounds: 3`. Maps come from `round-maps`; if it lists fewer usable maps than rounds, the rest are filled with other installed imported maps (shuffled), then the generated arenas; if fewer maps exist than rounds, the list repeats in order (never the same map twice in a row when there is more than one). Coins stay MCC's one-game values split by the rounds played (`coins.scale-for-multi-round`), so 3 rounds = a third each.
+- Border, ~28 % faster than before to make up for the removed refill (times after GO, i.e. grace start; 25 s grace): first shrink 1:45 -> 2:30 to 55 % of the start radius, final shrink 3:15 -> 5:15 to `last-stand-radius` 20, Last Stand (and the lowering height limit) at 5:15, round timer ends 6:15 (`game-seconds: 350`), then overtime with 2+ teams. Coin crates are announced at 0:35, 1:53, 3:12 and 4:30 of fight time (all before Last Stand).
 
 ## Loot table sources (`LootTable.java`)
 MCC has never published item weights, stack sizes, items-per-chest or enchant levels. The table therefore contains **only items the research supports**; every number below that MCC does not give is marked *ours*. Sources (all under `game-plugins/research/mcc_archive/`, which is private and not committed):

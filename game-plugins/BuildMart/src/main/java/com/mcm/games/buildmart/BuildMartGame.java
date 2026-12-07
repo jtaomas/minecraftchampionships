@@ -143,8 +143,13 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         bookKey = new NamespacedKey(plugin, "book");
         trolley = new Trolley(plugin, this);
         locator = new Locator(plugin, this);
+        teamGlow = new TeamGlow(plugin, this::online, p -> sideOf.get(p.getUniqueId()),
+                p -> running && world != null && p.getWorld() == world);
         loadConfig();
     }
+
+    /** Owner 2026-12-07: teammates glow for each other (per viewer, config team-glow). */
+    private final TeamGlow teamGlow;
 
     void loadConfig() {
         plugin.saveDefaultConfig();
@@ -295,6 +300,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             context.setTimer(pregameLeft, pregameLeft, McmGameContext.GAME_STARTING_IN);   // MCC "GAME STARTING IN" bar [BM05]
             updateSidebar();
             task = Bukkit.getScheduler().runTaskTimer(plugin, this::tickLoop, 1L, 1L);
+            teamGlow.start();
         } catch (Throwable t) {
             plugin.getLogger().log(Level.SEVERE, "Build Mart failed to start", t);
             McmGameContext c = ctx;
@@ -308,6 +314,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         running = false;
         playing = false;
         if (task != null) { task.cancel(); task = null; }
+        teamGlow.stop();
         removeGoldBars();
         resetPlayers();
         cleanup();
@@ -348,6 +355,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         running = false;
         playing = false;
         if (task != null) { task.cancel(); task = null; }
+        teamGlow.stop();
         try { payPartials(c); } catch (Throwable t) { plugin.getLogger().log(Level.WARNING, "partial pay failed", t); }
         resetPlayers();
         ctx = null;

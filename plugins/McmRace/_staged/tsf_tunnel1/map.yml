@@ -24,10 +24,19 @@ start:     # owner 2026-12-06: the original start - stand on a solid floor at th
   drop-floor-open: {"axis": "x", "from": 17.0, "step-ticks": 2}   # owner 2026-12-06: the hatch slides open from its seam, one row per 2 ticks
   drop-floor: [[9, 207, 12, 24, 207, 12], [7, 207, 13, 26, 207, 13], [7, 207, 14, 26, 207, 14], [7, 207, 15, 26, 207, 15], [7, 207, 16, 26, 207, 16], [7, 207, 17, 26, 207, 17], [7, 207, 18, 26, 207, 18], [7, 207, 19, 26, 207, 19], [7, 207, 20, 26, 207, 20], [7, 207, 21, 26, 207, 21], [7, 207, 22, 26, 207, 22], [7, 207, 23, 26, 207, 23], [7, 207, 24, 26, 207, 24], [7, 207, 25, 26, 207, 25], [7, 207, 26, 26, 207, 26], [9, 207, 27, 24, 207, 27]]
 crash-kills: false     # owner 2026-12-06: elytra maps die from real collisions only (1 heart, vanilla kinetic / fall damage)
-respawn-at-start: true # owner 2026-12-06: dying sends you back to the start of the map, not to a checkpoint
-rockets: 0             # owner 2026-12-06: TSF is flown with no fireworks, like MCC
+respawn-at-start: false # owner 2026-12-07: dying sends you to the start of your current section (respawn-sections), not to the map start
+# owner 2026-12-07 (sections): "put a checkpoint between every single area ... you get set back to the start of your current section";
+# from = the gate (checkpoint order) that opens the section, 0 = the start; spawn = [x, y, z, yaw, pitch] (tsf_sections.py)
+respawn-sections:
+  - {"name": "Spruce Hollow", "from": 0}
+  - {"name": "Granite Quarry", "from": 6, "spawn": [10.5, 165.0, 329.5, -11, 0]}
+  - {"name": "Prismarine Works", "from": 11, "spawn": [18.5, 122.0, 554.5, 10, 0]}
+  - {"name": "Terracotta Canyon", "from": 18, "spawn": [33.5, 95.0, 869.5, -18, 0]}
+  - {"name": "River Caves", "from": 24, "spawn": [3.5, 45.0, 1139.5, -5, 0]}
+respawn-rocket: {"amount": 1, "boost-ticks": 9}   # owner 2026-12-07: one weak rocket after every death (never more than 1), its boost cut to ~1/3 of a normal rocket
+rockets: 0             # owner 2026-12-06: TSF is flown with no fireworks, like MCC (2026-12-07: only the weak respawn rocket)
 course:
-  mandatory: false      # owner 2026-12-01: TSF has several real routes, so gates are not forced (checkpoints still set the respawn)
+  mandatory: false      # owner 2026-12-01: TSF has several real routes, so gates are not forced (checkpoints only feed the place / gap HUD; respawn-sections set the respawn, 2026-12-07)
   strict-gates: false
   missed-title: "MISSED GATE"
   lap-line: {"at": [18.5, 1378.5], "dir": [0.0, 1.0], "width": 21.0, "depth": 3.0, "y": [-4.0, 17.0]}   # owner 2026-12-06 (#87/#88): the map's own checkered finish arch; our added black/white finish ring was removed

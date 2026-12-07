@@ -89,6 +89,11 @@ public final class WorldRace implements McmGame {
     private BukkitTask tickTask, countdownTask, endTask;
     private boolean finishCalled;
     private String forced, last;
+    /** owner 2026-12-07 (config hud.*): place + split gap to the leader on the action bar, refreshed every hudRefresh ticks. */
+    private boolean hudPosition = true;
+    private int hudRefresh = 5;
+    private List<Racer> standCache;
+    private int standTick = -1;
 
     public WorldRace(JavaPlugin plugin) { this.plugin = plugin; }
 
@@ -136,6 +141,9 @@ public final class WorldRace implements McmGame {
         ctx = context;
         context.setSidebarFooter(this::footer);   // owner 2026-12-04: MCC 17 standings under the coin row
         scoring.load(plugin.getConfig());
+        hudPosition = plugin.getConfig().getBoolean("hud.position", true);   // owner 2026-12-07: place + gap on the action bar
+        hudRefresh = Math.max(2, Math.min(20, plugin.getConfig().getInt("hud.refresh-ticks", 5)));
+        standCache = null; standTick = -1;
         if (maps.isEmpty()) { context.finish("No Ace Race maps installed"); return; }
         // owner 2026-12-04: every yml in worlds/ is registered (so /mcm can force mcc15 etc.), but only the
         // configured rotation is picked on its own; before, Clouds 2 was followed by mcc15, Space Race and Yeti.
@@ -266,7 +274,7 @@ public final class WorldRace implements McmGame {
                     }
                     r.glided = false;
                     cue(p, r, "mcc.ar.elytra_remove");
-                    McmFx.actionBar(p, ChatColor.RED + "Elytra off - land and follow the course");
+                    notice(p, r, ChatColor.RED + "Elytra off - land and follow the course");
                 }
                 r.lastZ = z;
             }
@@ -276,7 +284,7 @@ public final class WorldRace implements McmGame {
                         removeElytra(p);   // owner 2026-12-04: every elytra, not only the chest slot
                         r.glided = false;
                         cue(p, r, "mcc.ar.elytra_remove");
-                        p.sendActionBar(net.kyori.adventure.text.Component.text("Too high! Fly through the rings.", net.kyori.adventure.text.format.NamedTextColor.RED));
+                        notice(p, r, ChatColor.RED + "Too high! Fly through the rings.");
                         break;
                     }
                 }
@@ -362,9 +370,10 @@ public final class WorldRace implements McmGame {
                 }
             }
             r.prev = loc;
-            if (tick % 4 == 0) {
-                if (r.flashUntil > tick && r.flashText != null) McmFx.actionBar(p, r.flashText);   // owner 2026-12-04
-                else hud.action(p, r.lap, map.laps, r.nextWp, map.waypoints.size(), place(r));
+            if (tick % hudRefresh == 0) {
+                // owner 2026-12-04 coin flash; 2026-12-07: also respawn / elytra notices, then the position HUD
+                if (r.flashUntil > tick && r.flashText != null) McmFx.actionBar(p, r.flashText);
+                else hud.action(p, r.lap, map.laps, r.nextWp, map.waypoints.size(), place(r), hudPosition ? positionText(r) : null);
             }
         }
         if (allDone()) end("All finished");
@@ -401,7 +410,7 @@ public final class WorldRace implements McmGame {
         // owner 2026-12-04: exactly the items the racer held at that checkpoint (elytra only if it was on, trident only
         // if it was held), instead of "add an elytra if the checkpoint had one" which left a stray elytra or trident on
         applyLoadout(p, r.cpElytra, r.cpTrident);
-        McmFx.actionBar(p, ChatColor.RED + "Back to your last checkpoint");
+        notice(p, r, ChatColor.RED + "Back to your last checkpoint");
         if (!McmFx.packSound(p, "mcc.death", 1f, 1f)) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.7f);
     }
 
@@ -604,6 +613,13 @@ public final class WorldRace implements McmGame {
             if (b.contains(from.getX() + dx * t, from.getY() + dy * t, from.getZ() + dz * t)) return true;
         }
         return false;
+    }
+
+    /** owner 2026-12-07: an action-bar notice that the position HUD does not overwrite for ~1.5 s. */
+    private void notice(Player p, Racer r, String text) {
+        r.flashText = text;
+        r.flashUntil = tick + 30;
+        McmFx.actionBar(p, text);
     }
 
     /** Coin line on the action bar for ~2 s (the core prints the chat line and plays the coin sound). */
@@ -861,8 +877,37 @@ public final class WorldRace implements McmGame {
 
     /** Position in the MCC standings (finished racers by place, then progress). */
     private int place(Racer r) {
-        int i = standings().indexOf(r);
+        if (standCache == null || standTick != tick) { standCache = standings(); standTick = tick; }   // once per tick, not per racer
+        int i = standCache.indexOf(r);
         return i < 0 ? racers.size() : i + 1;
+    }
+
+    /**
+     * owner 2026-12-07 (hud.position): "3rd • +4.2s" - place in the standings and the split gap to the leader at the last stage
+     * (checkpoint or lap line) this racer reached: his tick there minus the leader's tick there. Leader / start stretch: place only.
+     */
+    private String positionText(Racer r) {
+        int pl = place(r);
+        Racer leader = standCache == null || standCache.isEmpty() ? null : standCache.get(0);
+        Long gap = null;
+        if (leader != null && leader != r) {
+            int s = stage(r);
+            if (s > 0 && s < leader.stageTicks.size()) gap = Math.max(0L, (long) (r.stageTicks.get(s) - leader.stageTicks.get(s)) * 50L);
+        }
+        return RaceHud.position(pl, gap);
+    }
+
+    /** Blocks from the racer to his next waypoint box (or the finish box); MAX_VALUE when unknown. */
+    private double toNext(Racer r) {
+        Player p = Bukkit.getPlayer(r.id);
+        if (p == null || map == null || world == null || !p.getWorld().equals(world)) return Double.MAX_VALUE;
+        Box b = r.nextWp < map.waypoints.size() ? map.waypoints.get(r.nextWp) : map.finish;
+        if (b == null) return Double.MAX_VALUE;
+        Location l = p.getLocation();
+        double cx = Math.max(b.minX(), Math.min(b.maxX() + 1, l.getX()));
+        double cy = Math.max(b.minY(), Math.min(b.maxY() + 1, l.getY()));
+        double cz = Math.max(b.minZ(), Math.min(b.maxZ() + 1, l.getZ()));
+        return Math.sqrt((l.getX() - cx) * (l.getX() - cx) + (l.getY() - cy) * (l.getY() - cy) + (l.getZ() - cz) * (l.getZ() - cz));
     }
 
     // ------------------------------------------------------------------ owner 2026-12-04: MCC standings, lap and finish chat
@@ -872,15 +917,22 @@ public final class WorldRace implements McmGame {
     /** Race time of a finished racer, from his start (the race start, or his late-join tick). */
     private static long raceMillis(Racer r) { return (long) (r.finishTick - r.stageTicks.get(0)) * 50L; }
 
-    /** Finished racers by place, then by stage reached (lap line or checkpoint), then who reached it first. Quitters last. */
+    /**
+     * Finished racers by place, then by stage reached (lap line or checkpoint), then (owner 2026-12-07, same as the Race game)
+     * who is nearer his next checkpoint, then who reached the stage first. Quitters last.
+     */
     private List<Racer> standings() {
         List<Racer> out = new ArrayList<>(racers.values());
+        Map<Racer, Double> near = new HashMap<>();
+        for (Racer r : out) if (!r.finished && !r.dnf) near.put(r, toNext(r));
         out.sort((a, b) -> {
             if (a.finished != b.finished) return a.finished ? -1 : 1;
             if (a.finished) return Integer.compare(a.place, b.place);
             if (a.dnf != b.dnf) return a.dnf ? 1 : -1;
             int sa = stage(a), sb = stage(b);
             if (sa != sb) return Integer.compare(sb, sa);
+            int dc = Double.compare(near.getOrDefault(a, Double.MAX_VALUE), near.getOrDefault(b, Double.MAX_VALUE));
+            if (dc != 0) return dc;
             return Integer.compare(a.stageTicks.get(sa), b.stageTicks.get(sb));
         });
         return out;

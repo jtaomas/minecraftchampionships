@@ -114,6 +114,12 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private int countdownTicks;
     private int breakLeft;
     private int elapsedTicks;
+    /** owner 2026-12-07: one wall at a time (no double/triple waves); the next wall launches once the last one is gone. */
+    private boolean singleWall = true;
+    /** owner 2026-12-07: wall speed ramps up continuously (blocks per second) instead of stepping. */
+    private boolean speedRamp = true;
+    private double rampStartBps = 3.3, rampPerSecond = 0.025, rampMaxBps = 40.0, singleGapSeconds = 0.0;
+    private double nextSpeedAlertBps;
     private int launchCooldown;
     private int round = 1;
     private boolean finished;
@@ -176,6 +182,12 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         specialChance = clampD(c.getDouble("wall-mix.special-chance", 0.5));
         sikeChance = clampD(c.getDouble("wall-mix.sike-chance", 0.2));
         stackChance = clampD(c.getDouble("wall-mix.stack-chance", 0.15));
+        singleWall = c.getBoolean("single-wall.enabled", true);
+        singleGapSeconds = Math.max(0, c.getDouble("single-wall.gap-seconds", 0.0));
+        speedRamp = c.getBoolean("speed-ramp.enabled", true);
+        rampStartBps = Math.max(0.5, c.getDouble("speed-ramp.start-blocks-per-second", 3.3));
+        rampPerSecond = Math.max(0, c.getDouble("speed-ramp.increase-per-second", 0.025));
+        rampMaxBps = Math.max(rampStartBps, c.getDouble("speed-ramp.max-blocks-per-second", 40.0));
 
         wallSets.clear();
         for (String s : c.getStringList("wall-sets")) wallSets.add(s.toLowerCase(Locale.ROOT));
@@ -421,7 +433,17 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         }
 
         // launches
-        if (--launchCooldown <= 0 && walls.size() < 8) {
+        if (singleWall) {
+            // owner 2026-12-07: never two walls at once - wait until the last wall is gone, then a short gap
+            // owner 2026-12-07 (MCC footage): the next wall launches as soon as the last one is fully past the platform,
+            // not when it disappears
+            boolean clear = true;
+            for (Wall x : walls) if (!x.removed && x.progress < Wall.EXIT) { clear = false; break; }
+            if (clear && --launchCooldown <= 0) {
+                spawnWave();
+                launchCooldown = Math.max(1, (int) Math.round(singleGapSeconds * 20));
+            }
+        } else if (--launchCooldown <= 0 && walls.size() < 8) {
             spawnWave();
             Step st = step();
             launchCooldown = Math.max(10, (int) Math.round(st.gap() * 20 * (0.9 + 0.2 * rnd.nextDouble())));
@@ -470,8 +492,19 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     /** Top bar: TIME LEFT with a round limit; with none (owner 2026-12-01) the current difficulty instead of a clock. */
     private void showRoundTimer(int sec) {
         if (roundSeconds > 0) { ctx.setTimer(Math.max(0, roundSeconds - sec), roundSeconds, McmGameContext.TIME_LEFT); return; }
-        ctx.setTimer(1, 1);
-        ctx.setTimerLabel("DIFFICULTY: " + step().name().toUpperCase(java.util.Locale.ROOT), false);
+        // owner 2026-12-07: a clock in the top bar (time survived this round)
+        ctx.setTimer(sec, Math.max(1, sec), "TIME");
+    }
+
+    /** Current wall speed in blocks per second with the speed ramp (owner 2026-12-07). */
+    double liveBps() {
+        return Math.min(rampMaxBps, rampStartBps + rampPerSecond * (elapsedTicks / 20.0));
+    }
+
+    /** Ticks per block for every moving wall right now, or -1 when the speed ramp is off (use the step's speed). */
+    double liveInterval() {
+        if (!speedRamp || state != State.PLAYING) return -1;
+        return 20.0 / liveBps();
     }
 
     /** Current difficulty step for this second of the round. */
@@ -485,10 +518,17 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             stepIdx++;
             Step now = steps.get(stepIdx);
             if (now.tier() > old.tier()) alert("Wall difficulty increased!");
-            if (now.interval() < old.interval()) alert("Wall speed increased!");
+            if (!speedRamp && now.interval() < old.interval()) alert("Wall speed increased!");
             if (debugWalls) plugin.getLogger().info("[walls] " + fmt(sec) + " difficulty " + now.name());
         }
         checkMultiWallUnlock();
+        if (speedRamp) {
+            if (sec == 0) nextSpeedAlertBps = Math.floor(rampStartBps) + 2;
+            if (liveBps() >= nextSpeedAlertBps && liveBps() < rampMaxBps + 0.001) {
+                alert("Wall speed increased! (" + (int) Math.floor(liveBps()) + " blocks/s)");
+                nextSpeedAlertBps += 2;
+            }
+        }
         // platform shrink: MCC turns the floor red with "Platform shrinking!", then it goes
         for (int s : shrinkSeconds) {
             if (sec == s && arena.stage() < arena.maxStage()) {
@@ -517,7 +557,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
      * (then three) can come, a title, a sound and a chat line say so.
      */
     private void checkMultiWallUnlock() {
-        if (!multiWallWarning || ctx == null) return;
+        if (!multiWallWarning || ctx == null || singleWall) return;
         Step st = step();
         if (!warnedDouble && st.dbl() > 0) {
             warnedDouble = true;
@@ -588,13 +628,20 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private void spawnWave() {
         Step st = step();
         int count = 1;
-        if (rnd.nextDouble() < st.dbl()) count = rnd.nextDouble() < st.triple() ? 3 : 2;
+        if (!singleWall && rnd.nextDouble() < st.dbl()) count = rnd.nextDouble() < st.triple() ? 3 : 2;
         count = Math.min(count, 8 - walls.size());
         if (count <= 0) return;
 
         // free sides: {axisX ? 1 : 0, dir}; a Sandwich takes both ends of one axis
         List<int[]> dirs = new ArrayList<>(List.of(new int[]{1, 1}, new int[]{1, -1}, new int[]{0, 1}, new int[]{0, -1}));
         Collections.shuffle(dirs, rnd);
+        // a wall still leaving the platform blocks its own lane both ways: never launch into its path
+        for (Wall x : walls) {
+            if (x.removed) continue;
+            int ax = x.axisX ? 1 : 0;
+            dirs.removeIf(o -> o[0] == ax);
+        }
+        if (dirs.isEmpty()) return;
         Wall.Wave wave = new Wall.Wave();
         StringBuilder announce = new StringBuilder();
         List<WallPatterns.Pattern> pool = WallPatterns.tier(st.tier(), wallSets);
@@ -602,7 +649,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         int made = 0;
         for (int i = 0; i < count && !dirs.isEmpty(); i++) {
             int[] d = dirs.remove(0);
-            EnumSet<WallType> types = rollTypes(count > 1);
+            EnumSet<WallType> types = rollTypes(count > 1 || singleWall);   // single-wall mode: never a Sandwich (two walls)
             // extra walls of a wave come close behind the first (0 - 4 cells later)
             int delay = made == 0 ? 0 : rnd.nextInt(st.interval() * 4 + 1);
             int[] partner = null;

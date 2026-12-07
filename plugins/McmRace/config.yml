@@ -27,6 +27,8 @@ round-seconds-by-map:        # per-map override (wins over map.yml and the cap);
   looplake: 240
   hylur_boat: 210
   frozen_canal: 330
+  hylur_descent: 360           # owner 2026-12-07: both Hylur boat races 6 min (could not be finished in ~3 min); 50% time skip still applies
+  hylur_grandloop: 360
   hylur_rings: 310             # owner 2026-12-06: original Hylur elytra course, ~6.9 km (glide sim ~200 s)
 pre-round-seconds: 10        # in the start strip with the kit in hand; the last 3 s are the 3-2-1 title (was 15)
 intermission-seconds: 5      # round results before the next map (was 6); the next map is pasted during the round
@@ -106,6 +108,10 @@ coins:
 
 bonus:                       # line bonus (maps with colour-coded gates: Kite Festival, Frozen Canal); coins under coins.line-bonus-*
   enabled: false              # owner 2026-12-04: no path/line bonuses; only finishing order pays
+
+hud:                         # owner 2026-12-07: action bar while racing
+  position: true             # your place and split gap to the leader in front of the race line ("3rd • +4.2s", leader "1st")
+  refresh-ticks: 5           # how often the action bar is refreshed while racing (2-20)
 
 chickens:
   count: 10                  # minimum; a map's finish row gets one chicken on every spot (owner, feedback 3)

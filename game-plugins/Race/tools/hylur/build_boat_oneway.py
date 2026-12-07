@@ -22,6 +22,7 @@ inside a hazard box = off the course or on the ground under it) or are out of th
 off-lane check off, boatless check on).
 
 python -E -P build_boat_oneway.py <A|B> <region_dir> <out_dir>
+  (its last step runs add_blue_arrows.py: blue-ice chevrons along the WHOLE course, owner 2026-12-07; render_arrows.py draws the previews)
   inputs in out/: hylur_courses.json (centre lines, from the research pack), hylur_track_tl.npz (TL[z+512, x] = y of the
   ice-over-sea-lantern track surface per column, -999 = none)
 """
@@ -560,3 +561,9 @@ json.dump({"id": CFG["id"], "origin": O, "length": length, "blocks": int(len(P))
           open(os.path.join(HERE, "out", "%s_build.json" % CFG["id"]), "w"), indent=1)
 open(os.path.join(OUT, "map.yml"), "w", encoding="utf-8").write(TXT)
 log("wrote %s: %d blocks, %d names, local %s..%s, %.0f blocks of track" % (OUT, len(P), len(B.names), mn.tolist(), mx.tolist(), length))
+
+# ---------------------------------------------------------------- blue-ice direction arrows along the whole course (owner 2026-12-07)
+# a fresh build has no arrows yet: --fresh ignores the previous run's undo log (out/<id>_arrows.json)
+import subprocess
+subprocess.run([sys.executable, "-E", "-P", os.path.join(HERE, "add_blue_arrows.py"), OUT, "hylur",
+                os.path.join(HERE, "out", "%s_build.json" % CFG["id"]), "--fresh"], check=True)

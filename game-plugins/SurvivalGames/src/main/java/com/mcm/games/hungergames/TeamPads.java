@@ -130,7 +130,7 @@ public final class TeamPads {
         for (int i = 0; i < concretes.size() && i < order.size(); i++) {
             ImportedSgWorld.PadSpec sp = order.get(i);
             Material concrete = concretes.get(i);
-            for (int dx = -sp.half(); dx <= sp.half(); dx++) {
+            for (int dx = -sp.half(); sp.blocks() && dx <= sp.half(); dx++) {
                 for (int dz = -sp.half(); dz <= sp.half(); dz++) {
                     set(world.getBlockAt(sp.cx() + dx, sp.y(), sp.cz() + dz), concrete);
                 }

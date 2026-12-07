@@ -29,6 +29,8 @@ final class Settings {
     boolean snowKarma, logSnowballs;
     boolean randomSeeds;
     boolean bonusEnabled; List<Integer> bonusTier = new ArrayList<>(); int bonusCap;
+    /** owner 2026-12-07: place + gap-to-leader on the action bar (hud.position), refreshed every hud.refresh-ticks. */
+    boolean hudPosition; int hudRefreshTicks;
     String decoyMessage; int decoyRadius; boolean decoysEnabled;
     List<String> punsVoid = new ArrayList<>(), punsHazard = new ArrayList<>();
 
@@ -109,6 +111,8 @@ final class Settings {
         s.bonusTier = c.getIntegerList("coins.line-bonus-tier");                // OURS (MCC has no line bonus)
         if (s.bonusTier.isEmpty()) s.bonusTier = List.of(5, 15);
         s.bonusCap = Math.max(0, c.getInt("coins.line-bonus-cap", 75));
+        s.hudPosition = c.getBoolean("hud.position", true);
+        s.hudRefreshTicks = Math.max(2, Math.min(20, c.getInt("hud.refresh-ticks", 5)));
         s.decoyMessage = org.bukkit.ChatColor.translateAlternateColorCodes('&', c.getString("goal.decoy-message", "haha lol"));
         s.decoyRadius = Math.max(1, c.getInt("goal.decoy-leash-radius", 4));
         s.decoysEnabled = c.getBoolean("goal.decoys", false);

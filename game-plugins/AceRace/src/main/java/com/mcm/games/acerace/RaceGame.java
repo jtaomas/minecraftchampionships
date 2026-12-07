@@ -72,6 +72,8 @@ public final class RaceGame implements McmGame {
     private long raceStartMillis;
     private BukkitTask tickTask, countdownTask, endTask;
     private boolean finishCalled;
+    private boolean hudPosition = true;
+    private int hudRefresh = 5;
     private String forcedMap;
     private String lastMap;
 
@@ -125,6 +127,8 @@ public final class RaceGame implements McmGame {
             return;
         }
         scoring.load(plugin.getConfig());
+        hudPosition = plugin.getConfig().getBoolean("hud.position", true);   // owner 2026-12-07
+        hudRefresh = Math.max(2, Math.min(20, plugin.getConfig().getInt("hud.refresh-ticks", 5)));
         if (world.world() == null) {
             world.ensureWorld();
         }
@@ -296,11 +300,13 @@ public final class RaceGame implements McmGame {
             r.prev = cur;
         }
 
-        if (raceTick % 4 == 0) {
+        if (raceTick % hudRefresh == 0) {
             for (Racer r : racers.values()) {
                 Player p = Bukkit.getPlayer(r.id);
-                if (p == null || r.finished || r.dnf) continue;
-                hud.action(p, r.lap, data.laps(), Math.min(r.nextCp, checkpoints()), checkpoints(), position(r));
+                if (p == null || r.finished || r.dnf || r.noticeUntil > raceTick) continue;   // 2026-12-07: notices are not overwritten
+                int pl = position(r);
+                hud.action(p, r.lap, data.laps(), Math.min(r.nextCp, checkpoints()), checkpoints(), pl,
+                        hudPosition ? RaceHud.position(pl, splitGap(r)) : null);
             }
         }
 
@@ -311,12 +317,13 @@ public final class RaceGame implements McmGame {
         if (section.index() != r.nextCp) return;
         r.lastCp = section.index();
         r.nextCp++;
+        r.stageTicks.add(raceTick);
         if (section.index() > 0) {
             scoring.checkpoint(ctx, r.id, section.index(), checkpoints());
             long splitTicks = Math.max(1, raceTick - r.lastSplitTick);
             boolean showSplit = data.laps() <= 1 || r.lap >= 2;
             hud.checkpoint(p, section.index(), checkpoints(), splitTicks / 20.0, showSplit);
-            if (!showSplit) McmFx.actionBar(p, ChatColor.GREEN + "Checkpoint " + section.index() + "/" + checkpoints());
+            if (!showSplit) { McmFx.actionBar(p, ChatColor.GREEN + "Checkpoint " + section.index() + "/" + checkpoints()); r.noticeUntil = raceTick + 30; }
         }
         r.lastSplitTick = raceTick;
         applyLoadout(p, section.onEnter());
@@ -326,6 +333,7 @@ public final class RaceGame implements McmGame {
         if (r.lap < data.laps()) {
             scoring.lap(ctx, r.id, r.lap, data.laps());
             r.lap++;
+            r.stageTicks.add(raceTick);
             r.nextCp = 0;
             r.lastCp = -1;
             r.lastSplitTick = raceTick;
@@ -395,6 +403,7 @@ public final class RaceGame implements McmGame {
         r.prev = local(to);
         r.respawnGrace = raceTick + 10;
         McmFx.actionBar(p, ChatColor.RED + "Recovered " + ChatColor.GRAY + "(" + reason + ")");
+        r.noticeUntil = raceTick + 30;
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.7f);
     }
 
@@ -660,14 +669,34 @@ public final class RaceGame implements McmGame {
         return Math.max(n, 1);
     }
 
+    /** Place: finished racers first, then by stages reached (laps and gates; was gates only, ignoring the lap), then who got there first. */
     private int position(Racer r) {
         int ahead = 0;
         for (Racer other : racers.values()) {
-            if (other == r) continue;
+            if (other == r || other.dnf) continue;
             if (other.finished && !r.finished) ahead++;
-            else if (!other.finished && !r.finished && other.nextCp > r.nextCp) ahead++;
+            else if (other.finished && r.finished && other.place < r.place) ahead++;
+            else if (!other.finished && !r.finished && ahead(other, r)) ahead++;
         }
         return ahead + 1;
+    }
+
+    private static boolean ahead(Racer a, Racer b) {
+        int sa = a.stageTicks.size(), sb = b.stageTicks.size();
+        if (sa != sb) return sa > sb;
+        return a.stageTicks.get(sa - 1) < b.stageTicks.get(sb - 1);
+    }
+
+    /** owner 2026-12-07: split gap (ms) to the leader at the last stage this racer reached; null for the leader or on the start stretch. */
+    private Long splitGap(Racer r) {
+        Racer leader = null;
+        for (Racer o : racers.values()) {
+            if (o.dnf) continue;
+            if (leader == null || (o.finished && (!leader.finished || o.place < leader.place)) || (!o.finished && !leader.finished && ahead(o, leader))) leader = o;
+        }
+        int s = r.stageTicks.size() - 1;
+        if (leader == null || leader == r || s <= 0 || s >= leader.stageTicks.size()) return null;
+        return Math.max(0L, (long) (r.stageTicks.get(s) - leader.stageTicks.get(s)) * 50L);
     }
 
     private void applyLoadout(Player p, Loadout loadout) {
@@ -728,6 +757,9 @@ public final class RaceGame implements McmGame {
         boolean finished, dnf, online = true;
         int respawnGrace;
         int lastSplitTick;
+        /** owner 2026-12-07 (hud.position): raceTick of each stage reached (0 = start, then every gate and lap line); notice hold. */
+        final List<Integer> stageTicks = new ArrayList<>(List.of(0));
+        int noticeUntil;
         Vector prev;
         final Map<Integer, Integer> padCooldown = new HashMap<>();
         final Map<Integer, Integer> ringCooldown = new HashMap<>();

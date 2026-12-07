@@ -128,7 +128,15 @@ public final class BattleBoxGame implements McmGame {
     BattleBoxGame(BattleBoxPlugin plugin) {
         this.plugin = plugin;
         this.abilities = new Abilities(plugin, this);
+        this.teamGlow = new TeamGlow(plugin, this::players,
+                p -> { Match m = matchOf.get(p.getUniqueId()); Side s = m == null ? null : m.sideOf(p.getUniqueId());
+                       return s == null ? null : "BB:" + s.label; },
+                p -> { Match m = matchOf.get(p.getUniqueId());
+                       return (phase == Phase.KIT || phase == Phase.FIGHT) && m != null && !m.done && m.alive.contains(p.getUniqueId()); });
     }
+
+    /** Owner 2026-12-07: living teammates glow for each other (per viewer, config team-glow). */
+    private final TeamGlow teamGlow;
 
     @Override public String id() { return "battlebox"; }
     @Override public String displayName() { return "Battle Box"; }
@@ -212,6 +220,7 @@ public final class BattleBoxGame implements McmGame {
         updateHud();
         secondTask = Bukkit.getScheduler().runTaskTimer(plugin, this::secondTick, 20L, 20L);
         fastTask = Bukkit.getScheduler().runTaskTimer(plugin, this::fastTick, 5L, 5L);
+        teamGlow.start();
     }
 
     @Override
@@ -283,6 +292,7 @@ public final class BattleBoxGame implements McmGame {
         cancel(secondTask);
         cancel(fastTask);
         secondTask = fastTask = null;
+        teamGlow.stop();
         buildToken++;
         if (queue != null) { queue.cancel(); queue = null; }
         abilities.cancelAll();

@@ -51,12 +51,18 @@ public class TeamScoring {
     /** Head-to-head pairing: team -> its opposing team (both directions), see {@link #setOpponents}. */
     private final Map<String, String> opponents = new HashMap<>();
     private boolean shortTeamBonus = true;
+    /** owner 2026-12-07: ELO-cap coin nerf. Team -> how far its average ELO was over the cap (website, lock time); persisted. */
+    private final Map<String, Integer> eloOver = new HashMap<>();
+    /** owner 2026-12-07: admin-set short-team boost per team (/mcm boost), used instead of teams.size / size while the team is short. */
+    private final Map<String, Double> boostOverride = new HashMap<>();
+    private boolean eloNerfEnabled = true;
+    private int eloNerfPer100 = 5, eloNerfMax = 25;
     /** Players that never count as a side (staff, unteamed spectators): hidden from standings. */
     private java.util.function.Predicate<UUID> excluded = id -> false;
     private java.io.File file;
     /** Results log hook: told every whole-coin change of a player's score (see ChampionshipResults). */
-    /** {@code boost}: the short-team factor that was applied to this credit (1.0 = none). */
-    public interface CoinListener { void onCoins(UUID id, int coins, String reason, double boost); }
+    /** {@code boost}: the short-team factor applied to this credit (1.0 = none); {@code nerf}: the ELO-cap factor (1.0 = none, 0.9 = -10%). */
+    public interface CoinListener { void onCoins(UUID id, int coins, String reason, double boost, double nerf); }
     private volatile CoinListener coinListener;
     public void setCoinListener(CoinListener l) { coinListener = l; }
 
@@ -67,6 +73,36 @@ public class TeamScoring {
         maxTeamSize = Math.max(1, Math.min(5, size));
         activeTeams = Math.max(1, Math.min(TEAM_NAMES.length, count));
         shortTeamBonus = bonus;
+    }
+
+    /** Config coins.elo-cap-nerf: nerf = perHundred % per started 100 ELO over the cap, at most maxPercent %. */
+    public void configureEloNerf(boolean enabled, int perHundred, int maxPercent) {
+        eloNerfEnabled = enabled;
+        eloNerfPer100 = Math.max(0, perHundred);
+        eloNerfMax = Math.max(0, Math.min(100, maxPercent));
+    }
+
+    /** Replaces every team's "ELO over the cap" (team name -> points over; entries <= 0 are dropped) and saves. */
+    public void setEloOver(Map<String, Integer> over) {
+        eloOver.clear();
+        if (over != null) for (Map.Entry<String, Integer> e : over.entrySet()) if (e.getValue() != null && e.getValue() > 0 && teamIndex(e.getKey()) >= 0) eloOver.put(e.getKey(), e.getValue());
+        save();
+    }
+
+    public int eloOverOf(String team) { Integer o = team == null ? null : eloOver.get(team); return o == null ? 0 : o; }
+
+    /** Coin nerf of a team in percent (0 = none): perHundred * ceil(over / 100), at most the max; 1-100 over = 5%, 101-200 = 10%. */
+    public int eloNerfPercent(String team) {
+        int over = eloOverOf(team);
+        if (!eloNerfEnabled || over <= 0) return 0;
+        return Math.min(eloNerfMax, eloNerfPer100 * (int) Math.ceil(over / 100.0));
+    }
+
+    /** Multiplier of every coin this player earns because of the ELO cap (1.0 = none, 0.9 = -10%). Not part of {@link #teamCoinFactor}. */
+    public double teamNerfFactor(UUID id) {
+        if (id == null) return 1.0;
+        int pct = eloNerfPercent(playerTeams.get(id));
+        return pct <= 0 ? 1.0 : (100 - pct) / 100.0;
     }
 
     public int getActiveTeams() { return activeTeams; }
@@ -96,6 +132,8 @@ public class TeamScoring {
         knownNames.clear();
         spectators.clear();
         pendingTeams.clear();
+        eloOver.clear();
+        boostOverride.clear();
         if (f == null || !f.exists()) return;
         org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
         org.bukkit.configuration.ConfigurationSection t = y.getConfigurationSection("teams");
@@ -116,6 +154,10 @@ public class TeamScoring {
         for (String s : y.getStringList("spectators")) {
             try { spectators.add(UUID.fromString(s)); } catch (IllegalArgumentException ignored) { }
         }
+        org.bukkit.configuration.ConfigurationSection eo = y.getConfigurationSection("elo-over");
+        if (eo != null) for (String k : eo.getKeys(false)) if (teamIndex(k) >= 0 && eo.getInt(k) > 0) eloOver.put(k, eo.getInt(k));
+        org.bukkit.configuration.ConfigurationSection bo = y.getConfigurationSection("boost-override");
+        if (bo != null) for (String k : bo.getKeys(false)) if (teamIndex(k) >= 0 && bo.getDouble(k) >= 1.0) boostOverride.put(k, bo.getDouble(k));
         org.bukkit.configuration.ConfigurationSection pe = y.getConfigurationSection("pending");
         if (pe != null) {
             for (String k : pe.getKeys(false)) {
@@ -165,6 +207,8 @@ public class TeamScoring {
         for (UUID u : spectators) sp.add(u.toString());
         y.set("spectators", sp);
         for (Map.Entry<String, String> e : pendingTeams.entrySet()) y.set("pending." + e.getKey(), e.getValue());
+        for (Map.Entry<String, Integer> e : eloOver.entrySet()) y.set("elo-over." + e.getKey(), e.getValue());
+        for (Map.Entry<String, Double> e : boostOverride.entrySet()) y.set("boost-override." + e.getKey(), e.getValue());
         try {
             file.getParentFile().mkdirs();
             y.save(file);
@@ -364,8 +408,29 @@ public class TeamScoring {
         if (!shortTeamBonus || team == null) return 1.0;
         int n = teamSizeLive(team);
         if (n <= 0) return 1.0;
-        return Math.max(1.0, maxTeamSize / (double) n);
+        double auto = Math.max(1.0, maxTeamSize / (double) n);
+        Double o = boostOverride.get(team);
+        if (o != null && auto > 1.0) return Math.max(1.0, o);   // owner 2026-12-07: admin's own boost for a short team
+        return auto;
     }
+
+    /** The automatic short-team factor of a team right now (ignores any override). */
+    public double autoTeamFactor(String team) {
+        if (!shortTeamBonus || team == null) return 1.0;
+        int n = teamSizeLive(team);
+        return n <= 0 ? 1.0 : Math.max(1.0, maxTeamSize / (double) n);
+    }
+
+    /** Admin override of a team's short-team boost (null = automatic). Saved in teams.yml. */
+    public void setBoostOverride(String team, Double factor) {
+        if (team == null) return;
+        if (factor == null) boostOverride.remove(team); else boostOverride.put(team, Math.max(1.0, factor));
+        save();
+    }
+
+    public Double boostOverrideOf(String team) { return team == null ? null : boostOverride.get(team); }
+
+    public void clearBoostOverrides() { if (!boostOverride.isEmpty()) { boostOverride.clear(); save(); } }
 
     /**
      * Effective size of a team right now: the smaller of its registered size (snapshot at game start) and the number of
@@ -526,7 +591,8 @@ public class TeamScoring {
     public int addCoins(UUID id, double coins, String reason, boolean teamBonus) {
         if (coins == 0 || Double.isNaN(coins) || Double.isInfinite(coins)) return 0;
         double boost = teamBonus && coins > 0 ? teamCoinFactor(id) : 1.0;
-        coins *= boost;
+        double nerf = coins > 0 ? teamNerfFactor(id) : 1.0;   // owner 2026-12-07: ELO-cap nerf, on every positive credit (also split pools)
+        coins *= boost * nerf;
         double exact = coinCarry.getOrDefault(id, 0.0) + coins;
         int whole = com.mcm.api.McmCoins.whole(exact);
         coinCarry.put(id, exact - whole);
@@ -537,7 +603,7 @@ public class TeamScoring {
         Player p = Bukkit.getServer() == null ? null : Bukkit.getPlayer(id);
         if (p != null) CoinFeedback.award(p, coins, reason);
         CoinListener cl = coinListener;
-        if (cl != null && after != before) cl.onCoins(id, after - before, reason, boost);
+        if (cl != null && after != before) cl.onCoins(id, after - before, reason, boost, nerf);
         return after - before;
     }
 
@@ -548,13 +614,13 @@ public class TeamScoring {
 
     public void addIndividualPoints(UUID id, int pts, String reason, boolean teamBonus) {
         if (pts <= 0) return;
-        if (teamBonus && teamCoinFactor(id) != 1.0) { addCoins(id, pts, reason, true); return; }
+        if ((teamBonus && teamCoinFactor(id) != 1.0) || teamNerfFactor(id) != 1.0) { addCoins(id, pts, reason, teamBonus); return; }
         playerPoints.merge(id, pts, Integer::sum);
         bank(id, pts);
         Player p = Bukkit.getServer() == null ? null : Bukkit.getPlayer(id);
         if (p != null) CoinFeedback.award(p, pts, reason);
         CoinListener cl = coinListener;
-        if (cl != null) cl.onCoins(id, pts, reason, 1.0);
+        if (cl != null) cl.onCoins(id, pts, reason, 1.0, 1.0);
     }
 
     /**

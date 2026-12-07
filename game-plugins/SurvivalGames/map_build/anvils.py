@@ -77,7 +77,9 @@ def kmeans(pts, k, seed=7, iters=40):
     return cent
 
 
-def run(worlds_dir, previews_dir, mid):
+def run(worlds_dir, previews_dir, mid, extra_seeds=None):
+    """extra_seeds: walkable (x, y, z) cells to start the reach from as well (pixar: its spawn spots are on the dropper
+    platform above the nav box, players land in the centre pool)."""
     folder = os.path.join(worlds_dir, mid)
     yml_path = os.path.join(folder, "map.yml")
     txt, (cx, cy, cz), radius, pads, chests, sites, carts = parse_map_yml(yml_path)
@@ -90,7 +92,8 @@ def run(worlds_dir, previews_dir, mid):
         for dx in range(-h, h + 1):
             for dz in range(-h, h + 1):
                 seeds.append((px + dx, py + 1, pz + dz))
-    seeds = [s for s in seeds if nav.S[nav.idx(*s)]]
+    seeds += list(extra_seeds or [])
+    seeds = [s for s in seeds if Y0 <= s[1] <= Y1 and x0 <= s[0] <= x1 and z0 <= s[2] <= z1 and nav.S[nav.idx(*s)]]
     reach = nav.reach(seeds)
     names = w.pal.names
     box = nav.box

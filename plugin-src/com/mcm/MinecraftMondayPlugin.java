@@ -352,6 +352,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             }
             @EventHandler
             public void onHudQuit(PlayerQuitEvent e) { hud.forget(e.getPlayer()); CoinFeedback.forget(e.getPlayer().getUniqueId()); }
+            // owner 2026-12-07: "[team icon] Name joined" / "left" in the team colour instead of the vanilla line, always
+            // (lobby, games, rejoins). HIGHEST: runs after onJoin, which has already given a website-imported player his team.
+            @EventHandler(priority = EventPriority.HIGHEST)
+            public void onPresenceJoin(PlayerJoinEvent e) { e.joinMessage(null); presence(e.getPlayer(), true); }
+            @EventHandler(priority = EventPriority.HIGHEST)
+            public void onPresenceQuit(PlayerQuitEvent e) { e.quitMessage(null); presence(e.getPlayer(), false); }
         }, this);
         CoinFeedback.init(this);
         packServer = new PackServer(this);
@@ -406,7 +412,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().addDefault("finale-game", "dodgebolt");
         getConfig().addDefault("mcc-championship-games", 8);
         getConfig().addDefault("health-below-name-games", new ArrayList<>(List.of(
-                "hungergames", "sg", "kitpvp", "mccskybattle", "skybattle", "battlebox", "wizardbattle")));
+                "hungergames", "sg", "kitpvp", "oneshot", "mccskybattle", "skybattle", "battlebox", "wizardbattle", "dodgebolt")));
         getConfig().addDefault("fast-test", false);
         getConfig().addDefault("admin-tools-item", true);
         getConfig().addDefault("admin-tools-hidden-in-games", new ArrayList<>());
@@ -431,18 +437,33 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().addDefault("coins.mcc-team-size", 4);
         getConfig().addDefault("coins.team-pool-split", "mcc");
         getConfig().addDefault("coins.short-team-bonus", true);
+        getConfig().addDefault("coins.elo-cap-nerf.enabled", true);
+        getConfig().addDefault("coins.elo-cap-nerf.percent-per-100", 5);
+        getConfig().addDefault("coins.elo-cap-nerf.max-percent", 25);
         getConfig().addDefault("teams.size", 4);
         getConfig().addDefault("teams.count", 8);
         getConfig().addDefault("team-import.url", "https://ystogmijufplflrmmcny.supabase.co/rest/v1/");
         getConfig().addDefault("team-import.key", "sb_publishable_4jblNixoDbnPNKE9_5GdrQ_eWPeOv4M");
         getConfig().addDefault("staff", new ArrayList<String>());
         getConfig().options().copyDefaults(true);
+        // owner 2026-12-07: hearts also in Dodgebolt and One Shot - added once to an existing list (a list default never merges)
+        if (getConfig().getInt("health-below-name-games-rev", 0) < 2) {
+            List<String> hg = new ArrayList<>(getConfig().getStringList("health-below-name-games"));
+            for (String id : List.of("dodgebolt", "oneshot")) if (!hg.contains(id)) hg.add(id);
+            getConfig().set("health-below-name-games", hg);
+            getConfig().set("health-below-name-games-rev", 2);
+        }
         getConfig().setInlineComments("coins.short-team-bonus", List.of(
                 "Short-team bonus: every coin a player earns is multiplied by teams.size / team size (a team of 3 = x1.33, a duo = x2).",
                 "Live: the team size is the smaller of its registered size (snapshot at game start) and its members ONLINE now (staff/spectators excluded),",
                 "so a team of 4 that loses a player mid-event gets x1.33 in every game until he rejoins (HUD 'Team Bonus' follows). 0 online = x1.",
                 "Head-to-head games (Battle Box, Parkour Tag) pair the two teams of a match: both use the larger factor, so it is fair both ways.",
                 "Team pools and split side points are not scaled twice."));
+        getConfig().setInlineComments("coins.elo-cap-nerf.enabled", List.of(
+                "ELO-cap coin nerf (owner 2026-12-07): a team whose average ELO is over the website's cap earns fewer coins.",
+                "nerf % = percent-per-100 x ceil(points over / 100), at most max-percent (1-100 over = -5%, 101-200 = -10%, ...).",
+                "The 'points over' per team come from the website (/mcm team import confirm). Every positive coin credit of the team is multiplied by (1 - nerf);",
+                "recorded per payment in the results JSON as \"nerf\". Teams at or under the cap, and weak teams, are unchanged."));
         getConfig().setInlineComments("teams.size", List.of(
                 "Players per full team (/mcm teamsize <n> changes and saves it). Auto-balance and the team cap count registered members, online or not."));
         getConfig().setInlineComments("teams.count", List.of(
@@ -463,7 +484,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         getConfig().setInlineComments("mcc-championship-playlist", List.of(
                 "MCC game ids for /mcm start mcc. Empty = every installed MCC game."));
         getConfig().setInlineComments("health-below-name-games", List.of(
-                "Game ids that show each player's health under their name (20 full, 0 dead). PvP games."));
+                "Game ids that show each player's health in hearts under their name ('10 ❤' full, '0 ❤' dead). PvP games only; off in the lobby and every other game."));
         getConfig().setInlineComments("mcc-championship-games", List.of(
                 "MCC championship length: this many games (picked in the Decision Dome from the playlist), then the finale (Dodgebolt) between the top 2 teams. 0 = every playlist game."));
         getConfig().setInlineComments("finale-game", List.of(
@@ -501,6 +522,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         saveConfig();
         scoring.configure(getConfig().getInt("teams.size", 4), getConfig().getInt("teams.count", 8),
                 getConfig().getBoolean("coins.short-team-bonus", true));
+        scoring.configureEloNerf(getConfig().getBoolean("coins.elo-cap-nerf.enabled", true),
+                getConfig().getInt("coins.elo-cap-nerf.percent-per-100", 5), getConfig().getInt("coins.elo-cap-nerf.max-percent", 25));
         scoring.load(new java.io.File(getDataFolder(), "teams.yml"));
         scoring.setExcluded(id -> {
             Player op = Bukkit.getPlayer(id);
@@ -562,6 +585,11 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 hub = null;
             }
         }
+        com.mcm.lobby.LobbyExtras.start(this, () -> hub, () -> currentGame == GameType.LOBBY && (pendingWaitLabel == null || !pendingWaitLabel.startsWith("Decision Dome")));
+        // owner 2026-12-07 ("make the timer in front of the Decision Dome work"): outside a vote the block clock on the dome counts
+        // down the lobby wait (results -> Decision Dome, intermission -> next game) and otherwise shows the time of day (HH:MM).
+        // During a vote the dome plugin drives the same clock itself.
+        Bukkit.getScheduler().runTaskTimer(this, this::tickDomeClock, 40L, 10L);
 
         getLogger().info("MinecraftMondayCore v3.2.0 enabled! 8 community maps + survival_world ready.");
     }
@@ -611,6 +639,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         if (adminTools != null) { try { adminTools.disable(); } catch (Throwable ignored) {} }
         if (importedDroppers != null) { try { importedDroppers.disable(); } catch (Throwable ignored) {} }
         removePodium(false);
+        com.mcm.lobby.LobbyExtras.stop();
         if (hub != null) { try { hub.disable(); } catch (Throwable ignored) {} }
         McmLobby.setBridge(null);
         stopExternalIfActive();
@@ -1040,7 +1069,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
     // ------------------------------------------------------------------ /mcm team import (website teams, Supabase)
 
-    private static final class WebTeam { final String team; final List<String> members; WebTeam(String t, List<String> m) { team = t; members = m; } }
+    private static final class WebTeam { final String team; final List<String> members; final int eloOver; WebTeam(String t, List<String> m, int o) { team = t; members = m; eloOver = o; } }
 
     private String httpGetJson(java.net.http.HttpClient c, String base, String key, String path) throws Exception {
         if (!base.endsWith("/")) base += "/";
@@ -1067,13 +1096,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 if (settings.size() == 0) throw new IllegalStateException("website has no settings row");
                 int event = Integer.MIN_VALUE;
                 for (com.google.gson.JsonElement e : settings) event = Math.max(event, e.getAsJsonObject().get("event").getAsInt());
-                com.google.gson.JsonArray teams = com.google.gson.JsonParser.parseString(httpGetJson(c, base, key, "teams?select=team,members&event=eq." + event)).getAsJsonArray();
+                String teamsJson;
+                try { teamsJson = httpGetJson(c, base, key, "teams?select=team,members,elo_over&event=eq." + event); }
+                catch (IllegalStateException noCol) { teamsJson = httpGetJson(c, base, key, "teams?select=team,members&event=eq." + event); }   // database without tools/mcc_teams/elo_cap_nerf.sql
+                com.google.gson.JsonArray teams = com.google.gson.JsonParser.parseString(teamsJson).getAsJsonArray();
                 for (com.google.gson.JsonElement e : teams) {
                     com.google.gson.JsonObject o = e.getAsJsonObject();
                     List<String> m = new ArrayList<>();
                     if (o.has("members") && o.get("members").isJsonArray())
                         for (com.google.gson.JsonElement me : o.getAsJsonArray("members")) if (!me.isJsonNull() && !me.getAsString().isBlank()) m.add(me.getAsString().trim());
-                    result.add(new WebTeam(o.get("team").getAsString(), m));
+                    result.add(new WebTeam(o.get("team").getAsString(), m, o.has("elo_over") && !o.get("elo_over").isJsonNull() ? Math.max(0, o.get("elo_over").getAsInt()) : 0));
                 }
             } catch (Exception ex) {
                 error = ex instanceof InterruptedException ? "interrupted" : (ex.getMessage() != null ? ex.getClass().getSimpleName() + ": " + ex.getMessage() : ex.toString());
@@ -1086,6 +1118,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         });
     }
 
+    /** The nerf percent for a team that is {@code over} ELO points above the cap, from the same config the scoring uses. */
+    private int nerfPercentOf(int over) {
+        if (over <= 0 || !getConfig().getBoolean("coins.elo-cap-nerf.enabled", true)) return 0;
+        return Math.min(getConfig().getInt("coins.elo-cap-nerf.max-percent", 25),
+                getConfig().getInt("coins.elo-cap-nerf.percent-per-100", 5) * (int) Math.ceil(over / 100.0));
+    }
+
     private void applyTeamImport(CommandSender s, List<WebTeam> web, boolean confirm) {
         if (confirm && teamsLocked()) { tellTeamsLocked(s); return; }
         // resolve team names, then names -> uuids
@@ -1095,6 +1134,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         List<String> skipped = new ArrayList<>();
         int maxIdx = -1;
         List<String> report = new ArrayList<>();
+        Map<String, Integer> newOver = new LinkedHashMap<>();   // team -> ELO over the cap (coin nerf)
         for (WebTeam wt : web) {
             String team = null;
             for (String t : TeamScoring.TEAM_NAMES) if (t.equalsIgnoreCase(wt.team)) team = t;
@@ -1115,7 +1155,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 else if (!n.matches("[A-Za-z0-9_ ]{1,32}")) { skipped.add(n + " (odd name)"); sb.append(ChatColor.RED).append(n); }
                 else { pending.put(n.toLowerCase(Locale.ROOT), team); display.put(n.toLowerCase(Locale.ROOT), n); sb.append(ChatColor.DARK_GRAY).append(n); }
             }
-            report.add(scoring.teamColor(team) + team + ChatColor.GRAY + " (" + wt.members.size() + "): " + sb);
+            int np = nerfPercentOf(wt.eloOver);
+            if (np > 0) newOver.put(team, wt.eloOver);
+            report.add(scoring.teamColor(team) + team + ChatColor.GRAY + " (" + wt.members.size() + "): " + sb
+                    + (np > 0 ? ChatColor.RED + "  -" + np + "% coins (" + wt.eloOver + " ELO over the cap)" : ""));
         }
         List<UUID> losing = new ArrayList<>();
         for (UUID u : scoring.registeredTeams().keySet()) if (!scoring.isMarkedSpectator(u) && !placed.containsKey(u)) losing.add(u);
@@ -1141,6 +1184,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         }
         scoring.clearNonSpectatorTeams();
         scoring.clearPending();
+        scoring.setEloOver(newOver);
         int removed = losing.size();
         for (Map.Entry<UUID, String> e : placed.entrySet()) scoring.setTeam(e.getKey(), e.getValue());
         for (Map.Entry<String, String> e : pending.entrySet()) scoring.setPending(display.getOrDefault(e.getKey(), e.getKey()), e.getValue());
@@ -1477,9 +1521,35 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    private static final List<String> TESTING_SUBS = List.of("fast", "skipwait", "skipbriefing", "briefing", "skip", "next", "map", "maps", "tools", "mapedit", "help");
+    private static final List<String> TESTING_SUBS = List.of("fast", "boost", "skipwait", "skipbriefing", "briefing", "skip", "next", "map", "maps", "tools", "mapedit", "help");
 
     private boolean isTestingSub(String s) { return TESTING_SUBS.contains(s.toLowerCase(Locale.ROOT)); }
+
+    /** End of the lobby wait shown on the dome clock (System.currentTimeMillis), 0 = none. */
+    private long domeClockEndMs = 0L;
+    private String domeClockShown = null;
+
+    private void tickDomeClock() {
+        if (hub == null || !hub.isReady()) return;
+        if (currentGame != GameType.LOBBY || (pendingWaitLabel != null && pendingWaitLabel.startsWith("Decision Dome"))) {
+            domeClockShown = null;          // a game or the vote owns the clock now; repaint when the lobby gets it back
+            return;
+        }
+        long now = System.currentTimeMillis();
+        int seconds;
+        String key;
+        if (domeClockEndMs > now) {
+            seconds = (int) Math.ceil((domeClockEndMs - now) / 1000.0);
+            key = "c" + seconds;
+        } else {
+            java.time.LocalTime t = java.time.LocalTime.now();
+            seconds = t.getHour() * 60 + t.getMinute();     // drawn as HH:MM by the MM:SS clock
+            key = "t" + seconds;
+        }
+        if (key.equals(domeClockShown)) return;
+        domeClockShown = key;
+        try { hub.showCountdown(seconds); } catch (RuntimeException ex) { getLogger().warning("dome clock: " + ex); }
+    }
 
     /** Remember the core wait that is running now so /mcm skipwait can finish it. */
     private void setPendingWait(String label, Runnable finish) {
@@ -1491,6 +1561,53 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         pendingWaitLabel = null;
         pendingWaitFinish = null;
     }
+
+    /**
+     * owner 2026-12-07: /mcm boost [team factor|team auto|clear]. A short team (a player left) normally earns teams.size / size
+     * (x1.33 for a trio). The admin can set that team's boost by hand, e.g. 1.15 for a strong trio; it only applies while the
+     * team is short, and stays until "auto" or "clear" (saved in teams.yml).
+     */
+    private void cmdBoost(CommandSender sender, String[] args) {
+        if (args.length >= 2 && args[1].equalsIgnoreCase("clear")) {
+            scoring.clearBoostOverrides();
+            sender.sendMessage(ChatColor.GREEN + "All short-team boosts are automatic again.");
+            return;
+        }
+        if (args.length >= 3) {
+            String team = null;
+            for (String t : TeamScoring.TEAM_NAMES) if (t.equalsIgnoreCase(args[1]) || t.equalsIgnoreCase(args[1] + " Team") || t.split(" ")[0].equalsIgnoreCase(args[1])) team = t;
+            if (team == null) { sender.sendMessage(ChatColor.RED + "Unknown team: " + args[1]); return; }
+            if (args[2].equalsIgnoreCase("auto")) {
+                scoring.setBoostOverride(team, null);
+                sender.sendMessage(ChatColor.GREEN + team + "'s short-team boost is automatic again.");
+                return;
+            }
+            double f;
+            try { f = Double.parseDouble(args[2].replace("x", "")); } catch (NumberFormatException e) { f = -1; }
+            if (f < 1.0 || f > 4.0) { sender.sendMessage(ChatColor.RED + "The boost must be a number from 1.0 to 4.0 (1.0 = no boost)."); return; }
+            scoring.setBoostOverride(team, f);
+            sender.sendMessage(ChatColor.GREEN + team + "'s short-team boost is now x" + String.format(Locale.ROOT, "%.2f", f)
+                    + ChatColor.GRAY + " (only while the team is short; /mcm boost " + team + " auto to undo)");
+            return;
+        }
+        sender.sendMessage(ChatColor.GOLD + "Short-team boosts " + ChatColor.GRAY + "(/mcm boost <team> <1.0-4.0|auto>, /mcm boost clear)");
+        for (String t : TeamScoring.TEAM_NAMES) {
+            int reg = scoring.teamSizeNow(t);
+            if (reg <= 0) continue;
+            double auto = scoring.autoTeamFactor(t);
+            Double o = scoring.boostOverrideOf(t);
+            sender.sendMessage(ChatColor.YELLOW + t + ChatColor.GRAY + ": " + scoring.teamSizeLive(t) + "/" + reg + " playing, automatic x"
+                    + String.format(Locale.ROOT, "%.2f", auto)
+                    + (o != null ? ChatColor.AQUA + ", set to x" + String.format(Locale.ROOT, "%.2f", o) + (auto > 1.0 ? " (in use)" : " (not short now)") : ""));
+        }
+    }
+
+    // Admin Tools (feather) coin-boost page
+    double adminAutoBoost(String team) { return scoring.autoTeamFactor(team); }
+    Double adminBoostOverride(String team) { return scoring.boostOverrideOf(team); }
+    void adminSetBoost(String team, Double f) { scoring.setBoostOverride(team, f); }
+    void adminBoostClear() { scoring.clearBoostOverrides(); }
+    String adminTeamLive(String team) { return scoring.teamSizeLive(team) + "/" + scoring.teamSizeNow(team); }
 
     /** "1 second" / "10 seconds" for a tick delay. */
     private static String secondsLabel(long ticks) {
@@ -1512,6 +1629,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 cmdFast(sender, on);
             }
             case "skipwait" -> cmdSkipWait(sender);
+            case "boost" -> cmdBoost(sender, args);
             case "skipbriefing" -> {
                 if (!skipBriefingNow(sender)) {
                     sender.sendMessage(ChatColor.YELLOW + "No briefing is running right now. "
@@ -1819,7 +1937,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         if (sender instanceof Player pl && !pl.isOp()) return List.of(); // admin commands are never offered to players
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            out.addAll(List.of("start", "play", "fast", "skipwait", "skipbriefing", "briefing", "skip", "next", "map", "mapedit", "tools", "stop", "reset", "games",
+            out.addAll(List.of("start", "play", "fast", "boost", "skipwait", "skipbriefing", "briefing", "skip", "next", "map", "mapedit", "tools", "stop", "reset", "games",
                     "teamsize", "team", "spectate", "lobby", "preview", "selftest", "help"));
         } else if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -2226,6 +2344,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         // McmFx.placementReveal shortens itself to ~1 s in fast-test mode
         pendingTransitionTask = McmFx.placementReveal(this, new CoreView(), placeKeys, placeDetails, !recappedFinal, afterReveal);
         setPendingWait("results reveal", afterOnce);
+        domeClockEndMs = (wasChampionship && !championshipOver) ? System.currentTimeMillis() + (revealTicks + holdTicks) * 50L : 0L;
     }
 
     /** Between events of a championship (playlistIndex already points at the next event). */
@@ -2272,6 +2391,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 @Override public void run() { if (McmApi.isFastTest()) endVoteNow.run(); else hardFallback.run(); }
             }.runTaskLater(this, voteTicks);
             setPendingWait("Decision Dome vote", endVoteNow);
+            com.mcm.lobby.LobbyExtras.stripAllFlightKits();   // owner 2026-12-07: no lobby elytra/fireworks in the dome (hub dome is in the lobby world)
+            domeClockEndMs = 0L;
             Map<UUID, String> teams = new HashMap<>();
             // every registered player, online or not, so a rejoiner during the vote lands in their own pod
             for (Map.Entry<UUID, String> reg : scoring.registeredTeams().entrySet()) {
@@ -2317,6 +2438,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             @Override public void run() { go.run(); }
         }.runTaskLater(this, interTicks);
         setPendingWait("intermission before " + McmApi.displayName(next), go);
+        domeClockEndMs = System.currentTimeMillis() + interTicks * 50L;
     }
 
     private void announceChampion() {
@@ -4250,9 +4372,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) {
             hud.tab(p, state);
             if (tabNames) hud.tabName(p);
-            if (tabNames) hud.healthBelowName(p, hearts);
-            if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f, null); if (tabNames) hud.nametags(p); continue; }
-            if (noBar) { hud.bossBar(p, false, "", 0, 0f, null); hud.sidebar(p, state); if (tabNames) hud.nametags(p); continue; }
+            // hearts go on the board the player is viewing right now, so after sidebar() (which may swap in a new board)
+            if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f, null); if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); } continue; }
+            if (noBar) { hud.bossBar(p, false, "", 0, 0f, null); hud.sidebar(p, state); if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); } continue; }
             boolean pack = McmFx.hasPack(p);
             if (bossBar != null) {
                 if (pack) bossBar.removePlayer(p);
@@ -4261,11 +4383,21 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             hud.bossBar(p, true, lobby ? state.event() : (timerLabel != null ? timerLabel : "TIME LEFT"),
                     lobby || (timerLabel != null && !timerShowTime) ? -1 : Math.max(0, timeLeft), lobby ? -1f : progress, barFill());
             hud.sidebar(p, state);
-            if (tabNames) hud.nametags(p);
+            if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); }
         }
     }
 
     private int hudTicks;
+
+    /** owner 2026-12-07: join/leave line per viewer (pack: team glyph, no pack: coloured square); staff/no team: grey. */
+    private void presence(Player p, boolean joined) {
+        String team = isStaff(p) ? null : scoring.getTeam(p.getUniqueId());
+        for (Player v : Bukkit.getOnlinePlayers()) {
+            if (!joined && v.equals(p)) continue;
+            v.sendMessage(hud.presence(p.getName(), team, joined, McmFx.hasPack(v)));
+        }
+        getServer().getConsoleSender().sendMessage(p.getName() + (team == null ? "" : " [" + team + "]") + (joined ? " joined" : " left"));
+    }
 
     /** owner 2026-12-04: is the running game one that shows health under names (health-below-name-games)? */
     private boolean healthGame() {
@@ -4897,6 +5029,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             if (f > 1.0) p.sendMessage(ChatColor.AQUA + "Team bonus " + ChatColor.YELLOW + TeamScoring.formatFactor(f) + ChatColor.GRAY
                     + " - your team has " + scoring.teamSizeLive(scoring.getTeam(p.getUniqueId())) + " of " + scoring.getMaxTeamSize()
                     + " players, so every coin you earn is multiplied.");
+            int nerfPct = externalParticipants.contains(p.getUniqueId()) ? scoring.eloNerfPercent(scoring.getTeam(p.getUniqueId())) : 0;
+            if (nerfPct > 0) p.sendMessage(ChatColor.RED + "ELO cap " + ChatColor.YELLOW + "-" + nerfPct + "%" + ChatColor.GRAY
+                    + " - your team's average ELO is over the cap, so every coin you earn is reduced.");
         }
         snapshotGamePoints();
         String cardSub = championshipMode && !playlist.isEmpty()

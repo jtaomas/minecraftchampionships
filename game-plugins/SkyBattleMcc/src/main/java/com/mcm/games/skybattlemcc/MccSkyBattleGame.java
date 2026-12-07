@@ -108,7 +108,14 @@ public final class MccSkyBattleGame implements McmGame {
         this.loot = new MccLoot();
         this.map.bind(loot);
         this.skymart = new Skymart(this);
+        this.teamGlow = new TeamGlow(plugin,
+                () -> ctx == null ? List.<Player>of() : ctx.participants(),
+                p -> sideOf.get(p.getUniqueId()),
+                p -> (state == State.COUNTDOWN || state == State.LIVE) && alive.contains(p.getUniqueId()));
     }
+
+    /** Owner 2026-12-07: living teammates glow for each other (per viewer, config team-glow). */
+    private final TeamGlow teamGlow;
 
     @Override public String id() { return "mccskybattle"; }
     @Override public String displayName() { return "Sky Battle"; }
@@ -207,6 +214,7 @@ public final class MccSkyBattleGame implements McmGame {
             return;
         }
         state = State.PREPARING;
+        teamGlow.start();
         context.setTimer(1, 1, McmGameContext.GAME_STARTING_IN);
         updateSidebar();
         context.broadcast(ChatColor.AQUA + "Sky Battle: generating the map...");
@@ -392,6 +400,7 @@ public final class MccSkyBattleGame implements McmGame {
             if (t != null) try { t.cancel(); } catch (Throwable ignored) {}
         }
         tickTask = finishTask = countdownTask = introTask = particleTask = damageTask = roundEndTask = heightTask = null;
+        teamGlow.stop();
         hideHeightBar();
     }
 

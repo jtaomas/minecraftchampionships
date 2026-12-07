@@ -232,7 +232,16 @@ final class PyramidGame implements McmGame, Listener {
         this.pointTag = new NamespacedKey(plugin, "sot_point");
         this.freezeSpeed = new NamespacedKey(plugin, "tomb_speed");
         this.freezeJump = new NamespacedKey(plugin, "tomb_jump");
+        this.teamGlow = new TeamGlow(plugin,
+                () -> { List<Player> l = new ArrayList<>(); for (UUID id : runs.keySet()) { Player p = Bukkit.getPlayer(id); if (p != null) l.add(p); } return l; },
+                p -> { Run r = runs.get(p.getUniqueId()); return r == null ? null : r.team.sideKey; },
+                p -> { Run r = runs.get(p.getUniqueId());
+                       return running && (phase == Phase.HOLD || phase == Phase.GRACE || phase == Phase.PLAYING)
+                               && r != null && r.status == Status.ACTIVE; });
     }
+
+    /** Owner 2026-12-07: active teammates glow for each other (per viewer, config team-glow). */
+    private final TeamGlow teamGlow;
 
     boolean templateOk() { return PyramidMap.templateOk(plugin); }
 
@@ -363,6 +372,7 @@ final class PyramidGame implements McmGame, Listener {
         }
         int count = Math.min(teams.size(), instancesMax);
         phase = Phase.PREPARING;
+        teamGlow.start();
         holdTotal = holdSec;
         ctx.setTimer(holdTotal, holdTotal, McmGameContext.GAME_STARTING_IN);
         ctx.setSidebarLines(List.of("§ePreparing the pyramids…", "§7" + teams.size() + " team" + (teams.size() == 1 ? "" : "s")
@@ -512,6 +522,7 @@ final class PyramidGame implements McmGame, Listener {
         phase = null;
         for (BukkitTask t : tasks) t.cancel();
         tasks.clear();
+        teamGlow.stop();
         for (Grave gr : graves) for (Entity e : gr.shown) if (e.isValid()) e.remove();
         graves.clear();
         for (PyramidInstance inst : instances) {

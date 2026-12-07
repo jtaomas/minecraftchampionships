@@ -8,7 +8,7 @@ dial:
 
 phases:
   opening-seconds: 4.0
-  voting-seconds: 21.0
+  voting-seconds: 35.0   # owner 2026-12-07: more time to throw chickens (was 21)
   settle-seconds: 3.0
   dividers-seconds: 1.5
   tally-seconds: 1.0

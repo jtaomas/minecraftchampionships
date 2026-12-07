@@ -145,6 +145,8 @@ public final class ImportedSgLoader {
         }
 
         List<ImportedSgWorld.PadSpec> pads = new ArrayList<>();
+        // spawn_mode: drop (e.g. pixar) = the pads are spawn spots on the map's own dropper platform: no team concrete
+        boolean padBlocks = !"drop".equals(asString(map.get("spawn_mode")));
         if (map.get("pads") instanceof List<?> padList) {
             for (Object o : padList) {
                 if (!(o instanceof Map<?, ?> pm) || !(pm.get("center") instanceof List<?> c) || c.size() < 3) continue;
@@ -153,7 +155,7 @@ public final class ImportedSgLoader {
                 Integer half = asInt(pm.get("half"));
                 Object yawObj = pm.get("yaw");
                 float yaw = yawObj instanceof Number n ? n.floatValue() : 0f;
-                pads.add(new ImportedSgWorld.PadSpec(px, py, pz, half != null ? half : 2, yaw));
+                pads.add(new ImportedSgWorld.PadSpec(px, py, pz, half != null ? half : 2, yaw, padBlocks));
             }
         }
         List<ImportedSgWorld.ChestSpec> chests = new ArrayList<>();

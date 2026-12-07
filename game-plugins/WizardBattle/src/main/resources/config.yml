@@ -125,3 +125,7 @@ world:
   # block nether portal creation and ender chests (they are shared with other worlds)
   block-portals: true
   block-ender-chests: true
+
+# Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
+# glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
+team-glow: true

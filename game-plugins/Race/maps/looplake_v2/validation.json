@@ -20,11 +20,11 @@
  "F4 easy": {
   "no_ice": 0,
   "blocked": 0,
-  "width_min": 17,
+  "width_min": 18,
   "width_median": 19.0
  },
  "hard": {
-  "no_ice": 16,
+  "no_ice": 8,
   "blocked": 2,
   "width_min": 1
  },
@@ -36,11 +36,11 @@
   "hollow_cols_narrow": 0
  },
  "pits": {
-  "columns": 111,
+  "columns": 1035,
   "bad": 0
  },
  "ground_check": {
-  "samples": 132267,
+  "samples": 131233,
   "bad": 0
  }
 }

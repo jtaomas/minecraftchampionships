@@ -31,8 +31,11 @@ public record ImportedSgWorld(
     /** A block the plugin adds to the round's world copy at round start (map.yml {@code anvils:} / {@code enchanting_tables:}). */
     public record BlockSpec(int x, int y, int z, String facing) {}
 
-    /** A fixed team pad built into the map: centre block (cx, y, cz) is the top surface; half 2 = 5x5. */
-    public record PadSpec(int cx, int y, int cz, int half, float yaw) {}
+    /**
+     * A fixed team pad built into the map: centre block (cx, y, cz) is the top surface; half 2 = 5x5. {@code blocks}
+     * false (map.yml {@code spawn_mode: drop}) = only a spawn spot, the map's floor is not recoloured to team concrete.
+     */
+    public record PadSpec(int cx, int y, int cz, int half, float yaw, boolean blocks) {}
 
     /** A station minecart (map.yml {@code carts:}): rail cell (x, y, z) and the push direction when someone sits in it. */
     public record CartSpec(int x, int y, int z, double pushX, double pushZ) {}

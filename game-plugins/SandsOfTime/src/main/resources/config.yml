@@ -47,3 +47,7 @@ pyramid:
     sacrifice: [[2165.5, 51.0, 50.5], [2171.5, 51.0, 50.5]]
     exit-label: [2160.0, 56.4, 85.3]    # big EXIT over the portal
   debug: false
+
+# Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
+# glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
+team-glow: true

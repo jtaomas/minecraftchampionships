@@ -82,6 +82,8 @@ final class RaceGame implements McmGame {
         // glided = has glided since the last spawn (fall damage only counts after that); groundTicks = ticks standing after gliding
         long holdUntil; Location holdAt; boolean glided; int groundTicks;
         boolean quietHold;   // hold on a sliding hatch (no "Dropping in" countdown title)
+        // owner 2026-12-07 (TSF respawn-sections): launched into a glide when the hold at a section start ends; highest section announced
+        boolean launchOnRelease; int sectionShown;
         // map features (reset every round): highest checkpoint, best bonus tier per gate group, refills taken this attempt
         int checkpoint = -1;
         /** Index (in MapFeatures.checkpoints) of the gate passed for {@link #checkpoint} (alternates differ in spawn) and the line it is on. */
@@ -107,6 +109,8 @@ final class RaceGame implements McmGame {
         int wrongTicks;
         /** Consecutive ticks the boat has been seen above the floor (boatSettle). */
         int airTicks;
+        /** owner 2026-12-07 (position HUD): tick each progress stage (lap * 1000 + checkpoint order) was first reached this round. */
+        final java.util.TreeMap<Integer, Long> stages = new java.util.TreeMap<>();
         Racer(UUID id, String name, int rounds) { this.id = id; this.name = name; this.places = new int[rounds]; }
     }
 
@@ -341,8 +345,9 @@ final class RaceGame implements McmGame {
             r.finished = false; r.karma = 0; r.protection = 0; r.lockUntil = 0;
             r.airPeakY = Double.NaN; r.lastLoc = null; r.vel = new Vector(); r.refillPending = false;
             r.checkpoint = -1; r.cpIdx = -1; r.branch = null; r.bonus.clear(); r.rings.clear(); r.roundBonus = 0;
+            r.sectionShown = 0; r.launchOnRelease = false;
             r.lap = 1; r.lapStartMs = 0; r.offTicks = 0; r.noBoatTicks = 0; r.goodSet = false; r.slowUntil = 0; r.slowFactor = 1;
-            r.zoneCd = new long[0]; r.hitCd.clear();
+            r.zoneCd = new long[0]; r.hitCd.clear(); r.stages.clear();
         }
         punchAccepted = punchRejected = 0;
         lastPunch = "-";
@@ -488,11 +493,13 @@ final class RaceGame implements McmGame {
                     + (mf.zones.stream().anyMatch(z -> z.kind() == MapFeatures.ZoneKind.BOOST) ? " Boost zones push you along the lane." : "")
                     + (mf.zones.stream().anyMatch(z -> z.kind() == MapFeatures.ZoneKind.AIR_BOOST) ? " Every ring boosts you (§6orange§b = surge, §alime§b = lift)." : "")
                     + (mf.laneGuard != null ? " Leaving the ice sends you back." : ""));
+            else if (!mf.sections.isEmpty()) ft.append(" §b" + mf.sections.size() + " sections: dying sends you back to the start of your section"
+                    + (mf.respawnRockets > 0 ? " with one weak rocket." : "."));
             else if (!mf.checkpoints.isEmpty() && !mf.respawnAtStart) ft.append(" §bCheckpoints save your progress.");
             if (!mf.gates.isEmpty() && s.bonusEnabled) ft.append(" §aLime = easy§7, §6orange = medium +" + s.tierPoints(1) + "§7, §cred = hard +" + s.tierPoints(2)
                     + " §7per section (best per section, max " + s.bonusCap + ", paid if you finish)!");
             if (cur.map.kit() == Kit.ELYTRA_FIREWORKS) ft.append(" §cYou have one heart: crashing into a wall or a hard landing sends you back to "
-                    + (mf.respawnAtStart ? "the start!" : "your checkpoint!"));
+                    + (!mf.sections.isEmpty() ? "the start of your section!" : mf.respawnAtStart ? "the start!" : "your checkpoint!"));
             else if (mf.crashKills && s.crashKills) ft.append(" §cCrashing into a wall or a hard landing sends you back to your checkpoint!");
             if (!mf.movers.isEmpty() || !mf.toggles.isEmpty()) ft.append(" §cMind the moving traps.");
         }
@@ -524,6 +531,7 @@ final class RaceGame implements McmGame {
         timeLeft = roundSecs();
         goMillis = System.currentTimeMillis();
         goTick = tick;
+        for (Racer r : racers.values()) { r.stages.clear(); markStage(r); }   // owner 2026-12-07: position HUD, everyone at the start stage
         recordRound(cur.map.displayName());
         int ox = plugin.placer().ox(cur.slot), oy = plugin.placer().oy(), oz = plugin.placer().oz(cur.slot);
         for (TgMapData.Pos p : data.startBarrier) world.getBlockAt(ox + p.x(), oy + p.y(), oz + p.z()).setType(Material.AIR, false);
@@ -689,7 +697,7 @@ final class RaceGame implements McmGame {
         r.airPeakY = Double.NaN;
         r.lastLoc = null;
         r.vel = new Vector();
-        r.glided = false; r.groundTicks = 0; r.holdUntil = 0; r.holdAt = null; r.quietHold = false;
+        r.glided = false; r.groundTicks = 0; r.holdUntil = 0; r.holdAt = null; r.quietHold = false; r.launchOnRelease = false;
         Kit kit = cur.map.kit();
         if (kit == Kit.ELYTRA_FIREWORKS) { oneHeart(p, true); p.setHealth(maxHealth(p)); } else oneHeart(p, false);
         if (first) {
@@ -732,6 +740,9 @@ final class RaceGame implements McmGame {
     private static final int IMMUNE_TICKS = 60;
     /** Elytra map, put back at the start after GO: held on the spot this long before dropping (respawn-at-start). */
     private static final int START_HOLD_TICKS = 40;
+    /** Elytra map with respawn-sections: held at a section start this long, then launched at SECTION_LAUNCH_SPEED (blocks / tick). */
+    private static final int SECTION_HOLD_TICKS = 30;
+    private static final double SECTION_LAUNCH_SPEED = 0.9;
     /** Elytra map: touching the ground after having glided (no rockets) sends the racer back. Owner 2026-12-06: instant, like
      *  MCC's Terra Swoop Force (2 ticks only so a one-tick skim of a block edge is not a landing). */
     private static final int LANDED_TICKS = 2;
@@ -908,6 +919,16 @@ final class RaceGame implements McmGame {
         if (pushed && plugin.getConfig().getBoolean("debug-hits", false))
             plugin.getLogger().info(String.format("Race glide: %s gap %.2f vel %.2f,%.2f,%.2f -> %.2f,%.2f,%.2f tick %d", p.getName(), gap,
                     r.vel.getX(), r.vel.getY(), r.vel.getZ(), boat.getVelocity().getX(), boat.getVelocity().getY(), boat.getVelocity().getZ(), tick - goTick));
+    }
+
+    /**
+     * owner 2026-12-07 (/pfb #95/#96 "my boat randomly stops"): a ridden boat's motion goes to its rider only, never through
+     * setVelocity. The server zeroes a ridden boat's motion every tick, so after a setVelocity the entity tracker later sends that
+     * zero to the client (boats: on their 10-tick motion update) and the boat stops dead. See BoatGlide#sendToRider.
+     */
+    static void pushVehicle(org.bukkit.entity.Entity ve, Vector v) {
+        if (ve instanceof Boat b && BoatGlide.sendToRider(b, v)) return;
+        ve.setVelocity(v);
     }
 
     private static void boatTeamDrop(Boat b) {
@@ -1114,12 +1135,20 @@ final class RaceGame implements McmGame {
         if (fx != null) fx.arrowsReset(p);
         r.slowUntil = 0;
         // owner 2026-12-06 (TSF, respawn-at-start: "they have to redo the whole map, it's more fun"): no checkpoint / lap-start respawn
-        boolean atStart = fx != null && fx.features().respawnAtStart;
+        // owner 2026-12-07 (TSF respawn-sections): back to the start of the racer's current section, never to a fine checkpoint
+        boolean bySection = fx != null && !fx.features().sections.isEmpty();
+        MapFeatures.Section sec = phase == Phase.RUNNING && bySection ? sectionOf(r) : null;
+        boolean atStart = fx != null && (fx.features().respawnAtStart || bySection);
         MapFeatures.Checkpoint cp = phase == Phase.RUNNING && !atStart ? checkpointOf(r) : null;
         MapFeatures.Course course = fx != null && !atStart ? fx.features().course : null;
         if (plugin.getConfig().getBoolean("debug-hits", false) && phase == Phase.RUNNING)
-            plugin.getLogger().info("Race respawn: " + p.getName() + " -> " + (cp != null ? "checkpoint " + cp.order() + " " + cp.name() : (course != null && course.lapSpawn() != null ? "lap start" : "start")) + (title != null ? " (" + title.replaceAll("§.", "") + ")" : "") + " tick " + (tick - goTick));
-        if (cp != null && !cp.spawns().isEmpty()) {
+            plugin.getLogger().info("Race respawn: " + p.getName() + " -> " + (sec != null ? "section " + sec.name() : cp != null ? "checkpoint " + cp.order() + " " + cp.name() : (course != null && course.lapSpawn() != null ? "lap start" : "start")) + (title != null ? " (" + title.replaceAll("§.", "") + ")" : "") + " tick " + (tick - goTick));
+        if (sec != null && sec.spawn() != null) {
+            // a section start: held in the air on the spot for a moment (like the start), then launched into a glide down the route
+            placeAt(p, r, sec.spawn(), sec.spawn(), false);
+            r.holdUntil = tick + SECTION_HOLD_TICKS; r.holdAt = p.getLocation(); r.quietHold = false; r.launchOnRelease = true;
+            r.immuneUntil = tick + SECTION_HOLD_TICKS + IMMUNE_TICKS;
+        } else if (cp != null && !cp.spawns().isEmpty()) {
             TgMapData.Spawn sp = cp.spawns().get(rnd.nextInt(cp.spawns().size()));
             TgMapData.Spawn bs = cp.boats().isEmpty() ? sp : cp.boats().get(rnd.nextInt(cp.boats().size()));
             placeAt(p, r, sp, bs, false);
@@ -1149,6 +1178,7 @@ final class RaceGame implements McmGame {
             }
         }
         if (phase == Phase.RUNNING) topUpRockets(p, r);
+        if (phase == Phase.RUNNING) giveRespawnRocket(p);
         boolean elytra = cur.map.kit() == Kit.ELYTRA_FIREWORKS;
         // owner 2026-12-06 (#86 "remove the particles when people die ... really loud and big"): the E6 TSF death burst (40 dust + 3 EXPLOSION
         // particles + a firework blast for everyone within 50 blocks) is gone; crashes cluster at the same spots, so it fired over and over.
@@ -1157,7 +1187,7 @@ final class RaceGame implements McmGame {
         if (phase == Phase.RUNNING && title != null) {
             McmFx.title(p, title, sub == null ? "" : sub, 0, 40, 10);
             McmFx.sound(p, Sound.ENTITY_VILLAGER_NO, 1f, 0.9f);
-            temp(r, cp != null ? "§cBack at checkpoint §f" + cp.name() : "§cBack at the start line");
+            temp(r, sec != null ? "§cBack to §f" + sec.name() : cp != null ? "§cBack at checkpoint §f" + cp.name() : "§cBack at the start line");
         } else if (phase == Phase.RUNNING) {
             String name = McmFx.sideColor(ctx, r.side) + p.getName() + "§7";
             if (fallLine != null) {
@@ -1169,7 +1199,8 @@ final class RaceGame implements McmGame {
                 ctx.broadcast("§8☠ §7" + (line.contains("%s") ? String.format(line, name) : name + " " + line));
             }
             if (!elytra) McmFx.sound(p, Sound.ENTITY_CHICKEN_HURT, 1f, 0.8f);
-            temp(r, cp != null ? "§cBack to checkpoint §f" + cp.name() + "§c! §7Kit refilled." : "§cBack to the start! §7Kit refilled.");
+            temp(r, sec != null ? "§cBack to the start of §f" + sec.name() + "§c!" + (fx.features().respawnRockets > 0 ? " §7+1 weak rocket." : "")
+                    : cp != null ? "§cBack to checkpoint §f" + cp.name() + "§c! §7Kit refilled." : "§cBack to the start! §7Kit refilled.");
         }
     }
 
@@ -1197,6 +1228,50 @@ final class RaceGame implements McmGame {
         plugin.getLogger().info("Race lethal fall: " + p.getName() + " fell " + String.format("%.1f", drop)
                 + " blocks onto " + under.getType() + " (limit " + height + ") -> back to start");
         respawn(p, false, "§7fell §c" + (int) Math.round(drop) + " blocks §7and missed the water.");
+    }
+
+    /** respawn-sections: the section the racer is in (the last one whose opening checkpoint they have passed). */
+    private MapFeatures.Section sectionOf(Racer r) {
+        List<MapFeatures.Section> l = fx.features().sections;
+        MapFeatures.Section best = l.get(0);
+        for (MapFeatures.Section sc : l) if (sc.fromCheckpoint() <= Math.max(0, r.checkpoint)) best = sc;
+        return best;
+    }
+
+    /**
+     * Owner 2026-12-07 (TSF): "if someone dies they get given a single firework, but a nerfed firework ... max 1 firework in the
+     * inventory at all times". Tops the racer up to map.yml respawn-rocket.amount rockets and trims anything above it. The nerf itself
+     * (a short boost) is in onElytraBoost.
+     */
+    private void giveRespawnRocket(Player p) {
+        MapFeatures mf = fx == null ? null : fx.features();
+        if (mf == null || mf.respawnRockets <= 0 || cur.map.kit() != Kit.ELYTRA_FIREWORKS) return;
+        int max = mf.respawnRockets, have = 0;
+        PlayerInventory inv = p.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack it = inv.getItem(i);
+            if (it == null || it.getType() != Material.FIREWORK_ROCKET) continue;
+            int keep = Math.max(0, Math.min(it.getAmount(), max - have));
+            have += keep;
+            if (keep == 0) inv.setItem(i, null); else if (keep < it.getAmount()) it.setAmount(keep);
+        }
+        if (have < max) {
+            ItemStack rk = new ItemStack(Material.FIREWORK_ROCKET, max - have);
+            if (rk.getItemMeta() instanceof org.bukkit.inventory.meta.FireworkMeta fm) {
+                fm.setPower(0);
+                fm.setDisplayName("§6Weak Rocket");
+                fm.setLore(List.of("§7A short boost - use it to climb", "§7out of a low spot after a respawn."));
+                rk.setItemMeta(fm);
+            }
+            if (inv.getItem(0) == null) inv.setItem(0, rk); else inv.addItem(rk);
+        }
+        p.updateInventory();
+    }
+
+    /** Elytra boost length (ticks) for racers on this map: map.yml respawn-rocket.boost-ticks, 0 = vanilla. */
+    int rocketBoostTicks(Player p) {
+        if (cur == null || fx == null || !isRacing(p)) return 0;
+        return fx.features().respawnRocketBoostTicks;
     }
 
     private MapFeatures.Checkpoint checkpointOf(Racer r) {
@@ -1293,7 +1368,7 @@ final class RaceGame implements McmGame {
             }
         }
         if (tick < r.slowUntil && p.getVehicle() != null) {              // after a hit: damp the boat for a moment
-            p.getVehicle().setVelocity(r.vel.clone().multiply(r.slowFactor));
+            pushVehicle(p.getVehicle(), r.vel.clone().multiply(r.slowFactor));
         }
         if (!mf.zones.isEmpty() && zoneStep(p, r, now, x0, y0, z0, x1, y1, z1)) return false;
         MapFeatures.Course course = mf.course;
@@ -1303,7 +1378,18 @@ final class RaceGame implements McmGame {
             for (int ci = 0; ci < mf.checkpoints.size(); ci++) {
                 MapFeatures.Checkpoint c = mf.checkpoints.get(ci);
                 if (c.order() > r.checkpoint && through(c.trigger(), x0, y0, z0, x1, y1, z1)) {
-                    r.checkpoint = c.order(); r.cpIdx = ci; r.branch = c.branch();
+                    r.checkpoint = c.order(); r.cpIdx = ci; r.branch = c.branch(); markStage(r);
+                    if (!mf.sections.isEmpty()) {
+                        // owner 2026-12-07: the fine gates only feed the place / gap HUD; only a new section is announced
+                        int si = mf.sections.indexOf(sectionOf(r));
+                        if (si > r.sectionShown) {
+                            r.sectionShown = si;
+                            McmFx.title(p, "§b§l" + mf.sections.get(si).name(), "§7Section " + (si + 1) + "/" + mf.sections.size() + " §8- §7you respawn here now", 0, 35, 10);
+                            McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.4f);
+                        }
+                        topUpRockets(p, r);
+                        continue;
+                    }
                     temp(r, "§b✔ Checkpoint: §f" + c.name());
                     McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.4f);
                     topUpRockets(p, r);
@@ -1330,7 +1416,7 @@ final class RaceGame implements McmGame {
             temp(r, "§6+" + rf.rockets() + " rockets §7(" + rf.name() + ")");
             McmFx.sound(p, Sound.ENTITY_ITEM_PICKUP, 1f, 0.8f);
         }
-        for (MapFeatures.BonusGate g : mf.gates) {
+        for (MapFeatures.BonusGate g : s.bonusEnabled ? mf.gates : List.<MapFeatures.BonusGate>of()) {   // bonus off: no "+0 line" notices (2026-12-07)
             if (!through(g.box(), x0, y0, z0, x1, y1, z1)) continue;
             int had = r.bonus.getOrDefault(g.group(), 0);
             int tier = Math.min(3, g.tier());
@@ -1438,7 +1524,7 @@ final class RaceGame implements McmGame {
                 double sp = Math.min(z.cap(), Math.max(along, 0.6) + z.push());
                 double lat = (-r.vel.getX() * z.gate().dirZ() + r.vel.getZ() * z.gate().dirX()) * 0.35;
                 Vector v = new Vector(z.gate().dirX() * sp - z.gate().dirZ() * lat, 0.0, z.gate().dirZ() * sp + z.gate().dirX() * lat);
-                ve.setVelocity(v);
+                pushVehicle(ve, v);
                 r.slowUntil = 0;
                 McmFx.soundAt(now, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1.2f, 1.3f);
                 if (z.sound() != null) now.getWorld().playSound(now, z.sound(), org.bukkit.SoundCategory.BLOCKS, 1f, 1f);
@@ -1447,7 +1533,7 @@ final class RaceGame implements McmGame {
                 if (plugin.getConfig().getBoolean("debug-hits", false))
                     plugin.getLogger().info("Race boost: " + p.getName() + " " + z.name() + " speed " + String.format("%.2f", sp) + " b/tick");
             } else if (z.on(tick - goTick) && z.gate().contains(x1, y1, z1)) {
-                ve.setVelocity(r.vel.clone().multiply(z.factor()));
+                pushVehicle(ve, r.vel.clone().multiply(z.factor()));
                 if (tick > r.lapNoticeUntil) { r.lapNoticeUntil = tick + 30; temp(r, "§7Slush! §8You are slowed"); }
             }
         }
@@ -1524,7 +1610,7 @@ final class RaceGame implements McmGame {
         }
         if (hit >= 0) {
             MapFeatures.Checkpoint c = mf.checkpoints.get(hit);
-            r.checkpoint = c.order(); r.cpIdx = hit; r.branch = c.branch();
+            r.checkpoint = c.order(); r.cpIdx = hit; r.branch = c.branch(); markStage(r);
             if (c.branch() != null) lineTaken.merge(c.branch(), 1, Integer::sum);
             if (plugin.getConfig().getBoolean("debug-hits", false))
                 plugin.getLogger().info("Race checkpoint: " + p.getName() + " order " + c.order() + " lap " + r.lap + " gate " + c.name() + (c.branch() != null ? " branch " + c.branch() : "") + " tick " + (tick - goTick)
@@ -1545,7 +1631,7 @@ final class RaceGame implements McmGame {
                 if (r.lap >= mf.laps) { whack(p, null); return true; }
                 r.lap++;
                 if (plugin.getConfig().getBoolean("debug-hits", false)) plugin.getLogger().info("Race lap: " + p.getName() + " starts lap " + r.lap + " tick " + (tick - goTick));
-                r.checkpoint = 0; r.cpIdx = -1; r.branch = null;
+                r.checkpoint = 0; r.cpIdx = -1; r.branch = null; markStage(r);
                 r.lapStartMs = now2;
                 fx.arrowsReset(p);
                 McmFx.title(p, "§e§lLAP " + r.lap + "/" + mf.laps, "§7Last lap: §f" + time(lapMs), 2, 35, 10);
@@ -1611,7 +1697,7 @@ final class RaceGame implements McmGame {
         long now2 = System.currentTimeMillis();
         long lapMs = now2 - (r.lapStartMs > 0 ? r.lapStartMs : goMillis);
         r.lap++;
-        r.checkpoint = 0; r.cpIdx = -1; r.branch = null;
+        r.checkpoint = 0; r.cpIdx = -1; r.branch = null; markStage(r);
         r.lapStartMs = now2;
         fx.arrowsReset(p);
         McmFx.title(p, "§e§lLAP " + r.lap + "/" + mf.laps, "§7Last lap: §f" + time(lapMs), 2, 35, 10);
@@ -1677,6 +1763,104 @@ final class RaceGame implements McmGame {
     }
 
     private void temp(Racer r, String msg) { r.tempMsg = msg; r.tempUntil = tick + 40; }
+
+    // ===================================================================== owner 2026-12-07: position HUD (place + gap to the leader)
+
+    private static int stageKey(Racer r) { return r.lap * 1000 + Math.max(0, r.checkpoint); }
+
+    /** Records the tick the racer first reached his current progress stage (lap, checkpoint) this round. */
+    private void markStage(Racer r) { r.stages.putIfAbsent(stageKey(r), tick); }
+
+    private static double dist(double x, double y, double z, double tx, double ty, double tz) {
+        return Math.sqrt((x - tx) * (x - tx) + (y - ty) * (y - ty) + (z - tz) * (z - tz));
+    }
+
+    private static double distTo(TgMapData.Region b, double x, double y, double z) {
+        double cx = Math.max(b.minX(), Math.min(b.maxX() + 1, x)), cy = Math.max(b.minY(), Math.min(b.maxY() + 1, y)), cz = Math.max(b.minZ(), Math.min(b.maxZ() + 1, z));
+        return dist(x, y, z, cx, cy, cz);
+    }
+
+    /** Distance (local blocks) to the racer's next checkpoint (nearest alternate), else the lap line, else the finish volume. */
+    private double toNext(Player p, Racer r) {
+        Location l = p.getLocation();
+        if (world == null || !l.getWorld().equals(world) || cur == null) return Double.MAX_VALUE;
+        double x = lx(l.getX()), y = ly(l.getY()), z = lz(l.getZ());
+        double best = Double.MAX_VALUE;
+        MapFeatures mf = fx == null ? null : fx.features();
+        if (mf != null) {
+            int cp = Math.max(0, r.checkpoint), next = Integer.MAX_VALUE;
+            for (MapFeatures.Checkpoint c : mf.checkpoints) if (c.order() > cp) next = Math.min(next, c.order());
+            for (MapFeatures.Checkpoint c : mf.checkpoints) {
+                if (c.order() != next) continue;
+                MapFeatures.Gate g = c.gate();
+                if (g != null) best = Math.min(best, dist(x, y, z, g.cx(), (g.y0() + g.y1()) / 2, g.cz()));
+                else if (c.trigger() != null) best = Math.min(best, distTo(c.trigger(), x, y, z));
+            }
+            if (best == Double.MAX_VALUE && mf.course != null && mf.course.lapLine() != null) {
+                MapFeatures.Gate g = mf.course.lapLine();
+                best = dist(x, y, z, g.cx(), (g.y0() + g.y1()) / 2, g.cz());
+            }
+        }
+        if (best == Double.MAX_VALUE && data != null && data.pen != null) best = distTo(data.pen, x, y, z);
+        return best;
+    }
+
+    /**
+     * Split gap to the leader in ms: when the racer reached his current stage minus when the leader reached it (or the first stage
+     * past it the leader reached). Null at the start stretch or when it cannot be compared.
+     */
+    private Long splitGap(Racer r, Racer leader) {
+        if (leader == null || r == leader) return null;
+        Map.Entry<Integer, Long> mine = r.stages.floorEntry(stageKey(r));
+        if (mine == null || mine.getKey() <= 1000) return null;
+        Map.Entry<Integer, Long> his = leader.stages.ceilingEntry(mine.getKey());
+        if (his == null) return null;
+        return Math.max(0L, mine.getValue() - his.getValue()) * 50L;
+    }
+
+    /** "3rd • +4.2s" / "1st" (colour coded); null gap = place only. */
+    static String posText(int place, Long gapMs) {
+        String col = place == 1 ? "§6" : place == 2 ? "§f" : place == 3 ? "§c" : "§e";
+        return col + "§l" + ordinal(place) + (gapMs == null ? "" : " §7• §f+" + gap(gapMs));
+    }
+
+    /** 4.2s, 1:04.2 over a minute. */
+    static String gap(long ms) {
+        long tenths = Math.max(0, ms) / 100;
+        if (tenths < 600) return (tenths / 10) + "." + (tenths % 10) + "s";
+        long sec = tenths / 10;
+        return (sec / 60) + ":" + String.format(Locale.ROOT, "%02d", sec % 60) + "." + (tenths % 10);
+    }
+
+    /**
+     * Place + gap text per racer while a round runs (hud.position). Finished racers rank by finish order (gap = finish time behind
+     * the winner); the rest by lap, checkpoint, then distance to their next checkpoint (gap = split at the last stage reached).
+     */
+    private Map<UUID, String> positionTexts(List<Player> on) {
+        Map<UUID, String> out = new HashMap<>();
+        if (!s.hudPosition || phase != Phase.RUNNING) return out;
+        List<Racer> live = new ArrayList<>();
+        Map<Racer, Double> d = new HashMap<>();
+        for (Player p : on) {
+            Racer r = racers.get(p.getUniqueId());
+            if (r == null || r.finished || p.getGameMode() == GameMode.SPECTATOR) continue;
+            live.add(r);
+            d.put(r, toNext(p, r));
+        }
+        live.sort((a, b) -> {
+            int ka = stageKey(a), kb = stageKey(b);
+            if (ka != kb) return Integer.compare(kb, ka);
+            return Double.compare(d.get(a), d.get(b));
+        });
+        Racer leader = !finishOrder.isEmpty() ? racers.get(finishOrder.get(0)) : live.isEmpty() ? null : live.get(0);
+        for (int i = 0; i < live.size(); i++) out.put(live.get(i).id, posText(finishOrder.size() + i + 1, splitGap(live.get(i), leader)));
+        Long first = finishOrder.isEmpty() ? null : roundTimes.get(finishOrder.get(0));
+        for (int i = 0; i < finishOrder.size(); i++) {
+            Long t = roundTimes.get(finishOrder.get(i));
+            out.put(finishOrder.get(i), posText(i + 1, i == 0 || t == null || first == null ? null : t - first));
+        }
+        return out;
+    }
 
     /**
      * Any punch on a Race chicken (goal or decoy), from the listener. Decides, logs why, and finishes the racer
@@ -2247,7 +2431,7 @@ final class RaceGame implements McmGame {
         deathCue(p);
         boolean wall = c == org.bukkit.event.entity.EntityDamageEvent.DamageCause.FLY_INTO_WALL;
         p.sendMessage("§c✖ Crash! §7You " + (wall ? "flew into a wall" : "hit the ground too hard") + ". §7Back to "
-                + (fx != null && fx.features().respawnAtStart ? "the start." : "your checkpoint."));
+                + (fx != null && !fx.features().sections.isEmpty() ? "the start of your section." : fx != null && fx.features().respawnAtStart ? "the start." : "your checkpoint."));
         respawn(p, true, wall ? "§7flew into a wall." : "§7hit the ground too hard.");
         return true;
     }
@@ -2413,7 +2597,7 @@ final class RaceGame implements McmGame {
         Vector out = new Vector(cur.getX() * 0.5 + dir.getX() * h * mult,
                 Math.min(0.45, Math.max(cur.getY() * 0.5, 0) + up * Math.min(1.25, mult)),
                 cur.getZ() * 0.5 + dir.getZ() * h * mult);
-        if (veh != null) veh.setVelocity(out.clone().setY(Math.min(0.2, out.getY())));
+        if (veh != null) pushVehicle(veh, out.clone().setY(Math.min(0.2, out.getY())));
         else victim.setVelocity(out);
         v.lastKnockTick = tick;
         victim.playHurtAnimation(0);
@@ -2453,6 +2637,7 @@ final class RaceGame implements McmGame {
         }
         if (s.hideRacers && tick % 5 == 0) hideRacersSync();
         if (s.hideRacers) updateGhosts(on);
+        if (phase == Phase.RUNNING && s.hudPosition && tick % s.hudRefreshTicks == 0) actionBars(on);   // owner 2026-12-07: live place + gap
         if (phase != Phase.PRE && phase != Phase.RUNNING && phase != Phase.INTERMISSION) return;
         int lethalFall = cur.map.lethalFallHeight();
         if (phase == Phase.RUNNING) sweepSnowballs();
@@ -2495,6 +2680,13 @@ final class RaceGame implements McmGame {
                     p.setVelocity(new Vector()); p.setFallDistance(0f);
                     if (!r.quietHold && (r.holdUntil - tick) % 20 == 0) McmFx.title(p, "", "§7Dropping in §f" + (r.holdUntil - tick) / 20 + "§7...", 0, 22, 4);
                     continue;
+                }
+                if (r.launchOnRelease) {
+                    // owner 2026-12-07 (respawn-sections): off the section start into a glide, facing down the route, slightly nose down
+                    r.launchOnRelease = false;
+                    float yaw = r.holdAt != null ? r.holdAt.getYaw() : l.getYaw();
+                    p.setVelocity(dirFromYawPitch(yaw, 12f).multiply(SECTION_LAUNCH_SPEED));
+                    glideNextTick(p);
                 }
                 // no rockets: a racer who has glided and then stands on the ground has no way up again - back to the start after a moment
                 @SuppressWarnings("deprecation") boolean ground = p.isOnGround();
@@ -2628,7 +2820,7 @@ final class RaceGame implements McmGame {
             default -> { }
         }
         ctx.setSidebarLines(sidebar());
-        actionBars(on);
+        if (!(phase == Phase.RUNNING && s.hudPosition)) actionBars(on);   // while racing with hud.position the tick loop refreshes it
     }
 
     private void karmaSecond(List<Player> on) {
@@ -2672,11 +2864,23 @@ final class RaceGame implements McmGame {
     }
 
     private void actionBars(List<Player> on) {
+        Map<UUID, String> pos = positionTexts(on);   // owner 2026-12-07: "3rd • +4.2s" in front of the race line
         for (Player p : on) {
             Racer r = racers.get(p.getUniqueId());
             if (r == null) continue;
             String msg;
-            if (r.tempMsg != null && r.tempUntil > tick) msg = r.tempMsg;
+            String ps = pos.get(r.id);
+            if (r.tempMsg != null && r.tempUntil > tick) msg = r.tempMsg;   // crash / landed / checkpoint / hit notices win
+            else if (phase == Phase.RUNNING && r.finished && ps != null) msg = "§aFinished " + ps + " §8| §7Rounds: " + placesText(r);
+            else if (phase == Phase.RUNNING && ps != null && fx != null && fx.features().course != null) {
+                MapFeatures mf = fx.features();
+                int n = mf.lastOrder(), cp = Math.max(0, r.checkpoint);
+                msg = ps + " §8| §e§lLAP " + r.lap + "/" + mf.laps + " §8| §f" + (cp >= n ? "§alap line next" : "checkpoint " + cp + "/" + n)
+                        + (r.branch != null ? " §8| §e" + r.branch : "") + " §8| §7Rounds: " + placesText(r);
+            }
+            else if (phase == Phase.RUNNING && ps != null) msg = ps + " §8| " + (s.kEnabled ? "§7Karma: " + karmaText(r) + " §8| " : "")
+                    + (fx != null && !fx.features().gates.isEmpty() && s.bonusEnabled ? "§6Line bonus §f" + bonusTotal(r) + "§7/" + s.bonusCap + " §8| " : "")
+                    + "§7Rounds: " + placesText(r);
             else if (phase == Phase.LOADING) {
                 Paster.Job j = job;
                 msg = "§7Preparing the next map" + (cur == null ? "" : " §e" + cur.map.displayName()) + "§7... §f"

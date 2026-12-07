@@ -31,7 +31,7 @@ def hit(p, h=0.3):
                 if solid(p[0] + dx, p[1] + dy, p[2] + dz): return True
     return False
 yml = open(os.path.join(D, "map.yml"), encoding="utf-8").read().splitlines()
-cps = [json.loads(l[4:]) for l in yml if l.startswith("  - {")]
+cps = [json.loads(l[4:]) for l in yml if l.startswith("  - {\"order\"")]
 lap = json.loads([l for l in yml if l.startswith("  lap-line:")][0].split(":", 1)[1].split("#")[0])
 strip = json.loads([l for l in yml if l.startswith("  strip:")][0].split(":", 1)[1].split("#")[0])
 refills = ([json.loads(l.split(":", 1)[1].split("#")[0]) for l in yml if l.startswith("refills:")] or [[]])[0]   # TSF maps have no refills now

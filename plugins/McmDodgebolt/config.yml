@@ -11,15 +11,15 @@ arrows-in-play: 2       # [MCC] "There are only ever 2 arrows in play"; behind s
 crowd-in-stands: true   # [MCC] everyone not playing watches from the stands (adventure mode); false = spectator mode
 glowing-bolts: true     # [default] dropped arrows glow so they are easy to find
 shrink:
-  first-kills: [2, 2, 1]  # [MCC] blocks the arena shrinks for the 1st, 2nd and 3rd elimination of a round
+  first-kills: [1, 1, 1]  # [ours, owner 2026-12-07: slower] (MCC: 2, 2, 1) blocks the arena shrinks for the 1st, 2nd and 3rd elimination of a round
   per-later-kill: 1       # [MCC] blocks per elimination after the third
-  shots-per-shrink: 8     # [ours, owner 2026-12-01] one block for every 8 shots fired (MCC 6+: 6)
+  shots-per-shrink: 14    # [ours, owner 2026-12-07: slower, was 8] one block for every 8 shots fired (MCC 6+: 6)
   shots-scale-players: 1  # [ours] 1 = off. N = shots-per-shrink is for N players and scales up with fewer
   max-blocks: 8           # [MCC] the arena stops shrinking after 8 blocks
   warning-ticks: 30       # [MCC footage, owner 2026-12-04, db-3] red ring on 10 ticks, off 10, on 10, then it drops at once = 30
   blink-ticks: 10         # [MCC footage] length of one red-on / red-off phase (0 = solid red)
   gap-ticks: 12           # [MCC footage] drop -> next ring's red starts 9-14 ticks later (seen 0.45-0.7 s)
-  idle-seconds: 30        # [default, not MCC] shrink one block if nothing else shrank the arena for this long (0 = off)
+  idle-seconds: 45        # [ours, owner 2026-12-07: slower, was 30] shrink one block if nothing else shrank the arena for this long (0 = off)
 sounds:                 # "sound-key volume pitch" per line; vanilla (minecraft:...) or resource-pack keys
   # [GUESS, owner 2026-12-04] the MCC cue could not be isolated from the broadcast audio (db-3/notes.md); these are
   # the closest vanilla picks. Replace them here once a clean game-audio capture exists.

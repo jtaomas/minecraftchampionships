@@ -307,6 +307,23 @@ public final class ImportedMaps {
         for (String b : y.getStringList("floor-blocks")) f.floorBlocks.add(b.contains(":") ? b.substring(b.indexOf(':') + 1) : b);
         for (int[] b : boxes(y, "floor-safe")) f.floorSafe.add(Region.of(b[0], b[1], b[2], b[3], b[4], b[5]));
         for (String b : y.getStringList("crash-ignore")) f.crashIgnore.add(b.contains(":") ? b : "minecraft:" + b);
+        // owner 2026-12-07 (TSF): respawn-sections: [{name, from: <checkpoint order, 0 = start>, spawn: [x, y, z, yaw, pitch]}] (no spawn = the start)
+        for (Map<?, ?> m : y.getMapList("respawn-sections")) {
+            int from = m.containsKey("from") ? ((Number) m.get("from")).intValue() : 0;
+            Spawn sp = null;
+            if (m.get("spawn") instanceof List<?> sl && !sl.isEmpty()) {
+                if (sl.size() < 3) throw new IOException("respawn-sections spawn is [x, y, z, yaw, pitch]");
+                sp = new Spawn(dbl(sl.get(0)), dbl(sl.get(1)), dbl(sl.get(2)), sl.size() > 3 ? (float) dbl(sl.get(3)) : 0f, sl.size() > 4 ? (float) dbl(sl.get(4)) : 0f);
+            }
+            if (!f.sections.isEmpty() && from <= f.sections.get(f.sections.size() - 1).fromCheckpoint())
+                throw new IOException("respawn-sections must be in checkpoint order (from " + from + ")");
+            f.sections.add(new MapFeatures.Section(String.valueOf(m.containsKey("name") ? m.get("name") : "Section " + (f.sections.size() + 1)), from, sp));
+        }
+        ConfigurationSection rr = y.getConfigurationSection("respawn-rocket");
+        if (rr != null) {
+            f.respawnRockets = Math.max(0, rr.getInt("amount", 1));
+            f.respawnRocketBoostTicks = Math.max(0, rr.getInt("boost-ticks", 0));
+        }
         f.minRockets = Math.max(0, y.getInt("min-rockets", 0));
         if (y.contains("rockets")) f.kitRockets = Math.max(0, y.getInt("rockets"));
         for (MapFeatures.Lamp l : f.lamps) {

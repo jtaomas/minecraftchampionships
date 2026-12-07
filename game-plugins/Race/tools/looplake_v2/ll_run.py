@@ -10,11 +10,10 @@ import llgrid, ll_forks as F
 from ll_build import Build, OUT_DEFAULT
 from ll_build_util import C, right, yaw_of
 
-ITEM_W = {"S": 9, "L": 6, "C": 6, "T": 8, "P": 11, "B": 14, "Z": 6, "V": 8, "K": 7}
-# driving order of the items on each hard cut (letters of rev2_forks.json traps_hard, Z = built chicane pair, V = pit, K = pinch gate)
-SEQ = {"F1": "S L C T P B L T", "F2": "S Z P Z T Z C", "F3": "L Z T B", "F4": "V K V S V Z"}      # rev 3: F4 was 8 traps + 3 chicanes (too much); now 1 slow shutter, 3 pits, 1 pinch gate, 2 chicanes (driving, not traps)
+# rev 5 (owner 2026-12-07): the hard cuts are mechanical challenges (pits, kerbs, narrow ledges, blue-ice strips; ll_skill.py), no moving traps.
+# The rev 2..4 trap sequence (shutter / log / crusher / timber / paddle wheel / boom, rev2_forks.json traps_hard) is no longer built.
 FORK_ORDER = ["F1", "F2", "F3", "F4"]
-WINDOW = {"F4": (26, 44)}          # items start / end this many hard indices after e0 / before e1 (F4: the lanes are 12+ apart only in the middle, pits must not touch the easy lane)
+LAPS = 1           # event lineup (b0b8bc7d): Loop Lake is raced over 1 lap
 
 
 def gate(cx, cz, T, halfw, depth=2.0):
@@ -50,65 +49,22 @@ def run(out_dir):
         Pe = np.array(fk["easy"]); Ph = HL[e0 + 40]; Pe40 = Pe[min(40, len(Pe) - 1)]
         side = 1 if float((Ph - Pe40) @ right(T[e0 + 4])) > 0 else -1
         fk["_side"] = side
-    # ------------------------------------------------------------------ 2. items on the hard cuts
-    cps_hard = {}
+    # ------------------------------------------------------------------ 2. skill sections on the hard cuts (ll_skill.py)
+    import ll_skill
+    sk = ll_skill.Skill(b, HL, T, hw, rad, b.forks)
+    sk.widen_all(widen)                                   # all carving first ...
+    sk.build()                                            # ... then pits / kerbs / blue ice (nothing is carved away again)
+    b.items = list(sk.movers); b.lamps = []
+    pit_cells = set(sk.pits)
+    cps_hard = {fid: list(ll_skill.HARD_CPS[fid]) for fid in FORK_ORDER}
     for fid in FORK_ORDER:
-        fk = by[fid]; e0, e1 = fk["e0"], fk["e1"]
-        seq = SEQ[fid].split()
-        assert [c for c in seq if c != "Z"] == fk["traps_hard"], (fid, seq, fk["traps_hard"])
-        assert seq.count("Z") == fk["chicanes"]
-        start, end = e0 + WINDOW.get(fid, (10, 10))[0], e1 - WINDOW.get(fid, (10, 10))[1]
-        wsum = sum(ITEM_W[c] for c in seq); gap = (end - start - wsum) / (len(seq) + 1.0)
-        assert gap >= 2.2, (fid, gap)
-        pos = []; acc = start + gap
-        for c in seq:
-            pos.append(acc + ITEM_W[c] / 2.0); acc += ITEM_W[c] + gap
-        fk["_items"] = list(zip(seq, [int(round(p)) for p in pos]))
-        # gaps between items (for the branch checkpoints)
-        bounds = [start] + [x for c, p in zip(seq, pos) for x in (p - ITEM_W[c] / 2.0, p + ITEM_W[c] / 2.0)] + [end]
-        gaps = [((bounds[2 * k] + bounds[2 * k + 1]) / 2.0, bounds[2 * k + 1] - bounds[2 * k]) for k in range(len(seq) + 1)]
-        tA, tB = e0 + 28, (e0 + e1) // 2
-        cand = [gp for gp in gaps if gp[1] >= 2.4]
-        candA = sorted(cand, key=lambda gp: abs(gp[0] - tA))
-        candB = sorted(cand, key=lambda gp: abs(gp[0] - tB))
-        cps_hard[fid] = ([int(round(gp[0])) for gp in candA], [int(round(gp[0])) for gp in candB])
-        for kind, s in fk["_items"]:
-            if kind == "Z":                       # chicane: widen the lane so the slalom islands never close it (sweep: ll_sweep.py)
-                widen(s - 6, s - 3, float(hw[s - 6]), 7.0, "%s %d chicane" % (fid, s)); widen(s - 3, s + 3, 7.0, 7.0, "%s %d chicane" % (fid, s)); widen(s + 3, s + 6, 7.0, float(hw[s + 6]), "%s %d chicane" % (fid, s))
-            if kind in "VK":                      # pit / pinch gate: lane widened to 6.2 / 7.0 so the free corridor next to the gap stays 4+ blocks wide
-                wr = 6.2 if kind == "V" else 7.0
-                widen(s - 9, s - 5, float(hw[s - 9]), wr, "%s %d %s" % (fid, s, kind)); widen(s - 5, s + 5, wr, wr, "%s %d %s" % (fid, s, kind)); widen(s + 5, s + 9, wr, float(hw[s + 9]), "%s %d %s" % (fid, s, kind))
-            if kind == "P":
-                hws = float(hw[s])
-                widen(s - 14, s - 6, hws, 6.2, "%s %d wheel" % (fid, s)); widen(s - 6, s + 6, 6.2, 6.2, "%s %d wheel" % (fid, s)); widen(s + 6, s + 14, 6.2, float(hw[s + 14]), "%s %d wheel" % (fid, s))
-    pit_n = [0]; pit_cells = set()
-    # everything that places blocks or movers comes after ALL carving (plazas, wheel widenings) so nothing is carved away again
-    for fid in FORK_ORDER:
-        fk = by[fid]
-        for kind, s in fk["_items"]:
-            tag = "%s %d" % (fid, s)
-            Pp = HL[s]; Tt = T[s]; hws = float(hw[s])
-            if kind == "S": b.add_shutter(tag, Pp, Tt, hws, rnd.randint(0, 103))
-            elif kind == "L": b.add_log(tag, Pp, Tt, hws, rnd.randint(0, 144), rnd.random() < 0.5)
-            elif kind == "T": b.add_timber(tag, Pp, Tt, hws, rnd.randint(0, 93), 1.6 * (1 if rnd.random() < 0.5 else -1))
-            elif kind == "C": b.add_crusher(tag, Pp, Tt, hws, rnd.randint(0, 71))
-            elif kind == "B": b.add_boom(tag, Pp, Tt, hws, rnd.randint(0, 119), 1 if rnd.random() < 0.5 else -1)
-            elif kind == "P": b.add_paddle(tag, Pp, Tt, 6.2, rnd.randint(0, 159), s)
-            elif kind == "Z":
-                for k, off in enumerate((-2, 2)): b.island(s + off, 1 if k == 0 else -1)
-            elif kind == "V":
-                pit_n[0] += 1
-                cells = b.add_pit(tag, s, float(rad[s]), 1 if pit_n[0] % 2 == 1 else -1)
-                pit_cells.update(cells)
-            elif kind == "K":
-                for sd in (1, -1): b.island(s, sd, radius=2.5, lane=7.0, flip=False)
-        # rev 3 (owner #28): the big EASY / HARD gantries are gone; the labelled arrows are the only split indicator (the fork-start checkpoint gate stays, invisible)
-        b.ring(fk["e1"] + 1, 12.5)
+        by[fid]["_sections"] = [s_["name"] for s_ in ll_skill.SECTIONS[fid]]
+        b.ring(by[fid]["e1"] + 1, 12.5)
 
     # lane dividers (after all carving and items): see ll_walls.py
     windows = {}
     for fid in FORK_ORDER:
-        windows[fid] = [(s - ITEM_W[k] // 2 - 2, s + ITEM_W[k] // 2 + 2) for k, s in by[fid]["_items"] if k in "SLCBP"]
+        windows[fid] = []                     # no mover rests on a bank any more
     import ll_walls
     ll_walls.build(b, HL, rad, hw, FORK_ORDER, by, windows)
     ll_walls.build_loop_seam(b, HL, rad)
@@ -177,6 +133,15 @@ def run(out_dir):
     i_ = pick_hard(ih, r=3); add_arrow(HL[i_], T[i_], 7.0, "hard", "HARD")
     j_ = pick_easy(Le1, Te1, je, r=3); add_arrow(Le1[j_], Te1[j_], 7.5, "easy", "EASY")
 
+    # rev 5: a labelled HARD arrow before every skill section (what is coming: HAIRPIN, SLALOM, NARROW, NEEDLE, ...)
+    for fid in FORK_ORDER:
+        for s_ in ll_skill.SECTIONS[fid]:
+            if s_["kind"] != "pits": continue
+            i0_ = ll_skill.span(s_)[0]
+            i_ = pick_hard(s_.get("label_at", i0_ - 9), r=2)
+            if any(math.hypot(a_["at"][0] - 0.5 - HL[i_][0], a_["at"][1] - 0.5 - HL[i_][1]) < 14.0 for a_ in arrows): continue   # never on top of a split arrow
+            add_arrow(HL[i_], T[i_], 4.0, "hard", s_["label"])
+
     def chevron(Pc, Tc, half=5.0, depth=3.5):
         """A V on the floor (blue ice on packed ice, 2 thick) with its tip ahead along the travel direction; only over free, plain packed-ice cells."""
         Rr = right(Tc); n = 0
@@ -191,7 +156,8 @@ def run(out_dir):
     for i_ in list(range(30, 118, 8)) + list(range(1330, 1404, 9)):
         n_chev += chevron(HL[i_], T[i_], half=min(5.0, float(rad[i_]) - 0.8))
     b.log.append("direction signage at the lap-start junction: %d chevron blocks, %d arrows total" % (n_chev, len(arrows)))
-    rep_routes = [{"name": "hard", "pts": [[round(float(x), 1), round(float(z), 1)] for x, z in HL[::2]]}]
+    DL, DLr = sk.racing_line()                     # rev 5: the driven hard line (ribbon centres in the skill sections)
+    rep_routes = [{"name": "hard", "pts": [[round(float(x), 1), round(float(z), 1)] for x, z in DL[::2]]}]
     for fid in FORK_ORDER:
         rep_routes.append({"name": fid + " easy", "pts": [[round(float(x), 1), round(float(z), 1)] for x, z in by[fid]["easy"][::2]]})
     rep["arrows"] = arrows
@@ -247,16 +213,27 @@ def run(out_dir):
             P_ = HL[s_]; cx, cz = int(round(P_[0])), int(round(P_[1]))
             return all(g.inb(cx + dx, 0, cz + dz) and "ice" in (g.get(cx + dx, 0, cz + dz) or "") and all(g.get(cx + dx, yy, cz + dz) is None for yy in (1, 2, 3))
                        for dx in (-2, -1, 0, 1, 2) for dz in (-2, -1, 0, 1, 2))
-        a = next((x for x in cps_hard[fid][0] if clear_spot(x)), cps_hard[fid][0][0])
-        bm = next((x for x in cps_hard[fid][1] if clear_spot(x) and abs(x - a) > 12), cps_hard[fid][1][0])
-        cps_hard[fid] = (a, bm)
-        ia, im_ = 28, len(Le) // 2
+        for k_, ih in enumerate(cps_hard[fid]):
+            assert clear_spot(ih), (fid, ih, "hard checkpoint spawn not on clear ice")
         entry = order
         # ONE decision point: the fork-start checkpoint is a single shared gate in the split plaza, exactly at the E / H gantry (hard index e0 - 5),
         # not two overlapping per-lane gates further on (owner: signs and yellow gate together, never a second entry after the sign)
         oa = shared(e0 - 5, "%s start" % fid)
         cps[-1]["gates"][0]["gate"] = gate(HL[e0 - 5][0] + 0.5, HL[e0 - 5][1] + 0.5, T[e0 - 5], 14.0)
-        ob = branch([(fid + " hard", HL[bm], T[bm], float(hw[bm]) + 2.5), (fid + " easy", Le[im_], Te[im_], 11.0)], "%s middle" % fid)
+        # rev 5: one branch order before every skill section of the hard cut (a pit sends you back to the last one), the easy lane gets the same
+        # number of gates, evenly spaced
+        nh = len(cps_hard[fid])
+        for k_, ih in enumerate(cps_hard[fid]):
+            je_ = int(round(len(Le) * (k_ + 1) / (nh + 1.0)))
+            # the hard gate spans the real free ice across the lane there (widened / pushed zones included; a divider wall or the bank ends it)
+            Nn = right(T[ih]); ext = []
+            for sg in (1, -1):
+                d_ = 0.0
+                while d_ < 14 and (lambda x_, z_: "ice" in (g.get(x_, 0, z_) or "") and g.get(x_, 1, z_) is None)(
+                        int(round(HL[ih][0] + Nn[0] * sg * (d_ + 0.5))), int(round(HL[ih][1] + Nn[1] * sg * (d_ + 0.5)))): d_ += 0.5
+                ext.append(d_)
+            Pg = HL[ih] + Nn * (ext[0] - ext[1]) / 2.0
+            branch([(fid + " hard", Pg, T[ih], (ext[0] + ext[1]) / 2.0 + 1.0), (fid + " easy", Le[je_], Te[je_], 11.0)], "%s cp %d" % (fid, k_ + 1))
         rej = None
         for s in shared_after[fid]:
             o = shared(s, "cp after %s" % fid)
@@ -274,7 +251,7 @@ def run(out_dir):
         Lh = F.length(HL[e0:e1 + 1]); Lh_orig = F.length(b.HL[e0:e1 + 1]); Le = F.length(np.array(fk["easy"]))
         rep["forks"][fid] = {"hard_blocks_centre_line": round(Lh, 1), "hard_blocks_design_line": round(Lh_orig, 1), "easy_blocks": round(Le, 1),
                              "ratio_vs_design_hard": round(Le / Lh_orig, 3), "easy_R": round(fk["easy_R"], 1), "easy_over_water": round(fk.get("_water_frac", 0), 3),
-                             "items": fk["_items"], "branch_cp": cps_hard[fid], "H_side": fk["_side"], "traps": fk["traps_hard"], "chicanes": fk["chicanes"]}
+                             "sections": {n_: sk.report[n_] for n_ in fk["_sections"]}, "branch_cp": cps_hard[fid], "H_side": fk["_side"]}
 
     views = []
 
@@ -285,16 +262,12 @@ def run(out_dir):
     for fid in FORK_ORDER:
         fk = by[fid]; e0, e1 = fk["e0"], fk["e1"]
         view(fid + " gantry: E bay (wide, green) and H bay (narrow, red / white)", e0 - 5, 46, h=3.0, pitch=7.0)
-        for kind, s in fk["_items"]:
-            if kind == "P" and fid == "F2":
-                L0 = [l for l in b.lamps if l["name"].startswith("%s %d paddle wheel lamp L" % (fid, s))][0]
-                r = L0["amber"]
-                view("%s paddle wheel: lamp post 30 blocks upstream (left bank), lamps dark in this still" % fid, s - 30, 22, h=3.0, pitch=4.0, target=[r[0] + 0.5, r[2] + 0.5])
     views.append({"name": "lap line arch (start strip behind)", "cam": [135.5, 2.6, 395.5], "dir": [-1, 0], "pitch": 3.0})
     views.append({"name": "east U-turn basin (finish lane in, start lane out)", "cam": [100.5, 3.0, 385.5], "dir": [1, 0], "pitch": 4.0})
     rep["views"] = views
-    rep["hard_line"] = [[round(float(x), 2), round(float(z), 2)] for x, z in HL]
-    rep["lanes"] = {"hard": {"pts": rep["hard_line"], "rad": [round(float(r_), 2) for r_ in rad]}}
+    rep["hard_design_line"] = [[round(float(x), 2), round(float(z), 2)] for x, z in HL]
+    rep["hard_line"] = [[round(float(x), 2), round(float(z), 2)] for x, z in DL]
+    rep["lanes"] = {"hard": {"pts": rep["hard_line"], "rad": [round(float(r_), 2) for r_ in DLr]}}
     for fid in FORK_ORDER:
         rep["lanes"][fid + " easy"] = {"pts": [[round(float(x), 2), round(float(z), 2)] for x, z in by[fid]["easy"]], "rad": [9.0] * len(by[fid]["easy"])}
 
@@ -338,7 +311,7 @@ def write_yaml(path, b, cps, forks, no_rev, lap_gate, arrows=(), routes=()):
     L.append('licence: "no licence in the download; private use only"')
     L.append("blocks: blocks.mcmi.gz")
     L.append("rotation: true")
-    L.append("laps: 2")
+    L.append("laps: %d" % LAPS)
     L.append("boat-collision: false          # false = boats pass through each other (scoreboard team, collision rule never); true = vanilla boat bumping")
     L.append("round-seconds: 480")
     L.append("void-y: -11")
@@ -380,8 +353,8 @@ def write_yaml(path, b, cps, forks, no_rev, lap_gate, arrows=(), routes=()):
     L.append("lamps:")
     for m in b.lamps: L.append("  - " + yml(m))
     L.append("notes:")
-    L.append('  n0: "revision 2: four forks F1..F4, each a hard (existing track, trapped) and an easy lane (19 wide, one-radius arcs, about 1.75x), no medium"')
-    L.append('  n1: "2 laps, ordered checkpoints with alternates per branch, shared checkpoints after every rejoin"')
+    L.append('  n0: "revision 5: four forks F1..F4, each a hard (existing track, skill sections: pits, kerbs, narrow ledges, blue ice; no moving traps) and an easy lane (19 wide, one-radius arcs, about 1.75x), no medium"')
+    L.append('  n1: "ordered checkpoints with alternates per branch (one before every hard skill section), shared checkpoints after every rejoin"')
     open(path, "w", encoding="utf-8", newline="\n").write("\n".join(L) + "\n")
 
 

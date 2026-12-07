@@ -38,7 +38,15 @@ final class BoatGlide {
         final double[] sx = new double[3], sz = new double[3];
         int n, idx;
         int airN;
+        double groundY = Double.NaN;
     }
+
+    /**
+     * owner 2026-12-07 (/pfb #94 on Hylur Descent): "you still don't gain momentum as you go down blocks". Going down now adds
+     * speed: every block fallen since the boat left the ice adds this much horizontal speed (blocks/tick) on top of its grounded
+     * speed, capped at {@link #MAX_SPEED}. On landing the ice friction bleeds the extra off again over a second or two.
+     */
+    static final double GAIN_PER_BLOCK = 0.10;
 
     private final Map<UUID, St> st = new HashMap<>();
 
@@ -98,6 +106,7 @@ final class BoatGlide {
         double hs = Math.sqrt(vx * vx + vz * vz);
         if (gap <= GROUND_GAP) {
             s.airN = 0;
+            s.groundY = boat.getLocation().getY();
             if (hs <= MAX_SPEED * 1.5) {                       // a teleport / respawn jump is not a speed
                 s.sx[s.idx] = vx; s.sz[s.idx] = vz;
                 s.idx = (s.idx + 1) % 3;
@@ -119,7 +128,9 @@ final class BoatGlide {
         double l1 = Math.hypot(s.sx[i1], s.sz[i1]), l2 = s.n >= 2 ? Math.hypot(s.sx[i2], s.sz[i2]) : 0;
         gs = Math.min(Math.min(gs, Math.max(l1, l2)), MAX_SPEED);
         if (gs < 0.3) return false;                            // slow boats do not need it
-        if (hs >= gs * 0.97) return false;                     // still as fast as on the ground (box still on the ledge)
+        double fallen = Double.isNaN(s.groundY) ? 0 : Math.max(0, s.groundY - boat.getLocation().getY());
+        double target = Math.min(MAX_SPEED, gs + GAIN_PER_BLOCK * Math.min(fallen, 20));
+        if (hs >= target * 0.97) return false;                 // already at (or above) the speed it should have
         if (vel.getY() > 0.02) return false;                   // going up: leave a launch alone
         double dx, dz;
         if (hs > 0.1) { dx = vx / hs; dz = vz / hs; }
@@ -127,7 +138,56 @@ final class BoatGlide {
         // the client has been falling for about airN + rtt ticks by the time this arrives; never slow its fall down
         double vy = Math.min(-0.04 * (s.airN + rttTicks), vel.getY() - 0.04 * rttTicks);
         vy = Math.max(-3.0, Math.min(0.0, vy));
-        boat.setVelocity(new Vector(dx * gs, vy, dz * gs));
+        Vector out = new Vector(dx * target, vy, dz * target);
+        if (!sendToRider(boat, out)) boat.setVelocity(out);
         return true;
+    }
+
+    // ---- owner 2026-12-07 (/pfb #95/#96 "my boat randomly stops"): never touch the server-side motion of a ridden boat.
+    // Boat#tick zeroes a ridden boat's server motion every tick; after a setVelocity the entity tracker's last-sent motion is
+    // our push, so on its next motion update (boats: every 10 ticks) it sends ZERO to the client and the boat stops dead.
+    // The push is sent straight to the rider as a ClientboundSetEntityMotionPacket instead; the tracker never sees it.
+    private static boolean motionReady, motionTried;
+    private static java.lang.reflect.Constructor<?> motionCtor;
+    private static java.lang.reflect.Constructor<?> vec3Ctor;
+    private static java.lang.reflect.Method getHandle, sendMethod;
+    private static java.lang.reflect.Field connectionField;
+
+    private static void initMotion() {
+        motionTried = true;
+        try {
+            Class<?> vec3 = Class.forName("net.minecraft.world.phys.Vec3");
+            vec3Ctor = vec3.getConstructor(double.class, double.class, double.class);
+            Class<?> pkt = Class.forName("net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket");
+            motionCtor = pkt.getConstructor(int.class, vec3);
+            Class<?> craftPlayer = Class.forName("org.bukkit.craftbukkit.entity.CraftPlayer");
+            getHandle = craftPlayer.getMethod("getHandle");
+            Class<?> serverPlayer = Class.forName("net.minecraft.server.level.ServerPlayer");
+            connectionField = serverPlayer.getField("connection");
+            sendMethod = connectionField.getType().getMethod("send", Class.forName("net.minecraft.network.protocol.Packet"));
+            motionReady = true;
+        } catch (Throwable t) {
+            motionReady = false;
+        }
+    }
+
+    /** Sends {@code v} as the boat's motion to its riders only. False if that is not possible (caller falls back). */
+    static boolean sendToRider(Boat boat, Vector v) {
+        if (!motionTried) initMotion();
+        if (!motionReady) return false;
+        try {
+            Object vec = vec3Ctor.newInstance(v.getX(), v.getY(), v.getZ());
+            Object packet = motionCtor.newInstance(boat.getEntityId(), vec);
+            boolean any = false;
+            for (org.bukkit.entity.Entity e : boat.getPassengers()) {
+                if (!(e instanceof org.bukkit.entity.Player pl) || !pl.isOnline()) continue;
+                sendMethod.invoke(connectionField.get(getHandle.invoke(pl)), packet);
+                any = true;
+            }
+            return any;
+        } catch (Throwable t) {
+            motionReady = false;
+            return false;
+        }
     }
 }

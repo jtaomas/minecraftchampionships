@@ -97,6 +97,10 @@ public final class MrGame implements McmGame {
 
     public MrGame(GridRunnersPlugin plugin) {
         this.plugin = plugin;
+        this.teamGlow = new TeamGlow(plugin,
+                () -> ctx == null ? List.<Player>of() : ctx.participants(),
+                p -> { MrLane l = laneOf.get(p.getUniqueId()); return l == null ? null : "GR:" + System.identityHashCode(l); },
+                p -> (phase == Phase.COUNTDOWN || phase == Phase.RUNNING) && world != null && p.getWorld() == world);
         laneKey = new NamespacedKey(plugin, "grmcc_lane");
         shaftKey = new NamespacedKey(plugin, "grmcc_shaft");
         build = new MrBuild(plugin);
@@ -233,6 +237,7 @@ public final class MrGame implements McmGame {
         buildLanes();
         for (UUID u : laneOf.keySet()) data.put(u, new PData());
         phase = Phase.LOADING;
+        teamGlow.start();
         final int g = ++gen;
         ctx.setSidebarLines(List.of("§7Building the course..."));
         build.ensure(world, lanes.size(), ok -> {
@@ -857,8 +862,12 @@ public final class MrGame implements McmGame {
         c.finish(reason);
     }
 
+    /** Owner 2026-12-07: teammates (lane mates) glow for each other (per viewer, config team-glow). */
+    private final TeamGlow teamGlow;
+
     private void cleanup() {
         gen++;
+        teamGlow.stop();
         if (task != null) { task.cancel(); task = null; }
         if (endTask != null) { endTask.cancel(); endTask = null; }
         if (loadTimeout != null) { loadTimeout.cancel(); loadTimeout = null; }

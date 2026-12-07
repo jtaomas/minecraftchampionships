@@ -113,6 +113,8 @@ public final class RocketSpleefGame implements McmGame, Listener {
     private boolean multiSide = false;
     private BukkitTask mainTask;
     private final BorderFx borderFx = new BorderFx();
+    /** Owner 2026-12-07: living teammates glow for each other (per viewer, config team-glow). */
+    private final TeamGlow teamGlow;
 
     /** Debug/test counters (read by /rs debug). */
     int tntSpawned = 0, rocketsFired = 0, blocksBlasted = 0;
@@ -121,6 +123,11 @@ public final class RocketSpleefGame implements McmGame, Listener {
         this.plugin = plugin;
         this.cfg = cfg;
         this.world = world;
+        this.teamGlow = new TeamGlow(plugin,
+                () -> ctx == null ? List.<Player>of() : ctx.participants(),
+                p -> { McmGameContext c = ctx; String t = c == null ? null : c.teamOf(p.getUniqueId()); return t == null ? null : "TEAM:" + t; },
+                p -> (phase == Phase.COUNTDOWN || phase == Phase.ACTIVE || phase == Phase.TNT_TIME)
+                        && alive.contains(p.getUniqueId()) && p.getWorld().equals(this.world));
         new SpectatorGuard(plugin, p -> {
             if (ctx == null || phase == Phase.IDLE || this.world == null || map == null) return null;
             if (!p.getWorld().equals(this.world) && !ctx.participants().contains(p)) return null;
@@ -176,11 +183,13 @@ public final class RocketSpleefGame implements McmGame, Listener {
         tickCounter = 0;
         startNextRound();
         mainTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+        teamGlow.start();
     }
 
     @Override
     public void stop() {
         if (mainTask != null) { mainTask.cancel(); mainTask = null; }
+        teamGlow.stop();
         borderFx.clear();
         clearRoundState();
         clearMap();

@@ -53,7 +53,7 @@ final class ChampionshipResults {
         final Map<UUID, String> teamOf = new LinkedHashMap<>();
     }
     /** boost: short-team factor applied to this payment (1.0 = none); coins / boost = the coins without the boost. */
-    private record Pay(long ms, UUID id, int game, int round, int coins, String reason, String team, double boost) { }
+    private record Pay(long ms, UUID id, int game, int round, int coins, String reason, String team, double boost, double nerf) { }
 
     private final MinecraftMondayPlugin plugin;
     private final TeamScoring scoring;
@@ -126,7 +126,7 @@ final class ChampionshipResults {
     }
 
     /** Every credit made by TeamScoring (whole coins actually added to the player's score, may be negative). */
-    synchronized void onCoins(UUID id, int coins, String reason, double boost) {
+    synchronized void onCoins(UUID id, int coins, String reason, double boost, double nerf) {
         if (!active || coins == 0 || id == null) return;
         try {
             String team = scoring.getTeam(id);
@@ -140,7 +140,7 @@ final class ChampionshipResults {
             if (g.id.isEmpty() && realId(gid)) fillGame(g);
             g.players.merge(id, coins, Integer::sum);
             g.teamOf.put(id, team);
-            payments.add(new Pay(System.currentTimeMillis(), id, cur, plugin.feedbackRound(), coins, reason == null ? "" : reason, team, boost));
+            payments.add(new Pay(System.currentTimeMillis(), id, cur, plugin.feedbackRound(), coins, reason == null ? "" : reason, team, boost, nerf));
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "Championship results: could not record a coin payment", t);
         }
@@ -405,6 +405,8 @@ final class ChampionshipResults {
         // owner 2026-12-04: payments carry "boost" (short-team factor) when it was not 1; the page shows coins without it
         root.put("boostRecorded", true);
         root.put("teamSize", scoring.getMaxTeamSize());
+        // owner 2026-12-07: ELO-cap nerf: payments carry "nerf" (factor, 0.9 = -10%) when it was not 1; teams carry eloOver / eloNerfPercent
+        root.put("nerfRecorded", true);
         root.put("complete", complete);
         root.put("number", number);
         root.put("title", prefix.toUpperCase(Locale.ROOT) + number);
@@ -439,6 +441,7 @@ final class ChampionshipResults {
             m.put("name", t);
             m.put("total", core.get(t));
             m.put("coinSum", teamSum.get(t));
+            if (scoring.eloNerfPercent(t) > 0) { m.put("eloOver", scoring.eloOverOf(t)); m.put("eloNerfPercent", scoring.eloNerfPercent(t)); }
             List<Object> members = new ArrayList<>();
             for (Map.Entry<UUID, Pl> e : roster.entrySet()) if (t.equals(e.getValue().team)) members.add(e.getValue().name);
             m.put("players", members);
@@ -521,6 +524,7 @@ final class ChampionshipResults {
             m.put("reason", p.reason());
             m.put("team", p.team());
             if (Math.abs(p.boost() - 1.0) > 1e-9) m.put("boost", Math.round(p.boost() * 10000) / 10000.0);
+            if (Math.abs(p.nerf() - 1.0) > 1e-9) m.put("nerf", Math.round(p.nerf() * 10000) / 10000.0);
             pays.add(m);
         }
         root.put("payments", pays);
