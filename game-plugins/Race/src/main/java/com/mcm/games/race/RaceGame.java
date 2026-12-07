@@ -199,6 +199,7 @@ final class RaceGame implements McmGame {
         this.ctx = ctx;
         plugin.reloadConfig();
         s = Settings.load(plugin.getConfig());
+        BoatGlide.configure(plugin.getConfig());
         plugin.placer().baseY = s.baseY;
         plugin.placer().spacing = s.spacing;
         world = plugin.world();
@@ -1384,7 +1385,10 @@ final class RaceGame implements McmGame {
                         int si = mf.sections.indexOf(sectionOf(r));
                         if (si > r.sectionShown) {
                             r.sectionShown = si;
-                            McmFx.title(p, "§b§l" + mf.sections.get(si).name(), "§7Section " + (si + 1) + "/" + mf.sections.size() + " §8- §7you respawn here now", 0, 35, 10);
+                            // owner 2026-12-07: the big title was "so big and so annoying" - a short action-bar line instead
+                            r.tempMsg = "§b✔ Checkpoint " + (si + 1) + "/" + mf.sections.size() + " §8- §7" + mf.sections.get(si).name();
+                            r.tempUntil = tick + 50;
+                            actionBars(List.of(p));
                             McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.4f);
                         }
                         topUpRockets(p, r);

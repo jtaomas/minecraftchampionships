@@ -46,7 +46,22 @@ final class BoatGlide {
      * speed: every block fallen since the boat left the ice adds this much horizontal speed (blocks/tick) on top of its grounded
      * speed, capped at {@link #MAX_SPEED}. On landing the ice friction bleeds the extra off again over a second or two.
      */
-    static final double GAIN_PER_BLOCK = 0.10;
+    static volatile double GAIN_PER_BLOCK = 0.10;
+    /**
+     * owner 2026-12-07 ("you accelerate really weirdly ... you kind of teleport downwards"): tunables, set from config
+     * boat-glide.* at every game start. maxStep = most horizontal speed added per tick (0 = jump straight to the target, the old
+     * behaviour); smoothFall = send the boat's own measured fall plus one tick of gravity instead of the ping-compensated guess,
+     * which overshot downwards by several ticks of gravity on higher ping.
+     */
+    static volatile double MAX_STEP = 0.06;
+    static volatile boolean SMOOTH_FALL = true;
+
+    static void configure(org.bukkit.configuration.ConfigurationSection c) {
+        if (c == null) return;
+        GAIN_PER_BLOCK = Math.max(0, Math.min(0.5, c.getDouble("boat-glide.gain-per-block", 0.06)));
+        MAX_STEP = Math.max(0, Math.min(2.0, c.getDouble("boat-glide.max-step-per-tick", 0.06)));
+        SMOOTH_FALL = c.getBoolean("boat-glide.smooth-fall", true);
+    }
 
     private final Map<UUID, St> st = new HashMap<>();
 
@@ -136,9 +151,11 @@ final class BoatGlide {
         if (hs > 0.1) { dx = vx / hs; dz = vz / hs; }
         else { dx = ax / am; dz = az / am; }                   // am >= gs >= 0.3 here
         // the client has been falling for about airN + rtt ticks by the time this arrives; never slow its fall down
-        double vy = Math.min(-0.04 * (s.airN + rttTicks), vel.getY() - 0.04 * rttTicks);
+        double vy = SMOOTH_FALL ? vel.getY() - 0.04
+                : Math.min(-0.04 * (s.airN + rttTicks), vel.getY() - 0.04 * rttTicks);
         vy = Math.max(-3.0, Math.min(0.0, vy));
-        Vector out = new Vector(dx * target, vy, dz * target);
+        double sp = MAX_STEP > 0 ? Math.min(target, Math.max(hs, 0) + MAX_STEP) : target;   // ease up to the target speed
+        Vector out = new Vector(dx * sp, vy, dz * sp);
         if (!sendToRider(boat, out)) boat.setVelocity(out);
         return true;
     }

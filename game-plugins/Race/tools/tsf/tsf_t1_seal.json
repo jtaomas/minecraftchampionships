@@ -1,0 +1,56 @@
+{
+ "seals": [
+  {
+   "name": "up-shaft (cave ceiling, z 557..565)",
+   "axis": "y",
+   "planes": [
+    127,
+    126
+   ],
+   "cells": 90,
+   "box": [
+    [
+     31,
+     126,
+     558
+    ],
+    [
+     37,
+     127,
+     564
+    ]
+   ],
+   "blocks": {
+    "stone": 45,
+    "polished_andesite": 45
+   }
+  },
+  {
+   "name": "pit (cave floor, z 716..724)",
+   "axis": "y",
+   "planes": [
+    75,
+    76
+   ],
+   "cells": 116,
+   "box": [
+    [
+     28,
+     75,
+     716
+    ],
+    [
+     36,
+     76,
+     724
+    ]
+   ],
+   "blocks": {
+    "stone": 83,
+    "polished_andesite": 26,
+    "cyan_terracotta": 4,
+    "smooth_stone": 3
+   }
+  }
+ ]
+}

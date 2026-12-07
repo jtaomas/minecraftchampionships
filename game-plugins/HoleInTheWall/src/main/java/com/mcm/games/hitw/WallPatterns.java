@@ -94,6 +94,178 @@ final class WallPatterns {
         all.add(new Pattern("Highrise X5", 3, new String[]{"...P..P..P..P.", "...#..#..#..#.", "...#..#..#..#.", "...###########", "##############"})); // diagram bottom row is below the floor (shifted)
         all.add(new Pattern("Highrise X6", 3, new String[]{"P#<>P##P##P##P", "##<>##########", "##<>##########", "##<>##########", ".............."}));
         all.add(new Pattern("Highrise X7", 3, new String[]{"..P..P..P..P..", "..#..#..#..#..", "######..######", "######..######", "..#..#..#..#.."}));
+        // --- further MCC Island map sets (mccisland.wiki Hole_in_the_Wall), added 2026-12-07; transcribed by pixel-reading the
+        // 1120x400 diagrams in research/walls/. See WALLS.md. Not used unless listed in wall-sets. ---
+        all.add(new Pattern("Beach E1", 0, new String[]{"P.#P.#P.#P.#P.", "#..#..#..#..#.", "##.##.##.##.##", ".#..#..#..#..#", ".##.##.##.##.#"}));
+        all.add(new Pattern("Beach E2", 0, new String[]{".P..P..P..P..P", ".#..#..#..#..#", ".#..#..#..#..#", "##..####..####", ".####..####..#"}));
+        all.add(new Pattern("Beach E3", 0, new String[]{"P##.P##.P##.P#", "#.#.#.#.#.#.#.", "#.#.#.#.#.#.#.", "#.#.#.#.#.#.#.", "#.###.###.###."}));
+        all.add(new Pattern("Beach E4", 0, new String[]{"P.......P.P...", "##.....##.##..", ".##...##...##.", "..##.##.....##", "...#.#.......#"}));
+        all.add(new Pattern("Beach E5", 0, new String[]{"P##.P##.P##.P#", "#...#...#...#.", "#...#...#...#.", "#...#...#...#.", "#.###.###.###."}));
+        all.add(new Pattern("Beach E6", 0, new String[]{"P.##P.##P.##P.", "#.#.#.#.#.#.#.", "#.#.#.#.#.#.#.", "#.#.###.#.#.##", "###.....###..."}));
+        all.add(new Pattern("Beach M1", 1, new String[]{"P.P...P...P..P", "#.##..##..##..", "#..##..##..##.", "##..##..##..##", ".##..##..##..#"}));  // 6 half-block cells rounded
+        all.add(new Pattern("Beach M2", 1, new String[]{"P.P...P...P..P", "#.##..##..##..", "#..##..##..##.", "##..##..##..##", ".............."}));  // 6 half-block cells rounded
+        all.add(new Pattern("Beach M3", 1, new String[]{"..P..P..P..P..", "..#..#..#..#..", "..####..####..", "###..####..###", "###..####..###"}));  // 10 half-block cells rounded
+        all.add(new Pattern("Beach M4", 1, new String[]{"P...P##P.....P", "#...#..#.....#", "##..#..#..####", ".#..####..#..#", ".####..####..#"}));  // 6 half-block cells rounded
+        all.add(new Pattern("Beach M5", 1, new String[]{"P##P...P#..P..", "#..#...#...#..", "####.###.####.", "##.#.#.#.#..#.", "...###.###..##"}));
+        all.add(new Pattern("Beach M6", 1, new String[]{".##P...#P....P", "...#....###.##", ".#.###..#.#.#.", ".###.####.####", "..##....###..."}));
+        all.add(new Pattern("Beach D1", 2, new String[]{"###P..P.....P.", "...#..#.....#.", "...#..####..#.", "...##########.", ".............."}));  // 6 half-block cells rounded
+        all.add(new Pattern("Beach D2", 2, new String[]{"P.....P..P###.", "#.....#..#....", "#..####..#....", "##########....", ".............."}));  // 6 half-block cells rounded
+        all.add(new Pattern("Beach D3", 2, new String[]{"P...P..P.....P", "###.#..#.#####", "....#..#......", "############..", "#..........#.."}));  // 4 half-block cells rounded
+        all.add(new Pattern("Beach D4", 2, new String[]{"#P##P..P##P..P", "#...####..####", "##..#..#..#..#", ".####..####..#", "##..####..####"}));  // 8 half-block cells rounded
+        all.add(new Pattern("Beach D5", 2, new String[]{"P...P..P.....P", "#...#..#.....#", "#.##########.#", "#............#", "##############"}));  // diagram bottom row is below the floor (shifted); 4 half-block cells rounded
+        all.add(new Pattern("Beach D6", 2, new String[]{"P#..P#..P#..P#", "#..##..##..##.", "#.##..##..##..", "#..######..##.", "#...##..##..##"}));  // 6 half-block cells rounded
+        all.add(new Pattern("Beach D7", 2, new String[]{"..P##P..P##P..", "#.#..#..#..#.#", "#.#..#..#..#.#", "###..####..###", ".............."}));  // 10 half-block cells rounded
+        all.add(new Pattern("Beach X1", 3, new String[]{"#P..P#..#P..P#", ".####....####.", "##..##..##..##", "#....#..#....#", "##..##..##..##"}));  // 12 half-block cells rounded
+        all.add(new Pattern("Beach X2", 3, new String[]{"#P..P#..#P..P#", ".#..#....#..#.", "##..##<>##..##", "#....#<>#....#", "##..##..##..##"}));  // 8 half-block cells rounded
+        all.add(new Pattern("Beach X3", 3, new String[]{"#P###P..P###P#", "#....#..#....#", "##..##..##.###", ".####....#.###", "##..######...."}));  // 8 half-block cells rounded
+        all.add(new Pattern("Beach X4", 3, new String[]{"..P..P..P..P..", "#.#.######.##.", "####.#..#.##..", "..#..####..###", ".#####..####.#"}));  // 2 half-block cells rounded
+        all.add(new Pattern("Beach X5", 3, new String[]{"P..P...P...P..", "#############.", "##..##..##..##", ".#...#...#...#", ".##..##..##..#"}));  // 13 half-block cells rounded
+        all.add(new Pattern("Beach X6", 3, new String[]{"##P..P##P..P##", "..####..####..", "###..#..#..###", "#....####....#", "######..######"}));  // 8 half-block cells rounded
+        all.add(new Pattern("Beach X7", 3, new String[]{"##P..P##P..P##", ".>#..#..#..#<.", ".>####..####<.", ".>#..####..#<.", "..####..####.."}));  // 8 half-block cells rounded
+        all.add(new Pattern("Medieval E1", 0, new String[]{"..P...P....P..", "..#...#....#..", "..#...#....#..", ".>#<.>#<..>#<.", ".>#<.>#<..>#<."}));
+        all.add(new Pattern("Medieval E2", 0, new String[]{"#.P.#P#.P...P.", "#.#.#.#.#...#.", "###.#.#.#.#.#.", "#.#.#.#.#.#.#.", "#.#.###.#####."}));
+        all.add(new Pattern("Medieval E3", 0, new String[]{"...P##P##P##P#", "...###########", "...###########", "...###########", "####.........."}));
+        all.add(new Pattern("Medieval E4", 0, new String[]{"#P##P##P##P...", "###########...", "###########...", "###########...", "..........####"}));
+        all.add(new Pattern("Medieval E5", 0, new String[]{"##P#.#P#.P#.P.", "#..#.#.#.##.#.", "#..#.#.#.##.#.", "####.###.##.#.", ".............."}));
+        all.add(new Pattern("Medieval M1", 1, new String[]{"#P#..P.P.P.#P.", ".#.###.#.##.##", ".#.#..##.#.#.#", ".#.#.##.##.###", ".##.##.####.#."}));
+        all.add(new Pattern("Medieval M2", 1, new String[]{".P.P.P.P#.P#.P", ".#.#.#.#.##.##", ".#.##.##.#.##.", ".##.##.#.##.##", "..##.##.##.##."}));
+        all.add(new Pattern("Medieval M3", 1, new String[]{"P..P......P..P", "#..#......#..#", "#..#<>#P<>#..#", "####<>##<>####", "##############"}));  // diagram bottom row is below the floor (shifted)
+        all.add(new Pattern("Medieval D1", 2, new String[]{"#P##P.#P.P##P#", "#####.##.#####", "##..######..##", "##..##..##..##", ".############."}));  // diagram bottom row is below the floor (shifted)
+        all.add(new Pattern("Medieval D2", 2, new String[]{"P..P..P..P..P.", "#..#..#..#..#.", "#<##<>#<##<>#<", "#<>#<.#<>##>#<", "#<>#.>#<>#<>#<"}));  // 5 half-block cells rounded
+        all.add(new Pattern("Medieval D4", 2, new String[]{"..P..P..P..P..", "..#..#..#..#..", ">#####<>#####<", "..####<>####..", ">#####<>#####<"}));
+        all.add(new Pattern("Medieval D5", 2, new String[]{"##P#.P##P.#P##", "..##########..", "..##.####.##..", "..##########..", "..##......##.."}));
+        all.add(new Pattern("Medieval D6", 2, new String[]{".P..P..P..P..P", ".#..P..#..#..#", ">#<>##>##>#<>#", ">#<>#<>#<>#<.#", ">#.>#<>#.>#.>#"}));  // 6 half-block cells rounded
+        all.add(new Pattern("Medieval D7", 2, new String[]{"P..P..#P..P..P", "##############", "#..#..##..#..#", "#..########..#", ".............."}));  // 4 half-block cells rounded
+        all.add(new Pattern("Medieval X1", 3, new String[]{"..P..P..P..P..", "..####..####..", "###..#########", "###..####..###", "..####..####.."}));
+        all.add(new Pattern("Medieval X2", 3, new String[]{"#P##P#.P##P##P", "##############", "######.#######", "######.#######", ".....###......"}));
+        all.add(new Pattern("Medieval X3", 3, new String[]{"..P..P..P..P..", "..####..####..", "###..####..###", "###..####..###", "..####..####.."}));
+        all.add(new Pattern("Medieval X4", 3, new String[]{"P##P##P.#P##P#", "##############", "#######.######", "#######.######", "......###....."}));
+        all.add(new Pattern("Medieval X5", 3, new String[]{"..P..P..P..P..", "..####..####..", "#########..###", "###..####..###", "..####..####.."}));
+        all.add(new Pattern("Ice Palace E1", 0, new String[]{"P............P", "#.....P#.....#", "####..##..####", "#.#..####..#.#", "#.#..####..#.#"}));
+        all.add(new Pattern("Ice Palace E2", 0, new String[]{"..P.#P#.P.P...", "..#.#.#.#.#...", "###.#.#.#.###.", "..#.#.#.#.#...", "..#.#.#.#.#..."}));
+        all.add(new Pattern("Ice Palace E3", 0, new String[]{"P.....#P.....P", "#.....##.....#", "#.....##.....#", "#####.##.#####", ".####.##.####."}));
+        all.add(new Pattern("Ice Palace E4", 0, new String[]{"P.P.#P.#P.#P.P", "#.#.##.##.##.#", "#.#.##.##.##.#", "#.#.##.##.##.#", "#.#.##.##.##.#"}));
+        all.add(new Pattern("Ice Palace E5", 0, new String[]{"..P..P...P..P.", "..#..#...#..#.", "..#..#...#..#.", "###.###.###.#.", "###.###.###.#."}));
+        all.add(new Pattern("Ice Palace M1", 1, new String[]{".P.P.P.P..P..P", ".#.#.#.##.##.#", ".#.#.#.#.##.##", ".#.##.##.#.##.", ".##.##.#.##.##"}));
+        all.add(new Pattern("Ice Palace M2", 1, new String[]{".P...P.P.P..P.", "###..#.#.#.##.", ".#.###.#.##.##", ".#.#..##.#.#.#", ".#.#.##.##.###"}));
+        all.add(new Pattern("Ice Palace M3", 1, new String[]{"P..P......P..P", "#..#...P..#..#", "#..#...#..#..#", "####...#..####", "##############"}));
+        all.add(new Pattern("Ice Palace D1", 2, new String[]{"P..P..P..P..P.", "#..#..#..#..#.", "#..#..#..#..#.", "##.###########", "##.###########"}));
+        all.add(new Pattern("Ice Palace D2", 2, new String[]{"P....P..P....P", "#...##..##...#", "###.######.###", "#...######...#", "##############"}));
+        all.add(new Pattern("Ice Palace D3", 2, new String[]{".P..P..P.P..P.", "##..#.##.#..##", "###.######.###", "###.##..##.###", ".############."}));
+        all.add(new Pattern("Ice Palace D4", 2, new String[]{"..P..P..P..P..", "####.####.####", "..##########..", "..##.####.##..", "..##########.."}));
+        all.add(new Pattern("Ice Palace D5", 2, new String[]{"P....P..P....P", "#....#..#....#", "#....#..#....#", "#..########..#", "#.##########.#"}));
+        all.add(new Pattern("Ice Palace D6", 2, new String[]{"..P..P..P..P..", "..#..#..#..#..", "..#..#..#..#..", "######<>######", "..####<>####.."}));
+        all.add(new Pattern("Ice Palace D7", 2, new String[]{".P..P..P..P..P", ".#..#..#..#..#", ".#..#..#..#..#", "###########.##", "###########.##"}));
+        all.add(new Pattern("Ice Palace X1", 3, new String[]{"..P..P..P..P..", "..####..####..", "..#..#..#..#..", "###..#########", "##############"}));
+        all.add(new Pattern("Ice Palace X2", 3, new String[]{".P..P..P..P..P", ".#..#..#######", "#########.#.##", "#########.#.##", "##############"}));
+        all.add(new Pattern("Ice Palace X3", 3, new String[]{"..P..P..P..P..", "..####..####..", "..#..#..#..#..", "#########..###", "##############"}));
+        all.add(new Pattern("Ice Palace X4", 3, new String[]{".P..P.....P..P", ".#..###P######", "#####.###.####", "###.#.###.####", "##############"}));
+        all.add(new Pattern("Ice Palace X5", 3, new String[]{".P..P..P..P..P", ".#..#..#..#..#", "############.#", "############.#", "############.#"}));
+        all.add(new Pattern("Ice Palace X6", 3, new String[]{"P..P..P..P..P.", "#..#..#..#..#.", "#.############", "#.############", "#.############"}));
+        all.add(new Pattern("Ice Palace X7", 3, new String[]{"P..P..P..P..P.", "#######..#..#.", "##.#.#########", "##.#.#########", "##############"}));
+        all.add(new Pattern("Rink E2", 0, new String[]{"P.P..P..P..P.P", "#.#..#..#..#.#", "#.##########.#", "#.##########.#", "#.#..#..#..#.#"}));
+        all.add(new Pattern("Rink E3", 0, new String[]{"..P.P.P.P.P...", "..#.#.#.#.#...", "###.#.#.#.###.", "..#.#.#.#.#...", "..#.#.#.#.#..."}));
+        all.add(new Pattern("Rink E4", 0, new String[]{".P....P..P..P.", "###..#########", "###..#########", "###..#########", ".#....#..#..#."}));
+        all.add(new Pattern("Rink E5", 0, new String[]{"P.....#P.....P", "#.....##.....#", "#....####....#", "#####.##.#####", ".###..##..###."}));  // 2 half-block cells rounded
+        all.add(new Pattern("Rink M1", 1, new String[]{".P..P..P..P..P", ".#<>#..#..#..#", "##<>##########", "##<>##########", ".#..#..#..#..#"}));
+        all.add(new Pattern("Rink M2", 1, new String[]{"P..P..P..P..P.", "#..#..#..#..#.", "#..#<>#<>#..#.", "####<>#<>#####", "##############"}));  // diagram bottom row is below the floor (shifted)
+        all.add(new Pattern("Rink M3", 1, new String[]{".P..P..P..P..P", ".#..#..#..#..#", ".#..#..#..####", "##..##########", "##############"}));  // diagram bottom row is below the floor (shifted); 4 half-block cells rounded
+        all.add(new Pattern("Rink D1", 2, new String[]{"..P..P..P..P..", "..#..#..#..#..", "###..####..###", ".##<>########.", ".##..#..#..##."}));  // 8 half-block cells rounded
+        all.add(new Pattern("Rink D2", 2, new String[]{".P..P..P..P##P", ".#..#..#..####", ".##########..#", ".#..#..#..#..#", "##############"}));  // diagram bottom row is below the floor (shifted); 8 half-block cells rounded
+        all.add(new Pattern("Rink D3", 2, new String[]{".P..P..P..P#.P", ".##########.##", ".#..#..#..##.#", "###########.##", "##..#..#..#..#"}));  // 6 half-block cells rounded
+        all.add(new Pattern("Rink D4", 2, new String[]{"..P..P..P..P..", "..#..#..#..#..", "###..####..###", ".#####<>#####.", ".##..#..#..##."}));  // 8 half-block cells rounded
+        all.add(new Pattern("Rink D5", 2, new String[]{"..P..P..P..P..", "..##########..", "..#..#<>#..#..", "######<>######", "..#..#..#..#.."}));
+        all.add(new Pattern("Rink D6", 2, new String[]{".P..P.P..P..P.", "##..#.##.#..##", "###.######.###", "###.##..##.###", "..#.#....#.#.."}));
+        all.add(new Pattern("Rink D7", 2, new String[]{"P....P..P....P", "####<#..#<####", "#....#<>#....#", "#.##########.#", "#....#..#....#"}));
+        all.add(new Pattern("Rink X1", 3, new String[]{".P..P..P..P..P", ".#..#..#..#..#", "#####.###.####", ".#..#.###.####", "##############"}));  // diagram bottom row is below the floor (shifted); 4 half-block cells rounded
+        all.add(new Pattern("Rink X2", 3, new String[]{"P##P..P..P..P.", "####..#..#..#.", "##.###########", "##.#..#..#..#.", "##############"}));  // diagram bottom row is below the floor (shifted); 3 half-block cells rounded
+        all.add(new Pattern("Rink X3", 3, new String[]{"P..P..P..P..P.", "#..#..#..#..#.", "#..#..#..#..#.", "#..#..#..#..##", "##############"}));  // diagram bottom row is below the floor (shifted); 10 half-block cells rounded
+        all.add(new Pattern("Rink X4", 3, new String[]{"P..P..P..P..P.", "#..#..#..#..#.", "#..#..#..#<>#.", "##########<>##", "##############"}));  // diagram bottom row is below the floor (shifted); 2 half-block cells rounded
+        all.add(new Pattern("Rink X6", 3, new String[]{".P..P....P..P.", ".#..#....#..#.", "######<>######", "######<>######", ".#..#....#..#."}));
+        all.add(new Pattern("Rink X7", 3, new String[]{"..P..P..P..P..", "..####..#..#..", "###..####..###", ".#########<>#.", ".##..#..#...#."}));  // 8 half-block cells rounded
+        all.add(new Pattern("Labwallatory E1", 0, new String[]{".#P.#P..#P.P#.", ".##.##..##.##.", ".##.##..##.##.", ".##.##..##.##.", ".##.##..##.##."}));
+        all.add(new Pattern("Labwallatory E2", 0, new String[]{"...P......P...", "...#......#...", "...#......#...", "..###....###..", ".##.######.##."}));
+        all.add(new Pattern("Labwallatory E3", 0, new String[]{"P............P", "#............#", "#............#", "#............#", "##############"}));
+        all.add(new Pattern("Labwallatory E4", 0, new String[]{"..P..P..P..P..", "..#..#..#..#..", "###..#..#..###", "#.#..#..#..#.#", "###..####..###"}));
+        all.add(new Pattern("Labwallatory E5", 0, new String[]{"P............P", "#............#", "##############", "..............", ".............."}));
+        all.add(new Pattern("Labwallatory E6", 0, new String[]{".....P..P.....", ".....#..#.....", "...P......P...", "...#......#...", "...########..."}));
+        all.add(new Pattern("Labwallatory E7", 0, new String[]{"..............", ".#P##P........", ".#######P.....", ".##########...", ".############."}));
+        all.add(new Pattern("Labwallatory E8", 0, new String[]{"..............", "..............", ".#P#.P.#P#.P..", "..#..#..#..#..", "..#.###.#.###."}));
+        all.add(new Pattern("Labwallatory E9", 0, new String[]{"P..P.P..P.P...", "#..#.#..#.#...", "#..#.#..#.#...", "#.##.##.#.##..", "#.##.##.#.##.."}));
+        all.add(new Pattern("Labwallatory E10", 0, new String[]{"....P....P....", "....#....#....", "....######....", "#####....#####", ".............."}));
+        all.add(new Pattern("Labwallatory E11", 0, new String[]{"#P.#P.#P.#P.P#", "##.##.##.##.##", "##.##.##.##.##", "##.##.##.##.##", "##.##.##.##.##"}));
+        all.add(new Pattern("Labwallatory E12", 0, new String[]{"..............", ".P####.P.P##.P", ".#...#.#.#...#", ".#.#...#.#...#", ".#.#####.#.###"}));
+        all.add(new Pattern("Labwallatory E13", 0, new String[]{"..............", "P#..P#..P#....", ".##..##..##...", "..##..##..##..", "...##..##..##."}));
+        all.add(new Pattern("Labwallatory E14", 0, new String[]{"..P.....P...P#", "..#.....#...#.", "..###...###.#.", "#.#.#.#.#.#.#.", "###...###...#."}));
+        all.add(new Pattern("Labwallatory E16", 0, new String[]{"..............", ".......P.P....", ".P.P.P.#.#.P.P", ".#.#.#.#.#.#.#", ".#.#.#.#.#.#.#"}));
+        all.add(new Pattern("Labwallatory M1", 1, new String[]{".........P###P", "P##P##P###...#", "##########...#", "##########...#", "##############"}));
+        all.add(new Pattern("Labwallatory M2", 1, new String[]{"P..P..P..P.P#.", "##.##.##.##.##", ".##.##.##.##.#", "..##.##.##.##.", "...#..##.##.##"}));  // 1 half-block cells rounded
+        all.add(new Pattern("Labwallatory M3", 1, new String[]{"P..P...P.P..##", "#.##..##.####.", "##.###.#....#.", "#.##.#.####.##", "##.#..##..##.."}));
+        all.add(new Pattern("Labwallatory M4", 1, new String[]{".#P..P..P..P#.", ".##..#..#..##.", ".##..#..#..##.", ".##..#..#..##.", ".##..#..#..##."}));  // 12 half-block cells rounded
+        all.add(new Pattern("Labwallatory M5", 1, new String[]{"P..P..P..P..P.", "#..#..#..#..#.", "#..#..#..#..#.", "#..#..#..#..#.", "#..#..#..#..#."}));  // 8 half-block cells rounded
+        all.add(new Pattern("Labwallatory M6", 1, new String[]{".P#.P.P.P.P.#P", ".#.##.#.#.##.#", ".##.#.#.#.#.##", ".#.##.#.#.##.#", ".##.#.#.#.#.##"}));
+        all.add(new Pattern("Labwallatory M7", 1, new String[]{"P##.P.##P##.P.", "##..#..###..#.", "#...#...#..##.", "#..###..#..##.", "#.#####.#.###."}));
+        all.add(new Pattern("Labwallatory M8", 1, new String[]{"...P......P...", "...###P####...", "####..##..####", "...########...", ".............."}));  // 6 half-block cells rounded
+        all.add(new Pattern("Labwallatory M11", 1, new String[]{"...P..#P..P...", "..###.##.###..", "..#.#.##.#.#..", "..#.######.#..", "..###....###.."}));
+        all.add(new Pattern("Labwallatory D1", 2, new String[]{"...P..P..P..P.", "...#..#..#..#.", "...###########", "...###########", "...###########"}));
+        all.add(new Pattern("Labwallatory D2", 2, new String[]{"#P..P..P..P..P", "##..#######..#", "##..#..#..#..#", "#####..#..####", ".............."}));  // 16 half-block cells rounded
+        all.add(new Pattern("Labwallatory D3", 2, new String[]{".......P......", ".......#......", ".......#......", "..............", ".......P......"}));
+        all.add(new Pattern("Labwallatory D4", 2, new String[]{"P.#P.#P#.P.#P#", "##.##.#.###.##", "#.##.##..#.##.", "##.##.##.##.##", "#.##.##.##.###"}));
+        all.add(new Pattern("Labwallatory D5", 2, new String[]{"P.P.#P#.P..#P#", "#.#.#.#.#..#..", "###.#.#.#..##.", "#.#.#.#.#..#..", "#.#.###.##.###"}));
+        all.add(new Pattern("Labwallatory D6", 2, new String[]{".P...P.P.P.P.P", ".#...#.#.#.#.#", ".#.#.#.###.###", ".#.#.#.#.#..#.", ".#####.#.#..#."}));
+        all.add(new Pattern("Labwallatory D7", 2, new String[]{"P.....#P.....P", "#......#.....#", "##############", "...#..#...#...", "...#..##..#..."}));  // 8 half-block cells rounded
+        all.add(new Pattern("Labwallatory D8", 2, new String[]{"....P..P..P..P", "....#..#..#..#", "....#..#..#..#", "....##########", "##############"}));  // diagram bottom row is below the floor (shifted)
+        all.add(new Pattern("Labwallatory D9", 2, new String[]{"P##.#P#.#P#.P.", "#...#.#.#.#.#.", "#...#.#.#.#.#.", "#...#.#.#.#.#.", "###.###.###.##"}));
+        all.add(new Pattern("Labwallatory D10", 2, new String[]{"P...P....P...P", "#...#....#...#", "#<..#<..>#..>#", "#...#....#...#", "##############"}));  // diagram bottom row is below the floor (shifted)
+        all.add(new Pattern("Labwallatory D11", 2, new String[]{"P####.#P#.#P#.", "#.#.P.#...#...", "#.#.#.#...#...", "#...#.#...#...", "#...#.###.###."}));
+        all.add(new Pattern("Labwallatory D12", 2, new String[]{"#P..P..P..P..P", "#####..#..####", "##..#..#..#..#", "##..#######..#", ".............."}));  // 16 half-block cells rounded
+        all.add(new Pattern("Labwallatory D13", 2, new String[]{"P....P..P....P", "#....#..#....#", "#....#<>#....#", "#..<.#..#.<..#", "##############"}));  // diagram bottom row is below the floor (shifted)
+        all.add(new Pattern("Labwallatory D14", 2, new String[]{"..P..P..P..P..", "###..#..#..###", "..##########..", "..##########..", "##############"}));
+        all.add(new Pattern("Labwallatory X1", 3, new String[]{".P..P.P..P..P.", "##.##.##.##.##", ".##.#.#.##.##.", "##.##.##.##.##", ".#..#.#..#..#."}));  // 16 half-block cells rounded
+        all.add(new Pattern("Labwallatory X2", 3, new String[]{"P..P..P..P..P.", "#..#..#..#..#.", "#..#..#..#..#.", "########.#####", "##############"}));  // diagram bottom row is below the floor (shifted); 1 half-block cells rounded
+        all.add(new Pattern("Labwallatory X3", 3, new String[]{"P.P..P..P..P..", "#.#..#..#..#..", "#.############", "#.############", "#.##########.."}));
+        all.add(new Pattern("Labwallatory X4", 3, new String[]{"P..P..P..P..P.", "#..#..#..#..#.", "##.####.######", "##.##.#.###.##", "#####.#####.##"}));  // 5 half-block cells rounded
+        all.add(new Pattern("Labwallatory X5", 3, new String[]{"..P..P..P..P..", ".##..#..#..##.", "..#..####..#..", ".#####..#####.", ".....#<>#....."}));  // 8 half-block cells rounded
+        all.add(new Pattern("Labwallatory X6", 3, new String[]{".>P..P..P..P..", ".>#..#..#..#..", ".>############", ".>############", ".>#..#..#..#.."}));
+        all.add(new Pattern("Labwallatory X7", 3, new String[]{"P..P...P...P..", "#..###.#...#..", "####..########", "####..########", "...###........"}));
+        all.add(new Pattern("Labwallatory X8", 3, new String[]{".P..P....P..P.", ".#..#....#..#.", ".############.", ".#<>######<>#.", "##<>#....#<>##"}));
+        all.add(new Pattern("Labwallatory X9", 3, new String[]{"P..P..P..P..P.", "#..#..#..#..#.", "####.######.##", "##.#.##.###.##", "##.####.######"}));  // 5 half-block cells rounded
+        all.add(new Pattern("Labwallatory X10", 3, new String[]{".P...P..P...P.", "##...#..#...##", "######<>######", "######<>######", "##...#<>#...##"}));
+        all.add(new Pattern("Labwallatory X11", 3, new String[]{".P..P....P..P.", ".#<>######<>#.", ".#<>######<>#.", ".####....####.", ".............."}));
+        all.add(new Pattern("Labwallatory X12", 3, new String[]{".P..P..P..P..P", ".#..#..#..#..#", ".#..#..#..#..#", "######.#.#####", "##############"}));  // diagram bottom row is below the floor (shifted)
+        all.add(new Pattern("Dojo E1", 0, new String[]{"..P.P.#.#P#.P#", "#.#.#.#.###.##", "###.###.#.#.#.", "..............", "P############P"}));  // 1 half-block cells rounded
+        all.add(new Pattern("Dojo E2", 0, new String[]{"P..........P..", "#..........#..", "###.P#.P.#.###", "#.#.#..#.#.#.#", "###.#..###.#.#"}));
+        all.add(new Pattern("Dojo E3", 0, new String[]{"P..P.#P#.P..P.", "#..#.#.#.#..#.", "#..#.###.#..#.", "####.#.#.#..#.", "#..#.#.#.##.##"}));  // 4 half-block cells rounded
+        all.add(new Pattern("Dojo E5", 0, new String[]{".P#..P..P#..P.", "..#..#...#..#.", ".##..#..##..#.", "..............", ".P...P..P...P."}));
+        all.add(new Pattern("Dojo E7", 0, new String[]{"P####..P#P##.P", "#......#.....#", "#......#.....#", "#.....##....##", "##..####..####"}));  // 8 half-block cells rounded
+        all.add(new Pattern("Dojo E8", 0, new String[]{"P#..#P#..P.#P#", "#.P.#.#..#.#.#", "#.#.#.#..#.#.#", "#.#.#.#..#.#.#", "##..###.##.###"}));
+        all.add(new Pattern("Dojo E9", 0, new String[]{"P.P.....P....P", "#...>..>.>...#", "#..P##P###P..#", "#...#.#..#...#", "##..#.#..#..##"}));  // 9 half-block cells rounded
+        all.add(new Pattern("Dojo E10", 0, new String[]{"#P#P##P##P##P.", "########.####.", "#..##.#..##.#.", "......#...#...", ".............."}));  // 5 half-block cells rounded
+        all.add(new Pattern("Dojo E11", 0, new String[]{"...#......#P#.", "..#P###...>#<.", "..#...#<..#.#.", "..##.#P#..P##.", ".############."}));  // 12 half-block cells rounded
+        all.add(new Pattern("Dojo M1", 1, new String[]{"P#...P##P...#P", ".##.##..##.##.", "..###....###..", ".##.######.##.", "##...####...##"}));  // 4 half-block cells rounded
+        all.add(new Pattern("Dojo M2", 1, new String[]{"..#P#....#P#..", "##...####...##", "P#...#P##...#P", ".#...#..#...#.", "..P##....##P.."}));  // 16 half-block cells rounded
+        all.add(new Pattern("Dojo M3", 1, new String[]{".P.P.#P.##.P.P", ".#.#.##.##.#.#", ".#.#..###..#.#", ".#.##..#..##.#", ".##.###.###.##"}));
+        all.add(new Pattern("Dojo M4", 1, new String[]{"P###P##P##P##P", "#.#.#..#.##.##", "#...#..#.##.##", "#.#.#..#..#..#", "##############"}));  // 2 half-block cells rounded
+        all.add(new Pattern("Dojo M5", 1, new String[]{"##P.####P.##P.", "P.###...#.#.##", "#......##....#", "##.###.#...###", ".###.#.#####.."}));
+        all.add(new Pattern("Dojo M6", 1, new String[]{".P.P##P.P#.P..", "#.#.##.##.#.P.", "###.##.#.###..", "#.#.##.###.##.", "P#.P#.P#.#P..."}));
+        all.add(new Pattern("Dojo M7", 1, new String[]{"....P.P#.P....", ".P..######..P.", "#####.<..#####", ".#..##..##..#.", "....######...."}));  // 4 half-block cells rounded
+        all.add(new Pattern("Dojo M8", 1, new String[]{".P...P...P...P", ".#...#####...#", ".##..#...#..##", ".#..##...##..#", ".....#...#...."}));  // 9 half-block cells rounded
+        all.add(new Pattern("Dojo M9", 1, new String[]{".#P##....##P#.", "P.#..P##P..#.P", "###..#..#..###", "###..#..#..###", ".####....####."}));  // 8 half-block cells rounded
+        all.add(new Pattern("Dojo M10", 1, new String[]{"..P..P#...#P..", ".##.##..#.##..", ".#......#.....", "...#..###...#.", "..#P#.#P#.##P."}));
+        all.add(new Pattern("Dojo D1", 2, new String[]{"..P........P..", "..><##P###><..", ".P.########.P.", ".<>P.#..#.P<<.", "..>####P###<.."}));  // 4 half-block cells rounded
+        all.add(new Pattern("Dojo D3", 2, new String[]{".P###P..P###P.", ".##..####..##.", ".#.P.#..#.P.#.", ".#..######..#.", ".#####..#####."}));
+        all.add(new Pattern("Dojo D4", 2, new String[]{".P...P..P...P.", ".#...#..#...#.", "##.P.#..#.P.##", "##.###.##.####", "##############"}));  // diagram bottom row is below the floor (shifted); 9 half-block cells rounded
+        all.add(new Pattern("Dojo D5", 2, new String[]{".##P#P..P#P##.", "#P.#.#..#.#.P#", ".#.#.####.#.#.", ".#####..#####.", "##..........##"}));  // 18 half-block cells rounded
+        all.add(new Pattern("Dojo D6", 2, new String[]{"P..P#.P...P..P", "#..#..#..##..#", "#.##..#...#..#", "##.#.##.#.###.", "####..########"}));  // 8 half-block cells rounded
+        all.add(new Pattern("Dojo D8", 2, new String[]{"P..P##P##P..P.", "#..#..#..#..#.", "#<.#.>#<.#.>#.", "####..#..####.", "#..#..<..#..#."}));  // 17 half-block cells rounded
+        all.add(new Pattern("Dojo D9", 2, new String[]{"..P.P.P...P.P.", ".##.#.##..#.#.", "##.>#<.##.###.", "#..###..#.>#<.", "#..#.#..##.#.."}));  // 7 half-block cells rounded
+        all.add(new Pattern("Dojo X1", 3, new String[]{"....P.P#.P....", ".P#..####..#P.", "...P#.##.#P...", ".P#..#..#..#P.", "...P##<>##P..."}));  // 26 half-block cells rounded
+        all.add(new Pattern("Dojo X3", 3, new String[]{".#P##....##P#.", "##....P#....##", ".##...##...##.", "..P########P..", ".............."}));  // 20 half-block cells rounded
+        all.add(new Pattern("Dojo X5", 3, new String[]{".#P.....#P....", ".#####P.#####P", "####..#####..#", "#.###.##.###.#", "P######P######"}));
+        all.add(new Pattern("Dojo X7", 3, new String[]{".####P##P####.", ".P##..##..##P.", "###........###", ".######.#####.", "...##P###P#..."}));  // 18 half-block cells rounded
+        all.add(new Pattern("Dojo X8", 3, new String[]{".#....##....#.", ".###P####P###.", ".#..........#.", ".##.#.##.#.##.", ".P##P##P#P##P."}));  // 12 half-block cells rounded
+        all.add(new Pattern("Dojo X9", 3, new String[]{"P.P..P##P..P.P", "##############", "#.#..#..#..#.#", "#.####..####.#", "#<#..#<>#..#<#"}));  // 6 half-block cells rounded
+        all.add(new Pattern("Highrise X2", 3, new String[]{"P..P..P...P..P", "#..#..#...#..#", "#..#..#...#..#", "#..########..#", "##############"}));  // diagram bottom row is below the floor (shifted); 12 half-block cells rounded
         ALL = Collections.unmodifiableList(all);
         for (int t = 0; t < 4; t++) BY_TIER.add(new ArrayList<>());
         for (Pattern p : all) BY_TIER.get(p.tier()).add(p);
@@ -103,9 +275,9 @@ final class WallPatterns {
 
     static List<Pattern> tier(int t) { return BY_TIER.get(Math.max(0, Math.min(3, t))); }
 
-    /** Map set of a pattern: the first word of its name ("Classic", "Fishbowl", "Highrise"). */
+    /** Map set of a pattern: its name without the trailing wall id ("Classic", "Fishbowl", "Ice Palace" ...). */
     static String setOf(Pattern p) {
-        int sp = p.name().indexOf(' ');
+        int sp = p.name().lastIndexOf(' ');
         return sp < 0 ? p.name() : p.name().substring(0, sp);
     }
 

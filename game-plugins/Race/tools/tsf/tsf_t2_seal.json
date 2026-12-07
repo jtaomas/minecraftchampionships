@@ -1,0 +1,55 @@
+{
+ "seals": [
+  {
+   "name": "launch tube behind the start (z 3..5)",
+   "axis": "z",
+   "planes": [
+    4,
+    5
+   ],
+   "cells": 555,
+   "box": [
+    [
+     19,
+     206,
+     4
+    ],
+    [
+     36,
+     228,
+     5
+    ]
+   ],
+   "blocks": {
+    "iron_block": 295,
+    "black_terracotta": 260
+   }
+  },
+  {
+   "name": "up-shaft (earth caves, z 1307..1320)",
+   "axis": "y",
+   "planes": [
+    27,
+    26
+   ],
+   "cells": 92,
+   "box": [
+    [
+     33,
+     26,
+     1307
+    ],
+    [
+     42,
+     27,
+     1320
+    ]
+   ],
+   "blocks": {
+    "stone": 90,
+    "light_gray_terracotta": 1,
+    "dirt": 1
+   }
+  }
+ ]
+}

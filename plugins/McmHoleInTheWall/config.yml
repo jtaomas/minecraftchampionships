@@ -14,7 +14,7 @@ debug-walls: false
 
 # MCC uses each map's own wall diagrams. Our platform is MCC's Classic platform, so the Classic set.
 # Add Fishbowl and/or Highrise for more variety (70 diagrams in total, see WALLS.md).
-wall-sets: [Classic]               # [MCC] (was all 70 diagrams, stretched to 17 lanes)
+wall-sets: [Classic, Fishbowl, Highrise, Beach, Medieval, Ice Palace, Rink, Labwallatory]   # owner 2026-12-07: all official MCC Island sets (~206 walls; Dojo is community-made, left out)
 
 # Wall types. The 11 MCC event types; Standard is always on.
 # owner 2026-12-04: all off - every wall is a Standard wall (set any to true to bring it back).

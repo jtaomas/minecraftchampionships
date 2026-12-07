@@ -15,6 +15,9 @@ coins:
 
 # MCC x Minecraft 15th Anniversary Party course (game id gridrunners15, world folder mcc15_gridrunners).
 # Every team runs its own lane at its own pace: N challenge rooms in a fixed order, then a sprint. Nobody can be hurt.
+maps:
+  15th-anniversary: false   # owner 2026-12-07: 15th Anniversary map removed from Grid Runners (true = back in the random pick)
+
 mcc15:
   game-seconds: 720       # MCC: 12:00 for the whole game
   intro-seconds: 10

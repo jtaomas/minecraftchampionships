@@ -7,7 +7,7 @@ maps:
 # Also load any other TgMap class found in com.mcm.games.race.maps.* inside the jar.
 auto-discover: true
 # owner 2026-12-04: maps taken out of the game (ids)
-removed-maps: [kite_festival, hylur_boat, hylur_northarc, hylur_ribcage]
+removed-maps: [kite_festival, hylur_boat, hylur_northarc, hylur_ribcage, hylur_elytra, hylur_rings]   # owner 2026-12-07: Hylur Elytra + Hylur Rings out, 9 maps left
 # Development stub map (com.mcm.games.race.stub.StubBridgeMap): always | auto (only if fewer real maps than rounds) | never
 stub-map: never
 # false = every map uses a fixed seed (validated layout); true = new seed each game (variants are re-rolled anyway).
@@ -129,3 +129,9 @@ goal:
 # Pun death lines (%s = player name). Leave empty to use the built-in list.
 puns-void: []
 puns-hazard: []
+
+# owner 2026-12-07: boat speed on drops ("glitchy ... you kind of teleport downwards"). Read at every game start, tweak live.
+boat-glide:
+  gain-per-block: 0.06        # extra speed (blocks/tick) per block fallen since leaving the ice (was 0.10)
+  max-step-per-tick: 0.06     # most speed added per tick while airborne, so it eases in (0 = old instant jump)
+  smooth-fall: true           # true = keep the boat's own fall (+1 tick of gravity); false = old ping-compensated push down

@@ -1,0 +1,29 @@
+{
+ "seals": [
+  {
+   "name": "launch tube behind the start (z 3..5)",
+   "axis": "z",
+   "planes": [
+    4,
+    5
+   ],
+   "cells": 519,
+   "box": [
+    [
+     22,
+     205,
+     4
+    ],
+    [
+     39,
+     227,
+     5
+    ]
+   ],
+   "blocks": {
+    "iron_block": 295,
+    "cyan_terracotta": 224
+   }
+  }
+ ]
+}

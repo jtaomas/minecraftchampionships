@@ -35,14 +35,23 @@ final class GrMapsGame implements McmGame {
     @Override public boolean useCoreScoreboard() { return live().useCoreScoreboard(); }
 
     @Override public List<String> maps() {
-        return Mcc15Game.installed() ? List.of(REPLICA, ANNIVERSARY) : List.of(REPLICA);
+        return anniversaryOn() ? List.of(REPLICA, ANNIVERSARY) : List.of(REPLICA);
+    }
+
+    /** Owner 2026-12-07: the 15th Anniversary map is out of the rotation unless maps.15th-anniversary is true. */
+    private static boolean anniversaryOn() {
+        if (!Mcc15Game.installed()) return false;
+        org.bukkit.plugin.Plugin pl = org.bukkit.Bukkit.getPluginManager().getPlugin("McmGridRunners");
+        if (pl == null) return false;
+        pl.reloadConfig();
+        return pl.getConfig().getBoolean("maps.15th-anniversary", false);
     }
 
     @Override public boolean forceNextMap(String id) {
         if (id == null) return false;
         String k = id.trim().toLowerCase();
         if (k.equals("replica") || k.equals("mcc") || k.equals(REPLICA)) { forced = REPLICA; return true; }
-        if ((k.equals("15th") || k.equals("anniversary") || k.equals("mcc15") || k.equals(ANNIVERSARY)) && Mcc15Game.installed()) {
+        if ((k.equals("15th") || k.equals("anniversary") || k.equals("mcc15") || k.equals(ANNIVERSARY)) && anniversaryOn()) {
             forced = ANNIVERSARY;
             return true;
         }
