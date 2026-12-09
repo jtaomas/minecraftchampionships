@@ -314,15 +314,12 @@ public final class MccSkyBattleGame implements McmGame {
         for (Player p : ctx.participants()) {
             if (!alive.contains(p.getUniqueId())) makeSpectator(p, map.overview());
         }
-        World w = map.world();
-        WorldBorder wb = w.getWorldBorder();
+        // owner 2026-12-09: MCC's border is particles, not a vanilla world border (which blocks building outside it and is
+        // buggy 1 block from the edge). The walls are tracked here: centre + BorderSchedule radius; the vanilla border stays off.
         Location c = map.castleCentre();
-        wb.setCenter(c.getX(), c.getZ());
-        wb.setSize(2 * border.initialRadius());
-        wb.setDamageAmount(0);
-        wb.setDamageBuffer(0);
-        wb.setWarningDistance((int) Math.max(1, settings.warnDistance));
-        wb.setWarningTime(15);
+        borderCx = c.getX();
+        borderCz = c.getZ();
+        resetBorder();
 
         List<Player> players = new ArrayList<>(ctx.participants());
         McmFx.titleCard(players, ChatColor.GOLD + "" + ChatColor.BOLD + "Round " + round,
@@ -468,8 +465,6 @@ public final class MccSkyBattleGame implements McmGame {
         plugin.getLogger().info("[SBM] round " + round + " OVERTIME starts");
         overtime = true;
         overtimeElapsed = 0;
-        World w = map.world();
-        if (w != null) { WorldBorder wb = w.getWorldBorder(); wb.setSize(59_999_968); }
         ctx.setTimerLabel("OVERTIME!", false);
         List<Player> all = new ArrayList<>(ctx.participants());
         McmFx.title(all, ChatColor.RED + "" + ChatColor.BOLD + "OVERTIME!", ChatColor.GRAY + "No border - last team standing wins", 5, 50, 10);
@@ -502,8 +497,14 @@ public final class MccSkyBattleGame implements McmGame {
     /** Height limit start y (world): above the highest build point. */
     private double heightStartY() { return map.maxWorldY() + settings.heightStartAboveMapTop; }
 
-    /** Height limit end y (world): just above the centre island floor. */
-    private double heightEndY() { return map.baseY() + map.model().castleY + settings.heightEndAboveFloor; }
+    /**
+     * Height limit end y (world): 4 above the map's raised centre ring (height-limit.end-y, owner 2026-12-09), so the
+     * walls, not the height limit, push players into the centre. Other layouts: just above the centre island floor.
+     */
+    private double heightEndY() {
+        Double y = settings.heightEndY.get(map.model().notes.getOrDefault("layout", ""));
+        return map.baseY() + (y != null ? y : map.model().castleY + settings.heightEndAboveFloor);
+    }
 
     /** Seconds the height limit takes from start to end: at blocks-per-second, but never longer than max-seconds. */
     private double heightSeconds() {
@@ -549,8 +550,7 @@ public final class MccSkyBattleGame implements McmGame {
     private void updateBorder() {
         World w = map.world();
         if (w == null || border == null) return;
-        WorldBorder wb = w.getWorldBorder();
-        if (!settings.borderEnabled) { wb.setSize(59_999_968); return; }
+        if (!settings.borderEnabled) return;
         if (elapsed == Math.max(1, settings.wallStart)) { banner("BORDER SHRINKING!", "BORDER SHRINKING!"); ctx.setTimerLabel("BORDER SHRINKING", false); }
         if (elapsed == settings.wallMid) {
             if (heightLimitOn()) {
@@ -566,26 +566,26 @@ public final class MccSkyBattleGame implements McmGame {
         }
         if (elapsed == settings.wallFinalStart) { banner("THE BORDER IS CLOSING IN!", "THE BORDER IS CLOSING IN!"); ctx.setTimerLabel("BORDER CLOSING IN", false); }
         if (elapsed == settings.finalEnd) ctx.setTimerLabel("LAST TEAM STANDING", false);
-        int seg = border.segmentAt(elapsed);
-        if (seg == lastSegment) return;
-        lastSegment = seg;
-        if (seg >= 0 && border.movingAt(elapsed)) {
-            long secs = Math.max(1, Math.round(border.segmentEndTime(seg) - elapsed));
-            wb.setSize(2 * border.radiusAt(elapsed));
-            wb.setSize(2 * border.segmentEndRadius(seg), secs);
-        } else {
-            wb.setSize(2 * border.radiusAt(elapsed));
-        }
+        lastSegment = border.segmentAt(elapsed);
     }
 
-    /** Blocks outside the walls (> 0 = outside), Chebyshev distance because the vanilla border is square. */
+    /** Centre of the particle walls (the centre island), set each round. */
+    private double borderCx, borderCz;
+
+    /**
+     * Half-width of the particle walls right now (smooth between the 1-second ticks); effectively infinite when the walls
+     * are off (no round running, overtime, border disabled).
+     */
+    double wallRadius() {
+        if (border == null || settings == null || !settings.borderEnabled || overtime || state != State.LIVE) return 1e9;
+        double sub = Math.max(0, Math.min(1, (System.currentTimeMillis() - lastSecondAt) / 1000.0));
+        return border.radiusAt(elapsed + sub);
+    }
+
+    /** Blocks outside the walls (> 0 = outside), Chebyshev distance: the wall is a square, like MCC's. */
     double outsideBy(Location l) {
-        World w = map.world();
-        if (w == null) return -1;
-        WorldBorder wb = w.getWorldBorder();
-        Location c = wb.getCenter();
-        double r = wb.getSize() / 2.0;
-        return Math.max(Math.abs(l.getX() - c.getX()), Math.abs(l.getZ() - c.getZ())) - r;
+        if (map.world() == null) return -1;
+        return Math.max(Math.abs(l.getX() - borderCx), Math.abs(l.getZ() - borderCz)) - wallRadius();
     }
 
     private static final org.bukkit.Particle.DustOptions WALL_DUST =
@@ -595,8 +595,7 @@ public final class MccSkyBattleGame implements McmGame {
     private void borderParticles() {
         World w = map.world();
         if (w == null || state != State.LIVE || settings == null || overtime) return;
-        WorldBorder wb = w.getWorldBorder();
-        double cx = wb.getCenter().getX(), cz = wb.getCenter().getZ(), r = wb.getSize() / 2.0;
+        double cx = borderCx, cz = borderCz, r = wallRadius();
         int near = settings.particlesDistance;
         for (Player p : w.getPlayers()) {
             Location l = p.getLocation();
@@ -610,7 +609,7 @@ public final class MccSkyBattleGame implements McmGame {
                 for (int t = -14; t <= 14; t += 2) {
                     double a = Math.floor(centre) + t;
                     if (Math.abs(a - (alongZ ? cz : cx)) > r) continue;
-                    for (int dy = -3; dy <= 5; dy += 2) {
+                    for (int dy = -5; dy <= 7; dy += 2) {   // taller since the particles are now the only wall (no vanilla border)
                         double x = alongZ ? e[0] : a, z = alongZ ? a : e[0];
                         p.spawnParticle(org.bukkit.Particle.DUST, x, py + dy, z, 1, 0.3, 0.3, 0.3, 0, WALL_DUST);
                     }
@@ -888,9 +887,6 @@ public final class MccSkyBattleGame implements McmGame {
         if (particleTask != null) { particleTask.cancel(); particleTask = null; }
         if (heightTask != null) { heightTask.cancel(); heightTask = null; }
         hideHeightBar();
-        World w = map.world();
-        if (w != null) w.getWorldBorder().setSize(w.getWorldBorder().getSize());
-
         List<String> remaining = rankSides(aliveSides());
         for (int i = 0; i < remaining.size(); i++) {
             int place = i + 1;

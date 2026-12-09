@@ -63,6 +63,7 @@ final class SbMap {
         m.maxY = sm.maxY;
         m.rings = new MapModel.Rings(sm.midRadius, sm.spawnRadius, sm.mapRadius);
         m.notes.putAll(sm.notes);
+        m.notes.put("layout", layout == null ? "islands" : layout.toLowerCase(java.util.Locale.ROOT));
         m.notes.put("gen.ms", String.valueOf(genMs));
         return m;
     }

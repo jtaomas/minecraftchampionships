@@ -43,6 +43,12 @@ height-limit:
   enabled: true
   start-above-map-top: 26     # start Y = the map's highest block + this (2 above the build cap, map.build-height-above-map)
   end-above-centre-floor: 5   # end Y = the centre island floor + this (room to stand and fight, no towering)
+  # owner 2026-12-09: on the three MCC maps the limit stops 4 blocks above the raised centre ring instead (map y, above
+  # map.base-y), so only the walls push players down into the inner valley / courtyard / plaza.
+  end-y:
+    blizzard: 22              # castle walkway ring y 18 + 4
+    coral: 15                 # ring around the valley, highest ground y 11 + 4
+    metro: 26                 # ring around the sunken plaza y 22 + 4
   blocks-per-second: 0.75     # lowering speed...
   max-seconds: 90             # ...but it always reaches the end within this many seconds (faster on taller maps)
   damage-hp: 1.0              # hp per damage tick while above the limit (1 hp = half a heart)

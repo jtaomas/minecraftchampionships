@@ -25,7 +25,10 @@ public final class CoralMap {
 
     // ---- layout (blocks; see CORAL_BUILD.md for which image each number comes from)
     static final int SPAWN_R = 96;        // spawn island centre radius
-    static final int TOWER_R = 56;        // watchtower island centre radius (angles 0, 72, ...)
+    static final int TOWER_R = 56;        // watchtower island centre radius (angles TOWER_A0 + 72 k)
+    // owner 2026-12-09: the towers sat on every other spawn line (0, 72, ...), so the 5 teams between them were ~61 blocks
+    // from the nearest one and the others ~41. Turned by half a spawn gap: every spawn is now ~47 blocks from one tower.
+    static final double TOWER_A0 = 18;
     static final int SHIP_R = 30;         // ship centre radius (angles 36, 108, ...); hull lies along the rim
     static final double MID_R = 27.0;     // mid rim outer radius (+-lobes)
     static final double BOWL_SAND = 10.0; // sunken sand floor radius
@@ -124,7 +127,7 @@ public final class CoralMap {
         // owner 2026-12-01: no seabed, just void below (falling off kills, as on the other maps)
         // seabed();
         mid();
-        for (int j = 0; j < 5; j++) towerIsland(72.0 * j);
+        for (int j = 0; j < 5; j++) towerIsland(TOWER_A0 + 72.0 * j);
         for (int j = 0; j < 5; j++) ship(36 + 72.0 * j);
         int[] owner = new int[SPAWNS];
         java.util.Arrays.fill(owner, -1);
@@ -219,7 +222,7 @@ public final class CoralMap {
         }
         // cobblestone wall ring on the bowl edge, in segments with gaps (000925)
         for (double a = 0; a < 360; a += 0.6) {
-            double seg = ((a + 50) % 72);
+            double seg = ((a + 50 - TOWER_A0 + 360) % 72);              // gaps follow the tower lines
             if (seg > 46) continue;                                       // long segments (000925)
             double rr = BOWL_SLOPE + 1.2;
             int x = px(a, rr), z = pz(a, rr);
@@ -230,8 +233,9 @@ public final class CoralMap {
         }
         // oak plank boardwalks from the rim edge into the bowl on the tower lines (000925 boardwalk, 000928)
         for (int j = 0; j < 5; j++) {
-            Frame f = new Frame(72 * j, 0);
-            for (double u = BOWL_WATER - 1; u <= rimR(72 * j) - 0.5; u += 0.5) for (int v = -1; v <= 1; v++) {
+            double ta = TOWER_A0 + 72 * j;
+            Frame f = new Frame(ta, 0);
+            for (double u = BOWL_WATER - 1; u <= rimR(ta) - 0.5; u += 0.5) for (int v = -1; v <= 1; v++) {
                 int x = f.x(u, v), z = f.z(u, v);
                 double r = Math.sqrt(x * x + z * z);
                 double lo = BOWL_WATER - 1, hi = BOWL_SLOPE + 2;
@@ -260,7 +264,7 @@ public final class CoralMap {
         set(0, Y_SAND + 3, 0, BARREL);
         m.chests.add(new SkyModel.Chest(0, Y_SAND + 3, 0, "mid", "mid"));
         for (int j = 0; j < 5; j++) {
-            double a = 72 * j + 10;
+            double a = TOWER_A0 + 72 * j - 10;   // clear of the rim lamp posts (25 + 36 k)
             int x = px(a, BOWL_SLOPE + 3), z = pz(a, BOWL_SLOPE + 3);
             set(x, Y_RIM + 1, z, BARREL);
             m.chests.add(new SkyModel.Chest(x, Y_RIM + 1, z, "mid", "mid"));

@@ -457,7 +457,9 @@ public final class ParkourTagGame implements McmGame, Listener {
         if (cached != null) return cached;
         Map<String, BlockData> parsed = new HashMap<>();
         List<ArenaBuilder.Placement> out = new ArrayList<>();
-        for (MapGrid.Block b : MapGrid.of(m).list()) {
+        List<MapGrid.Block> blocks = MapGrid.of(m).list();
+        Map<Long, BlockData> at = new HashMap<>();
+        for (MapGrid.Block b : blocks) {
             BlockData d = parsed.get(b.data());
             if (d == null) {
                 try { d = Bukkit.createBlockData(b.data()); } catch (IllegalArgumentException ex) {
@@ -466,11 +468,32 @@ public final class ParkourTagGame implements McmGame, Listener {
                 }
                 parsed.put(b.data(), d);
             }
+            at.put(posKey(b.x(), b.y(), b.z()), d);
+        }
+        for (MapGrid.Block b : blocks) {
+            BlockData d = at.get(posKey(b.x(), b.y(), b.z()));
+            // owner 2026-12-09: the arena is pasted without physics, so bare iron bars / panes stayed lone thin posts
+            // (players slipped between the posts of a 2-wide bar door). Connect them to the bars, panes and walls beside them.
+            if (d instanceof org.bukkit.block.data.MultipleFacing && !b.data().contains("[") && isPaneLike(d.getMaterial())) {
+                org.bukkit.block.data.MultipleFacing mf = (org.bukkit.block.data.MultipleFacing) d.clone();
+                int[][] dirs = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+                org.bukkit.block.BlockFace[] faces = {org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.EAST,
+                        org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.WEST};
+                for (int i = 0; i < 4; i++) {
+                    BlockData n = at.get(posKey(b.x() + dirs[i][0], b.y(), b.z() + dirs[i][1]));
+                    mf.setFace(faces[i], n != null && (isPaneLike(n.getMaterial()) || n.getMaterial().isOccluding()));
+                }
+                d = mf;
+            }
             out.add(new ArenaBuilder.Placement(b.x(), b.y(), b.z(), d));
         }
         PARSED.put(m.id(), out);
         return out;
     }
+
+    private static long posKey(int x, int y, int z) { return ((long) x & 0x3FFFFF) | (((long) z & 0x3FFFFF) << 22) | (((long) y & 0xFFFFF) << 44); }
+
+    private static boolean isPaneLike(Material t) { return t == Material.IRON_BARS || t.name().endsWith("_PANE"); }
 
     /** Admin {@code /mcm map}: the maps a game can use (finished ones first). */
     public List<String> maps() {
@@ -581,6 +604,21 @@ public final class ParkourTagGame implements McmGame, Listener {
         Cage dc = map.cages().get(sideIdx);
         if (dc.custom() != null && mat != Material.AIR) mat = Material.IRON_BARS;   // map-built start room: bars instead of the coloured glass door
         for (int[] d : dc.doorCells()) cageBlock(m, d).setType(mat, false);
+        // owner 2026-12-09 (Dustbowl): placed without physics, every bar was a lone thin post and players walked between
+        // the two posts of the 2-wide door. Connect each bar to the bars / walls beside it so the door is a solid pane.
+        if (mat == Material.IRON_BARS) {
+            for (int[] d : dc.doorCells()) {
+                Block b = cageBlock(m, d);
+                if (!(b.getBlockData() instanceof org.bukkit.block.data.MultipleFacing mf)) continue;
+                for (org.bukkit.block.BlockFace f : new org.bukkit.block.BlockFace[]{org.bukkit.block.BlockFace.NORTH,
+                        org.bukkit.block.BlockFace.EAST, org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.WEST}) {
+                    Block n = b.getRelative(f);
+                    Material t = n.getType();
+                    mf.setFace(f, t == Material.IRON_BARS || t.name().endsWith("_PANE") || t.isOccluding());
+                }
+                b.setBlockData(mf, false);
+            }
+        }
     }
 
     /** Door glass on "Starting in": black, black, red, yellow, lime, then open (the MG-PT-01 / MCC cage pattern). */

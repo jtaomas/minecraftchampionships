@@ -21,6 +21,8 @@ final class Settings {
     // height limit (MCC): starts lowering when the walls reach the mid island (wallMid)
     boolean heightEnabled;
     double heightStartAboveMapTop, heightEndAboveFloor, heightBlocksPerSecond, heightDamageHp, heightWarnDistance;
+    /** owner 2026-12-09: per-map lowest height-limit Y (map coordinates, above map.base-y): 4 above the centre ring. */
+    final java.util.Map<String, Double> heightEndY = new java.util.HashMap<>();
     int heightMaxSeconds, heightDamageTicks;
     int finalEnd;
     double borderDamageHp;
@@ -71,6 +73,14 @@ final class Settings {
         s.heightEnabled = c.getBoolean("height-limit.enabled", true);
         s.heightStartAboveMapTop = c.getDouble("height-limit.start-above-map-top", 26);
         s.heightEndAboveFloor = Math.max(2, c.getDouble("height-limit.end-above-centre-floor", 5));
+        // owner 2026-12-09: the height limit stops 4 blocks above each map's raised centre ring, so it never pushes players
+        // into the inner valley / courtyard before the walls do. Measured from the generated maps (solid ground tops).
+        s.heightEndY.put("blizzard", 22.0);   // castle walkway ring y 18 (+4); courtyard 14, battlements above stay off-limits
+        s.heightEndY.put("coral", 15.0);      // raised ring around the valley tops out at y 11 (+4); valley floor -2..1
+        s.heightEndY.put("metro", 26.0);      // raised ring around the sunken plaza y 21-22 (+4); plaza 15
+        org.bukkit.configuration.ConfigurationSection ey = c.getConfigurationSection("height-limit.end-y");
+        if (ey != null) for (String k : ey.getKeys(false))
+            s.heightEndY.put(k.toLowerCase(Locale.ROOT), ey.getDouble(k));
         s.heightBlocksPerSecond = Math.max(0.05, c.getDouble("height-limit.blocks-per-second", 0.75));
         s.heightMaxSeconds = Math.max(5, c.getInt("height-limit.max-seconds", 90));
         s.heightDamageHp = Math.max(0, c.getDouble("height-limit.damage-hp", 1.0));
