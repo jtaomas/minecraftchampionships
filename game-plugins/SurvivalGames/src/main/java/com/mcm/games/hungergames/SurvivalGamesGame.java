@@ -22,7 +22,6 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.WorldBorder;
 import org.bukkit.WorldCreator;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -166,6 +165,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private final SurvivalGamesPlugin plugin;
     private final ArenaBuilder arenaBuilder = new ArenaBuilder();
+    /** The square wall (owner 2026-12-09: particles, not a vanilla world border). */
+    private final SoftBorder border = new SoftBorder();
     private final Object importedIoLock = new Object();
     private final Map<String, Integer> runtimeWorldGen = new HashMap<>();
 
@@ -492,7 +493,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         this.world = plugin.getGameWorld();
         int repaired = TeamPads.restoreFromJournal(world, padJournalFile());
         if (repaired > 0) plugin.getLogger().warning("Restored " + repaired + " block(s) from a crashed game's team-pad journal.");
-        WorldBorder border = world.getWorldBorder();
+        world.getWorldBorder().reset();   // owner 2026-12-09: particle wall (SoftBorder), no vanilla border
         int initialRadius = plugin.getConfig().getInt("border.initial-radius", activeMap.radius());
         this.borderStartRadius = initialRadius;
         border.setCenter(0.5, 0.5);
@@ -570,7 +571,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 plugin.configureWorld(loaded);
                 loaded.setAutoSave(false);
 
-                WorldBorder border = loaded.getWorldBorder();
+                loaded.getWorldBorder().reset();   // owner 2026-12-09: particle wall (SoftBorder), no vanilla border
                 this.borderStartRadius = imp.radius();
                 border.setCenter(imp.centerX() + 0.5, imp.centerZ() + 0.5);
                 border.setSize(imp.radius() * 2.0);
@@ -1033,7 +1034,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.0f);
         }
         activeElapsed = 0;
-        borderTargetRadius = world.getWorldBorder().getSize() / 2.0;
+        borderTargetRadius = border.getSize() / 2.0;
         if (stages.isEmpty()) {
             startLastStand();
         } else {
@@ -1079,7 +1080,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 stageTotalSeconds = st.shrinkSeconds();
                 stageSecondsLeft = st.shrinkSeconds();
                 borderTargetRadius = st.radius();
-                world.getWorldBorder().setSize(st.radius() * 2.0, Math.max(1, st.shrinkSeconds()));
+                border.setSize(st.radius() * 2.0, Math.max(1, st.shrinkSeconds()));
                 boolean fin = isFinalStage();
                 // owner 2026-12-09: the height limit comes down WITH the final shrink (it used to wait for Last Stand and
                 // barely moved before the round ended), so it is on the ground when Last Stand starts.
@@ -1345,7 +1346,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
         // The crate must still be inside the border when it lands and is broken: use the radius the border is
         // heading to (or the next stage's radius if a shrink starts before the crate lands).
-        double projectedRadius = Math.min(world.getWorldBorder().getSize() / 2.0, borderTargetRadius);
+        double projectedRadius = Math.min(border.getSize() / 2.0, borderTargetRadius);
         int horizon = dropSeconds + breakSeconds + 4;
         if (!stageShrinking && stageIdx < stages.size() && stageSecondsLeft <= horizon) {
             projectedRadius = Math.min(projectedRadius, stages.get(stageIdx).radius());
@@ -1490,6 +1491,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void tickCrates5Ticks() {
         if (!running || world == null) return;
         heightLimitTick();
+        borderTick();
         Iterator<CoinCrate> it = activeCrates.iterator();
         while (it.hasNext()) {
             CoinCrate crate = it.next();
@@ -1600,6 +1602,54 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         return false;
     }
 
+    // -------------------------------------------------------------------------
+    // Particle wall (owner 2026-12-09): the border is no longer a vanilla world border (which blocks building outside
+    // it). Every 5 ticks: damage living players outside the wall (every 10 ticks) and draw the wall near everyone.
+    // -------------------------------------------------------------------------
+
+    private static final Particle.DustOptions WALL_DUST = new Particle.DustOptions(Color.fromRGB(0x40E0E8), 2.0f);
+    private int borderTickCount;
+
+    private void borderTick() {
+        if (!border.active() || (phase != Phase.GRACE && phase != Phase.ACTIVE && phase != Phase.LAST_STAND)) return;
+        boolean slow = ++borderTickCount % 2 == 0;   // every 10 ticks
+        if (!slow) return;
+        for (UUID u : new ArrayList<>(alive)) {
+            Player p = Bukkit.getPlayer(u);
+            if (p == null || !p.isOnline() || !p.getWorld().equals(world) || p.isDead()) continue;
+            GameMode gm = p.getGameMode();
+            if (gm != GameMode.SURVIVAL && gm != GameMode.ADVENTURE) continue;
+            double out = border.outsideBy(p.getLocation());
+            if (out <= 0) continue;
+            double dmg = Math.max(1.0, out * border.damageAmount() / 2.0);   // damage-amount is per block per second
+            try {
+                p.damage(dmg, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.OUTSIDE_BORDER).build());
+            } catch (Throwable t) {
+                p.damage(dmg);
+            }
+        }
+        double cx = border.centerX(), cz = border.centerZ(), r = border.getSize() / 2.0;
+        int near = 24;
+        for (Player p : world.getPlayers()) {
+            Location l = p.getLocation();
+            double px = l.getX(), py = l.getY(), pz = l.getZ();
+            double[][] edges = {{cx + r, 0}, {cx - r, 0}, {cz + r, 1}, {cz - r, 1}};
+            for (double[] e : edges) {
+                boolean alongZ = e[1] == 0;
+                if (Math.abs((alongZ ? px : pz) - e[0]) > near) continue;
+                double centre = alongZ ? pz : px;
+                for (int t = -14; t <= 14; t += 2) {
+                    double a = Math.floor(centre) + t;
+                    if (Math.abs(a - (alongZ ? cz : cx)) > r) continue;
+                    for (int dy = -5; dy <= 7; dy += 2) {
+                        double x = alongZ ? e[0] : a, z = alongZ ? a : e[0];
+                        p.spawnParticle(Particle.DUST, x, py + dy, z, 1, 0.3, 0.3, 0.3, 0, WALL_DUST);
+                    }
+                }
+            }
+        }
+    }
+
     private void startLastStand() {
         if (lastStandStarted) return;
         lastStandStarted = true;
@@ -1653,7 +1703,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void startHeightLimit(int seconds) {
         if (heightLimitActive || world == null || ctx == null) return;
         if (!plugin.getConfig().getBoolean("border.height-limit.enabled", true)) return;
-        WorldBorder wb = world.getWorldBorder();
+        SoftBorder wb = border;
         int bcx = (int) Math.floor(wb.getCenter().getX()), bcz = (int) Math.floor(wb.getCenter().getZ());
         // start above the highest block anywhere inside the border right now (tall trees, circus tents...), so nobody is
         // above it at the start, and it comes down over all of them
@@ -1712,7 +1762,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (!heightLimitOn()) return Double.MAX_VALUE;
         double y = heightStartY + (heightEndY - heightStartY) * heightFrac();
         if (!activeCrates.isEmpty()) {
-            WorldBorder wb = world.getWorldBorder();
+            SoftBorder wb = border;
             double half = wb.getSize() / 2.0;
             for (CoinCrate c : activeCrates) {
                 if (Math.abs(c.loc.getX() + 0.5 - wb.getCenter().getX()) > half
@@ -1764,7 +1814,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         double dmg = Math.max(0.0, plugin.getConfig().getDouble("border.height-limit.damage-hp", 1.0));
         int every = Math.max(1, plugin.getConfig().getInt("border.height-limit.damage-interval-ticks", 10) / HEIGHT_TICK);
         boolean damageNow = ++heightTickCount % every == 0;
-        WorldBorder wb = world.getWorldBorder();
+        SoftBorder wb = border;
         double half = wb.getSize() / 2.0;
         long now = System.currentTimeMillis();
         for (UUID u : new ArrayList<>(alive)) {
@@ -1834,7 +1884,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private void updateCompassAndActionBar() {
         Location centerLoc = new Location(world, activeCenterX() + 0.5, activeCenterY(), activeCenterZ() + 0.5);
-        WorldBorder wb = world.getWorldBorder();
+        SoftBorder wb = border;
         double bcx = wb.getCenter().getX(), bcz = wb.getCenter().getZ();
         double half = wb.getSize() / 2.0;
 
@@ -2186,6 +2236,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                     e.remove();
                 }
             }
+            border.reset();
             world.getWorldBorder().reset();
             restorePads();
         }
@@ -2299,6 +2350,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                     e.remove();
                 }
             }
+            border.reset();
             world.getWorldBorder().reset();
             restorePads();
         }
