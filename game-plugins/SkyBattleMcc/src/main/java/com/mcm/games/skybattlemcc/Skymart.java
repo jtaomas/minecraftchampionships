@@ -33,7 +33,7 @@ import java.util.UUID;
 /**
  * Skymart (spec sections 3 and 4): gold and diamonds from mined nodes (+1 diamond per kill), a team-wide upgrade shop
  * (sword, chestplate, leggings, boots, pickaxe), bow / crossbow / fishing rod, and one hat per player and round.
- * Wallets are per player, upgrades apply to the whole team and persist for the round (also for dead teammates, who can shop).
+ * Gold is one pool per team, diamonds are per player; upgrades apply to the whole team and persist for the round (also for dead teammates, who can shop).
  */
 final class Skymart {
     static final int SWORD = 0, CHEST = 1, LEGS = 2, BOOTS = 3, PICK = 4;
@@ -56,7 +56,10 @@ final class Skymart {
     private final MccSkyBattleGame game;
     private final NamespacedKey toolKey, hatKey;
     private final Map<String, int[]> tiers = new HashMap<>();
-    private final Map<UUID, int[]> wallet = new HashMap<>();   // {gold, diamonds}
+    // owner 2026-12-09 (MCC accuracy): gold is one pool per team (two teammates mining 30 each = 60 team gold, spendable by
+    // anyone on the team); diamonds stay per player (hats are personal).
+    private final Map<String, int[]> teamGold = new HashMap<>(); // side -> {gold}
+    private final Map<UUID, int[]> diamonds = new HashMap<>();   // player -> {diamonds}
     private final Map<UUID, Integer> hat = new HashMap<>();    // 0..2 once bought this round
     private final Map<UUID, Integer> arrowClock = new HashMap<>();
     private int tickCount;
@@ -67,15 +70,32 @@ final class Skymart {
         this.hatKey = new NamespacedKey(game.plugin, "skymart_hat");
     }
 
-    void resetRound() { tiers.clear(); hat.clear(); arrowClock.clear(); wallet.clear(); }
+    void resetRound() { tiers.clear(); hat.clear(); arrowClock.clear(); teamGold.clear(); diamonds.clear(); }
     void resetAll() { resetRound(); }
+
+    private static String sideKey(MccSkyBattleGame g, UUID u) {
+        String side = g.sideOf.get(u);
+        return side == null ? "SOLO:" + u : side;
+    }
 
     private int[] tiersOf(UUID u) {
         String side = game.sideOf.get(u);
         return tiers.computeIfAbsent(side == null ? "?" : side, k -> new int[5]);
     }
 
-    int[] walletOf(UUID u) { return wallet.computeIfAbsent(u, k -> new int[2]); }
+    private int[] goldOf(UUID u) { return teamGold.computeIfAbsent(sideKey(game, u), k -> new int[1]); }
+    private int[] diamondsOf(UUID u) { return diamonds.computeIfAbsent(u, k -> new int[1]); }
+
+    /** {team gold, own diamonds} - a read-only snapshot. */
+    int[] walletOf(UUID u) { return new int[]{goldOf(u)[0], diamondsOf(u)[0]}; }
+
+    /** Adds to the player's team gold pool and own diamonds (admin /sbm give, nodes, kills). */
+    void add(UUID u, int gold, int dia) {
+        int[] g = goldOf(u);
+        g[0] = Math.max(0, g[0] + gold);
+        int[] d = diamondsOf(u);
+        d[0] = Math.max(0, d[0] + dia);
+    }
 
     // ------------------------------------------------------------------ kit
 
@@ -208,17 +228,15 @@ final class Skymart {
         Player p = e.getPlayer();
         e.setDropItems(false);
         e.setExpToDrop(0);
-        int[] w = walletOf(p.getUniqueId());
-        w[0] += gold;
-        w[1] += dia;
+        add(p.getUniqueId(), gold, dia);
         McmFx.sound(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, gold > 0 ? 1.4f : 1.8f);
-        McmFx.actionBar(p, ChatColor.GOLD + (gold > 0 ? "+" + gold + " Gold" : ChatColor.AQUA + "+" + dia + " Diamond" + (dia == 1 ? "" : "s")) + wallet(p));
+        McmFx.actionBar(p, ChatColor.GOLD + (gold > 0 ? "+" + gold + " Team Gold" : ChatColor.AQUA + "+" + dia + " Diamond" + (dia == 1 ? "" : "s")) + wallet(p));
         return true;
     }
 
     void onKill(UUID killer) {
         if (game.settings.diamondPerKill <= 0) return;
-        walletOf(killer)[1] += game.settings.diamondPerKill;
+        add(killer, 0, game.settings.diamondPerKill);
         Player p = Bukkit.getPlayer(killer);
         if (p != null) McmFx.actionBar(p, ChatColor.AQUA + "+" + game.settings.diamondPerKill + " Diamond" + wallet(p));
     }
@@ -230,7 +248,7 @@ final class Skymart {
 
     private String wallet(Player p) {
         int[] w = walletOf(p.getUniqueId());
-        return ChatColor.GRAY + "   " + ChatColor.GOLD + w[0] + " Gold " + ChatColor.AQUA + w[1] + " Diamonds";
+        return ChatColor.GRAY + "   " + ChatColor.GOLD + w[0] + " Team Gold " + ChatColor.AQUA + w[1] + " Diamonds";
     }
 
     /** Once a second: Archer's Hood arrows and the wallet read-out above the hotbar. */
@@ -298,21 +316,22 @@ final class Skymart {
             inv.setItem(22 + h, icon(hm[h], HATS[h], ChatColor.GRAY + HAT_DESC[h],
                     bought >= 0 ? ChatColor.RED + "One hat per round" : (w[1] >= 2 ? ChatColor.GREEN : ChatColor.RED) + "Price: 2 Diamonds"));
         }
-        inv.setItem(26, icon(Material.EMERALD, "Your wallet", ChatColor.GOLD + "Gold: " + w[0], ChatColor.AQUA + "Diamonds: " + w[1]));
+        inv.setItem(26, icon(Material.EMERALD, "Wallet", ChatColor.GOLD + "Team Gold: " + w[0] + " (shared)", ChatColor.AQUA + "Your Diamonds: " + w[1]));
     }
 
     void click(Player p, int slot, Inventory inv) {
         if (!game.active()) return;
         UUID u = p.getUniqueId();
-        int[] w = walletOf(u);
+        int[] g = goldOf(u), d = diamondsOf(u);
+        int[] w = {g[0], d[0]};
         if (slot >= 0 && slot <= 8 && slot % 2 == 0 && slot / 2 < 5) {
             int s = slot / 2;
             int[] t = tiersOf(u);
             int cur = t[s];
             if (cur >= PRICE[s].length) { deny(p, "Already maxed."); return; }
             int price = PRICE[s][cur];
-            if (w[0] < price) { deny(p, "Not enough gold (" + price + " needed)."); return; }
-            w[0] -= price;
+            if (w[0] < price) { deny(p, "Not enough team gold (" + price + " needed)."); return; }
+            g[0] -= price;
             t[s] = cur + 1;
             String side = game.sideOf.get(u);
             for (UUID m : game.sideMembers.getOrDefault(side, List.of())) {
@@ -324,8 +343,8 @@ final class Skymart {
             McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
         } else if (slot >= 18 && slot <= 20) {
             int price = slot == 18 ? 40 : slot == 19 ? 30 : 60;
-            if (w[0] < price) { deny(p, "Not enough gold (" + price + " needed)."); return; }
-            w[0] -= price;
+            if (w[0] < price) { deny(p, "Not enough team gold (" + price + " needed)."); return; }
+            g[0] -= price;
             ItemStack it = slot == 18 ? new ItemStack(Material.FISHING_ROD) : slot == 19 ? new ItemStack(Material.BOW) : new ItemStack(Material.CROSSBOW);
             if (slot == 20) { ItemMeta im = it.getItemMeta(); im.addEnchant(Enchantment.QUICK_CHARGE, 1, true); it.setItemMeta(im); }
             giveOrDrop(p, it);
@@ -336,7 +355,7 @@ final class Skymart {
             if (hat.containsKey(u)) { deny(p, "One hat per round."); return; }
             if (w[1] < 2) { deny(p, "Not enough diamonds (2 needed)."); return; }
             if (!game.alive.contains(u)) { deny(p, "Hats are for living players."); return; }
-            w[1] -= 2;
+            d[0] -= 2;
             hat.put(u, h);
             wearHat(p, h);
             p.sendMessage(ChatColor.GREEN + "You purchased " + HATS[h] + " for 2 Diamonds!");

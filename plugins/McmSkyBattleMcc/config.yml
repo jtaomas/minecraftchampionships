@@ -54,7 +54,8 @@ skymart:
   diamonds-per-kill: 1
 
 map:
-  layout: rotate              # rotate = Blizzard, Coral, Metro in turn (one per game); random = any of them, no repeat;
+  layout: rotate              # rotate = Blizzard, Coral, Metro in turn; random = any of them, no repeat;
+  rotate-each-round: true     # owner 2026-12-09: with rotate / random every round is the next map (3 rounds = all 3 maps)
                               # blizzard | coral | metro = always that map; islands = old procedural generator.
                               # The three maps are MCC recreations, map by Noxcrew / Minecraft Championship. In game: /sbm map <name>
   seed: 0                    # 0 = new random seed every game (same map for all 3 rounds)

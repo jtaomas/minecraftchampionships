@@ -219,6 +219,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
     // 3.2.0 presentation: per-game points snapshot (for placement reveals), pending reveal continuation, podium
     private final Map<UUID, Integer> gameStartPoints = new HashMap<>();
+    // owner 2026-12-09: raw coins (no boost / nerf) at the start of the game, for the individual "top players" lists
+    private final Map<UUID, Integer> gameStartRaw = new HashMap<>();
     private Runnable pendingRevealAfter;
     // Admin testing hooks: the core wait that is running now (round break, intermission, vote, reveal) and how to finish it
     private String pendingWaitLabel;
@@ -567,14 +569,14 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                     @Override public int teamMembers(int idx) { return idx < 0 || idx >= TeamScoring.TEAM_NAMES.length ? 0 : scoring.registeredCount(TeamScoring.TEAM_NAMES[idx]); }
                     @Override public List<HubStandings.Row> players() {
                         Map<UUID, HubStandings.Row> rows = new LinkedHashMap<>();
-                        for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) {
+                        for (Map.Entry<UUID, Integer> e : scoring.getRawStandings()) {   // owner 2026-12-09: lobby boards use raw coins
                             UUID id = e.getKey();
                             rows.put(id, new HubStandings.Row(id, scoring.nameOf(id), e.getValue(), standingsTeamIndex(id), Bukkit.getPlayer(id) != null));
                         }
                         for (Player op : Bukkit.getOnlinePlayers()) {
                             UUID id = op.getUniqueId();
                             if (rows.containsKey(id) || scoring.isExcluded(id) || isStaff(op)) continue;
-                            rows.put(id, new HubStandings.Row(id, op.getName(), scoring.getPlayerPoints(id), standingsTeamIndex(id), true));
+                            rows.put(id, new HubStandings.Row(id, op.getName(), scoring.getRawPoints(id), standingsTeamIndex(id), true));
                         }
                         return new ArrayList<>(rows.values());
                     }
@@ -1563,14 +1565,17 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     }
 
     /**
-     * owner 2026-12-07: /mcm boost [team factor|team auto|clear]. A short team (a player left) normally earns teams.size / size
-     * (x1.33 for a trio). The admin can set that team's boost by hand, e.g. 1.15 for a strong trio; it only applies while the
-     * team is short, and stays until "auto" or "clear" (saved in teams.yml).
+     * owner 2026-12-07 / 2026-12-09: /mcm boost [team factor|team auto|clear]. A short team (a player left) automatically earns
+     * teams.size / size (x1.33 for a trio). The admin can set ANY team's boost by hand, short or full: above x1 for a team they
+     * think is weaker, below x1 (e.g. 0.9 = -10%) for one that is too strong; it replaces the automatic short-team boost and
+     * stays until "auto" or "clear" (saved in teams.yml). Boosts only change team coins; individual leaderboards and the ELO
+     * rating use raw coins.
      */
     private void cmdBoost(CommandSender sender, String[] args) {
+        String range = String.format(Locale.ROOT, "%.1f-%.0f", TeamScoring.MIN_BOOST, TeamScoring.MAX_BOOST);
         if (args.length >= 2 && args[1].equalsIgnoreCase("clear")) {
             scoring.clearBoostOverrides();
-            sender.sendMessage(ChatColor.GREEN + "All short-team boosts are automatic again.");
+            sender.sendMessage(ChatColor.GREEN + "Every team's boost is automatic again.");
             return;
         }
         if (args.length >= 3) {
@@ -1579,26 +1584,30 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             if (team == null) { sender.sendMessage(ChatColor.RED + "Unknown team: " + args[1]); return; }
             if (args[2].equalsIgnoreCase("auto")) {
                 scoring.setBoostOverride(team, null);
-                sender.sendMessage(ChatColor.GREEN + team + "'s short-team boost is automatic again.");
+                sender.sendMessage(ChatColor.GREEN + team + "'s boost is automatic again (short-team boost only).");
                 return;
             }
             double f;
             try { f = Double.parseDouble(args[2].replace("x", "")); } catch (NumberFormatException e) { f = -1; }
-            if (f < 1.0 || f > 4.0) { sender.sendMessage(ChatColor.RED + "The boost must be a number from 1.0 to 4.0 (1.0 = no boost)."); return; }
+            if (f < TeamScoring.MIN_BOOST || f > TeamScoring.MAX_BOOST) {
+                sender.sendMessage(ChatColor.RED + "The boost must be a number from " + range + " (1.0 = no boost, 1.2 = +20%, 0.9 = -10%).");
+                return;
+            }
             scoring.setBoostOverride(team, f);
-            sender.sendMessage(ChatColor.GREEN + team + "'s short-team boost is now x" + String.format(Locale.ROOT, "%.2f", f)
-                    + ChatColor.GRAY + " (only while the team is short; /mcm boost " + team + " auto to undo)");
+            sender.sendMessage(ChatColor.GREEN + team + "'s coin boost is now x" + String.format(Locale.ROOT, "%.2f", f)
+                    + ChatColor.GRAY + " (replaces the automatic short-team boost; team coins only, individual leaderboards stay raw; /mcm boost "
+                    + team + " auto to undo)");
             return;
         }
-        sender.sendMessage(ChatColor.GOLD + "Short-team boosts " + ChatColor.GRAY + "(/mcm boost <team> <1.0-4.0|auto>, /mcm boost clear)");
+        sender.sendMessage(ChatColor.GOLD + "Team coin boosts " + ChatColor.GRAY + "(/mcm boost <team> <" + range + "|auto>, /mcm boost clear)");
         for (String t : TeamScoring.TEAM_NAMES) {
             int reg = scoring.teamSizeNow(t);
-            if (reg <= 0) continue;
-            double auto = scoring.autoTeamFactor(t);
             Double o = scoring.boostOverrideOf(t);
+            if (reg <= 0 && o == null) continue;
+            double auto = scoring.autoTeamFactor(t);
             sender.sendMessage(ChatColor.YELLOW + t + ChatColor.GRAY + ": " + scoring.teamSizeLive(t) + "/" + reg + " playing, automatic x"
                     + String.format(Locale.ROOT, "%.2f", auto)
-                    + (o != null ? ChatColor.AQUA + ", set to x" + String.format(Locale.ROOT, "%.2f", o) + (auto > 1.0 ? " (in use)" : " (not short now)") : ""));
+                    + (o != null ? ChatColor.AQUA + ", set to x" + String.format(Locale.ROOT, "%.2f", o) + " (in use)" : ""));
         }
     }
 
@@ -2311,7 +2320,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         boolean recapped = false;
         if (getConfig().getBoolean("recap.enabled", true)) {
             try {
-                recapped = recap.print(gameStartPoints, recapMult, wasChampionship, overallSideTotals());
+                recapped = recap.print(gameStartPoints, gameStartRaw, recapMult, wasChampionship, overallSideTotals());
             } catch (RuntimeException ex) { getLogger().log(Level.WARNING, "end-of-game recap failed", ex); }
         }
         if (!recapped) broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "=== " + finishedName + " OVER! (" + reason + ") ===");
@@ -2444,7 +2453,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     private void announceChampion() {
         if (results != null) results.finish(declaredChampionSide);
         List<Map.Entry<String, Integer>> teamStandings = scoring.getStandings();
-        List<Map.Entry<UUID, Integer>> indStandings = scoring.getIndividualStandings();
+        List<Map.Entry<UUID, Integer>> indStandings = scoring.getRawStandings();   // owner 2026-12-09: MVP by raw coins
 
         broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "==================================");
         broadcast(ChatColor.YELLOW + "" + ChatColor.BOLD + "   ★ CHAMPIONSHIP COMPLETE! ★");
@@ -5026,7 +5035,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             double f = externalParticipants.contains(p.getUniqueId()) ? scoring.teamCoinFactor(p.getUniqueId()) : 1.0;
-            if (f > 1.0) p.sendMessage(ChatColor.AQUA + "Team bonus " + ChatColor.YELLOW + TeamScoring.formatFactor(f) + ChatColor.GRAY
+            boolean manual = scoring.boostOverrideOf(scoring.getTeam(p.getUniqueId())) != null;
+            if (manual && f != 1.0) p.sendMessage(ChatColor.AQUA + "Team boost " + ChatColor.YELLOW + TeamScoring.formatFactor(f) + ChatColor.GRAY
+                    + " - set by an admin: your team's coins are multiplied (your own leaderboard coins are not).");
+            else if (f > 1.0) p.sendMessage(ChatColor.AQUA + "Team bonus " + ChatColor.YELLOW + TeamScoring.formatFactor(f) + ChatColor.GRAY
                     + " - your team has " + scoring.teamSizeLive(scoring.getTeam(p.getUniqueId())) + " of " + scoring.getMaxTeamSize()
                     + " players, so every coin you earn is multiplied.");
             int nerfPct = externalParticipants.contains(p.getUniqueId()) ? scoring.eloNerfPercent(scoring.getTeam(p.getUniqueId())) : 0;
@@ -5167,8 +5179,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             // A side total is a pool for the whole side (a team bonus, a team-wide objective): the short-team factor
             // makes a trio's total equal a full team's, then it is split per member. Games that already paid a pool
             // through addCoins per member must not use this path (they would be scaled twice).
-            if (points > 0) each *= scoring.teamCoinFactor(members.get(0));
-            for (UUID u : members) pay(u, each, reason, false);
+            // owner 2026-12-09: the factor is applied inside addCoins (teamBonus true) - same credited coins as before, but the
+            // member's RAW coins stay pool / members, so individual leaderboards are not boosted
+            for (UUID u : members) pay(u, each, reason, true);
         }
 
         @Override public void addCoins(UUID player, double coins, String reason) {
@@ -5332,6 +5345,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         recap.reset(); // owner 2026-12-04
         gameStartPoints.clear();
         for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) gameStartPoints.put(e.getKey(), e.getValue());
+        gameStartRaw.clear();
+        for (Map.Entry<UUID, Integer> e : scoring.getRawStandings()) gameStartRaw.put(e.getKey(), e.getValue());
     }
 
     /** Sum of points per side key, highest first. */
@@ -5352,8 +5367,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         List<net.kyori.adventure.text.Component> out = new ArrayList<>();
         try {
             List<Map.Entry<UUID, Integer>> rows = new ArrayList<>();
-            for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) {
-                int d = e.getValue() - gameStartPoints.getOrDefault(e.getKey(), 0);
+            for (Map.Entry<UUID, Integer> e : scoring.getRawStandings()) {   // owner 2026-12-09: raw coins
+                int d = e.getValue() - gameStartRaw.getOrDefault(e.getKey(), 0);
                 if (d > 0) rows.add(Map.entry(e.getKey(), d));
             }
             rows.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
@@ -5808,10 +5823,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         out.add("");
         out.add(ChatColor.AQUA + "" + ChatColor.BOLD + "TOP PLAYERS");
         List<UUID> playerList = new ArrayList<>();
-        for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) playerList.add(e.getKey());
+        for (Map.Entry<UUID, Integer> e : scoring.getRawStandings()) playerList.add(e.getKey());   // owner 2026-12-09: raw coins
         for (Player pl : Bukkit.getOnlinePlayers()) if (!playerList.contains(pl.getUniqueId()) && !scoring.isExcluded(pl.getUniqueId())) playerList.add(pl.getUniqueId());
         playerList.sort((a, b) -> {
-            int c = Integer.compare(scoring.getPlayerPoints(b), scoring.getPlayerPoints(a));
+            int c = Integer.compare(scoring.getRawPoints(b), scoring.getRawPoints(a));
             return c != 0 ? c : scoring.playerName(a).compareToIgnoreCase(scoring.playerName(b));
         });
         int j = 0;
@@ -5821,7 +5836,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             String t = scoring.getTeam(id);
             ChatColor tc = t == null ? ChatColor.WHITE : scoring.teamColor(t);
             out.add(ChatColor.GRAY + "" + j + ". " + tc + scoring.playerName(id)
-                    + ChatColor.WHITE + "  " + ChatColor.YELLOW + scoring.getPlayerPoints(id) + ChatColor.GRAY + " coins");
+                    + ChatColor.WHITE + "  " + ChatColor.YELLOW + scoring.getRawPoints(id) + ChatColor.GRAY + " coins");
         }
         if (j == 0) out.add(ChatColor.DARK_GRAY + "Waiting for players...");
         return out;
@@ -5923,7 +5938,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                         ChatColor.GRAY + "" + mccGamesPlayed() + " MCC games, votes in the Decision Dome", ChatColor.DARK_GRAY + "/mcm start mcc",
                         ChatColor.YELLOW + "Click to start"), () -> { p.closeInventory(); startChampionship(true); })
                 : new MenuEntry(makeItem(Material.NETHER_STAR, ChatColor.GOLD + "" + ChatColor.BOLD + getConfig().getString("hud.event-name", "MINECRAFT CHAMPIONSHIPS"),
-                        ChatColor.GRAY + "Your coins: " + ChatColor.GOLD + scoring.getPlayerPoints(p.getUniqueId())), null);
+                        ChatColor.GRAY + "Your coins: " + ChatColor.GOLD + scoring.getRawPoints(p.getUniqueId())), null);
         MenuEntry[] controls = new MenuEntry[9];
         controls[0] = new MenuEntry(makeItem(Material.GRASS_BLOCK, ChatColor.GREEN + "" + ChatColor.BOLD + "Minecraft Monday Lobby",
                 ChatColor.GRAY + "Switch to the Minecraft Monday games", ChatColor.YELLOW + "Click to teleport"), () -> travelToMm(p));

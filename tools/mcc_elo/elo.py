@@ -132,11 +132,17 @@ def load_events():
             pt = g.get('playerTeams') or {}
             if not pc or sum(pc.values()) <= 0:
                 continue                                    # voided / unscored (Ace Race MCC 1, Dodgebolt)
-            players = {u: c for u, c in pc.items() if pt.get(u)}
-            # owner 2026-12-01: the core's short-team bonus (every coin x4/3 for a team of 3) says nothing about skill
-            players = {u: c / boost.get((g.get('index'), pt[u]), 1.0) for u, c in players.items()}
-            # owner 2026-12-07: the same for the ELO-cap nerf (a team over the cap earned fewer coins on purpose, not because it played worse)
-            players = {u: c / nerf.get((g.get('index'), pt[u]), 1.0) for u, c in players.items()}
+            rc = g.get('playerRawCoins')
+            if d.get('rawRecorded') and rc is not None:
+                # owner 2026-12-09: the core records each player's exact raw coins (no team boost - short-team or the admin's
+                # manual /mcm boost - and no ELO-cap nerf). Skill is rated on these only.
+                players = {u: rc.get(u, 0) for u in pc if pt.get(u)}
+            else:
+                players = {u: c for u, c in pc.items() if pt.get(u)}
+                # owner 2026-12-01: the core's short-team bonus (every coin x4/3 for a team of 3) says nothing about skill
+                players = {u: c / boost.get((g.get('index'), pt[u]), 1.0) for u, c in players.items()}
+                # owner 2026-12-07: the same for the ELO-cap nerf (a team over the cap earned fewer coins on purpose, not because it played worse)
+                players = {u: c / nerf.get((g.get('index'), pt[u]), 1.0) for u, c in players.items()}
             # owner 2026-12-01: someone who left or went AFK shows up with almost no coins. A game where a player got far
             # fewer payments than the median player is not counted for them (it says nothing about their skill).
             cnt = {u: pays.get((g.get('index'), u), 0) for u in players}

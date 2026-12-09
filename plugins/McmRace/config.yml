@@ -134,4 +134,6 @@ puns-hazard: []
 boat-glide:
   gain-per-block: 0.06        # extra speed (blocks/tick) per block fallen since leaving the ice (was 0.10)
   max-step-per-tick: 0.06     # most speed added per tick while airborne, so it eases in (0 = old instant jump)
-  smooth-fall: true           # true = keep the boat's own fall (+1 tick of gravity); false = old ping-compensated push down
+  smooth-fall: true           # true = keep the boat's own fall (+ lead below); false = old ping-compensated push down
+  push-every-ticks: 2         # owner 2026-12-09 (rubber banding): push the boat at most every N ticks while airborne (1 = every tick)
+  fall-lead: 0.5              # pushed fall speed leads the measured one by (1 + ping-ticks * this) ticks of gravity (0 = hangs, 1 = old dive)

@@ -39,6 +39,10 @@ final class BoatGlide {
         int n, idx;
         int airN;
         double groundY = Double.NaN;
+        // airborne displacement samples (including ticks with no move packet, so a 0 tick and a 2-packet tick average out)
+        final double[] axs = new double[3], ays = new double[3], azs = new double[3];
+        int an, aidx;
+        int sincePush = Integer.MAX_VALUE / 2;
     }
 
     /**
@@ -55,12 +59,25 @@ final class BoatGlide {
      */
     static volatile double MAX_STEP = 0.06;
     static volatile boolean SMOOTH_FALL = true;
+    /**
+     * owner 2026-12-09 (rubber banding on drops): every push replaces the client's whole boat motion with server-side (stale) state,
+     * so push at most every this many ticks while airborne (1 = every tick, the old behaviour).
+     */
+    static volatile int PUSH_EVERY = 2;
+    /**
+     * owner 2026-12-09: the measured fall speed is about half a round trip old when the server sees it and another half when the push
+     * arrives, while the client keeps adding 0.04/tick. The pushed fall speed leads the measured one by (1 + rtt * this) ticks of
+     * gravity (0 = only one tick: the boat hangs; 1 = full round trip: the old "teleports downwards").
+     */
+    static volatile double FALL_LEAD = 0.5;
 
     static void configure(org.bukkit.configuration.ConfigurationSection c) {
         if (c == null) return;
         GAIN_PER_BLOCK = Math.max(0, Math.min(0.5, c.getDouble("boat-glide.gain-per-block", 0.06)));
         MAX_STEP = Math.max(0, Math.min(2.0, c.getDouble("boat-glide.max-step-per-tick", 0.06)));
         SMOOTH_FALL = c.getBoolean("boat-glide.smooth-fall", true);
+        PUSH_EVERY = Math.max(1, Math.min(5, c.getInt("boat-glide.push-every-ticks", 2)));
+        FALL_LEAD = Math.max(0, Math.min(1.5, c.getDouble("boat-glide.fall-lead", 0.5)));
     }
 
     private final Map<UUID, St> st = new HashMap<>();
@@ -121,6 +138,8 @@ final class BoatGlide {
         double hs = Math.sqrt(vx * vx + vz * vz);
         if (gap <= GROUND_GAP) {
             s.airN = 0;
+            s.an = 0; s.aidx = 0;
+            s.sincePush = Integer.MAX_VALUE / 2;
             s.groundY = boat.getLocation().getY();
             if (hs <= MAX_SPEED * 1.5) {                       // a teleport / respawn jump is not a speed
                 s.sx[s.idx] = vx; s.sz[s.idx] = vz;
@@ -131,7 +150,19 @@ final class BoatGlide {
         }
         if (gap <= AIR_GAP) return false;
         s.airN++;
-        if (!mayPush || s.n == 0) return false;
+        s.sincePush++;
+        // owner 2026-12-09 (rubber banding): one tick of server-side displacement is not the client's speed. Move packets arrive
+        // 0 or 2 per tick with jitter; a 0 tick used to read as "stopped" and the push below then set the boat to 0.06 b/tick in
+        // mid-air. Average the airborne samples (zeros included, so 0 + 2 packets evens out) and never push on a tick with no packet.
+        s.axs[s.aidx] = vx; s.ays[s.aidx] = vel.getY(); s.azs[s.aidx] = vz;
+        s.aidx = (s.aidx + 1) % 3;
+        if (s.an < 3) s.an++;
+        boolean fresh = vel.lengthSquared() > 1e-8;
+        if (!mayPush || s.n == 0 || !fresh) return false;
+        double mx = 0, my = 0, mz = 0;
+        for (int i = 0; i < s.an; i++) { mx += s.axs[i]; my += s.ays[i]; mz += s.azs[i]; }
+        mx /= s.an; my /= s.an; mz /= s.an;
+        double ms = Math.sqrt(mx * mx + mz * mz);
         // grounded speed: the mean displacement of the last (up to) 3 grounded ticks (two move packets in one tick and none in the
         // next cancel out), capped by the larger of the last two samples (a wall hit just before the edge is not undone)
         double ax = 0, az = 0;
@@ -145,18 +176,24 @@ final class BoatGlide {
         if (gs < 0.3) return false;                            // slow boats do not need it
         double fallen = Double.isNaN(s.groundY) ? 0 : Math.max(0, s.groundY - boat.getLocation().getY());
         double target = Math.min(MAX_SPEED, gs + GAIN_PER_BLOCK * Math.min(fallen, 20));
-        if (hs >= target * 0.97) return false;                 // already at (or above) the speed it should have
-        if (vel.getY() > 0.02) return false;                   // going up: leave a launch alone
+        if (ms >= target * 0.97) return false;                 // already at (or above) the speed it should have
+        if (my > 0.02) return false;                           // going up: leave a launch alone
+        if (s.sincePush < PUSH_EVERY) return false;            // fewer overrides of the client's own motion
         double dx, dz;
-        if (hs > 0.1) { dx = vx / hs; dz = vz / hs; }
+        if (ms > 0.1) { dx = mx / ms; dz = mz / ms; }
         else { dx = ax / am; dz = az / am; }                   // am >= gs >= 0.3 here
-        // the client has been falling for about airN + rtt ticks by the time this arrives; never slow its fall down
-        double vy = SMOOTH_FALL ? vel.getY() - 0.04
-                : Math.min(-0.04 * (s.airN + rttTicks), vel.getY() - 0.04 * rttTicks);
+        // the client is about (1 + rtt * FALL_LEAD) ticks of gravity further into its fall than the averaged measurement
+        double vy = SMOOTH_FALL ? my - 0.04 * (1 + rttTicks * FALL_LEAD)
+                : Math.min(-0.04 * (s.airN + rttTicks), my - 0.04 * rttTicks);
         vy = Math.max(-3.0, Math.min(0.0, vy));
-        double sp = MAX_STEP > 0 ? Math.min(target, Math.max(hs, 0) + MAX_STEP) : target;   // ease up to the target speed
+        // ease up to the target from what the boat really has: never below ~one tick of in-air drag off its grounded speed, so a
+        // push can only add speed, never brake
+        double base = Math.max(ms, gs * 0.9);
+        double sp = MAX_STEP > 0 ? Math.min(target, base + MAX_STEP) : target;
+        if (sp <= ms) return false;
         Vector out = new Vector(dx * sp, vy, dz * sp);
         if (!sendToRider(boat, out)) boat.setVelocity(out);
+        s.sincePush = 0;
         return true;
     }
 

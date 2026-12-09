@@ -170,7 +170,7 @@ public final class MccSkyBattleGame implements McmGame {
         context.setSidebarFooter(u -> {
             if (skymart == null) return List.of();
             int[] w = skymart.walletOf(u);
-            return List.of(ChatColor.GOLD + "Gold: " + ChatColor.WHITE + w[0], ChatColor.AQUA + "Diamonds: " + ChatColor.WHITE + w[1]);
+            return List.of(ChatColor.GOLD + "Team Gold: " + ChatColor.WHITE + w[0], ChatColor.AQUA + "Diamonds: " + ChatColor.WHITE + w[1]);
         });
         settings = loadSettings();
         final int myToken = ++token;
@@ -221,6 +221,7 @@ public final class MccSkyBattleGame implements McmGame {
 
         final long seed = settings.seed != 0 ? settings.seed : random.nextLong();
         final int fw = wedges;
+        wedgeCount = wedges;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             MapModel m;
             try {
@@ -256,6 +257,8 @@ public final class MccSkyBattleGame implements McmGame {
 
     private MapModel generated;
     private MapModel pendingModel() { return generated; }
+    /** Islands (wedges) of this game, so later rounds generate their map for the same teams. */
+    private int wedgeCount = 1;
 
     private void applyWorldRules(World w) {
         w.setDifficulty(settings.difficulty);
@@ -956,8 +959,34 @@ public final class MccSkyBattleGame implements McmGame {
         alive.clear();
         resetBorder();
         ctx.setTimer(1, 1, McmGameContext.NEXT_ROUND_IN);
-        ctx.broadcast(ChatColor.AQUA + "Rebuilding the map for round " + (round + 1) + "...");
-        buildMap(token, false);
+        if (!map.rotatesEachRound()) {
+            ctx.broadcast(ChatColor.AQUA + "Rebuilding the map for round " + (round + 1) + "...");
+            buildMap(token, false);
+            return;
+        }
+        // owner 2026-12-09: every round is the next map of the rotation (Blizzard -> Coral -> Metro), not the same map 3 times
+        state = State.PREPARING;
+        final int myToken = token;
+        final String layout = map.nextRoundLayout();
+        final int fw = Math.max(1, wedgeCount);
+        final long seed = settings.seed != 0 ? settings.seed : random.nextLong();
+        ctx.broadcast(ChatColor.AQUA + "Round " + (round + 1) + ": building " + ChatColor.WHITE + currentMapTitle() + ChatColor.AQUA + "...");
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            MapModel m;
+            try {
+                m = map.generate(fw, seed, layout, plugin.getLogger());
+            } catch (Throwable t) {
+                plugin.getLogger().log(Level.SEVERE, "Sky Battle: map generation failed for round " + (round + 1), t);
+                m = null;
+            }
+            final MapModel model = m;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (myToken != token || state != State.PREPARING || ctx == null) return;
+                if (model != null) generated = model;
+                else ctx.broadcast(ChatColor.RED + "Sky Battle: could not build " + layout + "; replaying the last map.");
+                buildMap(myToken, model != null);
+            });
+        });
     }
 
     // ================================================================ admin testing hooks

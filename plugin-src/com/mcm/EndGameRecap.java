@@ -94,18 +94,25 @@ final class EndGameRecap {
      * back to its plain "OVER" line.
      * @param standings add "The current event standings:" (championship games)
      */
-    boolean print(Map<UUID, Integer> startPoints, double multiplier, boolean standings, Map<String, Integer> overallSides) {
+    boolean print(Map<UUID, Integer> startPoints, Map<UUID, Integer> startRaw, double multiplier, boolean standings, Map<String, Integer> overallSides) {
         Map<UUID, Integer> delta = new HashMap<>();
         Map<String, Integer> teamDelta = new LinkedHashMap<>();
+        boolean anyCredit = false;
         for (String t : scoring.registeredTeams().values()) if (t != null && !t.isBlank()) teamDelta.putIfAbsent(t, 0);
+        // team rows: coins credited to the team (with boosts / nerf)
         for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) {
             int d = e.getValue() - startPoints.getOrDefault(e.getKey(), 0);
             if (d == 0) continue;
-            delta.put(e.getKey(), d);
+            if (d > 0) anyCredit = true;
             String t = scoring.getTeam(e.getKey());
             if (t != null) teamDelta.merge(t, d, Integer::sum);
         }
-        boolean any = false;
+        // owner 2026-12-09: player rows ("Best players in your team", "Top players this game") use RAW coins - no boost, no nerf
+        for (Map.Entry<UUID, Integer> e : scoring.getRawStandings()) {
+            int d = e.getValue() - startRaw.getOrDefault(e.getKey(), 0);
+            if (d != 0) delta.put(e.getKey(), d);
+        }
+        boolean any = anyCredit;
         for (int d : delta.values()) if (d > 0) { any = true; break; }
         if (!any && queued.isEmpty() && records.isEmpty()) { reset(); return false; }
         final double mult = multiplier <= 0 ? 1.0 : multiplier;

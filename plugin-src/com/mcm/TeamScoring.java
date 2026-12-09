@@ -38,6 +38,13 @@ public class TeamScoring {
     private final Map<String, Integer> teamBank = new HashMap<>();
     /** Fraction of a coin owed to each player (multiplied awards such as 3 x 1.5 = 4.5). */
     private final Map<UUID, Double> coinCarry = new HashMap<>();
+    /**
+     * owner 2026-12-09: each player's RAW coins - what they earned before any team boost (short-team or manual) and the ELO-cap
+     * nerf. Every individual leaderboard (top players this game, lobby boards, end of event) and the ELO rating use these;
+     * team totals, team placements and the Dodgebolt qualification use the credited coins ({@link #playerPoints}, team bank).
+     */
+    private final Map<UUID, Integer> rawPoints = new HashMap<>();
+    private final Map<UUID, Double> rawCarry = new HashMap<>();
     /** Last known names of registered players, so offline members can be listed. */
     private final Map<UUID, String> knownNames = new HashMap<>();
     /** Players marked as spectators/staff with /mcm spectate (persisted). */
@@ -61,8 +68,11 @@ public class TeamScoring {
     private java.util.function.Predicate<UUID> excluded = id -> false;
     private java.io.File file;
     /** Results log hook: told every whole-coin change of a player's score (see ChampionshipResults). */
-    /** {@code boost}: the short-team factor applied to this credit (1.0 = none); {@code nerf}: the ELO-cap factor (1.0 = none, 0.9 = -10%). */
-    public interface CoinListener { void onCoins(UUID id, int coins, String reason, double boost, double nerf); }
+    /**
+     * {@code coins}: whole coins credited (with boost and nerf); {@code raw}: whole raw coins of the same credit (without them);
+     * {@code boost}: the team boost applied (short-team or manual, 1.0 = none); {@code nerf}: the ELO-cap factor (1.0 = none, 0.9 = -10%).
+     */
+    public interface CoinListener { void onCoins(UUID id, int coins, int raw, String reason, double boost, double nerf); }
     private volatile CoinListener coinListener;
     public void setCoinListener(CoinListener l) { coinListener = l; }
 
@@ -157,7 +167,7 @@ public class TeamScoring {
         org.bukkit.configuration.ConfigurationSection eo = y.getConfigurationSection("elo-over");
         if (eo != null) for (String k : eo.getKeys(false)) if (teamIndex(k) >= 0 && eo.getInt(k) > 0) eloOver.put(k, eo.getInt(k));
         org.bukkit.configuration.ConfigurationSection bo = y.getConfigurationSection("boost-override");
-        if (bo != null) for (String k : bo.getKeys(false)) if (teamIndex(k) >= 0 && bo.getDouble(k) >= 1.0) boostOverride.put(k, bo.getDouble(k));
+        if (bo != null) for (String k : bo.getKeys(false)) if (teamIndex(k) >= 0 && bo.getDouble(k) > 0) boostOverride.put(k, clampBoost(bo.getDouble(k)));
         org.bukkit.configuration.ConfigurationSection pe = y.getConfigurationSection("pending");
         if (pe != null) {
             for (String k : pe.getKeys(false)) {
@@ -389,29 +399,44 @@ public class TeamScoring {
         return 1;
     }
 
+    /** Lowest / highest manual team boost (/mcm boost): x0.1 (a 90% cut) to x10. */
+    public static final double MIN_BOOST = 0.1, MAX_BOOST = 10.0;
+
+    static double clampBoost(double f) { return Math.max(MIN_BOOST, Math.min(MAX_BOOST, f)); }
+
     /**
-     * Coin factor of a player: {@code teams.size / registered team size} (a trio on a team size of 4 = x4/3, a duo x2),
-     * 1.0 for a full team, a solo player or when {@code coins.short-team-bonus} is off. Never below 1.
+     * Team boost of a player's coins. owner 2026-12-09: an admin boost (/mcm boost) applies to ANY team, short or full, and may
+     * be below x1 (a cut for a team that is too strong); it replaces the automatic short-team factor. Without one: the
+     * automatic factor {@code teams.size / registered team size} (a trio on a team size of 4 = x4/3, a duo x2), 1.0 for a full
+     * team, a solo player or when {@code coins.short-team-bonus} is off. Head-to-head pairs share the larger automatic factor.
      */
     public double teamCoinFactor(UUID id) {
-        if (!shortTeamBonus || id == null) return 1.0;
+        if (id == null) return 1.0;
         String t = playerTeams.get(id);
         if (t == null) return 1.0;
-        double f = ownTeamFactor(t);
+        Double o = boostOverride.get(t);
+        if (o != null) return o;
+        return autoCoinFactor(t);
+    }
+
+    /** The automatic factor of a team including the head-to-head rule (what applies without an admin boost). */
+    private double autoCoinFactor(String t) {
+        if (!shortTeamBonus || t == null) return 1.0;
+        double f = autoTeamFactor(t);
         String opp = opponents.get(t);
-        if (opp != null) f = Math.max(f, ownTeamFactor(opp));   // head-to-head: both sides get the larger bonus
+        if (opp != null) f = Math.max(f, autoTeamFactor(opp));   // head-to-head: both sides get the larger automatic bonus
         return f;
     }
 
-    /** Factor of one team on its own: {@code teams.size / min(registered size, players online now)}, never below 1. */
-    private double ownTeamFactor(String team) {
-        if (!shortTeamBonus || team == null) return 1.0;
-        int n = teamSizeLive(team);
-        if (n <= 0) return 1.0;
-        double auto = Math.max(1.0, maxTeamSize / (double) n);
-        Double o = boostOverride.get(team);
-        if (o != null && auto > 1.0) return Math.max(1.0, o);   // owner 2026-12-07: admin's own boost for a short team
-        return auto;
+    /**
+     * Factor for credits that are already split per member (a team pool paid as pool / living members): the split itself
+     * already makes up for a short team, so only the difference an admin boost makes is applied (1.0 without one).
+     */
+    private double splitCoinFactor(UUID id) {
+        String t = id == null ? null : playerTeams.get(id);
+        Double o = t == null ? null : boostOverride.get(t);
+        if (o == null) return 1.0;
+        return o / Math.max(1e-9, autoCoinFactor(t));
     }
 
     /** The automatic short-team factor of a team right now (ignores any override). */
@@ -421,10 +446,10 @@ public class TeamScoring {
         return n <= 0 ? 1.0 : Math.max(1.0, maxTeamSize / (double) n);
     }
 
-    /** Admin override of a team's short-team boost (null = automatic). Saved in teams.yml. */
+    /** Admin boost of a team, short or not (null = automatic), x0.1 - x10. Saved in teams.yml. */
     public void setBoostOverride(String team, Double factor) {
         if (team == null) return;
-        if (factor == null) boostOverride.remove(team); else boostOverride.put(team, Math.max(1.0, factor));
+        if (factor == null) boostOverride.remove(team); else boostOverride.put(team, clampBoost(factor));
         save();
     }
 
@@ -562,16 +587,36 @@ public class TeamScoring {
 
     public void ensurePlayer(UUID id) {
         playerPoints.putIfAbsent(id, 0);
+        rawPoints.putIfAbsent(id, 0);
     }
 
     public void resetScores() {
         playerPoints.clear();
         teamBank.clear();
         coinCarry.clear();
+        rawPoints.clear();
+        rawCarry.clear();
     }
 
+    /** Coins credited to the player's team from this player (with boosts and nerf): team maths only. */
     public int getPlayerPoints(UUID id) {
         return playerPoints.getOrDefault(id, 0);
+    }
+
+    /** owner 2026-12-09: the player's own coins without any team boost or ELO nerf - for every individual leaderboard. */
+    public int getRawPoints(UUID id) {
+        return rawPoints.getOrDefault(id, 0);
+    }
+
+    /** Adds raw coins (fraction carried); returns the whole raw coins added. */
+    private int addRaw(UUID id, double coins) {
+        double exact = rawCarry.getOrDefault(id, 0.0) + coins;
+        int whole = com.mcm.api.McmCoins.whole(exact);
+        rawCarry.put(id, exact - whole);
+        int before = rawPoints.getOrDefault(id, 0);
+        int after = Math.max(0, before + whole);
+        rawPoints.put(id, after);
+        return after - before;
     }
 
     /**
@@ -590,7 +635,8 @@ public class TeamScoring {
      */
     public int addCoins(UUID id, double coins, String reason, boolean teamBonus) {
         if (coins == 0 || Double.isNaN(coins) || Double.isInfinite(coins)) return 0;
-        double boost = teamBonus && coins > 0 ? teamCoinFactor(id) : 1.0;
+        int rawWhole = addRaw(id, coins);                     // owner 2026-12-09: individual skill, before boost and nerf
+        double boost = coins > 0 ? (teamBonus ? teamCoinFactor(id) : splitCoinFactor(id)) : 1.0;
         double nerf = coins > 0 ? teamNerfFactor(id) : 1.0;   // owner 2026-12-07: ELO-cap nerf, on every positive credit (also split pools)
         coins *= boost * nerf;
         double exact = coinCarry.getOrDefault(id, 0.0) + coins;
@@ -603,7 +649,7 @@ public class TeamScoring {
         Player p = Bukkit.getServer() == null ? null : Bukkit.getPlayer(id);
         if (p != null) CoinFeedback.award(p, coins, reason);
         CoinListener cl = coinListener;
-        if (cl != null && after != before) cl.onCoins(id, after - before, reason, boost, nerf);
+        if (cl != null && (after != before || rawWhole != 0)) cl.onCoins(id, after - before, rawWhole, reason, boost, nerf);
         return after - before;
     }
 
@@ -614,13 +660,14 @@ public class TeamScoring {
 
     public void addIndividualPoints(UUID id, int pts, String reason, boolean teamBonus) {
         if (pts <= 0) return;
-        if ((teamBonus && teamCoinFactor(id) != 1.0) || teamNerfFactor(id) != 1.0) { addCoins(id, pts, reason, teamBonus); return; }
+        if ((teamBonus ? teamCoinFactor(id) : splitCoinFactor(id)) != 1.0 || teamNerfFactor(id) != 1.0) { addCoins(id, pts, reason, teamBonus); return; }
         playerPoints.merge(id, pts, Integer::sum);
+        int raw = addRaw(id, pts);
         bank(id, pts);
         Player p = Bukkit.getServer() == null ? null : Bukkit.getPlayer(id);
         if (p != null) CoinFeedback.award(p, pts, reason);
         CoinListener cl = coinListener;
-        if (cl != null) cl.onCoins(id, pts, reason, 1.0, 1.0);
+        if (cl != null) cl.onCoins(id, pts, raw, reason, 1.0, 1.0);
     }
 
     /**
@@ -669,9 +716,21 @@ public class TeamScoring {
                 .collect(Collectors.toList());
     }
 
+    /** Coins each player credited to their team (with boosts / nerf), highest first: for team sums only. */
     public List<Map.Entry<UUID, Integer>> getIndividualStandings() {
         return playerPoints.entrySet().stream()
                 .filter(e -> !excluded.test(e.getKey()))
+                .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
+                .collect(Collectors.toList());
+    }
+
+    /** owner 2026-12-09: players by RAW coins (no team boost, no ELO nerf), highest first - the individual leaderboards. */
+    public List<Map.Entry<UUID, Integer>> getRawStandings() {
+        Set<UUID> ids = new HashSet<>(playerPoints.keySet());
+        ids.addAll(rawPoints.keySet());
+        return ids.stream()
+                .filter(u -> !excluded.test(u))
+                .map(u -> Map.entry(u, rawPoints.getOrDefault(u, 0)))
                 .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
                 .collect(Collectors.toList());
     }

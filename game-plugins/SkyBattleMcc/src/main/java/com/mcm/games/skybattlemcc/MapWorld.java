@@ -130,11 +130,48 @@ final class MapWorld {
     /** The layout of the game being played (or last built). */
     volatile String currentLayout = "";
 
+    /** Maps already played in the current game (per-round rotation). */
+    private final java.util.Set<String> playedThisGame = new java.util.HashSet<>();
+
+    /** True when map.layout makes each round a different map (rotate / random and map.rotate-each-round). */
+    boolean rotatesEachRound() {
+        String l = plugin.getConfig().getString("map.layout", "rotate").toLowerCase(java.util.Locale.ROOT);
+        return plugin.getConfig().getBoolean("map.rotate-each-round", true) && (l.equals("rotate") || l.equals("random"))
+                && RECREATED.contains(currentLayout);
+    }
+
     /**
-     * map.layout: a map name, "rotate" (Blizzard, Coral, Metro in turn, one per game) or "random" (any of the three,
-     * never the same one twice in a row). Called once per game: all three rounds play the same map.
+     * owner 2026-12-09 ("Coral was played 3 times"): the map for the next round of the same game. map.layout rotate = the next of
+     * Blizzard, Coral, Metro after the one just played; random = one not yet played this game. A fixed map.layout (or
+     * map.rotate-each-round: false) keeps the current map.
+     */
+    String nextRoundLayout() {
+        String c = currentLayout;
+        if (!rotatesEachRound()) return c;
+        String l = plugin.getConfig().getString("map.layout", "rotate").toLowerCase(java.util.Locale.ROOT);
+        String pick;
+        if (l.equals("random")) {
+            List<String> pool = new ArrayList<>(RECREATED);
+            pool.removeAll(playedThisGame);
+            if (pool.isEmpty()) { playedThisGame.clear(); pool.addAll(RECREATED); pool.remove(c); }
+            pick = pool.get(new Random().nextInt(pool.size()));
+        } else {
+            int i = RECREATED.indexOf(c);
+            pick = RECREATED.get(Math.floorMod(i + 1, RECREATED.size()));
+            rotation = i + 2;                                   // the next game starts on the map after this one
+        }
+        playedThisGame.add(pick);
+        lastLayout = pick;
+        currentLayout = pick;
+        return pick;
+    }
+
+    /**
+     * map.layout: a map name, "rotate" (Blizzard, Coral, Metro in turn) or "random" (any of the three, never the same one twice
+     * in a row). Called once per game for round 1; later rounds use {@link #nextRoundLayout()}.
      */
     String resolveLayout() {
+        playedThisGame.clear();
         String l = plugin.getConfig().getString("map.layout", "rotate").toLowerCase(java.util.Locale.ROOT);
         String pick;
         String f = forcedLayout;
@@ -148,13 +185,18 @@ final class MapWorld {
         } else pick = l;
         lastLayout = pick;
         currentLayout = pick;
+        playedThisGame.add(pick);
         return pick;
     }
 
     /** Generate a Sky Battle map (pure Java, safe off the main thread). Bounds are re-measured. */
     MapModel generate(int wedges, long seed, java.util.logging.Logger log) {
+        return generate(wedges, seed, resolveLayout(), log);
+    }
+
+    /** Generate the given layout (pure Java, safe off the main thread). Bounds are re-measured. */
+    MapModel generate(int wedges, long seed, String layout, java.util.logging.Logger log) {
         long t0 = System.nanoTime();
-        String layout = resolveLayout();
         log.info("Sky Battle: map layout " + layout);
         MapModel m = SbMap.generate(wedges, seed, layout);
         measure(m, log);

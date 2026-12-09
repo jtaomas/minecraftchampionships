@@ -49,11 +49,13 @@ final class ChampionshipResults {
         long startMs, endMs; boolean ended;
         Object detail;                    // optional game-supplied data (McmApi.putResultDetail), e.g. the Dodgebolt match
         final Map<UUID, Integer> players = new LinkedHashMap<>();
+        /** owner 2026-12-09: raw coins (no team boost, no ELO nerf) per player in this game - for ELO and individual rankings. */
+        final Map<UUID, Integer> raw = new LinkedHashMap<>();
         /** The team each player was on when they earned coins in this game (players can switch teams mid-event). */
         final Map<UUID, String> teamOf = new LinkedHashMap<>();
     }
     /** boost: short-team factor applied to this payment (1.0 = none); coins / boost = the coins without the boost. */
-    private record Pay(long ms, UUID id, int game, int round, int coins, String reason, String team, double boost, double nerf) { }
+    private record Pay(long ms, UUID id, int game, int round, int coins, int raw, String reason, String team, double boost, double nerf) { }
 
     private final MinecraftMondayPlugin plugin;
     private final TeamScoring scoring;
@@ -126,8 +128,8 @@ final class ChampionshipResults {
     }
 
     /** Every credit made by TeamScoring (whole coins actually added to the player's score, may be negative). */
-    synchronized void onCoins(UUID id, int coins, String reason, double boost, double nerf) {
-        if (!active || coins == 0 || id == null) return;
+    synchronized void onCoins(UUID id, int coins, int raw, String reason, double boost, double nerf) {
+        if (!active || (coins == 0 && raw == 0) || id == null) return;
         try {
             String team = scoring.getTeam(id);
             if (team == null) { unteamedPayments++; return; }
@@ -139,8 +141,9 @@ final class ChampionshipResults {
             String gid = plugin.feedbackGameId();
             if (g.id.isEmpty() && realId(gid)) fillGame(g);
             g.players.merge(id, coins, Integer::sum);
+            g.raw.merge(id, raw, Integer::sum);
             g.teamOf.put(id, team);
-            payments.add(new Pay(System.currentTimeMillis(), id, cur, plugin.feedbackRound(), coins, reason == null ? "" : reason, team, boost, nerf));
+            payments.add(new Pay(System.currentTimeMillis(), id, cur, plugin.feedbackRound(), coins, raw, reason == null ? "" : reason, team, boost, nerf));
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "Championship results: could not record a coin payment", t);
         }
@@ -381,9 +384,11 @@ final class ChampionshipResults {
         Map<String, Integer> teamSum = new LinkedHashMap<>();
         for (Pl p : roster.values()) teamSum.putIfAbsent(p.team, 0);
         Map<UUID, Integer> playerSum = new LinkedHashMap<>();
-        for (UUID u : roster.keySet()) playerSum.put(u, 0);
+        Map<UUID, Integer> rawSum = new LinkedHashMap<>();
+        for (UUID u : roster.keySet()) { playerSum.put(u, 0); rawSum.put(u, 0); }
         for (Pay p : payments) {
             playerSum.merge(p.id(), p.coins(), Integer::sum);
+            rawSum.merge(p.id(), p.raw(), Integer::sum);
             if (p.team() != null) teamSum.merge(p.team(), p.coins(), Integer::sum);   // the team at the time of the payment
         }
         // the core's own totals are authoritative
@@ -407,6 +412,9 @@ final class ChampionshipResults {
         root.put("teamSize", scoring.getMaxTeamSize());
         // owner 2026-12-07: ELO-cap nerf: payments carry "nerf" (factor, 0.9 = -10%) when it was not 1; teams carry eloOver / eloNerfPercent
         root.put("nerfRecorded", true);
+        // owner 2026-12-09: exact raw coins (no team boost - short-team or manual - and no ELO nerf): players carry rawTotal /
+        // rawPerGame, games carry playerRawCoins, payments carry "raw" when it differs from "coins". ELO uses these.
+        root.put("rawRecorded", true);
         root.put("complete", complete);
         root.put("number", number);
         root.put("title", prefix.toUpperCase(Locale.ROOT) + number);
@@ -467,9 +475,12 @@ final class ChampionshipResults {
             m.put("name", roster.get(u).name);
             m.put("team", roster.get(u).team);
             m.put("total", playerSum.get(u));
+            m.put("rawTotal", rawSum.getOrDefault(u, 0));
             List<Object> per = new ArrayList<>();
-            for (Game g : gl) per.add(g.players.getOrDefault(u, 0));
+            List<Object> rawPer = new ArrayList<>();
+            for (Game g : gl) { per.add(g.players.getOrDefault(u, 0)); rawPer.add(g.raw.getOrDefault(u, 0)); }
             m.put("perGame", per);
+            m.put("rawPerGame", rawPer);
             players.add(m);
         }
         root.put("players", players);
@@ -497,8 +508,11 @@ final class ChampionshipResults {
                 pc.put(e.getKey().toString(), e.getValue());
                 pt.put(e.getKey().toString(), gt);
             }
+            Map<String, Object> rc = new TreeMap<>();
+            for (Map.Entry<UUID, Integer> e : g.raw.entrySet()) if (pt.containsKey(e.getKey().toString())) rc.put(e.getKey().toString(), e.getValue());
             m.put("teamCoins", tc);
             m.put("playerCoins", pc);
+            m.put("playerRawCoins", rc);
             m.put("playerTeams", pt);
             Object det = g.detail;
             if (det == null && !g.ended && !g.id.isEmpty()) {
@@ -521,6 +535,7 @@ final class ChampionshipResults {
             m.put("game", p.game() + 1);
             m.put("round", p.round());
             m.put("coins", p.coins());
+            if (p.raw() != p.coins()) m.put("raw", p.raw());
             m.put("reason", p.reason());
             m.put("team", p.team());
             if (Math.abs(p.boost() - 1.0) > 1e-9) m.put("boost", Math.round(p.boost() * 10000) / 10000.0);

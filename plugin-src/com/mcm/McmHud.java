@@ -217,7 +217,7 @@ final class McmHud {
                 coinRows(p, s, pack, left, right, leaders, hasFooter, 0, s.sideCoins(), null);
                 // short team (3 of 4 players): the team bonus takes the blank line, so the sidebar stays within 15 lines
                 double bonus = s.gameCoins() ? scoring.teamCoinFactor(p.getUniqueId()) : 1.0;
-                if (bonus > 1.0) add(left, right, labelled("Team Bonus", TeamScoring.formatFactor(bonus), NamedTextColor.YELLOW, pack), null);
+                if (Math.abs(bonus - 1.0) > 1e-9) add(left, right, labelled("Team Bonus", TeamScoring.formatFactor(bonus), NamedTextColor.YELLOW, pack), null);
                 else add(left, right, Component.empty(), null);
                 if (hasFooter) {
                     // MCC Build Mart (bm-2 ui/02): "BUILD SLOTS:" and the team's plots sit under the coins, no "Your Coins" line
@@ -227,7 +227,7 @@ final class McmHud {
                         else addRich(left, right, leaders, line, p, pack);
                     }
                 } else {
-                    add(left, right, hud("Your Coins: ", HEAD, pack).append(hud(String.valueOf(scoring.getPlayerPoints(p.getUniqueId())), VALUE, pack))
+                    add(left, right, hud("Your Coins: ", HEAD, pack).append(hud(String.valueOf(scoring.getRawPoints(p.getUniqueId())), VALUE, pack))
                             .append(Component.space()).append(icon(COIN, pack, "⛃", NamedTextColor.GOLD)), null);
                 }
             }
@@ -504,7 +504,7 @@ final class McmHud {
         String t = scoring.getTeam(p.getUniqueId());
         Component footer = Component.newline().append(hud("Team: ", LABEL, pack)).append(teamIcon(t, pack)).append(Component.space())
                 .append(Component.text(teamDisplay(t), color(scoring.teamColor(t))))
-                .append(hud("   Coins: ", HEAD, pack)).append(Component.text(scoring.getPlayerPoints(p.getUniqueId()), VALUE))
+                .append(hud("   Coins: ", HEAD, pack)).append(Component.text(scoring.getRawPoints(p.getUniqueId()), VALUE))
                 .append(Component.space()).append(icon(COIN, pack, "⛃", NamedTextColor.GOLD))
                 .append(Component.newline()).append(hud("Players Online: " + s.online(), NamedTextColor.GRAY, pack)).append(Component.newline());
         p.sendPlayerListHeaderAndFooter(header, footer);

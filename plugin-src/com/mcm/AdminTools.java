@@ -379,9 +379,10 @@ final class AdminTools implements Listener {
                 ChatColor.DARK_GRAY + "/mcm team set <player> <team|none> force",
                 ChatColor.DARK_GRAY + "/mcm team import [confirm]: load the website teams"));
         inv.setItem(27, button(Material.GOLD_INGOT, ChatColor.GOLD + "" + ChatColor.BOLD + "Coin boosts",
-                ChatColor.GRAY + "Short-team boost per team (a trio normally",
-                ChatColor.GRAY + "gets x1.33). Set your own, e.g. x1.15.",
-                ChatColor.DARK_GRAY + "/mcm boost <team> <1.0-4.0|auto>"));
+                ChatColor.GRAY + "Boost any team's coins (short or not):",
+                ChatColor.GRAY + "x1.2 for a weaker team, x0.9 for a strong one.",
+                ChatColor.GRAY + "Team coins only; individual boards stay raw.",
+                ChatColor.DARK_GRAY + "/mcm boost <team> <0.1-10|auto>"));
         inv.setItem(33, button(Material.RED_WOOL, ChatColor.GREEN + "" + ChatColor.BOLD + "Auto-balance teams",
                 ChatColor.GRAY + "Spread every online non-staff player across the",
                 ChatColor.GRAY + "" + count + " teams in use, up to " + size + " each.",
@@ -637,9 +638,9 @@ final class AdminTools implements Listener {
                 if (lastShift) plugin.adminSetBoost(t, null);
                 else {
                     Double cur = plugin.adminBoostOverride(t);
-                    double base = cur != null ? cur : plugin.adminAutoBoost(t) > 1.0 ? plugin.adminAutoBoost(t) : 1.0;
+                    double base = cur != null ? cur : plugin.adminAutoBoost(t);
                     double next = Math.round((base + (right ? -0.05 : 0.05)) * 100.0) / 100.0;
-                    plugin.adminSetBoost(t, Math.max(1.0, Math.min(4.0, next)));
+                    plugin.adminSetBoost(t, Math.max(TeamScoring.MIN_BOOST, Math.min(TeamScoring.MAX_BOOST, next)));   // owner 2026-12-09: any team, below x1 too
                 }
                 p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
                 openBoost(p);
@@ -655,7 +656,7 @@ final class AdminTools implements Listener {
         }
     }
 
-    /** owner 2026-12-07: per-team short-team coin boost (same as /mcm boost). */
+    /** owner 2026-12-07 / 2026-12-09: per-team coin boost, any team, x0.1-x10 (same as /mcm boost). */
     private void openBoost(Player p) {
         Menu m = new Menu(Kind.BOOST, null);
         Inventory inv = Bukkit.createInventory(m, 27, ChatColor.DARK_RED + "Admin Tools " + ChatColor.DARK_GRAY + "- Coin boosts");
@@ -673,8 +674,8 @@ final class AdminTools implements Listener {
                             + (o != null ? ChatColor.AQUA + "  x" + String.format(java.util.Locale.ROOT, "%.2f", o) : ChatColor.GRAY + "  auto"),
                     ChatColor.GRAY + "Playing: " + live,
                     ChatColor.GRAY + "Automatic boost now: x" + String.format(java.util.Locale.ROOT, "%.2f", auto),
-                    o != null ? ChatColor.AQUA + "Your boost: x" + String.format(java.util.Locale.ROOT, "%.2f", o)
-                            + (auto > 1.0 ? " (in use)" : " (used once the team is short)") : ChatColor.GRAY + "Your boost: none (automatic)",
+                    o != null ? ChatColor.AQUA + "Your boost: x" + String.format(java.util.Locale.ROOT, "%.2f", o) + " (in use)"
+                            : ChatColor.GRAY + "Your boost: none (automatic)",
                     ChatColor.YELLOW + "Left-click +0.05   Right-click -0.05",
                     ChatColor.YELLOW + "Shift-click: back to automatic"));
         }

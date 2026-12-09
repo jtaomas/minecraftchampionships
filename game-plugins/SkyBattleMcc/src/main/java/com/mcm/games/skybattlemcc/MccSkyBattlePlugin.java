@@ -79,10 +79,9 @@ public final class MccSkyBattlePlugin extends JavaPlugin {
                 Player t = org.bukkit.Bukkit.getPlayerExact(args[1]);
                 if (t == null) { sender.sendMessage(ChatColor.RED + "Not online."); return true; }
                 try {
+                    game.skymart.add(t.getUniqueId(), Integer.parseInt(args[2]), Integer.parseInt(args[3]));
                     int[] w = game.skymart.walletOf(t.getUniqueId());
-                    w[0] += Integer.parseInt(args[2]);
-                    w[1] += Integer.parseInt(args[3]);
-                    sender.sendMessage(ChatColor.GREEN + "Wallet of " + t.getName() + ": " + w[0] + " gold, " + w[1] + " diamonds.");
+                    sender.sendMessage(ChatColor.GREEN + "Wallet of " + t.getName() + ": " + w[0] + " team gold, " + w[1] + " diamonds.");
                 } catch (NumberFormatException e) { sender.sendMessage(ChatColor.RED + "Numbers please."); }
             }
             case "clear" -> {
