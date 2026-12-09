@@ -38,9 +38,11 @@ border:
   # Keeps going in overtime. Never drops below a coin crate that is still in play.
   height-limit:
     enabled: true
-    start-above-top: 2          # start Y = the Last Stand area's highest block + 1 + this
-    end-above-ground: 4         # end Y = the map centre's standing level (pad floor + 1) + this
-    seconds: 75                 # time to come down from start to end
+    start-above-top: 2          # start Y = the highest block inside the border + 1 + this
+    end-above-ground: 3         # end Y = the map centre's standing level (pad floor + 1) + this: everyone fights on the ground
+    with-final-shrink: true     # owner 2026-12-09: starts with the FINAL SHRINK and reaches the end as Last Stand starts (over the
+                                # shrink's seconds), from above the highest block inside the border (trees, circus top...)
+    seconds: 75                 # only used when with-final-shrink is false (then it starts at Last Stand)
     damage-hp: 1.0              # hp per damage tick while above it (1 hp = half a heart)...
     damage-interval-ticks: 10   # ...every this many ticks (-> 1 heart per second)
 

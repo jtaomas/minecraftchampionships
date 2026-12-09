@@ -1081,6 +1081,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 borderTargetRadius = st.radius();
                 world.getWorldBorder().setSize(st.radius() * 2.0, Math.max(1, st.shrinkSeconds()));
                 boolean fin = isFinalStage();
+                // owner 2026-12-09: the height limit comes down WITH the final shrink (it used to wait for Last Stand and
+                // barely moved before the round ended), so it is on the ground when Last Stand starts.
+                if (fin && plugin.getConfig().getBoolean("border.height-limit.with-final-shrink", true))
+                    startHeightLimit(Math.max(5, st.shrinkSeconds()));
                 ctx.broadcast(ChatColor.RED + "[!] " + ChatColor.GRAY + (fin ? "The border is making its final shrink!" : "The border is shrinking!"));
                 for (Player p : ctx.participants()) {
                     McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + (fin ? "FINAL SHRINK!" : "BORDER SHRINKING!"),
@@ -1643,11 +1647,17 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     }
 
     private void startHeightLimit() {
+        startHeightLimit(Math.max(5, plugin.getConfig().getInt("border.height-limit.seconds", 75)));
+    }
+
+    private void startHeightLimit(int seconds) {
         if (heightLimitActive || world == null || ctx == null) return;
         if (!plugin.getConfig().getBoolean("border.height-limit.enabled", true)) return;
         WorldBorder wb = world.getWorldBorder();
         int bcx = (int) Math.floor(wb.getCenter().getX()), bcz = (int) Math.floor(wb.getCenter().getZ());
-        int r = (int) Math.ceil(Math.min(borderLastStandRadius, wb.getSize() / 2.0));
+        // start above the highest block anywhere inside the border right now (tall trees, circus tents...), so nobody is
+        // above it at the start, and it comes down over all of them
+        int r = (int) Math.ceil(wb.getSize() / 2.0);
         int minY = world.getMinHeight();
         int top = minY;
         for (int x = bcx - r; x <= bcx + r; x++) {
@@ -1663,8 +1673,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             }
         }
         double startAbove = plugin.getConfig().getDouble("border.height-limit.start-above-top", 2.0);
-        double endAbove = plugin.getConfig().getDouble("border.height-limit.end-above-ground", 4.0);
-        int seconds = Math.max(5, plugin.getConfig().getInt("border.height-limit.seconds", 75));
+        double endAbove = plugin.getConfig().getDouble("border.height-limit.end-above-ground", 3.0);
         // ground = the standing level of the map centre (the spawn pads / cornucopia floor)
         double groundFeet = activeCenterY() + 1.0;
         heightStartY = top + 1.0 + Math.max(0.0, startAbove);
@@ -1675,7 +1684,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         plugin.getLogger().info("[SG] height limit on " + activeMapId() + ": y " + Math.round(heightStartY) + " -> "
                 + Math.round(heightEndY) + " over " + seconds + "s (Last Stand top block y " + top + ")");
         ctx.broadcast(ChatColor.RED + "" + ChatColor.BOLD + "⚠ HEIGHT LIMIT! " + ChatColor.RED
-                + "A ceiling is coming down over the Last Stand: from Y " + (int) Math.floor(heightStartY) + " to Y "
+                + "A ceiling is coming down to the ground at the centre: from Y " + (int) Math.floor(heightStartY) + " to Y "
                 + (int) Math.floor(heightEndY) + " in " + seconds + "s. Get off the roofs and fight!");
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!heightLimitOn() || ctx == null) return;
@@ -1688,7 +1697,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     /** True while the lowering height limit is in play (Last Stand, overtime included). */
     private boolean heightLimitOn() {
-        return running && heightLimitActive && world != null && phase == Phase.LAST_STAND;
+        return running && heightLimitActive && world != null && (phase == Phase.ACTIVE || phase == Phase.LAST_STAND);
     }
 
     private double heightFrac() {

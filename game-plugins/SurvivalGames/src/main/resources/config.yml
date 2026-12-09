@@ -34,9 +34,10 @@ border:
   # it take damage, no blocks above it. Keeps going in overtime.
   height-limit:
     enabled: true
-    start-above-top: 2          # start Y = the Last Stand area's highest block + 1 + this
-    end-above-ground: 4         # end Y = the map centre's standing level (pad floor + 1) + this
-    seconds: 75
+    start-above-top: 2          # start Y = the highest block inside the border + 1 + this
+    end-above-ground: 3         # end Y = the map centre's standing level (pad floor + 1) + this: everyone fights on the ground
+    with-final-shrink: true     # owner 2026-12-09: comes down during the final shrink, on the ground when Last Stand starts
+    seconds: 75                 # only used when with-final-shrink is false
     damage-hp: 1.0
     damage-interval-ticks: 10
 
