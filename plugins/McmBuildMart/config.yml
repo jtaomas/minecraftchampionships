@@ -44,3 +44,7 @@ gold:
 # Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
 # glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
 team-glow: true
+
+# owner 2026-12-09: false = the copy plot is a straight copy of the reference (same blocks, same places, same facing).
+# true = the old copy turned 180 degrees (looked flipped to players).
+copy-plot-turned: false

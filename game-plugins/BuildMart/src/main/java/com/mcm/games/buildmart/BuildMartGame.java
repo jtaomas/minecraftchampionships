@@ -62,6 +62,9 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     // ---------------------------------------------------------------- config
     private int gameSeconds, pregameSeconds, regrowTicks, coinBase, coinDecay, coinMin, coinPerStar;
     private double partialShare = 1.0;
+    // owner 2026-12-09: the copy plot is a straight copy of the reference build (same blocks in the same places, same
+    // facing). The old 180-degree turn (copy-plot-turned: true) made builds look flipped. Config copy-plot-turned.
+    private boolean copyTurned = false;
     private int[] eotm = {100, 50, 25};               // [MCC] Employee of the Month, top 3 teams per category (team pool)
     private List<Integer> rampCaps = List.of(16, 30);   // gallery.ramp-max-blocks: size cap of the 1st, 2nd... stocking
     private int stockNo;
@@ -164,6 +167,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         coinPerStar = Math.max(0, c.getInt("coins.per-star", 20));                  // [MCC] 20 per star
         goldBonus = Math.max(0, c.getInt("coins.gold-bonus", 30));
         partialShare = Math.max(0, Math.min(1, c.getDouble("coins.partial-share", 1.0)));   // [MCC] full % of the star value
+        copyTurned = c.getBoolean("copy-plot-turned", false);
         eotm = com.mcm.api.McmCoins.toIntArray(c.getList("coins.employee-of-the-month"), new int[]{100, 50, 25});
         bookEnabled = c.getBoolean("shopping-list-book", true);
         galleryEnabled = c.getBoolean("gallery.enabled", true);
@@ -430,12 +434,12 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             for (int y = 0; y < d.height; y++)
                 for (int z = 0; z < 7; z++)
                     for (int x = 0; x < 7; x++) {
-                        BlockData want = d.cellsR[y][z][x];
+                        BlockData want = (copyTurned ? d.cellsR : d.cells)[y][z][x];
                         if (want == null) continue;
                         Material item = BuildDef.shopItem(want);
                         if (item == null) continue;
                         String have = Canonical.of(world.getBlockAt(px + x, MallMap.PLOT_FLOOR_Y + 1 + y, pz + z).getBlockData());
-                        if (have.equals(d.canonR[y][z][x])) out.merge(item, -BuildDef.shopCount(want), Integer::sum);
+                        if (have.equals((copyTurned ? d.canonR : d.canon)[y][z][x])) out.merge(item, -BuildDef.shopCount(want), Integer::sum);
                     }
         }
         out.values().removeIf(n -> n <= 0);
@@ -805,7 +809,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         if (d != null) t.picked.add(d.id);
         recordSelected(t, s, d);
         if (d != null) {
-            placeFloor(px, MallMap.copyZ(), d, true);
+            placeFloor(px, MallMap.copyZ(), d, copyTurned);
             if (!t.goldSlot[s]) {
                 placeFloor(px, MallMap.templateZ(), d, false);
                 placeBuild(px, MallMap.templateZ(), d, null, false);
@@ -860,7 +864,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         for (int y = 0; y < BuildDef.MAX_H; y++)
             for (int z = 0; z < 7; z++)
                 for (int x = 0; x < 7; x++) {
-                    String want = y < d.height ? d.canonR[y][z][x] : Canonical.AIR;
+                    String want = y < d.height ? (copyTurned ? d.canonR : d.canon)[y][z][x] : Canonical.AIR;
                     String have = Canonical.of(world.getBlockAt(px + x, MallMap.PLOT_FLOOR_Y + 1 + y, pz + z).getBlockData());
                     if (!want.equals(Canonical.AIR)) {
                         total++;
@@ -1876,7 +1880,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                     if (t.slot[s] == null) { say(sender, "slot empty"); return true; }
                     int px = MallMap.plotX(t.room, s);
                     clearVolume(px, MallMap.copyZ(), false);
-                    placeBuild(px, MallMap.copyZ(), t.slot[s], a.length > 3 && a[3].equalsIgnoreCase("rotate") ? "rotate" : null, true);
+                    placeBuild(px, MallMap.copyZ(), t.slot[s], a.length > 3 && a[3].equalsIgnoreCase("rotate") ? "rotate" : null, copyTurned);
                     dirty.add((long) t.room * 3 + s);
                     say(sender, "filled team " + t.room + " slot " + (s + 1) + " with " + t.slot[s].id + (a.length > 3 ? " (one stair rotated)" : ""));
                 }
