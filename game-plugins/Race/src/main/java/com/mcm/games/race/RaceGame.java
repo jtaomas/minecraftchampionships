@@ -109,6 +109,8 @@ final class RaceGame implements McmGame {
         int wrongTicks;
         /** Consecutive ticks the boat has been seen above the floor (boatSettle). */
         int airTicks;
+        /** Consecutive fresh ticks the boat has rested on the floor (gravity goes off after 3). */
+        int settledTicks;
         /** owner 2026-12-07 (position HUD): tick each progress stage (lap * 1000 + checkpoint order) was first reached this round. */
         final java.util.TreeMap<Integer, Long> stages = new java.util.TreeMap<>();
         Racer(UUID id, String name, int rounds) { this.id = id; this.name = name; this.places = new int[rounds]; }
@@ -809,7 +811,7 @@ final class RaceGame implements McmGame {
         if (s.hideRacers) hideRacersSync();
         r.immuneUntil = tick + IMMUNE_TICKS;
         r.offTicks = 0; r.noBoatTicks = 0;
-        r.airTicks = 0; glide.reset(p.getUniqueId());             // a new boat starts with no grounded speed to restore
+        r.airTicks = 0; r.settledTicks = 0; glide.reset(p.getUniqueId());   // a new boat starts with no grounded speed to restore
         if (plugin.getConfig().getBoolean("debug-hits", false))
             plugin.getLogger().info(String.format("Race seat: %s boat at local (%.1f, %.2f, %.1f) yaw %.0f", p.getName(), lx(bl.getX()), ly(bl.getY()), lz(bl.getZ()), bl.getYaw()));
     }
@@ -908,18 +910,30 @@ final class RaceGame implements McmGame {
         if (sy == BoatGlide.LIQUID) return;
         double gap = Double.isNaN(sy) ? 13.0 : bl.getY() - sy;          // no floor within 12 blocks: a deep drop, fall
         int rtt = Math.max(0, Math.min(6, (int) Math.round(p.getPing() / 50.0)));
-        boolean ahead = BoatGlide.dropAhead(world, bl.getX(), bl.getY(), bl.getZ(), r.vel.getX(), r.vel.getZ(), 2 + rtt);
-        if (gap > 0.12 || ahead) {
-            r.airTicks++;
-            if (!boat.hasGravity()) boat.setGravity(true);
-        } else if (gap <= 0.03 && Math.abs(r.vel.getY()) < 0.01) {
-            r.airTicks = 0;
-            if (boat.hasGravity()) boat.setGravity(false);
+        // owner 2026-12-09 (rubber banding "half the time for me, every time for others"): a tick with no move packet from the
+        // client (network jitter: 0 packets one tick, 2 the next) reads as "standing still". At an edge that made dropAhead false
+        // and switched gravity OFF a tick after it was switched on, so the NoGravity flag flickered and the client's boat could
+        // hover off the edge with in-air drag. Such a tick now changes nothing, and gravity only goes off after 3 grounded ticks.
+        boolean fresh = r.vel.lengthSquared() > 1e-8;
+        boolean gravBefore = boat.hasGravity();
+        if (fresh) {
+            boolean ahead = BoatGlide.dropAhead(world, bl.getX(), bl.getY(), bl.getZ(), r.vel.getX(), r.vel.getZ(), 2 + rtt);
+            if (gap > 0.12 || ahead) {
+                r.airTicks++;
+                r.settledTicks = 0;
+                if (!boat.hasGravity()) boat.setGravity(true);
+            } else if (gap <= 0.03 && Math.abs(r.vel.getY()) < 0.01) {
+                r.airTicks = 0;
+                if (++r.settledTicks >= 3 && boat.hasGravity()) boat.setGravity(false);
+            } else r.settledTicks = 0;
         }
         boolean pushed = glide.step(boat, p.getUniqueId(), r.vel, gap, rtt, tick >= r.slowUntil);
-        if (pushed && plugin.getConfig().getBoolean("debug-hits", false))
-            plugin.getLogger().info(String.format("Race glide: %s gap %.2f vel %.2f,%.2f,%.2f -> %.2f,%.2f,%.2f tick %d", p.getName(), gap,
-                    r.vel.getX(), r.vel.getY(), r.vel.getZ(), boat.getVelocity().getX(), boat.getVelocity().getY(), boat.getVelocity().getZ(), tick - goTick));
+        // debug-hits: one line per notable tick (push sent, gravity flag change, airborne tick with no move packet) with the
+        // racer's ping, so a playtest log shows whether a rubber band lines up with missed packets / high ping
+        if (plugin.getConfig().getBoolean("debug-hits", false) && (pushed || gravBefore != boat.hasGravity() || (!fresh && gap > 0.05)))
+            plugin.getLogger().info(String.format(Locale.ROOT, "Race glide: %s ping %dms gap %.2f vel %.2f,%.2f,%.2f%s%s%s tick %d", p.getName(), p.getPing(), gap,
+                    r.vel.getX(), r.vel.getY(), r.vel.getZ(), pushed ? " PUSH" : "", gravBefore != boat.hasGravity() ? (boat.hasGravity() ? " GRAV-ON" : " GRAV-OFF") : "",
+                    fresh ? "" : " NO-PACKET", tick - goTick));
     }
 
     /**
