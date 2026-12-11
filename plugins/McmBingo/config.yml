@@ -17,11 +17,11 @@ card:
 # Every value is a TEAM pool shared amongst the team: each member gets the MCC per-member share (pool / 4).
 coins:
   # Bingo: coins per square by tier [easy, medium, hard, very hard]. MCC pays the same for every square: 50.
-  bingo-tier: [60, 60, 60, 60]   # owner 2026-12-07: 60 (was 100) so Bingo pays about the same in total now every team gets the full value
+  bingo-tier: [45, 45, 45, 45]   # owner 2026-12-11 balance: Bingo still paid the most (MCC 2: 316/player vs ~240 typical) - was 60
   # % of that for the 1st team to get the square, 2nd, 3rd, ...; the last value also covers every later team
   bingo-placement-percent: [125, 100]   # owner 2026-12-07 (player idea): a square never loses value; the 1st team gets a +25% bonus, every later team 100% (was MCC 100/80/60/40/20/10)
-  bingo-line-first-4: 75     # owner 2026-12-07: lines nerfed hard (was 250: two teams got a ~3k lead from lines in MCC 2)
-  bingo-line-later: 40       # owner 2026-12-07: was 125
+  bingo-line-first-4: 55     # owner 2026-12-11 balance: was 75 (250 before 12-07)
+  bingo-line-later: 30       # owner 2026-12-11 balance: was 40
   bingo-line-max-paid: 12    # [MCC] all 12 lines pay (was OURS cap 6)
   bingo-full-card: 0         # OURS: MCC has no full-card bonus (0 = off)
   # Lockout Bingo (OURS: lockout is not in current MCC; old MCC lockout paid per item, see COINS.md)

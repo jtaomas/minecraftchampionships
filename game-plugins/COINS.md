@@ -279,3 +279,20 @@ Build Mart (20 per star, full partial credit, Employee of the Month), Battle Box
 bonus, the event multipliers, team pool splitting, the Battle Box / Parkour Tag byes. Meltdown, Sky Battle, Grid Runners, Sands
 of Time and Dodgebolt already matched. Parkour Warrior keeps its per-challenge coins. The balance passes above are superseded
 for these games.
+
+## Owner balance 2026-12-11
+
+Owner: "Hole in the Wall is giving like nothing, Bingo so much, Battle Box like nothing, Parkour so much, Sky Battle like nothing".
+MCC 2 base coins per player (multiplier divided out; a typical game ~240): TGTTOS 418 (MCC 1: 403), Bingo 316, Parkour Warrior 300,
+Battle Box 222, Hole in the Wall 174. Live configs (plugins/<plugin>/config.yml) changed, each line marked "owner 2026-12-11 balance":
+
+| Game | Change |
+|---|---|
+| Bingo | squares 60 -> 45, lines 75/40 -> 55/30 (x0.75, on top of the 12-07 nerf) |
+| Parkour Warrior | x0.8: main 12 -> 10, bonus 8/12/16, endings 25/50/80, replica course checkpoints 10..20, finish 80 |
+| TGTTOS | x0.6: finish 21, top 10 41..18, team 52/39/26/13 |
+| Hole in the Wall | x1.4-1.5: outlive 3, wall 3, placement 140/100/45 |
+| Battle Box | x1.3: elimination 20, round win 210, draw 80, bye 105 |
+| Sky Battle | x1.5: kill 60, survive-death 3, alive-at-end 75, team bonus 98..8 |
+
+Check against MCC 3 (and MCC 4) per-game numbers once they are in.

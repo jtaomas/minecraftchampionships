@@ -63,16 +63,16 @@ timed:
 # Main challenge = main coins; bonus track 1/2/3 of a hub (bronze/silver/gold) pays more; both grow by stage-scale per stage above 1.
 # Finishing an ending (Easy / Medium / Hard) pays a finish bonus.
 coins:
-  main: 12
+  main: 10   # owner 2026-12-11 balance: Parkour Warrior paid ~300/player in MCC 2 vs ~240 typical - was 12
   stage-scale: 0.15
   bonus:
-    bronze: 10   # owner 2026-12-01: bonus tracks nerfed a little (were 12/18/24) to line up with the main coins
-    silver: 15
-    gold: 20
+    bronze: 8    # owner 2026-12-11 balance: was 10/15/20
+    silver: 12
+    gold: 16
   ending:
-    easy: 30
-    medium: 60
-    hard: 100
+    easy: 25     # owner 2026-12-11 balance: was 30/60/100
+    medium: 50
+    hard: 80
   # A linear replica map (format linear, one line of sections, no branches or difficulty multipliers) pays from its own block,
   # keyed by the map id: checkpoints = coins per checkpoint in course order (the last entry repeats), or checkpoint = one value
   # for all; finish = the course completion. Missing = coins.main x stage-scale per stage / ending.hard. Reason lines read
@@ -80,9 +80,9 @@ coins:
   course:
     mcc6_full:
       # 23 checkpoints, 8 stages of 3 sections (stage 1: 4 coins ... stage 8: 8 coins), the stage scale of coins.main
-      checkpoints: [12, 12, 12, 15, 15, 15, 15, 15, 15, 19, 19, 19, 19, 19, 19, 22, 22, 22, 25, 25, 25, 25, 25]
-      finish: 100      # the last section, The Final Tower (= the hard-ending value; there is one ending)
+      checkpoints: [10, 10, 10, 12, 12, 12, 12, 12, 12, 15, 15, 15, 15, 15, 15, 18, 18, 18, 20, 20, 20, 20, 20]   # owner 2026-12-11 balance: x0.8
+      finish: 80      # the last section, The Final Tower (= the hard-ending value; there is one ending)
     mcc10_full:
       # 23 checkpoints, 8 stages of 3 sections, same scale as mcc6_full
-      checkpoints: [12, 12, 12, 15, 15, 15, 15, 15, 15, 19, 19, 19, 19, 19, 19, 22, 22, 22, 25, 25, 25, 25, 25]
-      finish: 100      # the last section, The Final Tower
+      checkpoints: [10, 10, 10, 12, 12, 12, 12, 12, 12, 15, 15, 15, 15, 15, 15, 18, 18, 18, 20, 20, 20, 20, 20]   # owner 2026-12-11 balance: x0.8
+      finish: 80      # the last section, The Final Tower

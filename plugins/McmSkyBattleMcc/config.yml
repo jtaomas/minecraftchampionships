@@ -11,10 +11,10 @@ announce-remaining: [10, 5, 3, 2]
 
 # MCC 30 coins (base x1.0, the core applies the event multiplier). Per round.
 coins:
-  kill: 40
-  survive-death: 2            # every other player who dies while you are alive
-  alive-at-end: 50            # round pot, split among the surviving members of the winning team
-  team-bonus: [65, 55, 46, 37, 29, 22, 16, 12, 8, 5]   # by order the team was knocked out (1st = last standing); pool, core divides by 4 per member
+  kill: 60                    # owner 2026-12-11 balance: owner 'Sky Battle is giving like nothing' (half of Race at x1.5 in MCC 3) - all x1.5
+  survive-death: 3            # every other player who dies while you are alive (was 2)
+  alive-at-end: 75            # round pot, split among the surviving members of the winning team (was 50)
+  team-bonus: [98, 83, 69, 56, 44, 33, 24, 18, 12, 8]   # x1.5 (was MCC 65..5); by order knocked out; pool, core divides by 4 per member
 
 death:
   void-depth: 12
@@ -46,9 +46,10 @@ height-limit:
   # owner 2026-12-09: on the three MCC maps the limit stops 4 blocks above the raised centre ring instead (map y, above
   # map.base-y), so only the walls push players down into the inner valley / courtyard / plaza.
   end-y:
-    blizzard: 22              # castle walkway ring y 18 + 4
+    blizzard: 23              # owner 2026-12-11: world Y 123 (base-y 100 + 23), just stops skybasing
     coral: 15                 # ring around the valley, highest ground y 11 + 4
     metro: 26                 # ring around the sunken plaza y 22 + 4
+  sync-with-walls: [blizzard]  # owner 2026-12-11: these maps lower the limit from GO, reaching end-y as the walls reach the middle
   blocks-per-second: 0.75     # lowering speed...
   max-seconds: 90             # ...but it always reaches the end within this many seconds (faster on taller maps)
   damage-hp: 1.0              # hp per damage tick while above the limit (1 hp = half a heart)
@@ -60,7 +61,7 @@ skymart:
   diamonds-per-kill: 1
 
 map:
-  layout: rotate              # rotate = Blizzard, Coral, Metro in turn; random = any of them, no repeat;
+  layout: random              # owner 2026-12-11: 3 rounds = the 3 maps in random order. rotate = Blizzard, Coral, Metro in turn; random = any of them, no repeat;
   rotate-each-round: true     # owner 2026-12-09: with rotate / random every round is the next map (3 rounds = all 3 maps)
                               # blizzard | coral | metro = always that map; islands = old procedural generator.
                               # The three maps are MCC recreations, map by Noxcrew / Minecraft Championship. In game: /sbm map <name>
