@@ -292,7 +292,9 @@ Battle Box 222, Hole in the Wall 174. Live configs (plugins/<plugin>/config.yml)
 | Parkour Warrior | x0.8: main 12 -> 10, bonus 8/12/16, endings 25/50/80, replica course checkpoints 10..20, finish 80 |
 | TGTTOS | x0.6: finish 21, top 10 41..18, team 52/39/26/13 |
 | Hole in the Wall | x1.4-1.5: outlive 3, wall 3, placement 140/100/45 |
-| Battle Box | x1.3: elimination 20, round win 210, draw 80, bye 105 |
-| Sky Battle | x1.5: kill 60, survive-death 3, alive-at-end 75, team bonus 98..8 |
+| Battle Box | x1.1 (after the MCC 3 check): elimination 17, round win 175, draw 66, bye 88 |
+| Sky Battle | x1.25 (after the MCC 3 check): kill 50, survive-death 2.5, alive-at-end 62, team bonus 81..6 |
+| Race | x0.8 (MCC 3: 325): finish 28, top 10 55..24, team 70/52/34/18 |
 
-Check against MCC 3 (and MCC 4) per-game numbers once they are in.
+MCC 3 (31 players, typical ~260) confirmed it: TGTTOS 404, Race 325, Bingo 312, Parkour Warrior 306, Rocket Spleef 260,
+Survival Games 259, Battle Box 237, Sky Battle 207, Hole in the Wall 183. Check again after MCC 4.

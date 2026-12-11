@@ -25,10 +25,10 @@ max-rounds: 9
 # (https://mcchampionship.fandom.com/wiki/Battle_Box; research/mcc_archive/battle_box/bb-2/notes.md). See game-plugins/COINS.md.
 # Team pools are shared: each member gets the MCC per-member share (pool / 4), e.g. 40 for a round win.
 coins:
-  elimination: 20         # owner 2026-12-11 balance: Battle Box paid ~220/player in MCC 2 vs ~240 typical, owner: 'giving like nothing' - was 15 (MCC)
-  round-win: 210           # owner 2026-12-11 balance: team pool, was 160 (MCC)
-  draw: 80                 # owner 2026-12-11 balance: was 60 (MCC)
-  bye: 105                 # owner 2026-12-11 balance: half a round win
+  elimination: 17         # owner 2026-12-11 balance (MCC 3 re-check): MCC 3 237/player vs ~260 typical -> x1.1 (was 15, MCC)
+  round-win: 175           # team pool, was 160 (MCC)
+  draw: 66                 # was 60 (MCC)
+  bye: 88                  # half a round win
 
 # Uneven teams: the bigger side benches (bigger - smaller) random players each match (fair rotation); they spectate their
 # own arena and earn no coins. false = play uneven.

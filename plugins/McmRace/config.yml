@@ -98,11 +98,11 @@ karma:                       # (default) thresholds; karma decays every second
 # OURS: Race (elytra and boat races) is not an MCC game. It uses the MCC TGTTOSAWAF coins, the closest MCC race.
 # owner 2026-12-01: 9 rounds stay (more fun); every per-round value is MCC x0.867 so the game totals 1.3x MCC (6 rounds)
 coins:
-  finish-first: 35          # [MCC x0.867] MCC 40
+  finish-first: 28          # owner 2026-12-11 balance (MCC 3 re-check): Race paid 325/player in MCC 3 vs ~260 typical -> x0.8 (was 35)
   finish-step: 1             # MCC: 1 less per lower placement (40, 39, 38, ...)
   finish-minimum: 0
-  top10-bonus: [69, 65, 61, 56, 52, 48, 43, 39, 35, 30]   # [MCC x0.867] MCC 80..35
-  team-bonus: [87, 65, 43, 22]   # [MCC x0.867] MCC 100/75/50/25, shared
+  top10-bonus: [55, 52, 49, 45, 42, 38, 34, 31, 28, 24]   # x0.8 (was 69..30)
+  team-bonus: [70, 52, 34, 18]   # x0.8 (was 87/65/43/22), shared
   line-bonus-tier: [5, 15]   # OURS (owner feedback 3; MCC has no line bonus): per gate group the best tier flown pays once: medium (orange) 5, hard (red) 15
   line-bonus-cap: 75         # OURS: max per racer per round; paid only on finishing
 

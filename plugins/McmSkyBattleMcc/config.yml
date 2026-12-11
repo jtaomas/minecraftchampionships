@@ -11,10 +11,10 @@ announce-remaining: [10, 5, 3, 2]
 
 # MCC 30 coins (base x1.0, the core applies the event multiplier). Per round.
 coins:
-  kill: 60                    # owner 2026-12-11 balance: owner 'Sky Battle is giving like nothing' (half of Race at x1.5 in MCC 3) - all x1.5
-  survive-death: 3            # every other player who dies while you are alive (was 2)
-  alive-at-end: 75            # round pot, split among the surviving members of the winning team (was 50)
-  team-bonus: [98, 83, 69, 56, 44, 33, 24, 18, 12, 8]   # x1.5 (was MCC 65..5); by order knocked out; pool, core divides by 4 per member
+  kill: 50                    # owner 2026-12-11 balance (MCC 3 re-check): MCC 3 207/player vs ~260 typical -> x1.25 (was MCC 40)
+  survive-death: 2.5          # every other player who dies while you are alive (was 2)
+  alive-at-end: 62            # round pot, split among the surviving members of the winning team (was 50)
+  team-bonus: [81, 69, 58, 46, 36, 28, 20, 15, 10, 6]   # x1.25 (was MCC 65..5); by order knocked out; pool, core divides by 4 per member
 
 death:
   void-depth: 12
