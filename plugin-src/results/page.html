@@ -333,7 +333,7 @@ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null
 function tc(t){return COL[t]||"#888"}
 function fmt(n){return Math.round(n).toLocaleString("en-US")}
 function sorted(){return DATA.slice().sort(function(a,b){return a.number-b.number})}
-function cur(){var s=sorted(),d=null;if(sel!=null)d=s.filter(function(x){return x.number===sel})[0];if(d)return d;var c=s.filter(function(x){return x.complete&&!x.placeholder});return (c.length?c[c.length-1]:s[s.length-1])||null}
+function cur(){var s=sorted(),d=null;if(sel!=null)d=s.filter(function(x){return x.number===sel})[0];if(d)return d;var c=s.filter(function(x){return (x.complete||x.cutOff)&&!x.placeholder});return (c.length?c[c.length-1]:s[s.length-1])||null}
 function title(d){var t=d.title||("MCC"+d.number);return t.replace(/^([A-Za-z]+)(\d+)$/,"$1 $2")}
 function icon(g){var i=el("img","ic");i.alt="";i.src="icons/game_"+(ICON[g.id]||"hidden")+".png";return i}
 function tname(t){return ANIMAL[t]?t+" "+ANIMAL[t]:(t||"")}
@@ -833,10 +833,10 @@ function render(){
   var G=game!=null?d.games[game]:null,md=model(d);
   /* row 1: picker + games */
   var r1=el("div","row1"),pk=el("div","picker"),pb=el("button","pbtn");
-  pb.appendChild(el("span","",title(d)+(d.placeholder?" (results pending)":d.complete?"":" (live)")));
+  pb.appendChild(el("span","",title(d)+(d.placeholder?" (results pending)":d.complete?"":d.cutOff?" (unfinished)":" (live)")));
   pb.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 30 20"><path d="M10 8l5 5 5-5"/></svg>');
   var mn=el("div","menu");
-  sorted().reverse().forEach(function(x){var b=el("button",x===d?"on":"",title(x)+(x.placeholder?" (results pending)":x.complete?"":" (live)"));b.onclick=function(){sel=x.number;game=null;render()};mn.appendChild(b)});
+  sorted().reverse().forEach(function(x){var b=el("button",x===d?"on":"",title(x)+(x.placeholder?" (results pending)":x.complete?"":x.cutOff?" (unfinished)":" (live)"));b.onclick=function(){sel=x.number;game=null;render()};mn.appendChild(b)});
   pb.onclick=function(e){e.stopPropagation();mn.classList.toggle("open")};
   pk.appendChild(pb);pk.appendChild(mn);r1.appendChild(pk);
   var gs=el("div","games");
@@ -881,12 +881,12 @@ function render(){
     var key="m:"+d.number+":"+(G?game:"all")+":"+t.name,dr=tdrop(t.name,md.pl.filter(function(p){return p.team===t.name&&(G?p.v>0||t.mem.indexOf(p)>=0:true)}),key);lst.appendChild(dr);toggler(r,dr,key)});
   lb.appendChild(lst);cols.appendChild(lb);
   var rc=el("div","rc");
-  if(!G){var c=el("div","card");c.appendChild(el("div","k",d.complete?"Final standings":"Live standings"));
+  if(!G){var c=el("div","card");c.appendChild(el("div","k",d.complete?"Final standings":d.cutOff?"Standings when the server shut down":"Live standings"));
     var w=el("div","w"),top=md.tm[0],ti2=ticon((d.winner&&d.winner.team)||top.name);w.appendChild(ti2);
     var wt=el("div"),wn=(d.winner&&d.winner.team)||top.name;
     wt.appendChild(el("div","wn",tname(wn)));
     var dt="";try{dt=new Date(d.startTime).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"})}catch(e){}
-    wt.appendChild(el("div","ws",(d.complete?(d.winner&&d.winner.tie?"Champions (tie on coins)":"Champions"):"Leading")+" · "+d.games.filter(function(g){return g.id!=="lobby"}).length+" games"+(dt?" · "+dt:"")));
+    wt.appendChild(el("div","ws",(d.complete?(d.winner&&d.winner.tie?"Champions (tie on coins)":"Champions"):d.cutOff?"Most coins · no champion declared":"Leading")+" · "+d.games.filter(function(g){return g.id!=="lobby"}).length+" games"+(dt?" · "+dt:"")));
     w.appendChild(wt);c.appendChild(w);rc.appendChild(c)}
   if(G){var gl=d.games.filter(function(g){return g.id!=="lobby"}),gn=gl.indexOf(G)+1,gc=el("div","gcard"),gh=el("div","gh");
     gh.appendChild(icon(G));var gt=el("div");gt.appendChild(el("div","gn","Game "+gn+"/"+gl.length));gt.appendChild(el("div","gs",G.name+(G.map&&G.map!=="default"?" · "+G.map:"")));gh.appendChild(gt);gc.appendChild(gh);
