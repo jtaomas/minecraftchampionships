@@ -351,8 +351,12 @@ function head(name,team,sz,skin){
 function diff(host,n){var d=el("span","diff","+"+fmt(n));host.appendChild(d);setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},1700)}
 /* owner 2026-12-04: coins without the short-team boost, per game index -> uuid. Exact when the server recorded each
    payment's boost (boostRecorded); for older events estimated as team size / players on the team in that game. */
+/* owner 2026-12-11: events from 2026-12-09 on record each player's RAW coins (no team boost - short-team or manual - and no
+   ELO-cap nerf). Every individual leaderboard uses them, like in game; team totals stay boosted. */
+function PC(d,g){return (d.rawRecorded&&g.playerRawCoins)||g.playerCoins||{}}
 function baseCoins(d){
   if(d._b)return d._b;
+  if(d.rawRecorded){var R={};d.games.forEach(function(g){R[g.index]=PC(d,g)});d._b=R;d._bExact=true;return R}
   var exact=!!d.boostRecorded,ts=d.teamSize||4,fac={},B={};
   if(!exact)d.games.forEach(function(g){var c={},pt=g.playerTeams||{};for(var u in pt){c[pt[u]]=(c[pt[u]]||0)+1}fac[g.index]=c});
   (d.payments||[]).forEach(function(p){var f=1;
@@ -368,7 +372,8 @@ function baseOf(d,uuid,G,cum){var B=baseCoins(d),s=0;
 function model(d){
   var G=game!=null?d.games[game]:null,cum=G&&lbmode==="event";
   function upTo(f,k){var s=0;for(var i=0;i<=game;i++){var m=d.games[i]&&d.games[i][f];if(m&&m[k])s+=m[k]}return s}
-  var pl=d.players.map(function(p){return {uuid:p.uuid,name:p.name,team:(G&&!cum&&G.playerTeams&&G.playerTeams[p.uuid])||p.team,v:cum?upTo("playerCoins",p.uuid):G?((G.playerCoins&&G.playerCoins[p.uuid])||0):p.total}});
+  var RAW=!!d.rawRecorded,PF=RAW?"playerRawCoins":"playerCoins";
+  var pl=d.players.map(function(p){return {uuid:p.uuid,name:p.name,team:(G&&!cum&&G.playerTeams&&G.playerTeams[p.uuid])||p.team,v:cum?upTo(PF,p.uuid):G?((G[PF]&&G[PF][p.uuid])||0):(RAW&&p.rawTotal!=null?p.rawTotal:p.total)}});
   var tm=d.teams.map(function(t){return {name:t.name,v:cum?upTo("teamCoins",t.name):G?((G.teamCoins&&G.teamCoins[t.name])||0):t.total,
     mem:pl.filter(function(p){return p.team===t.name}).sort(function(a,b){return b.v-a.v||a.name.localeCompare(b.name)}).slice(0,4)}});
   pl.sort(function(a,b){return b.v-a.v||a.name.localeCompare(b.name)});
@@ -488,7 +493,7 @@ function tdrop(team,rows,key){var w=el("div","tdrop"+(openT[key]?" open":"")),in
 function toggler(row,drop,key){if(openT[key])row.classList.add("open");row.onclick=function(){openT[key]=!openT[key];row.classList.toggle("open",!!openT[key]);drop.classList.toggle("open",!!openT[key])}}
 /* a player's rank and coins in every game of the event (rank among everyone who played that game, ties share a rank) */
 function pdrop(d,p,key){var w=el("div","tdrop"+(openT[key]?" open":"")),inn=el("div"),l=el("div","pdl");l.style.setProperty("--tc",tc(p.team));
-  d.games.forEach(function(g,gi){if(g.id==="lobby")return;var pc=g.playerCoins||{};var vals=Object.keys(pc).map(function(k){return pc[k]});
+  d.games.forEach(function(g,gi){if(g.id==="lobby")return;var pc=PC(d,g);var vals=Object.keys(pc).map(function(k){return pc[k]});
     if(!(p.uuid in pc))return;var v=pc[p.uuid],tot=vals.reduce(function(a,b){return a+b},0);
     var r=el("div","pdr"+(game===gi?" cur":""));r.appendChild(icon(g));r.appendChild(el("span","gnm",g.name));
     var rk=1+vals.filter(function(x){return x>v}).length,k=el("span","grk"+(tot>0&&rk<=3?" g"+rk:""));
@@ -890,7 +895,7 @@ function render(){
   var sb=el("div","statsBox"),sh3=el("h3","","Individual coin count");sb.appendChild(sh3);
   var bsw=seg("boost","sgc bsw",[["on","With boost"],["off","No boost"]],boostMode,function(v){boostMode=v;render()});
   bsw.title="Short-team boost: a team with fewer players than the full team size gets its coins multiplied (3 of 4 = x1.33). ELO-cap nerf: a team over the ELO cap has its coins reduced. 'No boost' shows every player's raw coins without either.";
-  sh3.appendChild(bsw);
+  if(d.rawRecorded){boostMode="on";sb.appendChild(el("div","bnote","Each player’s own coins: no team boost and no ELO-cap nerf. Team totals include them."))}else sh3.appendChild(bsw);
   var PL=boostMode==="off"?md.nb:md.pl;
   if(boostMode==="off"){baseCoins(d);sb.appendChild(el("div","bnote",d._bExact?"Coins without the short-team boost and the ELO-cap nerf.":"Coins without the short-team boost and ELO-cap nerf (estimated from team sizes; this event did not record each boost)."))}
   var prank={};PL.forEach(function(p,i){prank[p.uuid]=i});
