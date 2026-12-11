@@ -1,0 +1,93 @@
+{
+ "event": 3,
+ "source": "glenaven.com/elo.html team builder (Supabase teams, event 3), saved 2026-12-11",
+ "teams": [
+  {
+   "team": "Red",
+   "members": [
+    "aFein",
+    "upside_frown",
+    "bicycl01",
+    "Bruh_Meme_01"
+   ],
+   "elo_avg": null,
+   "elo_over": 0
+  },
+  {
+   "team": "Orange",
+   "members": [
+    "skibertum",
+    "anemioa",
+    "DoubleARON2602"
+   ],
+   "elo_avg": 2117,
+   "elo_over": 0
+  },
+  {
+   "team": "Yellow",
+   "members": [
+    "cwign",
+    "yeetdapro",
+    "wherewhyhow",
+    "Azenami"
+   ],
+   "elo_avg": 2656.5,
+   "elo_over": 257
+  },
+  {
+   "team": "Lime",
+   "members": [
+    "ogkd",
+    "Suhji",
+    "RealBottomG",
+    "Zbwa"
+   ],
+   "elo_avg": 2116,
+   "elo_over": 0
+  },
+  {
+   "team": "Green",
+   "members": [
+    "Psyquack_",
+    "but_why_thou",
+    "Sskyfi",
+    "PixelFireBall"
+   ],
+   "elo_avg": 2452.5,
+   "elo_over": 53
+  },
+  {
+   "team": "Cyan",
+   "members": [
+    "leetdestroyer",
+    "aesio",
+    "Yugodo",
+    "Vortorix"
+   ],
+   "elo_avg": 2298.3,
+   "elo_over": 0
+  },
+  {
+   "team": "Purple",
+   "members": [
+    "derlinmerit",
+    "hkho",
+    "shosh1n",
+    "PineappleZeWiz"
+   ],
+   "elo_avg": 2564.3,
+   "elo_over": 164
+  },
+  {
+   "team": "Pink",
+   "members": [
+    "DerpyLi123",
+    "di4mydns",
+    "Spookyhi",
+    "vvs8888"
+   ],
+   "elo_avg": 1677.8,
+   "elo_over": 0
+  }
+ ]
+}

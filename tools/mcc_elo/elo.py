@@ -120,6 +120,8 @@ def load_events():
     events = []
     for f in files:
         d = json.load(open(f, encoding='utf-8'))
+        if d.get('placeholder'):
+            continue   # results not in yet (e.g. MCC 3, 2026-12-11)
         names = {p['uuid']: p['name'] for p in d.get('players', [])}
         pays = {}
         for pay in d.get('payments', []):

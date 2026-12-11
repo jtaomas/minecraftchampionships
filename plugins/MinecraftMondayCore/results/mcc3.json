@@ -1,0 +1,111 @@
+{
+ "v": 1,
+ "complete": false,
+ "placeholder": true,
+ "number": 3,
+ "title": "MCC3",
+ "mcc": true,
+ "note": "The server shut down during the final game. The results are on another PC and will be added here soon.",
+ "playerCount": 31,
+ "teamCount": 8,
+ "teams": [
+  {
+   "name": "Red",
+   "total": 0,
+   "coinSum": 0,
+   "players": [
+    "aFein",
+    "upside_frown",
+    "bicycl01",
+    "Bruh_Meme_01"
+   ],
+   "perGame": []
+  },
+  {
+   "name": "Orange",
+   "total": 0,
+   "coinSum": 0,
+   "players": [
+    "skibertum",
+    "anemioa",
+    "DoubleARON2602"
+   ],
+   "perGame": []
+  },
+  {
+   "name": "Yellow",
+   "total": 0,
+   "coinSum": 0,
+   "players": [
+    "cwign",
+    "yeetdapro",
+    "wherewhyhow",
+    "Azenami"
+   ],
+   "perGame": []
+  },
+  {
+   "name": "Lime",
+   "total": 0,
+   "coinSum": 0,
+   "players": [
+    "ogkd",
+    "Suhji",
+    "RealBottomG",
+    "Zbwa"
+   ],
+   "perGame": []
+  },
+  {
+   "name": "Green",
+   "total": 0,
+   "coinSum": 0,
+   "players": [
+    "Psyquack_",
+    "but_why_thou",
+    "Sskyfi",
+    "PixelFireBall"
+   ],
+   "perGame": []
+  },
+  {
+   "name": "Cyan",
+   "total": 0,
+   "coinSum": 0,
+   "players": [
+    "leetdestroyer",
+    "aesio",
+    "Yugodo",
+    "Vortorix"
+   ],
+   "perGame": []
+  },
+  {
+   "name": "Purple",
+   "total": 0,
+   "coinSum": 0,
+   "players": [
+    "derlinmerit",
+    "hkho",
+    "shosh1n",
+    "PineappleZeWiz"
+   ],
+   "perGame": []
+  },
+  {
+   "name": "Pink",
+   "total": 0,
+   "coinSum": 0,
+   "players": [
+    "DerpyLi123",
+    "di4mydns",
+    "Spookyhi",
+    "vvs8888"
+   ],
+   "perGame": []
+  }
+ ],
+ "players": [],
+ "games": [],
+ "payments": []
+}

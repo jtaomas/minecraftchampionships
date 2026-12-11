@@ -312,6 +312,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .bt tr{transition:background .2s}.bt tr:hover td{background:#ffffff06}
 @media(max-width:860px){.vtabs{gap:20px}.vt{font-size:13px;padding:12px 0}.bhn{font-size:24px}.bht img{width:44px;height:44px}.bstats{width:100%}.bstat{flex:1;min-width:0;padding:8px 12px}.bstat .v{font-size:20px}.rseg{margin-left:0}.rslot>.rd2{padding:16px 12px}.bimg{width:26px;height:26px}.bboard .bc{aspect-ratio:1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.pend{margin-top:18px}.pend .pnote{opacity:.8;margin:6px 0 16px}.pteams{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.pteam{display:flex;gap:12px;align-items:center;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border-left:4px solid var(--tc)}.pteam .mem{display:flex;gap:6px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -332,7 +333,7 @@ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null
 function tc(t){return COL[t]||"#888"}
 function fmt(n){return Math.round(n).toLocaleString("en-US")}
 function sorted(){return DATA.slice().sort(function(a,b){return a.number-b.number})}
-function cur(){var s=sorted(),d=null;if(sel!=null)d=s.filter(function(x){return x.number===sel})[0];if(d)return d;var c=s.filter(function(x){return x.complete});return (c.length?c[c.length-1]:s[s.length-1])||null}
+function cur(){var s=sorted(),d=null;if(sel!=null)d=s.filter(function(x){return x.number===sel})[0];if(d)return d;var c=s.filter(function(x){return x.complete&&!x.placeholder});return (c.length?c[c.length-1]:s[s.length-1])||null}
 function title(d){var t=d.title||("MCC"+d.number);return t.replace(/^([A-Za-z]+)(\d+)$/,"$1 $2")}
 function icon(g){var i=el("img","ic");i.alt="";i.src="icons/game_"+(ICON[g.id]||"hidden")+".png";return i}
 function tname(t){return ANIMAL[t]?t+" "+ANIMAL[t]:(t||"")}
@@ -827,10 +828,10 @@ function render(){
   var G=game!=null?d.games[game]:null,md=model(d);
   /* row 1: picker + games */
   var r1=el("div","row1"),pk=el("div","picker"),pb=el("button","pbtn");
-  pb.appendChild(el("span","",title(d)+(d.complete?"":" (live)")));
+  pb.appendChild(el("span","",title(d)+(d.placeholder?" (results pending)":d.complete?"":" (live)")));
   pb.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 30 20"><path d="M10 8l5 5 5-5"/></svg>');
   var mn=el("div","menu");
-  sorted().reverse().forEach(function(x){var b=el("button",x===d?"on":"",title(x)+(x.complete?"":" (live)"));b.onclick=function(){sel=x.number;game=null;render()};mn.appendChild(b)});
+  sorted().reverse().forEach(function(x){var b=el("button",x===d?"on":"",title(x)+(x.placeholder?" (results pending)":x.complete?"":" (live)"));b.onclick=function(){sel=x.number;game=null;render()};mn.appendChild(b)});
   pb.onclick=function(e){e.stopPropagation();mn.classList.toggle("open")};
   pk.appendChild(pb);pk.appendChild(mn);r1.appendChild(pk);
   var gs=el("div","games");
@@ -843,6 +844,12 @@ function render(){
     b.onmouseleave=function(){tt.style.opacity=0;setTimeout(function(){tt.style.display="none"},300)};
     b.onclick=function(){rsel=0;game=(game===i)?null:i;if(game==null||d.games[i].id==="dodgebolt")view=null;render()};gs.appendChild(b)});
   r1.appendChild(gs);app.appendChild(r1);
+  if(d.placeholder){var pc=el("div","card pend");pc.appendChild(el("div","k","Results pending"));
+    pc.appendChild(el("div","pnote",d.note||"The results for this championship will be added soon."));
+    var pt=el("div","pteams");(d.teams||[]).forEach(function(t){var r=el("div","pteam");r.style.setProperty("--tc",tc(t.name));
+      r.appendChild(ticon(t.name));var b=el("div");b.appendChild(el("div","tn",tname(t.name)));var me=el("div","mem");
+      (t.players||[]).forEach(function(n){var h=el("div","hd");h.appendChild(head(n,t.name,40));h.appendChild(el("span","tt",n));me.appendChild(h)});
+      b.appendChild(me);r.appendChild(b);pt.appendChild(r)});pc.appendChild(pt);app.appendChild(pc);prevKey=key;prev={};lastMain=null;return}
   if(G&&view==="bd"){lastMain=null;var bk="bd:"+d.number+":"+game;app.appendChild(breakdown(d,G));segsPlace(app);prev={};if(prevKey!==bk)animate(app);prevKey=bk;return}
   if(G&&G.id==="dodgebolt"){lastMain=null;app.appendChild(dodge(d,G));if(prevKey!==key)animate(app);prev={};prevKey=key;return}
   /* columns */
