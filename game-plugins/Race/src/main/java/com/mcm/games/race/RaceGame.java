@@ -138,7 +138,7 @@ final class RaceGame implements McmGame {
     private final List<UUID> finishOrder = new ArrayList<>();
     /** owner 2026-12-04: this round's finish times in finish order, for the MCC chat recap (top 10 times). */
     private final Map<UUID, Long> roundTimes = new LinkedHashMap<>();
-    private final Set<String> bonusSides = new HashSet<>();
+    private final Set<String> bonusSides = new java.util.LinkedHashSet<>();   // finish order
     private final Set<Long> placed = new HashSet<>();
     private final List<Entity> spawned = new ArrayList<>();
     private final List<Chicken> chickens = new ArrayList<>();
@@ -611,7 +611,10 @@ final class RaceGame implements McmGame {
         boolean timesShown = false;
         if (!roundTimes.isEmpty()) {
             try {
-                ctx.recapTimes("Round " + round + " fastest times (" + cur.map.displayName() + "):", new LinkedHashMap<>(roundTimes), true);
+                // owner 2026-12-12: top 5 per round (MCC)
+                Map<UUID, Long> top5 = new LinkedHashMap<>();
+                for (Map.Entry<UUID, Long> e : roundTimes.entrySet()) { if (top5.size() >= 5) break; top5.put(e.getKey(), e.getValue()); }
+                ctx.recapTimes("Round " + round + " fastest times (" + cur.map.displayName() + "):", top5, true);
                 timesShown = true;
             } catch (Throwable ignored) { }
         }
@@ -630,6 +633,12 @@ final class RaceGame implements McmGame {
         if (dnf > 0) sb.append("\n §8").append(dnf).append(" did not finish (0 points)");
         String extraLines = sb.toString().strip();
         if (!extraLines.isEmpty()) ctx.broadcast(extraLines);
+        // owner 2026-12-12 (results site "Whole team finished")
+        if (!bonusSides.isEmpty()) {
+            List<String> wl = new ArrayList<>();
+            for (String side : bonusSides) wl.add(McmFx.sideLabel(ctx, side));
+            ctx.broadcast("§e[▶] §fWhole team made it: " + String.join("§f, ", wl));
+        }
         // owner 2026-12-12 (MCC): the round winner in one chat line
         if (!finishOrder.isEmpty() && racers.get(finishOrder.get(0)) != null)
             ctx.broadcast("§f[▣] The winner of round " + round + " is §e" + racers.get(finishOrder.get(0)).name + "§f!");

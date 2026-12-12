@@ -195,6 +195,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private final Set<UUID> alive = new LinkedHashSet<>();
     private final Map<UUID, String> sideOfPlayer = new HashMap<>();
     private final List<String> eliminationOrder = new ArrayList<>();
+    // owner 2026-12-12 (results site Rounds view): who went out in what order and who killed whom, for the round-end
+    // top 5 and the end-of-game top killers
+    private final List<UUID> playersOut = new ArrayList<>();
+    private final Map<UUID, Integer> roundKills = new HashMap<>();
+    private final Map<UUID, Integer> gameKills = new HashMap<>();
+    private final Map<UUID, String> playerNames = new HashMap<>();
+    private final Map<UUID, String> playerSides = new HashMap<>();
     private final Map<UUID, AttackRecord> lastAttacker = new HashMap<>();
     private final Set<Location> playerPlacedBlocks = new HashSet<>();
     private final Set<UUID> playerPlacedBoats = new HashSet<>();
@@ -434,6 +441,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         this.alive.clear();
         this.sideOfPlayer.clear();
         this.eliminationOrder.clear();
+        this.playersOut.clear();
+        this.roundKills.clear();
+        if (roundIndex == 0) gameKills.clear();
         this.lastAttacker.clear();
         this.activeCrates.clear();
         this.scheduledCrateElapsed.clear();
@@ -2029,6 +2039,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
         Player victimPlayer = Bukkit.getPlayer(victimId);
         String victimName = victimPlayer != null ? victimPlayer.getName() : "a player";
+        playersOut.add(victimId);
+        remember(victimId, victimPlayer);
+        if (resolvedKiller != null && !resolvedKiller.getUniqueId().equals(victimId)) {
+            remember(resolvedKiller.getUniqueId(), resolvedKiller);
+            roundKills.merge(resolvedKiller.getUniqueId(), 1, Integer::sum);
+            gameKills.merge(resolvedKiller.getUniqueId(), 1, Integer::sum);
+        }
         if (resolvedKiller != null && !resolvedKiller.getUniqueId().equals(victimId) && killPts > 0) {
             ctx.addKillCoins(resolvedKiller.getUniqueId(), killPts, victimId, victimName, "You eliminated " + victimName);
         }
@@ -2134,6 +2151,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         // owner 2026-12-12 (MCC): who won the round in chat, and every player is told where their team placed
         List<String> order = new ArrayList<>(living);
         order.addAll(eliminatedRanked);
+        roundRecap(order);
         if (!order.isEmpty()) {
             String head = roundMaps.size() > 1 ? "The winner of round " + (roundIndex + 1) + " is " : "The winner of this round is ";
             ctx.broadcast("§f[▣] " + head + ctx.sideLabel(order.get(0)) + "§f!");
@@ -2144,6 +2162,37 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             if (place < 0 || p == null) continue;
             p.sendMessage("§e[▶] §fYour team placed §e" + ordinal(place + 1) + "§f of " + order.size() + " this round.");
         }
+    }
+
+    private void remember(UUID id, Player p) {
+        if (p != null) playerNames.put(id, p.getName());
+        String side = sideOfPlayer.get(id);
+        if (side != null) playerSides.put(id, side);
+    }
+
+    private String coloured(UUID id) {
+        return McmFx.sideColor(ctx, playerSides.get(id)) + playerNames.getOrDefault(id, "?");
+    }
+
+    private static String killsText(int k) { return k + (k == 1 ? " kill" : " kills"); }
+
+    /** owner 2026-12-12: round-end chat, the top 5 players (survivors first, then last out) with their kills, and every team's place. */
+    private void roundRecap(List<String> teamOrder) {
+        List<UUID> order = new ArrayList<>();
+        for (UUID id : alive) { remember(id, Bukkit.getPlayer(id)); order.add(id); }
+        for (int i = playersOut.size() - 1; i >= 0; i--) if (!order.contains(playersOut.get(i))) order.add(playersOut.get(i));
+        String r = roundMaps.size() > 1 ? "Round " + (roundIndex + 1) + " " : "";
+        List<String> top = new ArrayList<>();
+        for (int i = 0; i < Math.min(5, order.size()); i++) {
+            UUID id = order.get(i);
+            top.add("§f" + (i + 1) + ". " + coloured(id) + " §7- §f" + killsText(roundKills.getOrDefault(id, 0)));
+        }
+        try {
+            if (!top.isEmpty()) ctx.recapBlock(r + "top 5 players:", top, true);
+            List<String> teams = new ArrayList<>();
+            for (int i = 0; i < teamOrder.size(); i++) teams.add("§f" + ordinal(i + 1) + " " + ctx.sideLabel(teamOrder.get(i)));
+            if (!teams.isEmpty()) ctx.recapBlock(r + "team placements:", teams, true);
+        } catch (Throwable ignored) { }
     }
 
     private static String ordinal(int n) {
@@ -2211,6 +2260,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private void endGame(String reason) {
         if (!finished.compareAndSet(false, true)) return;
+        // owner 2026-12-12: the game's top 5 killers go into the core's end-of-game recap
+        if (!gameKills.isEmpty() && ctx != null) {
+            List<String> tk = new ArrayList<>();
+            gameKills.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(5)
+                    .forEach(e -> tk.add("§f" + (tk.size() + 1) + ". " + coloured(e.getKey()) + " §7- §f" + killsText(e.getValue())));
+            try { ctx.recapBlock("Top killers this game:", tk, false); } catch (Throwable ignored) { }
+        }
         cleanupWorldState();
         running = false;
         phase = Phase.IDLE;

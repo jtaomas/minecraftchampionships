@@ -108,6 +108,8 @@ public final class BattleBoxGame implements McmGame {
     private final Map<UUID, Match> matchOf = new HashMap<>();
     private final Map<UUID, Kit> kitChoice = new HashMap<>();
     private final Map<UUID, Integer> kills = new HashMap<>();
+    /** owner 2026-12-12: each team's wins / losses / draws ({w, l, d}) for the end-of-game recap, keyed by coloured label. */
+    private final Map<String, int[]> teamRecord = new LinkedHashMap<>();
     private final Map<UUID, UUID> lastAttacker = new HashMap<>();
     private final Map<UUID, Long> lastAttackTime = new HashMap<>();
     /** How many matches each player has sat out so far (fair bench rotation). */
@@ -252,6 +254,17 @@ public final class BattleBoxGame implements McmGame {
             c.broadcast(ChatColor.GRAY + " #" + (i + 1) + " " + ChatColor.WHITE + names.getOrDefault(e.getKey(), "?")
                     + ChatColor.GRAY + " - " + ChatColor.YELLOW + e.getValue() + " eliminations");
         }
+        // owner 2026-12-12 (results site Team stats): every team's wins / losses / draws in the end-of-game recap
+        if (!teamRecord.isEmpty()) {
+            List<Map.Entry<String, int[]>> rec = new ArrayList<>(teamRecord.entrySet());
+            rec.sort((x, y) -> x.getValue()[0] != y.getValue()[0] ? y.getValue()[0] - x.getValue()[0] : x.getValue()[1] - y.getValue()[1]);
+            List<String> lines = new ArrayList<>();
+            for (int i = 0; i < rec.size(); i++) {
+                int[] r = rec.get(i).getValue();
+                lines.add("§f" + (i + 1) + ". " + rec.get(i).getKey() + " §7- §a" + r[0] + "W §c" + r[1] + "L §e" + r[2] + "D");
+            }
+            try { c.recapBlock("Team results (wins / losses / draws):", lines, false); } catch (Throwable ignored) { }
+        }
         cancelTasks();
         running = false;
         phase = Phase.IDLE;
@@ -276,6 +289,7 @@ public final class BattleBoxGame implements McmGame {
         matchOf.clear();
         kitChoice.clear();
         kills.clear();
+        teamRecord.clear();
         lastAttacker.clear();
         lastAttackTime.clear();
         benchCount.clear();
@@ -1095,6 +1109,12 @@ public final class BattleBoxGame implements McmGame {
         snapshotAlive(m);
         Set<UUID> online = onlineIds();
         Set<UUID> active = activeIds();   // coins only for players who actually played this match
+        if (!m.b.dummy && !m.a.dummy) {
+            for (Side s : new Side[]{m.a, m.b}) {
+                int[] r = teamRecord.computeIfAbsent(s.chat + s.label, k -> new int[3]);
+                r[winner == null ? 2 : winner == s ? 0 : 1]++;
+            }
+        }
         if (m.b.dummy) {
             // practice round: no tournament points
         } else if (winner != null) {

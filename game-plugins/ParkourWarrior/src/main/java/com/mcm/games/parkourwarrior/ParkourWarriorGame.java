@@ -672,7 +672,7 @@ public final class ParkourWarriorGame implements McmGame {
         CourseModel.Linear L = m.linear;
         String id = sectionId(k);
         boolean first = r.completed.add(id);
-        if (k > r.cp) resetSkipState(p, r);
+        if (k > r.cp) { resetSkipState(p, r); r.stageTick = tick; }
         r.cp = Math.max(r.cp, k);
         Obstacle o = m.obstacle(id);
         String name = k - 1 < L.sections.size() ? L.sections.get(k - 1) : id;
@@ -816,6 +816,7 @@ public final class ParkourWarriorGame implements McmGame {
         int pts = Scoring.coins(s, o);
         r.coins += pts;
         String what = o.kind() == Kind.MAIN ? "Checkpoint " + mainDone(r) + " completed" : "Bonus: " + o.name();
+        if (o.kind() == Kind.MAIN) r.stageTick = tick;
         p.sendMessage(ChatColor.WHITE + "You completed " + ChatColor.YELLOW + o.name() + ChatColor.WHITE + "!");
         if (pts > 0) ctx.addObjectiveCoins(r.id, pts, null, what);
         giveItems(p, r);
@@ -1304,12 +1305,26 @@ public final class ParkourWarriorGame implements McmGame {
         Bukkit.getScheduler().runTask(plugin, () -> c.finish(reason));
     }
 
+    /** Furthest stage (checkpoint) a run reached: the linear replica's checkpoint, else the main challenges done. */
+    private int stageOf(Run r) { return linearCourse() ? r.cp : mainDone(r); }
+
+    /**
+     * owner 2026-12-12 (results site Player stats): only the top 5, furthest stage first (earlier wins a tie), with the
+     * time it was reached. Coins and the best team come from the core's end-of-game recap.
+     */
     private void announceResults() {
         List<Run> sorted = new ArrayList<>(runs.values());
-        sorted.sort(Comparator.comparingInt((Run r) -> r.coins).reversed());
-        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Parkour Warrior results");
-        for (Run r : sorted) ctx.broadcast(" " + McmFx.sideColor(ctx, r.sideKey) + r.name + ChatColor.GRAY + ": " + ChatColor.YELLOW + r.coins + " coins"
-                + (r.ending != null ? ChatColor.GRAY + " (" + CourseWorld.cap(r.ending.name()) + " ending)" : ""));
+        sorted.sort(Comparator.comparingInt((Run r) -> -stageOf(r)).thenComparingLong(r -> r.stageTick < 0 ? Long.MAX_VALUE : r.stageTick));
+        List<String> lines = new ArrayList<>();
+        for (int i = 0; i < Math.min(5, sorted.size()); i++) {
+            Run r = sorted.get(i);
+            lines.add("§f" + (i + 1) + ". " + McmFx.sideColor(ctx, r.sideKey) + r.name + " §7- §fStage " + stageOf(r)
+                    + (r.stageTick >= 0 ? " §7(" + mmss((int) (r.stageTick / 20)) + ")" : "")
+                    + (r.ending != null ? " §7" + CourseWorld.cap(r.ending.name()) + " ending" : ""));
+        }
+        if (lines.isEmpty()) return;
+        try { ctx.recapBlock("Top 5 players (furthest stage):", lines, false); }
+        catch (Throwable t) { ctx.broadcast("§6§lTop 5 players (furthest stage):"); for (String l : lines) ctx.broadcast(l); }
     }
 
     // =====================================================================================

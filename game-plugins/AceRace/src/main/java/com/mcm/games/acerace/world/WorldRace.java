@@ -1095,6 +1095,14 @@ public final class WorldRace implements McmGame {
                 try { ctx.recapTimes("Fastest times:", times, false); }
                 catch (Throwable t) { plugin.getLogger().warning("Ace Race: core has no recapTimes (" + t + ")"); }
             }
+            // owner 2026-12-12: the game's fastest laps (each racer's best lap, top 5) after the finish times
+            Map<UUID, Long> laps = new LinkedHashMap<>();
+            racers.values().stream().filter(r -> r.bestLapTicks > 0)
+                    .sorted(Comparator.comparingInt(r -> r.bestLapTicks)).limit(5)
+                    .forEach(r -> laps.put(r.id, r.bestLapTicks * 50L));
+            if (!laps.isEmpty()) {
+                try { ctx.recapTimes("Fastest laps:", laps, false); } catch (Throwable ignored) { }
+            }
             ctx.setTimer(0, map.timeLimit);
         }
         endTask = new BukkitRunnable() {

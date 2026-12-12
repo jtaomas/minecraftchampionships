@@ -427,6 +427,17 @@ public final class MccSkyBattleGame implements McmGame {
         finished = true;
         McmGameContext c = ctx;
         token++;
+        // owner 2026-12-12: the game's top 5 killers in the core's end-of-game recap
+        if (!totalKills.isEmpty()) {
+            List<String> tk = new ArrayList<>();
+            totalKills.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(5).forEach(e -> {
+                String n = names.get(e.getKey());
+                if (n == null) n = Bukkit.getOfflinePlayer(e.getKey()).getName();
+                tk.add("§f" + (tk.size() + 1) + ". " + McmFx.sideColor(c, sideOf.get(e.getKey())) + (n == null ? "?" : n)
+                        + " §7- §f" + e.getValue() + (e.getValue() == 1 ? " kill" : " kills"));
+            });
+            try { c.recapBlock("Top killers this game:", tk, false); } catch (Throwable ignored) { }
+        }
         cancelTasks();
         state = State.IDLE;
         try { resetPlayersInWorld(); } catch (Throwable t) { plugin.getLogger().warning("Sky Battle: reset players failed: " + t); }
@@ -941,6 +952,12 @@ public final class MccSkyBattleGame implements McmGame {
         String head = winner == null ? ChatColor.GRAY + "No winner" : ctx.sideLabel(winner) + ChatColor.GOLD + " wins the round!";
         boolean last = round >= settings.rounds;
         ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Round " + round + " over! " + ChatColor.RESET + head + ChatColor.GRAY + " (" + reason + ")");
+        // owner 2026-12-12: the round's top 5 team placements
+        List<Map.Entry<String, Integer>> placed = new ArrayList<>(sidePlace.entrySet());
+        placed.sort(Map.Entry.comparingByValue());
+        List<String> pl = new ArrayList<>();
+        for (int i = 0; i < Math.min(5, placed.size()); i++) pl.add("§f" + ordinal(placed.get(i).getValue()) + " " + ctx.sideLabel(placed.get(i).getKey()));
+        if (!pl.isEmpty()) try { ctx.recapBlock("Round " + round + " team placements:", pl, true); } catch (Throwable ignored) { }
         List<Player> everyone = new ArrayList<>(ctx.participants());
         McmFx.title(everyone, ChatColor.GOLD + "" + ChatColor.BOLD + (last ? "Game Over!" : "Round Over!"), head, 5, 60, 15);
         McmFx.sound(everyone, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);

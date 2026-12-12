@@ -595,6 +595,10 @@ public final class BingoGame implements McmGame, Listener {
             if (shown++ >= 5) break;
             c.broadcast("§e" + shown + ". " + c.sideLabel(s) + " §7- §f" + count(s) + " items§7, §e"
                     + linesDone.getOrDefault(s, Set.of()).size() + " lines");
+            // owner 2026-12-12 (results site): which lines the team completed
+            List<String> ln = new ArrayList<>();
+            for (int li : new java.util.TreeSet<>(linesDone.getOrDefault(s, Set.of()))) ln.add(BingoItem.lineName(li));
+            if (!ln.isEmpty()) c.broadcast("   §7" + String.join(", ", ln));
         }
 
         try {

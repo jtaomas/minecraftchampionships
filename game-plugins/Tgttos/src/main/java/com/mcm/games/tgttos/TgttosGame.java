@@ -107,8 +107,10 @@ final class TgttosGame implements McmGame {
 
     private final Map<UUID, Racer> racers = new LinkedHashMap<>();
     private final Map<String, List<UUID>> sideMembers = new LinkedHashMap<>();
+    /** owner 2026-12-12: this round's finish times (ms since GO), fastest first, for the round-end top 5. */
+    private final Map<UUID, Long> roundTimes = new LinkedHashMap<>();
     private final List<UUID> finishOrder = new ArrayList<>();
-    private final Set<String> bonusSides = new HashSet<>();
+    private final Set<String> bonusSides = new java.util.LinkedHashSet<>();   // finish order
     private final Set<Long> placed = new HashSet<>();
     /** Player blocks placed into something other than air (water, seagrass, ...): key -> what was there, put back on break / cleanup. */
     private final Map<Long, org.bukkit.block.data.BlockData> placedOver = new HashMap<>();
@@ -321,6 +323,7 @@ final class TgttosGame implements McmGame {
         lastPunch = "-";
         finishOrder.clear();
         bonusSides.clear();
+        roundTimes.clear();
         roundPts.clear(); roundSidePts.clear(); sideShare.clear();
         timeSkipped = false;
         loadStarted = System.currentTimeMillis();
@@ -519,8 +522,16 @@ final class TgttosGame implements McmGame {
         List<Player> online = participants();
         McmFx.title(online, "§c§lRound Over!", "§7" + why, 5, 40, 10);
         McmFx.sound(online, Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 0.7f);
-        StringBuilder sb = new StringBuilder("§6Round " + round + " results §8(" + cur.map.displayName() + ")§7:");
-        for (int i = 0; i < Math.min(5, finishOrder.size()); i++) {
+        // owner 2026-12-12 (MCC): the round's top 5 with the time it took them to get to the other side
+        boolean timesShown = false;
+        if (!roundTimes.isEmpty()) {
+            Map<UUID, Long> top5 = new LinkedHashMap<>();
+            for (Map.Entry<UUID, Long> e : roundTimes.entrySet()) { if (top5.size() >= 5) break; top5.put(e.getKey(), e.getValue()); }
+            try { ctx.recapTimes("Round " + round + " fastest times (" + cur.map.displayName() + "):", top5, true); timesShown = true; }
+            catch (Throwable ignored) { }
+        }
+        StringBuilder sb = new StringBuilder(timesShown ? "" : "§6Round " + round + " results §8(" + cur.map.displayName() + ")§7:");
+        for (int i = 0; !timesShown && i < Math.min(5, finishOrder.size()); i++) {
             Racer r = racers.get(finishOrder.get(i));
             sb.append("\n §e").append(ordinal(i + 1)).append(" §f").append(r.name);
             if (r.roundBonus > 0) sb.append(" §6+").append(r.roundBonus).append(" line");
@@ -532,7 +543,9 @@ final class TgttosGame implements McmGame {
         for (Player p : online) { Racer r = racers.get(p.getUniqueId()); if (r != null && !r.finished) dnf++; }
         if (finishOrder.isEmpty()) sb.append("\n §7Nobody made it to the other side.");
         if (dnf > 0) sb.append("\n §8").append(dnf).append(" did not finish (0 points)");
-        ctx.broadcast(sb.toString());
+        String extra = sb.toString().strip();
+        if (!extra.isEmpty()) ctx.broadcast(extra);
+        wholeTeamLine();
         // owner 2026-12-12 (MCC): the round winner in one chat line
         if (!finishOrder.isEmpty() && racers.get(finishOrder.get(0)) != null)
             ctx.broadcast("§f[▣] The winner of round " + round + " is §e" + racers.get(finishOrder.get(0)).name + "§f!");
@@ -1008,6 +1021,7 @@ final class TgttosGame implements McmGame {
         finishOrder.add(r.id);
         int place = finishOrder.size();
         long ms = System.currentTimeMillis() - goMillis;
+        roundTimes.put(r.id, ms);
         int pts = s.placementPoints(place) + s.top10Bonus(place);
         r.places[round - 1] = place;
         r.points += pts;
@@ -1054,6 +1068,14 @@ final class TgttosGame implements McmGame {
         });
         spawned.add(td);
         Bukkit.getScheduler().runTaskLater(plugin, () -> { td.remove(); spawned.remove(td); }, 30L);
+    }
+
+    /** owner 2026-12-12 (results site "Whole team finished"): one line naming every team that all made it this round. */
+    private void wholeTeamLine() {
+        if (bonusSides.isEmpty()) return;
+        List<String> l = new ArrayList<>();
+        for (String side : bonusSides) l.add(McmFx.sideLabel(ctx, side));
+        ctx.broadcast("§e[▶] §fWhole team made it: " + String.join("§f, ", l));
     }
 
     private void checkTeamBonus() {

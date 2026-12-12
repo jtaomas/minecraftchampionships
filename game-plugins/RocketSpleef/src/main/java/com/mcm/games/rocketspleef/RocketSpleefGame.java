@@ -99,6 +99,11 @@ public final class RocketSpleefGame implements McmGame, Listener {
     private PastedMap map;              // the map of the current round (or a /rs show preview)
     private final List<int[]> dropRoom = new ArrayList<>();
     private final Set<UUID> alive = new HashSet<>();
+    // owner 2026-12-12 (results site Rounds view): order players went out, knockouts per round and per game
+    private final List<UUID> playersOut = new ArrayList<>();
+    private final Map<UUID, Integer> roundKo = new HashMap<>();
+    private final Map<UUID, Integer> gameKo = new HashMap<>();
+    private final Map<UUID, String> koNames = new HashMap<>();
     private final Map<UUID, Hit> lastHit = new HashMap<>();
     /** Owner 2026-12-01: a glider hit by a rocket is knocked out of the air and cannot glide again until this time (ms). */
     private final Map<UUID, Long> noGlideUntil = new HashMap<>();
@@ -179,6 +184,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
         this.ctx = ctx;
         finished = false;
         round = 0;
+        gameKo.clear();
         resultRounds.clear();
         tickCounter = 0;
         startNextRound();
@@ -247,6 +253,8 @@ public final class RocketSpleefGame implements McmGame, Listener {
         }
         ourTnt.clear();
         alive.clear();
+        playersOut.clear();
+        roundKo.clear();
         lastHit.clear();
         noGlideUntil.clear();
         ammo.clear();
@@ -737,6 +745,8 @@ public final class RocketSpleefGame implements McmGame, Listener {
         if (!alive.remove(victimId)) return;
         Player victim = Bukkit.getPlayer(victimId);
         String vName = victim != null ? victim.getName() : "A player";
+        playersOut.add(victimId);
+        if (victim != null) koNames.put(victimId, vName);
         if (victim != null) {
             victim.getInventory().clear();
             SpectatorGuard.makeSpectator(victim, spectatorHome());
@@ -751,6 +761,9 @@ public final class RocketSpleefGame implements McmGame, Listener {
         Player killer = h != null && System.currentTimeMillis() - h.timeMs() <= cfg.killCreditMs ? Bukkit.getPlayer(h.by()) : null;
         if (killer != null) {
             if (cfg.ptsElimination > 0) killCoins(h.by(), cfg.ptsElimination, victimId, vName);
+            koNames.put(h.by(), killer.getName());
+            roundKo.merge(h.by(), 1, Integer::sum);
+            gameKo.merge(h.by(), 1, Integer::sum);
             ctx.broadcast("§c" + vName + " §7was eliminated by §a" + killer.getName());
         } else {
             ctx.broadcast("§c" + vName + " §7fell off the map and eliminated themselves!");
@@ -811,6 +824,12 @@ public final class RocketSpleefGame implements McmGame, Listener {
             Player w = Bukkit.getPlayer(ranked.get(0));
             if (w != null) ctx.broadcast("§f[▣] The winner of this round is §e" + w.getName() + "§f!");
         }
+        // owner 2026-12-12: the round's top 5 (survivors by height, then last out first) with their knockouts
+        List<UUID> order = new ArrayList<>(ranked);
+        for (int i = playersOut.size() - 1; i >= 0; i--) if (!order.contains(playersOut.get(i))) order.add(playersOut.get(i));
+        List<String> top = new ArrayList<>();
+        for (int i = 0; i < Math.min(5, order.size()); i++) top.add("§f" + (i + 1) + ". " + koName(order.get(i)) + " §7- §f" + koText(roundKo.getOrDefault(order.get(i), 0)));
+        if (!top.isEmpty()) try { ctx.recapBlock("Round " + round + " top 5 players:", top, true); } catch (Throwable ignored) { }
         for (Player p : ctx.participants()) {
             McmFx.title(p, Title.title(Component.text("Round Over!", NamedTextColor.RED, TextDecoration.BOLD), Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(2500), Duration.ofMillis(400))));
@@ -823,8 +842,24 @@ public final class RocketSpleefGame implements McmGame, Listener {
         phaseTicksLeft = FastTest.secs(cfg.intermissionSeconds) * 20;
     }
 
+    private String koName(UUID id) {
+        Player p = Bukkit.getPlayer(id);
+        if (p != null) koNames.put(id, p.getName());
+        String team = ctx == null ? null : ctx.teamOf(id);
+        return McmFx.sideColor(ctx, team == null ? null : "TEAM:" + team) + koNames.getOrDefault(id, "?");
+    }
+
+    private static String koText(int n) { return n + (n == 1 ? " knockout" : " knockouts"); }
+
     private void finishGame(String reason) {
         if (finished) return;
+        // owner 2026-12-12: the game's most knockouts (top 5) in the core's end-of-game recap
+        if (ctx != null && !gameKo.isEmpty()) {
+            List<String> l = new ArrayList<>();
+            gameKo.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(5)
+                    .forEach(e -> l.add("§f" + (l.size() + 1) + ". " + koName(e.getKey()) + " §7- §f" + koText(e.getValue())));
+            try { ctx.recapBlock("Most knockouts this game:", l, false); } catch (Throwable ignored) { }
+        }
         finished = true;
         McmGameContext c = ctx;
         stop();

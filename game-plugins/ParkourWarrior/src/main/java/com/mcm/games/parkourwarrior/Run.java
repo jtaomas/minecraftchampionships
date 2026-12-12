@@ -25,6 +25,7 @@ final class Run {
     int falls;
     int cp;                   // linear (replica) course: last checkpoint reached (0 = start)
     long finishTick = -1;
+    long stageTick = -1;     // owner 2026-12-12: game tick the furthest stage was reached (results top 5)
     // linear course skip: falls / game ticks spent on the current section, whether the skip item is on offer, skips used
     int cpFalls;
     long cpSinceTick = -1;
