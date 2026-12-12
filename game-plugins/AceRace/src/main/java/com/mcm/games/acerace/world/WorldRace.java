@@ -350,6 +350,7 @@ public final class WorldRace implements McmGame {
                 int lapTicks = tick - r.lapStartTick;
                 if (r.bestLapTicks < 0 || lapTicks < r.bestLapTicks) r.bestLapTicks = lapTicks;
                 r.lapStartTick = tick;
+                r.lapTimes.add(lapTicks);
                 announceLap(p, r, r.lap, lapTicks);
                 if (r.lap < map.laps) {
                     int paid = scoring.lap(ctx, r.id, r.lap, map.laps);
@@ -393,6 +394,16 @@ public final class WorldRace implements McmGame {
         if (scoring.placePoints(r.place) > 0) scoring.place(ctx, r.id, r.place, line);
         else p.sendMessage(Component.text(line, NamedTextColor.GREEN));
         McmFx.title(p, " ", ChatColor.WHITE + "You finished in " + ChatColor.YELLOW + RaceTimes.ordinal(r.place) + " place", 5, 50, 10);
+        // owner 2026-12-12 (MCC 8 footage): "Your lap times:" with each lap under it, the best one in gold
+        if (!r.lapTimes.isEmpty()) {
+            p.sendMessage(Component.text("Your lap times:", NamedTextColor.AQUA));
+            for (int i = 0; i < r.lapTimes.size(); i++) {
+                int t = r.lapTimes.get(i);
+                boolean best = t == r.bestLapTicks;
+                p.sendMessage(Component.text(" Lap " + (i + 1) + ": ", NamedTextColor.GREEN)
+                        .append(Component.text(RaceTimes.clock(t * 50L) + (best ? " (best)" : ""), best ? NamedTextColor.GOLD : NamedTextColor.WHITE)));
+            }
+        }
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         strip(p);
         McmSpectator.makeSpectator(p, startLoc());
@@ -964,10 +975,31 @@ public final class WorldRace implements McmGame {
      * column; the icon is the core's real team icon (pack glyph, coloured square without the pack).
      */
     private String row(int pos, Racer r, Racer leader) {
+        return row(pos, r, gapText(r, leader));
+    }
+
+    private String row(int pos, Racer r, String value) {
         ChatColor c = nameColor(r.id);
         String team = ctx == null ? null : ctx.teamOf(r.id);
         return McmGameContext.rightAligned(ChatColor.WHITE + "" + pos + ". " + McmGameContext.teamIconToken(team) + " " + c + r.name,
-                ChatColor.WHITE + gapText(r, leader));
+                ChatColor.WHITE + value);
+    }
+
+    /** The viewer's own race time: final once finished, running while racing. */
+    private long ownMillis(Racer me) {
+        return me.finished ? raceMillis(me) : state == State.RACING ? Math.max(0, (tick - me.stageTicks.get(0)) * 50L) : 0L;
+    }
+
+    /**
+     * owner 2026-12-12 (MCC 8 Ace Race footage): the viewer's row shows his own time, every other row the gap to him at the
+     * last stage both reached: "-41.70s" ahead of him, "+7.90s" behind.
+     */
+    private String gapToViewer(Racer r, Racer me) {
+        if (r == me) return RaceTimes.clock(ownMillis(me));
+        if (r.finished && me.finished) return RaceTimes.signedGap((long) (r.finishTick - me.finishTick) * 50L);
+        int s = Math.min(stage(r), stage(me));
+        if (s <= 0) return progress(r);
+        return RaceTimes.signedGap((long) (r.stageTicks.get(s) - me.stageTicks.get(s)) * 50L);
     }
 
     /** Per-player footer under the core's coin row (MCC 17: Standings, own row, top 3, Lap, Total Time, Best Lap). */
@@ -979,18 +1011,29 @@ public final class WorldRace implements McmGame {
         List<String> out = new ArrayList<>();
         out.add(ChatColor.AQUA + "Standings:");
         Racer me = racers.get(viewer);
-        if (me != null) {
-            out.add(row(st.indexOf(me) + 1, me, leader));
-            out.add("");
-        }
-        for (int i = 0; i < Math.min(3, st.size()); i++) {
-            if (st.get(i).dnf && !st.get(i).finished) break;
-            out.add(row(i + 1, st.get(i), leader));
+        if (me == null) {
+            // spectators / staff: the top 4, gaps to the leader
+            for (int i = 0; i < Math.min(4, st.size()); i++) {
+                if (st.get(i).dnf && !st.get(i).finished) break;
+                out.add(row(i + 1, st.get(i), leader));
+            }
+        } else {
+            // owner 2026-12-12 (MCC 8 footage): 1st place, a blank row, then the racer just ahead, you, and the racer just behind
+            int mine = st.indexOf(me);
+            int from = Math.max(1, mine - 1), to = Math.min(st.size() - 1, mine + 1);
+            if (mine <= 2) { from = 1; to = Math.min(st.size() - 1, 3); }   // near the top: just rows 1-4
+            out.add(row(1, st.get(0), gapToViewer(st.get(0), me)));
+            if (from > 1) out.add("");
+            for (int i = from; i <= to; i++) {
+                Racer r = st.get(i);
+                if (r != me && r.dnf && !r.finished) continue;
+                out.add(row(i + 1, r, gapToViewer(r, me)));
+            }
         }
         if (me != null) {
             // owner 2026-12-04: the new header frees a row, so MCC's blank line before "Lap:" fits again
             out.add("");
-            long total = me.finished ? raceMillis(me) : state == State.RACING ? (tick - me.stageTicks.get(0)) * 50L : 0L;
+            long total = ownMillis(me);
             out.add(ChatColor.GREEN + "Lap: " + ChatColor.WHITE + Math.min(me.lap, map.laps) + "/" + map.laps);
             out.add(ChatColor.GREEN + "Total Time: " + ChatColor.WHITE + RaceTimes.clock(Math.max(0, total)));
             out.add(ChatColor.GREEN + "Best Lap: " + ChatColor.WHITE + (me.bestLapTicks < 0 ? "--:--.--" : RaceTimes.clock(me.bestLapTicks * 50L)));
@@ -1177,6 +1220,8 @@ public final class WorldRace implements McmGame {
         String name = "?";
         int lapStartTick, bestLapTicks = -1, finishTick;
         final List<Integer> stageTicks = new ArrayList<>(List.of(0));
+        /** owner 2026-12-12: every lap's time in ticks, for the "Your lap times:" list at the finish. */
+        final List<Integer> lapTimes = new ArrayList<>();
 
         Racer(UUID id) {
             this.id = id;

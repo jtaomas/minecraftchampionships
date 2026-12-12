@@ -19,6 +19,12 @@ final class RaceTimes {
         return String.format(Locale.ROOT, "+%d:%02d.%02d", t / 60_000L, (t / 1000L) % 60L, (t / 10L) % 100L);
     }
 
+    /** Signed gap, MCC sidebar style: "-41.70s" (ahead of the viewer) / "+7.90s" (behind). */
+    static String signedGap(long millis) {
+        String g = gap(Math.abs(millis));
+        return millis < 0 ? "-" + g.substring(1) : g;
+    }
+
     static String ordinal(int n) {
         int m = n % 100;
         if (m >= 11 && m <= 13) return n + "th";
