@@ -37,3 +37,7 @@ bench-uneven-teams: true
 # Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
 # glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
 team-glow: true
+
+# owner 2026-12-12 (MCC): a floating Potion of Harming on the left and right side of every arena, one each per round
+pickups:
+  harming: true

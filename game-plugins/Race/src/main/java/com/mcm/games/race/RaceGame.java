@@ -630,6 +630,9 @@ final class RaceGame implements McmGame {
         if (dnf > 0) sb.append("\n §8").append(dnf).append(" did not finish (0 points)");
         String extraLines = sb.toString().strip();
         if (!extraLines.isEmpty()) ctx.broadcast(extraLines);
+        // owner 2026-12-12 (MCC): the round winner in one chat line
+        if (!finishOrder.isEmpty() && racers.get(finishOrder.get(0)) != null)
+            ctx.broadcast("§f[▣] The winner of round " + round + " is §e" + racers.get(finishOrder.get(0)).name + "§f!");
         for (Player p : online) {
             Racer r = racers.get(p.getUniqueId());
             if (r == null) continue;

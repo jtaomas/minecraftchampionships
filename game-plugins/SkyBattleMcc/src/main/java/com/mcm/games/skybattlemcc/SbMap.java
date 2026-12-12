@@ -37,7 +37,9 @@ final class SbMap {
         for (SkyModel.Spawn s : sm.spawns) m.spawns.add(new MapModel.Spawn(s.team(), s.x(), s.y(), s.z(), s.yaw()));
         for (SkyModel.TeamMarker t : sm.teamMarkers) m.teamMarkers.add(new MapModel.TeamMarker(t.x(), t.y(), t.z(), t.team(), t.suffix()));
         String lay = layout == null ? "" : layout.toLowerCase(java.util.Locale.ROOT);
-        if (lay.equals("coral") || lay.equals("metro")) extraBarrels(sm, 4 * nt + 5, seed);
+        // owner 2026-12-11 ("lack of gold and barrels" on Coral / Metro): 4 per team + 5 -> 6 per team + 14 (8 teams: 37 -> 62,
+        // Blizzard has 43). Every extra outer barrel also brings a gold block (25 gold).
+        if (lay.equals("coral") || lay.equals("metro")) extraBarrels(sm, 6 * nt + 14, seed);
         for (SkyModel.Chest c : sm.chests) {
             MapModel.IslandType type = c.table().equals("mid") ? MapModel.IslandType.MID
                     : c.table().equals("spawn") ? MapModel.IslandType.SPAWN
@@ -89,9 +91,23 @@ final class SbMap {
             int around = 0;
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (sm.blocks.get(x + dx, y, z + dz) != null) around++;
             if (around < 7) return;
+            // owner 2026-12-11: mid already has plenty - extras go out on the map, not in the centre
+            if ((double) x * x + (double) z * z < (double) sm.midRadius * sm.midRadius) return;
             cand.add(new int[]{x, y + 1, z});
         });
         java.util.Collections.shuffle(cand, new java.util.Random(seed ^ 0x5B4A11L));
+        // owner 2026-12-11 ("niche locations ... the top of certain places, small islands"): the highest quarter of the
+        // candidate spots (rooftops, tower tops, raised islands) is tried first for about a third of the extras
+        if (!cand.isEmpty()) {
+            int[] ys = cand.stream().mapToInt(c -> c[1]).sorted().toArray();
+            int hiY = ys[(int) (ys.length * 0.75)];
+            int hiWant = need / 3;
+            java.util.List<int[]> hi = new java.util.ArrayList<>(), rest = new java.util.ArrayList<>();
+            for (int[] c : cand) (c[1] >= hiY && hi.size() < hiWant * 4 ? hi : rest).add(c);
+            cand.clear();
+            cand.addAll(hi);
+            cand.addAll(rest);
+        }
         java.util.List<int[]> taken = new java.util.ArrayList<>();
         for (SkyModel.Chest c : sm.chests) taken.add(new int[]{c.x(), c.y(), c.z()});
         for (int[] c : cand) {

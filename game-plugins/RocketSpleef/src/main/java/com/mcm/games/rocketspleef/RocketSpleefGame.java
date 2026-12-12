@@ -433,10 +433,10 @@ public final class RocketSpleefGame implements McmGame, Listener {
         }
         if (phase == Phase.ACTIVE && cfg.tntWarningSeconds > 0
                 && roundTick == (cfg.tntTimeAtSeconds - cfg.tntWarningSeconds) * 20) {
-            ctx.broadcast("§6[Rocket Spleef] §e" + cfg.tntWarningSeconds + " seconds until TNT time starts!");
+            ctx.broadcast("§e" + cfg.tntWarningSeconds + " seconds until TNT time starts!");
         }
         if (phase == Phase.ACTIVE && roundTick == (cfg.tntTimeAtSeconds - 5) * 20) {
-            ctx.broadcast("§6[Rocket Spleef] §c§lElytras break in 5 seconds! §eLand now or fall.");
+            ctx.broadcast("§c§lElytras break in 5 seconds! §eLand now or fall.");
             for (UUID id : alive) {
                 Player p = Bukkit.getPlayer(id);
                 if (p == null) continue;
@@ -804,8 +804,13 @@ public final class RocketSpleefGame implements McmGame, Listener {
         }
         List<String> names = new ArrayList<>();
         for (UUID id : alive) { Player p = Bukkit.getPlayer(id); if (p != null) names.add(p.getName()); }
-        if (timeRanOut) ctx.broadcast("§6[Rocket Spleef] §eThe time ran out! Last players standing: §a" + String.join(", ", names));
+        if (timeRanOut) ctx.broadcast("§eThe time ran out! Last players standing: §a" + String.join(", ", names));
         ctx.broadcast("§e§lRound Over!" + (names.isEmpty() ? "" : " §7Survivors: §a" + names.size()));
+        // owner 2026-12-12 (MCC): the round winner (highest survivor) in one chat line
+        if (!ranked.isEmpty()) {
+            Player w = Bukkit.getPlayer(ranked.get(0));
+            if (w != null) ctx.broadcast("§f[▣] The winner of this round is §e" + w.getName() + "§f!");
+        }
         for (Player p : ctx.participants()) {
             McmFx.title(p, Title.title(Component.text("Round Over!", NamedTextColor.RED, TextDecoration.BOLD), Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(2500), Duration.ofMillis(400))));

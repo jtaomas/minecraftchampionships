@@ -838,7 +838,7 @@ public final class BingoGame implements McmGame, Listener {
                     + item.name + " §7(" + ordinal(place) + ", +" + pts + " team coins)"));
             m.playSound(m.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.4f);
         }
-        if (place == 1) ctx.broadcast("§7[Bingo] " + ctx.sideLabel(side) + " §7was first to get "
+        if (place == 1) ctx.broadcast("§7" + ctx.sideLabel(side) + " §7was first to get "
                 + BingoItem.TIER_COLORS[item.tier] + item.name + "§7!");
         checkLines(side);
         if (count(side) == 25 && !fullCard.get(side)) {
@@ -860,7 +860,7 @@ public final class BingoGame implements McmGame, Listener {
         BingoItem item = card.get(cell);
         int pts = lockoutPoints(item.tier);
         awardSide(ctx, side, pts, "Lockout: " + item.name);
-        ctx.broadcast("§7[Lockout] " + ctx.sideLabel(side) + " §7claimed " + BingoItem.TIER_COLORS[item.tier] + item.name
+        ctx.broadcast("§7" + ctx.sideLabel(side) + " §7claimed " + BingoItem.TIER_COLORS[item.tier] + item.name
                 + " §7(" + finder.getName() + ", +" + pts + ")");
         for (Player p : ctx.participants()) {
             boolean mineSide = side.equals(sideOf.get(p.getUniqueId()));

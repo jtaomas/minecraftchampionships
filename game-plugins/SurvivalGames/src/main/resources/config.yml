@@ -84,3 +84,7 @@ enchanting:
 # Map anvils (map.yml anvils:) never chip or break.
 anvils:
   unbreakable: true
+
+# owner 2026-12-11: no fall damage for the opening drop (from GO) on these maps
+no-fall-damage-at-start: [pixar]
+no-fall-damage-seconds: 30

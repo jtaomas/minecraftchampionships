@@ -198,7 +198,12 @@ final class GameListener implements Listener {
     public void onDrop(PlayerDropItemEvent e) { if (game.handles(e.getPlayer())) e.setCancelled(true); }
 
     @EventHandler(priority = EventPriority.HIGH)
-    public void onPickup(EntityPickupItemEvent e) { if (e.getEntity() instanceof Player p && game.handles(p)) e.setCancelled(true); }
+    public void onPickup(EntityPickupItemEvent e) {
+        if (!(e.getEntity() instanceof Player p) || !game.handles(p)) return;
+        // owner 2026-12-12: the arena's floating Potion of Harming pickups can be taken (spectators / benched never)
+        if (game.isMapPickup(e.getItem()) && p.getGameMode() != org.bukkit.GameMode.SPECTATOR) return;
+        e.setCancelled(true);
+    }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onArrowPickup(PlayerPickupArrowEvent e) { if (game.handles(e.getPlayer())) e.setCancelled(true); }

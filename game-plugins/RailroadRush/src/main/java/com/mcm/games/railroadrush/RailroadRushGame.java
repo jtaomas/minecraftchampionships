@@ -914,7 +914,7 @@ public final class RailroadRushGame implements McmGame, Listener {
     private void awardAndFinish() {
         if (ctx == null) return;
         List<Lane> sorted = ranked();
-        ctx.broadcast("§6§lRailroad Rush results:");
+        List<String> resultLines = new ArrayList<>();   // MCC recap block instead of our own results chat list
         for (int i = 0; i < sorted.size(); i++) {
             Lane l = sorted.get(i);
             int place = com.mcm.api.McmCoins.placementOrLast(PLACE_POINTS, i + 1);
@@ -925,8 +925,9 @@ public final class RailroadRushGame implements McmGame, Listener {
                 if (placeShare > 0) ctx.addCoins(p.getUniqueId(), placeShare, "Team placement #" + (i + 1));
                 if (distShare > 0) ctx.addCoins(p.getUniqueId(), distShare, "Railroad length: " + l.reach + " blocks");
             }
-            if (i < 10) ctx.broadcast(" §e#" + (i + 1) + " " + l.label + " §7- §f" + l.reach + " blocks§7, " + l.doorsOpened + "/3 checkpoints");
+            if (i < 10) resultLines.add("§f" + (i + 1) + ". " + l.label + "  §f" + l.reach + " blocks§7, " + l.doorsOpened + "/3 checkpoints");
         }
+        if (!resultLines.isEmpty()) ctx.recapBlock("Railroad length this game:", resultLines, false);
         finishGame("Railroad Rush complete");
     }
 

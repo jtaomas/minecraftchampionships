@@ -771,7 +771,7 @@ final class LobbyParkour implements Listener {
         giveItem(p);
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.6f);
         McmFx.actionBar(p, "§a" + (restart ? "Timer restarted" : "Parkour started") + "! §7Reach the top of the tower.");
-        if (!restart) p.sendMessage("§b[Parkour] §fGo! §7Right-click the §bHeart§7 to go back to your checkpoint, sneak + right-click to leave. §f/lobby parkour reset§7 restarts.");
+        if (!restart) p.sendMessage("§e[▶] §fGo! §7Right-click the §bHeart§7 to go back to your checkpoint, sneak + right-click to leave. §f/lobby parkour reset§7 restarts.");
     }
 
     /** Stepped on a checkpoint plate without a run (e.g. landed there): untimed practice run from that checkpoint. */
@@ -785,7 +785,7 @@ final class LobbyParkour implements Listener {
         takeFlightKit(p);
         giveItem(p);
         p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_DIAMOND, 1f, 1f);
-        p.sendMessage("§b[Parkour] §7Practice from checkpoint " + (i + 1) + " (untimed, no flying). Sneak + right-click the §bHeart§7 or §f/lobby parkour leave§7 to stop; the start plate is at the bottom of the tower.");
+        p.sendMessage("§e[▶] §7Practice from checkpoint " + (i + 1) + " (untimed, no flying). Sneak + right-click the §bHeart§7 or §f/lobby parkour leave§7 to stop; the start plate is at the bottom of the tower.");
     }
 
     private void reachCheckpoint(Player p, Run r, int i, float yaw) {
@@ -820,9 +820,9 @@ final class LobbyParkour implements Listener {
             Bukkit.getScheduler().runTaskLater(x.plugin, () -> p.playSound(p.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1f, 1f + kk * 0.1f), k * 6L);
         }
         if (pb && ms < record) {
-            Bukkit.broadcast(McmFx.text("§b[Parkour] §6§l" + p.getName() + " §eset a new " + name + " record: §a" + fmt(ms) + "§e!"));
+            Bukkit.broadcast(McmFx.text("§e[▶] §6§l" + p.getName() + " §eset a new " + name + " record: §a" + fmt(ms) + "§e!"));
         } else {
-            p.sendMessage("§b[Parkour] §fFinished in §a" + fmt(ms) + (pb ? " §e(new personal best)" : "") + "§f. Rank §e#" + rankOf(id) + "§f.");
+            p.sendMessage("§e[▶] §fFinished in §a" + fmt(ms) + (pb ? " §e(new personal best)" : "") + "§f. Rank §e#" + rankOf(id) + "§f.");
         }
         if (tpAfterFinish) {
             Bukkit.getScheduler().runTaskLater(x.plugin, () -> {
@@ -875,7 +875,7 @@ final class LobbyParkour implements Listener {
             long t = System.currentTimeMillis() - r.startMs;
             McmFx.actionBar(p, "§f❄ " + fmt(t).replaceAll("\\.\\d+$", "") + " §8| §7Checkpoint §f" + (r.cp + 1) + "/" + course.checkpoints.size());
             if (d > radius + leaveDistance + (p.isGliding() || p.isFlying() ? 60 : 0)) {
-                leave(p, "§b[Parkour] §7You left the parkour - run cancelled.");
+                leave(p, "§e[▶] §7You left the parkour - run cancelled.");
                 continue;
             }
             if (p.isGliding() || p.isFlying() || p.isInsideVehicle()) continue;
@@ -902,6 +902,24 @@ final class LobbyParkour implements Listener {
         return it;
     }
 
+    /** owner 2026-12-11: a separate Leave Parkour button (slot 7, next to the Heart). */
+    private ItemStack leaveItem() {
+        ItemStack it = new ItemStack(Material.RED_BED);
+        ItemMeta m = it.getItemMeta();
+        m.setDisplayName("§c§lLeave Parkour §7(right-click)");
+        m.setLore(List.of("§7Stops your run and takes you back to spawn"));
+        m.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+        m.getPersistentDataContainer().set(itemKey, PersistentDataType.BYTE, (byte) 2);
+        it.setItemMeta(m);
+        return it;
+    }
+
+    private boolean isLeaveItem(ItemStack it) {
+        if (it == null || it.getType() != Material.RED_BED || !it.hasItemMeta()) return false;
+        Byte b = it.getItemMeta().getPersistentDataContainer().get(itemKey, PersistentDataType.BYTE);
+        return b != null && b == 2;
+    }
+
     private boolean isItem(ItemStack it) {
         if (it == null || it.getType() != Material.HEART_OF_THE_SEA || !it.hasItemMeta()) return false;
         Byte b = it.getItemMeta().getPersistentDataContainer().get(itemKey, PersistentDataType.BYTE);
@@ -914,28 +932,40 @@ final class LobbyParkour implements Listener {
         ItemStack at = inv.getItem(8);
         int slot = at == null || at.getType().isAir() ? 8 : inv.firstEmpty();
         if (slot >= 0) inv.setItem(slot, item());
+        for (int i = 0; i < inv.getSize(); i++) if (isLeaveItem(inv.getItem(i))) return;
+        ItemStack at7 = inv.getItem(7);
+        int s7 = at7 == null || at7.getType().isAir() ? 7 : inv.firstEmpty();
+        if (s7 >= 0) inv.setItem(s7, leaveItem());
     }
 
     private void stripItem(Player p) {
         var inv = p.getInventory();
-        for (int i = 0; i < inv.getSize(); i++) if (isItem(inv.getItem(i))) inv.setItem(i, null);
+        for (int i = 0; i < inv.getSize(); i++) if (isItem(inv.getItem(i)) || isLeaveItem(inv.getItem(i))) inv.setItem(i, null);
     }
 
     @EventHandler(priority = EventPriority.LOW)
     public void onInteract(PlayerInteractEvent e) {
-        if (e.getHand() != EquipmentSlot.HAND || !isItem(e.getItem())) return;
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        boolean lv = isLeaveItem(e.getItem());
+        if (!lv && !isItem(e.getItem())) return;
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         e.setCancelled(true);
         Player p = e.getPlayer();
+        if (lv) {
+            boolean was = runs.containsKey(p.getUniqueId());
+            leave(p, was ? "§e[▶] §7You left the parkour." : null);
+            if (was) { p.setFallDistance(0f); p.setVelocity(new Vector()); p.teleport(p.getWorld().getSpawnLocation()); }
+            return;
+        }
         Run r = runs.get(p.getUniqueId());
         if (r == null) { stripItem(p); return; }
-        if (p.isSneaking()) leave(p, "§b[Parkour] §7You left the parkour.");
+        if (p.isSneaking()) leave(p, "§e[▶] §7You left the parkour.");
         else toCheckpoint(p, r, "§7Back to " + (r.cp < 0 ? "the start" : "checkpoint " + (r.cp + 1)) + ".");
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onDrop(PlayerDropItemEvent e) {
-        if (isItem(e.getItemDrop().getItemStack())) e.setCancelled(true);
+        if (isItem(e.getItemDrop().getItemStack()) || isLeaveItem(e.getItemDrop().getItemStack())) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -962,14 +992,14 @@ final class LobbyParkour implements Listener {
         e.setCancelled(true);
         Player p = e.getPlayer();
         String sub = a.length > i ? a[i].toLowerCase() : "";
-        if (sub.equals("reload") && p.isOp()) { p.sendMessage("§b[Parkour] §7Reloading lobby.yml..."); x.reload(); return; }
-        if (!enabled || course == null) { p.sendMessage("§b[Parkour] §7The lobby parkour is not available right now."); return; }
+        if (sub.equals("reload") && p.isOp()) { p.sendMessage("§e[▶] §7Reloading lobby.yml..."); x.reload(); return; }
+        if (!enabled || course == null) { p.sendMessage("§e[▶] §7The lobby parkour is not available right now."); return; }
         switch (sub) {
             case "paste" -> {
                 if (!p.isOp()) { p.sendMessage("§cOps only."); return; }
                 World w = world();
                 if (w == null || pasting) { p.sendMessage("§cHub not ready or already pasting."); return; }
-                p.sendMessage("§b[Parkour] §7Pasting the tower (see console for progress)...");
+                p.sendMessage("§e[▶] §7Pasting the tower (see console for progress)...");
                 paste(w);
             }
             case "top", "times", "leaderboard" -> {
@@ -977,18 +1007,18 @@ final class LobbyParkour implements Listener {
                 Integer rank = best.containsKey(p.getUniqueId()) ? rankOf(p.getUniqueId()) : null;
                 if (rank != null) p.sendMessage("§7Your best: §a" + fmt(best.get(p.getUniqueId())[0]) + " §7(#" + rank + ")");
             }
-            case "leave", "quit", "stop" -> leave(p, "§b[Parkour] §7You left the parkour.");
+            case "leave", "quit", "stop" -> leave(p, "§e[▶] §7You left the parkour.");
             case "checkpoint", "cp", "back" -> {
                 Run r = runs.get(p.getUniqueId());
-                if (r == null) p.sendMessage("§b[Parkour] §7You are not on a run. §f/lobby parkour§7 takes you to the start.");
+                if (r == null) p.sendMessage("§e[▶] §7You are not on a run. §f/lobby parkour§7 takes you to the start.");
                 else toCheckpoint(p, r, null);
             }
             default -> {   // "", reset, restart, start, tp
-                if (!canPlay(p) || p.getWorld() != world()) { p.sendMessage("§b[Parkour] §7Only in the lobby between games."); return; }
+                if (!canPlay(p) || p.getWorld() != world()) { p.sendMessage("§e[▶] §7Only in the lobby between games."); return; }
                 leave(p, null);
                 p.setFallDistance(0f);
                 p.teleport(startSpawn());
-                p.sendMessage("§b[Parkour] §fStep on the plate to start the timer.");
+                p.sendMessage("§e[▶] §fStep on the plate to start the timer.");
             }
         }
     }

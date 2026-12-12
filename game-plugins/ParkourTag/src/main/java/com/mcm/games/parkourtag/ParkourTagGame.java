@@ -1374,7 +1374,7 @@ public final class ParkourTagGame implements McmGame, Listener {
             m.clearedAt[hs] = liveElapsed;
             title(hunter, "§e§lHunted!", "§eWell played!");
             huntedShown.add(h);
-            for (UUID u : m.side[vs].members) { Player vp = Bukkit.getPlayer(u); if (vp != null) vp.sendMessage("§c[Parkour Tag] You've all been tagged!"); }
+            for (UUID u : m.side[vs].members) { Player vp = Bukkit.getPlayer(u); if (vp != null) vp.sendMessage("§e[▶] §cYou've all been tagged!"); }
             hunter.playSound(hunter.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             if (!m.firstClearGiven && m.hunted[0] && m.hunted[1] && m.clearedAt[vs] < 0) {
                 m.firstClearGiven = true;

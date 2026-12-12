@@ -589,7 +589,7 @@ public final class DodgeboltGame implements McmGame, Listener {
             awardSide(winner, ptsRound, "Dodgebolt round win");
             boolean flawless = aliveCount(winner) == onlineMembers(winner).size() && !testMode;
             sub = groups[winner].label() + ChatColor.WHITE + " win the round!  " + scoreLine() + (flawless ? ChatColor.GOLD + "  FLAWLESS" : "");
-            ctx.broadcast(ChatColor.GOLD + "» " + groups[winner].label() + ChatColor.WHITE + " win round " + round + "!"
+            ctx.broadcast(ChatColor.GOLD + "" + groups[winner].label() + ChatColor.WHITE + " win round " + round + "!"
                     + ChatColor.GRAY + "  (" + ChatColor.stripColor(scoreLine()) + ")" + (reason != null ? ChatColor.GRAY + " " + reason : ""));
             playAll("mcc.crowd.cheer", Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1f);
         } else {

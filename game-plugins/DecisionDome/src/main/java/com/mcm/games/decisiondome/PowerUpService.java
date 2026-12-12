@@ -204,17 +204,17 @@ final class PowerUpService {
                         Player p = Bukkit.getPlayer(uuid);
                         if (p != null && p.isOnline()) hooks.grantEggItem(p, Egg.Kind.CHICKEN);
                     }
-                    hooks.announce("§6[Coin of Fate] §f" + teamName(pod) + "'s eggs were doubled!");
+                    hooks.announce("§e[▶] §f" + teamName(pod) + "'s eggs were doubled!");
                 } else {
                     dunk(pod);
-                    hooks.announce("§6[Coin of Fate] §f" + teamName(pod) + " dunked themselves!");
+                    hooks.announce("§e[▶] §f" + teamName(pod) + " dunked themselves!");
                 }
                 return true;
             }
             case "spellcheck" -> {
                 // owner 2026-12-04: 6 s instead of 10 s; a second cast never shortens an active lock
                 spellLockUntil = Math.max(spellLockUntil, engine.totalTick() + 120);
-                hooks.announce("§d[Spellcheck] §fSpells and curses are blocked for 6 seconds.");
+                hooks.announce("§e[▶] §fSpells and curses are blocked for 6 seconds.");
                 return true;
             }
             case "swinging_watch" -> {

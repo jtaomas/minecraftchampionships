@@ -295,6 +295,8 @@ final class Skymart {
         return it;
     }
 
+    private static final int ARROW_BUNDLE = 8, ARROW_PRICE = 15;
+
     private void render(Player p, Inventory inv) {
         inv.clear();
         int[] t = tiersOf(p.getUniqueId());
@@ -310,6 +312,8 @@ final class Skymart {
         inv.setItem(18, icon(Material.FISHING_ROD, "Fishing Rod", (w[0] >= 40 ? ChatColor.GREEN : ChatColor.RED) + "Price: 40 Gold"));
         inv.setItem(19, icon(Material.BOW, "Bow", (w[0] >= 30 ? ChatColor.GREEN : ChatColor.RED) + "Price: 30 Gold"));
         inv.setItem(20, icon(Material.CROSSBOW, "Crossbow (Quick Charge I)", (w[0] >= 60 ? ChatColor.GREEN : ChatColor.RED) + "Price: 60 Gold"));
+        // owner 2026-12-11: arrows were only obtainable from the Archer's Hood - now a bundle in the shop (half a bow)
+        inv.setItem(21, icon(Material.ARROW, ARROW_BUNDLE + " Arrows", (w[0] >= ARROW_PRICE ? ChatColor.GREEN : ChatColor.RED) + "Price: " + ARROW_PRICE + " Gold", ChatColor.GRAY + "Just for you, not the team"));
         Material[] hm = {Material.LEATHER_HELMET, Material.GOLDEN_HELMET, Material.IRON_HELMET};
         int bought = hat.getOrDefault(p.getUniqueId(), -1);
         for (int h = 0; h < 3; h++) {
@@ -337,9 +341,15 @@ final class Skymart {
             for (UUID m : game.sideMembers.getOrDefault(side, List.of())) {
                 Player mp = Bukkit.getPlayer(m);
                 if (mp != null && game.alive.contains(m)) refresh(mp, s);
-                if (mp != null) mp.sendMessage(ChatColor.GREEN + (m.equals(u) ? "You" : p.getName()) + (m.equals(u) ? " purchased " : " purchased for the team: ")
+                if (mp != null) mp.sendMessage("§e[▶] " + ChatColor.GREEN + (m.equals(u) ? "You" : p.getName()) + (m.equals(u) ? " purchased " : " purchased for the team: ")
                         + TIER_NAME[s][cur + 1] + " for " + price + " Gold!");
             }
+            McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
+        } else if (slot == 21) {
+            if (w[0] < ARROW_PRICE) { deny(p, "Not enough team gold (" + ARROW_PRICE + " needed)."); return; }
+            g[0] -= ARROW_PRICE;
+            giveOrDrop(p, new ItemStack(Material.ARROW, ARROW_BUNDLE));
+            p.sendMessage("§e[▶] " + ChatColor.GREEN + "You purchased " + ARROW_BUNDLE + " Arrows for " + ARROW_PRICE + " Gold!");
             McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
         } else if (slot >= 18 && slot <= 20) {
             int price = slot == 18 ? 40 : slot == 19 ? 30 : 60;
@@ -348,7 +358,7 @@ final class Skymart {
             ItemStack it = slot == 18 ? new ItemStack(Material.FISHING_ROD) : slot == 19 ? new ItemStack(Material.BOW) : new ItemStack(Material.CROSSBOW);
             if (slot == 20) { ItemMeta im = it.getItemMeta(); im.addEnchant(Enchantment.QUICK_CHARGE, 1, true); it.setItemMeta(im); }
             giveOrDrop(p, it);
-            p.sendMessage(ChatColor.GREEN + "You purchased " + (slot == 18 ? "Fishing Rod" : slot == 19 ? "Bow" : "Crossbow") + " for " + price + " Gold!");
+            p.sendMessage("§e[▶] " + ChatColor.GREEN + "You purchased " + (slot == 18 ? "Fishing Rod" : slot == 19 ? "Bow" : "Crossbow") + " for " + price + " Gold!");
             McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
         } else if (slot >= 22 && slot <= 24) {
             int h = slot - 22;
@@ -358,7 +368,7 @@ final class Skymart {
             d[0] -= 2;
             hat.put(u, h);
             wearHat(p, h);
-            p.sendMessage(ChatColor.GREEN + "You purchased " + HATS[h] + " for 2 Diamonds!");
+            p.sendMessage("§e[▶] " + ChatColor.GREEN + "You purchased " + HATS[h] + " for 2 Diamonds!");
             McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
         } else return;
         render(p, inv);
@@ -385,12 +395,12 @@ final class Skymart {
     }
 
     private void giveOrDrop(Player p, ItemStack it) {
-        if (!game.alive.contains(p.getUniqueId())) { p.sendMessage(ChatColor.GRAY + "(You are spectating: the item is lost.)"); return; }
+        if (!game.alive.contains(p.getUniqueId())) { p.sendMessage("§e[▶] " + ChatColor.GRAY + "(You are spectating: the item is lost.)"); return; }
         for (ItemStack rest : p.getInventory().addItem(it).values()) p.getWorld().dropItemNaturally(p.getLocation(), rest);
     }
 
     private void deny(Player p, String msg) {
-        p.sendMessage(ChatColor.RED + msg);
+        p.sendMessage("§e[▶] " + ChatColor.RED + msg);
         McmFx.sound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
     }
 

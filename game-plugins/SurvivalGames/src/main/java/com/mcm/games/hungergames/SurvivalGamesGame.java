@@ -1005,6 +1005,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private void startGraceOrActive() {
         recordRound(activeMapDisplayName());
+        // owner 2026-12-11 (Pixar: 7 players missed the pool on the drop): no fall damage for the opening drop on these maps
+        String mid = activeMapId();
+        noFallUntil = mid != null && plugin.getConfig().getStringList("no-fall-damage-at-start").contains(mid)
+                ? System.currentTimeMillis() + 1000L * plugin.getConfig().getInt("no-fall-damage-seconds", 30) : 0L;
         int grace = Waits.seconds(plugin.getConfig().getInt("timings.grace-seconds", 25));
         if (grace <= 0) {
             startActivePhase();
@@ -2127,6 +2131,25 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 ctx.addTeamCoins(eliminatedRanked.get(i), pool, "Team Placement #" + rank);
             }
         }
+        // owner 2026-12-12 (MCC): who won the round in chat, and every player is told where their team placed
+        List<String> order = new ArrayList<>(living);
+        order.addAll(eliminatedRanked);
+        if (!order.isEmpty()) {
+            String head = roundMaps.size() > 1 ? "The winner of round " + (roundIndex + 1) + " is " : "The winner of this round is ";
+            ctx.broadcast("§f[▣] " + head + ctx.sideLabel(order.get(0)) + "§f!");
+        }
+        for (Map.Entry<UUID, String> e : sideOfPlayer.entrySet()) {
+            int place = order.indexOf(e.getValue());
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (place < 0 || p == null) continue;
+            p.sendMessage("§e[▶] §fYour team placed §e" + ordinal(place + 1) + "§f of " + order.size() + " this round.");
+        }
+    }
+
+    private static String ordinal(int n) {
+        int m = n % 100;
+        String suf = (m >= 11 && m <= 13) ? "th" : switch (n % 10) { case 1 -> "st"; case 2 -> "nd"; case 3 -> "rd"; default -> "th"; };
+        return n + suf;
     }
 
     private void endRound(String reason, boolean awardPlacement, boolean immediate) {
@@ -2629,9 +2652,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
     }
 
+    /** Until this time (ms) fall damage is off: the opening drop on maps in no-fall-damage-at-start. */
+    private volatile long noFallUntil;
+
     @EventHandler
     public void onDamage(EntityDamageEvent e) {
         if (!isInGameWorld(e.getEntity())) return;
+        if (e.getCause() == EntityDamageEvent.DamageCause.FALL && System.currentTimeMillis() < noFallUntil) { e.setCancelled(true); return; }
         if (phase == Phase.BUILDING || phase == Phase.COUNTDOWN || phase == Phase.BETWEEN_ROUNDS) {
             e.setCancelled(true);
         }

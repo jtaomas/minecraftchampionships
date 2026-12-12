@@ -793,7 +793,7 @@ final class DomeSession {
     // ---------------------------------------------------------------------------------------------
 
     private void domeSay(String message) {
-        Bukkit.getServer().sendMessage(c("§6[Decision Dome] §f" + message));
+        Bukkit.getServer().sendMessage(c("§e[▶] §f" + message));
     }
 
     private void rawSay(String message) {

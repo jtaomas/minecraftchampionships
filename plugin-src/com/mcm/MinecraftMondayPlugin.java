@@ -2000,8 +2000,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         declaredChampionSide = null;
         scoring.resetScores();
         if (results != null) results.begin(mcc);
-        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + (mcc ? "=== MINECRAFT CHAMPIONSHIPS (MCC) STARTING! ===" : "=== MINECRAFT MONDAY CHAMPIONSHIP STARTING! ==="));
-        broadcast(ChatColor.YELLOW + "" + playlist.size() + " Events | Holistic Team Split Scoring | Highest Team Total Wins!");
+        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + (mcc ? "MINECRAFT CHAMPIONSHIPS" : "MINECRAFT MONDAY CHAMPIONSHIP") + " starting!");
+        broadcast(ChatColor.WHITE + "" + playlist.size() + " events. The team with the most coins wins!");
         // MCC: the first game is chosen in the Decision Dome too (continueChampionship runs the vote when a vote
         // provider is installed and there is a choice, else starts the next game after the intermission)
         if (mcc && currentGame == GameType.LOBBY) continueChampionship();
@@ -2070,7 +2070,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         }
 
         String roundTag = maxRounds > 1 ? ChatColor.GRAY + " (Round " + roundNumber + "/" + maxRounds + ")" : "";
-        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + ">>> " + ChatColor.WHITE + game.display + roundTag + ChatColor.GOLD + " <<<");
+        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + game.display + roundTag);
 
         switch (game) {
             case SURVIVAL_GAMES -> setupSurvivalGames();
@@ -2316,20 +2316,19 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         List<String> placeDetails = new ArrayList<>();
         computeGamePlacements(placeKeys, placeDetails);
         // owner 2026-12-04: MCC end-of-game chat recap replaces the "=== X OVER! ===" line, the top-players list and the
-        // holistic standings; the plain OVER line stays only when nobody scored (or config recap.enabled: false)
+        // "Holistic Standings" chat list (removed 2026-12-11: the recap carries the standings); the plain OVER line stays only when nobody scored (or config recap.enabled: false)
         boolean recapped = false;
         if (getConfig().getBoolean("recap.enabled", true)) {
             try {
                 recapped = recap.print(gameStartPoints, gameStartRaw, recapMult, wasChampionship, overallSideTotals());
             } catch (RuntimeException ex) { getLogger().log(Level.WARNING, "end-of-game recap failed", ex); }
         }
-        if (!recapped) broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "=== " + finishedName + " OVER! (" + reason + ") ===");
+        if (!recapped) broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + finishedName + " is over! (" + reason + ")");
         final boolean recappedFinal = recapped;
         Runnable after = () -> {
             pendingTransitionTask = null;
             pendingRevealAfter = null;
             clearPendingWait();
-            if (!(recappedFinal && wasChampionship)) printLeaderboard(); // the recap already lists the event standings
             if (championshipOver) {
                 announceChampion();
             } else if (wasChampionship && championshipMode && playlistIndex == idxAfter && currentGame == GameType.LOBBY
@@ -2455,8 +2454,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         List<Map.Entry<String, Integer>> teamStandings = scoring.getStandings();
         List<Map.Entry<UUID, Integer>> indStandings = scoring.getRawStandings();   // owner 2026-12-09: MVP by raw coins
 
-        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "==================================");
-        broadcast(ChatColor.YELLOW + "" + ChatColor.BOLD + "   ★ CHAMPIONSHIP COMPLETE! ★");
+        broadcast(ChatColor.YELLOW + "" + ChatColor.BOLD + "Championship complete!");
         if (!teamStandings.isEmpty() || declaredChampionSide != null) {
             String winName = teamStandings.isEmpty() ? "?" : teamStandings.get(0).getKey();
             int winPts = teamStandings.isEmpty() ? 0 : teamStandings.get(0).getValue();
@@ -2474,8 +2472,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                     winPts = scoring.getPlayerPoints(u);
                 } catch (IllegalArgumentException ignored) { }
             }
-            if (dk != null) broadcast(ChatColor.YELLOW + "   Dodgebolt decides the event winner.");
-            broadcast(ChatColor.GREEN + "" + ChatColor.BOLD + "   CHAMPIONS: " + winName + ChatColor.GREEN + " (" + winPts + " coins)");
+            if (dk != null) broadcast(ChatColor.YELLOW + "Dodgebolt decides the event winner.");
+            broadcast(ChatColor.GREEN + "" + ChatColor.BOLD + "Champions: " + winName + ChatColor.GREEN + " (" + winPts + " coins)");
             for (Player p : Bukkit.getOnlinePlayers()) {
                 p.sendTitle(winName + ChatColor.GOLD + " WINS!",
                         ChatColor.YELLOW + "Champions with " + winPts + " total coins!", 10, 80, 20);
@@ -2484,9 +2482,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         }
         if (!indStandings.isEmpty()) {
             String mvp = scoring.playerName(indStandings.get(0).getKey());
-            broadcast(ChatColor.AQUA + "   Individual MVP: " + ChatColor.WHITE + mvp + ChatColor.GRAY + " (" + indStandings.get(0).getValue() + " coins)");
+            broadcast(ChatColor.AQUA + "Individual MVP: " + ChatColor.WHITE + mvp + ChatColor.GRAY + " (" + indStandings.get(0).getValue() + " coins)");
         }
-        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "==================================");
 
         try {
             buildChampionPodium();
@@ -4338,14 +4335,6 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         return fallbackY + 1;
     }
 
-    private void printLeaderboard() {
-        broadcast(ChatColor.YELLOW + "--- Holistic Standings ---");
-        List<Map.Entry<String, Integer>> top = scoring.getStandings();
-        for (int i = 0; i < Math.min(5, top.size()); i++) {
-            broadcast(ChatColor.GOLD + "#" + (i + 1) + " " + top.get(i).getKey() + ChatColor.GRAY + " - " + ChatColor.GREEN + top.get(i).getValue() + " coins");
-        }
-    }
-
     private String formatTime(int sec) {
         if (sec >= 60) {
             int m = sec / 60;
@@ -5052,7 +5041,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         McmFx.titleCard(Bukkit.getOnlinePlayers(), ChatColor.GOLD + "" + ChatColor.BOLD + g.displayName(), cardSub);
         McmFx.sound(Bukkit.getOnlinePlayers(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.4f, 1.3f);
         McmFx.sound(Bukkit.getOnlinePlayers(), Sound.BLOCK_BELL_USE, 0.9f, 0.8f);
-        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + ">>> " + ChatColor.WHITE + g.displayName() + ChatColor.GOLD + " <<<");
+        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + g.displayName());
         coinMultiplier = computeCoinMultiplier(g.id());
         if (coinMultiplier != 1.0) broadcast(ChatColor.AQUA + "Game Coins: " + ChatColor.YELLOW + "(" + McmCoins.formatMultiplier(coinMultiplier) + ")"
                 + ChatColor.GRAY + " - every coin in this game is multiplied.");
@@ -5652,8 +5641,15 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         @Override public void finish(String reason) {}
     }
 
+    /**
+     * owner 2026-12-11: one Minecraft Championships chat format for every broadcast: {@code [▶] text} (yellow tag, white text),
+     * no "[MCM]" tag. Lines that already carry their own MCC tag ({@code [▶]}, {@code [☠]}, {@code [▣]}), blank lines and
+     * indented list rows pass through unchanged.
+     */
     private void broadcast(String msg) {
-        Bukkit.broadcastMessage(ChatColor.DARK_GRAY + "[" + ChatColor.GOLD + "MCM" + ChatColor.DARK_GRAY + "] " + ChatColor.RESET + msg);
+        String plain = ChatColor.stripColor(msg == null ? "" : msg);
+        if (plain.isBlank() || plain.charAt(0) == '[' || Character.isWhitespace(plain.charAt(0))) { Bukkit.broadcastMessage(msg == null ? "" : msg); return; }
+        Bukkit.broadcastMessage(ChatColor.YELLOW + "[▶] " + ChatColor.RESET + msg);
     }
 
     // ==================== MCC HUB (mcc_lobby) ====================

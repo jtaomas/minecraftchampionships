@@ -23,6 +23,8 @@ final class Settings {
     double heightStartAboveMapTop, heightEndAboveFloor, heightBlocksPerSecond, heightDamageHp, heightWarnDistance;
     /** owner 2026-12-09: per-map lowest height-limit Y (map coordinates, above map.base-y): 4 above the centre ring. */
     final java.util.Map<String, Double> heightEndY = new java.util.HashMap<>();
+    /** owner 2026-12-11: maps whose height limit comes down from GO and reaches end-y exactly when the walls reach the middle. */
+    final java.util.Set<String> heightSync = new java.util.HashSet<>();
     int heightMaxSeconds, heightDamageTicks;
     int finalEnd;
     double borderDamageHp;
@@ -81,6 +83,11 @@ final class Settings {
         org.bukkit.configuration.ConfigurationSection ey = c.getConfigurationSection("height-limit.end-y");
         if (ey != null) for (String k : ey.getKeys(false))
             s.heightEndY.put(k.toLowerCase(Locale.ROOT), ey.getDouble(k));
+        s.heightEndY.put("blizzard", 23.0);   // owner 2026-12-11: Blizzard caps at world Y 123 (base-y 100 + 23), anti-skybase only
+        if (ey != null) for (String k : ey.getKeys(false))
+            s.heightEndY.put(k.toLowerCase(Locale.ROOT), ey.getDouble(k));
+        java.util.List<String> sync = c.isList("height-limit.sync-with-walls") ? c.getStringList("height-limit.sync-with-walls") : java.util.List.of("blizzard");
+        for (String k : sync) s.heightSync.add(k.toLowerCase(Locale.ROOT));
         s.heightBlocksPerSecond = Math.max(0.05, c.getDouble("height-limit.blocks-per-second", 0.75));
         s.heightMaxSeconds = Math.max(5, c.getInt("height-limit.max-seconds", 90));
         s.heightDamageHp = Math.max(0, c.getDouble("height-limit.damage-hp", 1.0));

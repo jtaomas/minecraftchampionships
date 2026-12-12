@@ -41,7 +41,7 @@ import java.util.concurrent.ThreadLocalRandom;
 final class FindTheButtonGame implements McmGame {
     enum Phase { IDLE, BUILDING, INTRO, COUNTDOWN, SEARCH, RESULTS, ENDING }
 
-    private static final String PREFIX = ChatColor.GOLD + "" + ChatColor.BOLD + "Find the Button " + ChatColor.DARK_GRAY + "» " + ChatColor.RESET;
+    private static final String PREFIX = ChatColor.YELLOW + "[▶] " + ChatColor.RESET;
 
     private final FindTheButtonPlugin plugin;
 
@@ -489,14 +489,15 @@ final class FindTheButtonGame implements McmGame {
         removeButton();
         List<Map.Entry<UUID, Integer>> top = new ArrayList<>(gamePoints.entrySet());
         top.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
-        ctx.broadcast(PREFIX + ChatColor.GOLD + "Game over! " + ChatColor.GRAY + "Top finders:");
+        List<String> finderLines = new ArrayList<>();   // MCC recap block ("Top finders this game:") instead of our own chat list
         List<Player> winners = new ArrayList<>();
         for (int i = 0; i < Math.min(3, top.size()); i++) {
             UUID id = top.get(i).getKey();
-            ctx.broadcast(ChatColor.YELLOW + "  #" + (i + 1) + " " + ChatColor.WHITE + names.getOrDefault(id, "?") + ChatColor.GRAY + " - " + top.get(i).getValue() + " pts");
+            finderLines.add(ChatColor.WHITE + "" + (i + 1) + ". " + names.getOrDefault(id, "?") + "  " + top.get(i).getValue() + " pts");
             Player p = Bukkit.getPlayer(id);
             if (i == 0 && p != null && p.isOnline()) winners.add(p);
         }
+        if (!finderLines.isEmpty()) ctx.recapBlock("Top finders this game:", finderLines, false);
         McmFx.title(ctx.participants(), ChatColor.GOLD + "" + ChatColor.BOLD + "Game over!", ChatColor.GRAY + "Thanks for searching", 5, 50, 10);
         if (!winners.isEmpty()) celebrateTask = McmFx.celebrate(plugin, winners);
         endTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {

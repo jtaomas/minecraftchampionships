@@ -298,7 +298,7 @@ final class SbFeatures implements Listener {
                 for (ItemStack left : p.getInventory().addItem(it).values()) p.getWorld().dropItem(p.getLocation(), left);
                 sb.append(sb.length() > 0 ? ", " : "").append(st.amount()).append("x ").append(st.id().replace('_', ' '));
             }
-            p.sendMessage(ChatColor.DARK_AQUA + "[Soul Altar] " + ChatColor.GRAY + "Nobody on your team is dead. The altar rewards you: " + ChatColor.WHITE + sb);
+            p.sendMessage(ChatColor.YELLOW + "[▶] " + ChatColor.GRAY + "Nobody on your team is dead. The altar rewards you: " + ChatColor.WHITE + sb);
         }
     }
 

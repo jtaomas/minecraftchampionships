@@ -529,6 +529,63 @@ public final class BattleBoxGame implements McmGame {
         return pool.get(random.nextInt(pool.size()));
     }
 
+    // ------------------------------------------------------------ map pickups (owner 2026-12-12)
+    // MCC (Courtyard official still, Canal notes): a floating "Potion of Harming" on the left and the right side of the
+    // arena, level with the centre so neither team is closer. One each per round; the first player to touch it keeps it.
+    private final Map<Integer, List<org.bukkit.entity.Item>> pickups = new HashMap<>();
+    private org.bukkit.NamespacedKey pickupKey;
+
+    boolean isMapPickup(org.bukkit.entity.Item it) {
+        return pickupKey != null && it.getPersistentDataContainer().has(pickupKey, org.bukkit.persistence.PersistentDataType.BYTE);
+    }
+
+    private void clearPickups(Match m) {
+        List<org.bukkit.entity.Item> l = pickups.remove(m.arena);
+        if (l != null) for (org.bukkit.entity.Item it : l) if (it.isValid()) it.remove();
+    }
+
+    private void spawnPickups(Match m) {
+        clearPickups(m);
+        if (!plugin.getConfig().getBoolean("pickups.harming", true) || world == null) return;
+        if (pickupKey == null) pickupKey = new org.bukkit.NamespacedKey(plugin, "bb_pickup");
+        Location o = arenaOrigin(world, m.arena);
+        double cx = theme != null ? theme.centreX() + 0.5 : 0.5, cz = theme != null ? theme.centreZ() + 0.5 : 0.5;
+        double[] sa = theme != null ? theme.spawn(geo, false, 0) : geo.spawn(false, 0);
+        double[] sb = theme != null ? theme.spawn(geo, true, 0) : geo.spawn(true, 0);
+        double ax = sb[0] - sa[0], az = sb[2] - sa[2], len = Math.hypot(ax, az);
+        if (len < 1) return;
+        double px = -az / len, pz = ax / len;   // perpendicular to the spawn-to-spawn axis: the two side walls
+        int cy = theme != null ? theme.centreY(geo) : geo.CENTRE_Y;
+        List<org.bukkit.entity.Item> made = new ArrayList<>();
+        for (int sign : new int[]{-1, 1}) {
+            Location best = null;
+            for (int t = 5; t <= 30; t++) {
+                int x = o.getBlockX() + (int) Math.floor(cx + sign * px * t), z = o.getBlockZ() + (int) Math.floor(cz + sign * pz * t);
+                Location here = null;
+                for (int y = o.getBlockY() + cy + 10; y >= o.getBlockY() + cy - 4; y--) {
+                    Block b = world.getBlockAt(x, y, z);
+                    if (b.getType().isSolid() && world.getBlockAt(x, y + 1, z).isPassable() && world.getBlockAt(x, y + 2, z).isPassable()
+                            && !world.getBlockAt(x, y + 1, z).isLiquid()) { here = new Location(world, x + 0.5, y + 1.6, z + 0.5); break; }
+                }
+                if (here == null) { if (best != null) break; else continue; }   // reached the wall (or a gap before any floor)
+                best = here;
+            }
+            if (best == null) continue;
+            ItemStack pot = Gear.splash(org.bukkit.potion.PotionType.HARMING, ChatColor.LIGHT_PURPLE + "Potion of Harming (enemies only)");
+            org.bukkit.entity.Item it = world.dropItem(best, pot);
+            it.setGravity(false);
+            it.setVelocity(new org.bukkit.util.Vector());
+            it.setPickupDelay(0);
+            it.setUnlimitedLifetime(true);
+            it.setPersistent(false);
+            it.setCustomName(ChatColor.LIGHT_PURPLE + "Potion of Harming");
+            it.setCustomNameVisible(true);
+            it.getPersistentDataContainer().set(pickupKey, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+            made.add(it);
+        }
+        if (!made.isEmpty()) pickups.put(m.arena, made);
+    }
+
     static Location arenaOrigin(World w, int slot) {
         return new Location(w, slot * ARENA_SPACING, ARENA_Y, 0);
     }
@@ -774,7 +831,7 @@ public final class BattleBoxGame implements McmGame {
                 Side s = m.sideOf(u);
                 int idx = spawnIdx.merge(s, 1, Integer::sum) - 1;
                 prep(p, GameMode.ADVENTURE);
-                dress(p, m.dyeOf(s), kitChoice.get(u) != Kit.RUNNER);
+                dress(p, m.dyeOf(s), kitChoice.get(u) != Kit.RUNNER && kitChoice.get(u) != Kit.MARKSMAN);
                 p.getInventory().setItem(4, Gear.custom(Gear.Custom.MENU, 1));
                 p.getInventory().setHeldItemSlot(4);
                 double[] sp = theme != null ? theme.spawn(geo, m.isB(s), idx) : geo.spawn(m.isB(s), idx);
@@ -852,6 +909,7 @@ public final class BattleBoxGame implements McmGame {
      * nobody is ever locked in).
      */
     private void openGates(Match m) {
+        try { spawnPickups(m); } catch (Throwable t) { plugin.getLogger().warning("Battle Box: pickups failed: " + t); }
         Location o = arenaOrigin(world, m.arena);
         if (theme != null && theme.isImported()) {
             for (boolean b : new boolean[]{false, true}) {
@@ -916,7 +974,7 @@ public final class BattleBoxGame implements McmGame {
     private void giveKit(Player p, Kit k, DyeColor dye) {
         PlayerInventory inv = p.getInventory();
         inv.clear();
-        dress(p, dye, k != Kit.RUNNER);
+        dress(p, dye, k != Kit.RUNNER && k != Kit.MARKSMAN);
         int slot = 0;
         for (ItemStack it : Loadouts.items(theme.id(), k)) {
             if (it.getType() == Material.ARROW) inv.setItem(9, it);
@@ -931,7 +989,7 @@ public final class BattleBoxGame implements McmGame {
         dress(p, dye, true);
     }
 
-    /** Owner: team leather helmet + chest, iron leggings + boots - Runner stays in full team leather (its axe is strong). */
+    /** Owner: team leather helmet + chest, iron leggings + boots - Runner and Marksman (owner 2026-12-11) wear full team leather. */
     private static void dress(Player p, DyeColor dye, boolean ironLegs) {
         PlayerInventory inv = p.getInventory();
         inv.setHelmet(Gear.leather(Material.LEATHER_HELMET, dye));
@@ -1031,6 +1089,7 @@ public final class BattleBoxGame implements McmGame {
     private void endMatch(Match m, Side winner, String reason) {
         if (m.done) return;
         m.done = true;
+        clearPickups(m);
         m.winner = winner;
         m.result = reason;
         snapshotAlive(m);
@@ -1051,12 +1110,15 @@ public final class BattleBoxGame implements McmGame {
                 if (p == null) continue;
                 if (winner == null) {
                     McmFx.title(p, ChatColor.YELLOW + "" + ChatColor.BOLD + "DRAW", ChatColor.GRAY + reason, 5, 50, 10);
+                    p.sendMessage("§e[▶] §fRound drawn against " + (s == m.a ? m.b : m.a).label + "§f.");   // owner 2026-12-12
                     McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
                 } else if (winner == s) {
                     McmFx.title(p, ChatColor.GREEN + "" + ChatColor.BOLD + "ROUND WON!", ChatColor.GRAY + reason, 5, 50, 10);
+                    p.sendMessage("§f[▣] §aYou won the round against " + (s == m.a ? m.b : m.a).label + "§a!");
                     McmFx.sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
                 } else {
                     McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + "ROUND LOST", winner.label + ChatColor.GRAY + " " + reason, 5, 50, 10);
+                    p.sendMessage("§e[▶] §cYou lost the round to " + winner.label + "§c.");
                     McmFx.sound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
                 }
                 if (m.benched.contains(u)) p.sendMessage(ChatColor.GRAY + "You sat out this match, so it earns you no coins.");
@@ -1096,6 +1158,8 @@ public final class BattleBoxGame implements McmGame {
     }
 
     private void unpairAll() {
+        for (List<org.bukkit.entity.Item> l : pickups.values()) for (org.bukkit.entity.Item it : l) if (it.isValid()) it.remove();
+        pickups.clear();
         if (ctx == null) return;
         try { ctx.clearOpponents(); } catch (NoSuchMethodError | AbstractMethodError ignored) { }
     }
@@ -1397,7 +1461,7 @@ public final class BattleBoxGame implements McmGame {
         PlayerInventory inv = p.getInventory();
         inv.clear();
         DyeColor dye = m.dyeOf(s);
-        dress(p, dye, k != Kit.RUNNER);
+        dress(p, dye, k != Kit.RUNNER && k != Kit.MARKSMAN);
         int slot = 0;
         for (ItemStack it : Loadouts.items(theme.id(), k)) {
             if (it.getType() == Material.ARROW) inv.setItem(9, it); else inv.setItem(slot++, it);

@@ -1620,7 +1620,7 @@ final class PyramidGame implements McmGame, Listener {
             Player p = Bukkit.getPlayer(id);
             if (p == null) continue;
             unfreeze(p);
-            p.sendMessage("§6[Sands of Time]: §cThe sands of time have sunken, and you got locked in! Don't be so greedy next time...");
+            p.sendMessage("§e[▶] §cThe sands of time have sunken, and you got locked in! Don't be so greedy next time...");
             McmFx.title(p, Title.title(Items.legacy("§4§lLOCKED IN!"), Items.legacy("§7Your carried coins are lost. Banked coins are kept."),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(3000), Duration.ofMillis(600))));
             p.playSound(p.getLocation(), Sound.BLOCK_END_PORTAL_SPAWN, 0.6f, 1f);

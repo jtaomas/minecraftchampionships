@@ -46,9 +46,10 @@ height-limit:
   # owner 2026-12-09: on the three MCC maps the limit stops 4 blocks above the raised centre ring instead (map y, above
   # map.base-y), so only the walls push players down into the inner valley / courtyard / plaza.
   end-y:
-    blizzard: 22              # castle walkway ring y 18 + 4
+    blizzard: 23              # owner 2026-12-11: world Y 123 (base-y 100 + 23), just stops skybasing
     coral: 15                 # ring around the valley, highest ground y 11 + 4
     metro: 26                 # ring around the sunken plaza y 22 + 4
+  sync-with-walls: [blizzard]  # owner 2026-12-11: these maps lower the limit from GO, reaching end-y as the walls reach the middle
   blocks-per-second: 0.75     # lowering speed...
   max-seconds: 90             # ...but it always reaches the end within this many seconds (faster on taller maps)
   damage-hp: 1.0              # hp per damage tick while above the limit (1 hp = half a heart)
@@ -60,7 +61,7 @@ skymart:
   diamonds-per-kill: 1
 
 map:
-  layout: rotate              # rotate = Blizzard, Coral, Metro in turn; random = any of them, no repeat;
+  layout: random              # owner 2026-12-11: 3 rounds = the 3 maps in random order. rotate = Blizzard, Coral, Metro in turn; random = any of them, no repeat;
   rotate-each-round: true     # owner 2026-12-09: with rotate / random every round is the next map (3 rounds = all 3 maps)
                               # blizzard | coral | metro = always that map; islands = old procedural generator.
                               # The three maps are MCC recreations, map by Noxcrew / Minecraft Championship. In game: /sbm map <name>

@@ -749,8 +749,8 @@ public final class Md15Game implements McmGame {
             roundsSurvived.merge(id, 1, Integer::sum);
         }
         ctx.broadcast(" ");
-        if (survivors.isEmpty()) ctx.broadcast("§6[Meltdown]§f: Nobody survived this round.");
-        else ctx.broadcast("§6[Meltdown]§f: The survivors of this round are " + joinNames(survivors) + "§f!");
+        if (survivors.isEmpty()) ctx.broadcast("§e[▶] §fNobody survived this round.");
+        else ctx.broadcast("§e[▶] §fThe survivors of this round are " + joinNames(survivors) + "§f!");
         ctx.broadcast("§f§lTeam placements:");
         List<Md15Teams.Side> placed = new ArrayList<>();
         for (Md15Teams.Side s : teams.sides.values()) if (s.playing) placed.add(s);

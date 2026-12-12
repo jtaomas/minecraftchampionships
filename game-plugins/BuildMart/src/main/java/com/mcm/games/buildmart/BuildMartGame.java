@@ -1991,7 +1991,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     }
 
     private void say(CommandSender s, String msg) {
-        s.sendMessage(lc("§6[BM] §f" + msg));
+        s.sendMessage(lc("§e[▶] §f" + msg));
         if (!(s instanceof org.bukkit.command.ConsoleCommandSender)) plugin.getLogger().info("[bm] " + msg.replaceAll("§.", ""));
     }
 

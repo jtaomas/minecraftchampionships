@@ -177,7 +177,7 @@ public final class MccSkyBattleGame implements McmGame {
 
         World w = map.ensureWorld();
         if (w == null) {
-            context.broadcast(ChatColor.RED + "Sky Battle: could not create the world.");
+            context.broadcast(ChatColor.RED + "Could not create the world.");
             finishOnce("World could not be created");
             return;
         }
@@ -209,7 +209,7 @@ public final class MccSkyBattleGame implements McmGame {
             plugin.getLogger().warning("Sky Battle: " + keys.size() + " sides but only " + wedges + " islands; some sides share a spawn island");
         }
         if (sideOf.isEmpty()) {
-            context.broadcast(ChatColor.RED + "Sky Battle: nobody to play.");
+            context.broadcast(ChatColor.RED + "Nobody to play.");
             finishOnce("No players");
             return;
         }
@@ -217,7 +217,7 @@ public final class MccSkyBattleGame implements McmGame {
         teamGlow.start();
         context.setTimer(1, 1, McmGameContext.GAME_STARTING_IN);
         updateSidebar();
-        context.broadcast(ChatColor.AQUA + "Sky Battle: generating the map...");
+        context.broadcast(ChatColor.AQUA + "Generating the map...");
 
         final long seed = settings.seed != 0 ? settings.seed : random.nextLong();
         final int fw = wedges;
@@ -234,7 +234,7 @@ public final class MccSkyBattleGame implements McmGame {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (myToken != token || state != State.PREPARING) return;
                 if (model == null) {
-                    ctx.broadcast(ChatColor.RED + "Sky Battle: map generation failed.");
+                    ctx.broadcast(ChatColor.RED + "Map generation failed.");
                     finishOnce("Map generation failed");
                     return;
                 }
@@ -324,7 +324,7 @@ public final class MccSkyBattleGame implements McmGame {
         List<Player> players = new ArrayList<>(ctx.participants());
         McmFx.titleCard(players, ChatColor.GOLD + "" + ChatColor.BOLD + "Round " + round,
                 ChatColor.GRAY + "Last team standing wins");
-        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Sky Battle - Round " + round + "/" + settings.rounds + ChatColor.GRAY
+        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Round " + round + "/" + settings.rounds + ChatColor.GRAY
                 + " - last team standing. Barrels can be looted once - first to open it gets it; mine gold for the team Skymart.");
         updateSidebar();
         final int myToken = token;
@@ -491,8 +491,16 @@ public final class MccSkyBattleGame implements McmGame {
     /** True while the height limit is in play this round (from the moment the walls reach the mid island). */
     boolean heightLimitOn() {
         return settings != null && settings.borderEnabled && settings.heightEnabled && !overtime && state == State.LIVE
-                && map.model() != null && elapsed >= settings.wallMid;
+                && map.model() != null && elapsed >= heightStartAt();
     }
+
+    /** owner 2026-12-11: synced maps (height-limit.sync-with-walls, Blizzard) lower the limit from the moment the walls start. */
+    private boolean heightSynced() {
+        return map.model() != null && settings.heightSync.contains(map.model().notes.getOrDefault("layout", ""));
+    }
+
+    /** Second (after GO) the height limit starts coming down. */
+    private int heightStartAt() { return heightSynced() ? settings.wallStart : settings.wallMid; }
 
     /** Height limit start y (world): above the highest build point. */
     private double heightStartY() { return map.maxWorldY() + settings.heightStartAboveMapTop; }
@@ -508,6 +516,12 @@ public final class MccSkyBattleGame implements McmGame {
 
     /** Seconds the height limit takes from start to end: at blocks-per-second, but never longer than max-seconds. */
     private double heightSeconds() {
+        if (heightSynced()) return Math.max(1, settings.wallMid - settings.wallStart);   // reaches end-y as the walls reach the middle
+        return oldHeightSeconds();
+    }
+
+    /** The unsynced schedule (from walls-at-mid at blocks-per-second, capped); the rising floor always follows it. */
+    private double oldHeightSeconds() {
         double drop = Math.max(0, heightStartY() - heightEndY());
         return Math.max(1, Math.min(settings.heightMaxSeconds, drop / settings.heightBlocksPerSecond));
     }
@@ -522,9 +536,10 @@ public final class MccSkyBattleGame implements McmGame {
         double start = map.minWorldY() - settings.voidDepth - 1000;
         if (!heightLimitOn()) return start;
         double end = map.baseY() + map.model().castleY - settings.floorEndBelow;
-        if (vFrac() <= 0) return start;
+        double f = floorFrac();
+        if (f <= 0) return start;
         double bottom = map.minWorldY() - settings.voidDepth;
-        return lerp(bottom, end, vFrac());
+        return lerp(bottom, end, f);
     }
 
     private long lastSecondAt;
@@ -533,8 +548,17 @@ public final class MccSkyBattleGame implements McmGame {
     private double vFrac() {
         if (!heightLimitOn()) return 0;
         double sub = Math.max(0, Math.min(1, (System.currentTimeMillis() - lastSecondAt) / 1000.0));
-        double t = elapsed - settings.wallMid + (elapsed > settings.wallMid ? sub : 0);
+        int s0 = heightStartAt();
+        double t = elapsed - s0 + (elapsed > s0 ? sub : 0);
         return Math.max(0, Math.min(1, t / heightSeconds()));
+    }
+
+    /** Rising-floor progress 0..1: from walls-at-mid over the unsynced height schedule (unchanged for synced maps). */
+    private double floorFrac() {
+        if (!heightLimitOn() || elapsed < settings.wallMid) return 0;
+        double sub = Math.max(0, Math.min(1, (System.currentTimeMillis() - lastSecondAt) / 1000.0));
+        double t = elapsed - settings.wallMid + (elapsed > settings.wallMid ? sub : 0);
+        return Math.max(0, Math.min(1, t / oldHeightSeconds()));
     }
 
     private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
@@ -552,15 +576,18 @@ public final class MccSkyBattleGame implements McmGame {
         if (w == null || border == null) return;
         if (!settings.borderEnabled) return;
         if (elapsed == Math.max(1, settings.wallStart)) { banner("BORDER SHRINKING!", "BORDER SHRINKING!"); ctx.setTimerLabel("BORDER SHRINKING", false); }
+        if (heightSynced() && elapsed == Math.max(1, settings.wallStart))
+            plugin.getLogger().info("[SBM] height limit (synced) y " + Math.round(heightStartY()) + " -> " + Math.round(heightEndY())
+                    + " over " + Math.round(heightSeconds()) + "s");
         if (elapsed == settings.wallMid) {
-            if (heightLimitOn()) {
+            if (heightLimitOn() && !heightSynced()) {
                 banner("THE BORDER REACHED THE MIDDLE! The height limit is coming down - get low!", "HEIGHT LIMIT LOWERING");
                 ctx.setTimerLabel("HEIGHT LIMIT LOWERING", false);
                 plugin.getLogger().info("[SBM] height limit y " + Math.round(heightStartY()) + " -> " + Math.round(heightEndY())
                         + " over " + Math.round(heightSeconds()) + "s");
             } else banner("THE BORDER REACHED THE MIDDLE!", "BORDER REACHED THE MIDDLE");
         }
-        if (heightLimitOn() && !heightDoneAnnounced && elapsed >= settings.wallMid + heightSeconds()) {
+        if (heightLimitOn() && !heightSynced() && !heightDoneAnnounced && elapsed >= settings.wallMid + heightSeconds()) {
             heightDoneAnnounced = true;
             banner("THE HEIGHT LIMIT REACHED THE MIDDLE ISLAND! Final fight!", "FINAL FIGHT!");
         }
@@ -616,7 +643,7 @@ public final class MccSkyBattleGame implements McmGame {
                 }
             }
             // floor plane (cyan) once it has started to rise
-            if (vFrac() > 0) {
+            if (floorFrac() > 0) {
                 double fy = floorY();
                 if (Math.abs(fy - py) <= 6) {
                     for (int dx = -8; dx <= 8; dx += 4) for (int dz = -8; dz <= 8; dz += 4)
@@ -662,7 +689,7 @@ public final class MccSkyBattleGame implements McmGame {
         double frac = vFrac();
         int shown = (int) Math.floor(hy);
         net.kyori.adventure.text.Component title = net.kyori.adventure.text.Component.text(
-                "\u26A0 HEIGHT LIMIT: Y " + shown + (frac >= 1 ? "  - FINAL FIGHT" : "  \u25BC"),
+                "\u26A0 HEIGHT LIMIT: Y " + shown + (frac >= 1 ? (heightSynced() ? "" : "  - FINAL FIGHT") : "  \u25BC"),
                 net.kyori.adventure.text.format.NamedTextColor.RED, net.kyori.adventure.text.format.TextDecoration.BOLD);
         heightBar.name(title);
         heightBar.progress((float) Math.max(0, Math.min(1, 1 - frac)));
@@ -815,7 +842,7 @@ public final class MccSkyBattleGame implements McmGame {
         if (scoring) for (UUID u : survivors) award(u, settings.surviveDeathCoins, ChatColor.stripColor(death));
         for (Player o : Bukkit.getOnlinePlayers()) {
             if (survivePays && survivors.contains(o.getUniqueId())) continue;
-            o.sendMessage(ChatColor.RED + "☠ " + death);
+            o.sendMessage("§7[☠] " + death);
         }
         if (p != null && p.isOnline()) {
             McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + "ELIMINATED", kp != null && enemyKill ? ChatColor.GRAY + "by " + coloured(killer) : "", 0, 40, 15);
@@ -842,7 +869,7 @@ public final class MccSkyBattleGame implements McmGame {
             if (spectate && inWorld) {
                 Location to = voidDeath || deathAt.getY() < map.minWorldY() ? map.overview() : deathAt.clone().add(0, 2, 0);
                 makeSpectator(p, to);
-                p.sendMessage(ChatColor.GRAY + "You are now spectating. " + (settings.skymart ? "Use /skymart to shop for your team." : ""));
+                p.sendMessage("§e[▶] " + ChatColor.GRAY + "You are now spectating. " + (settings.skymart ? "Use /skymart to shop for your team." : ""));
             }
         }
 
@@ -927,8 +954,8 @@ public final class MccSkyBattleGame implements McmGame {
             Player p = Bukkit.getPlayer(e.getKey());
             if (p == null) continue;
             Integer place = sidePlace.get(e.getValue());
-            if (place != null) p.sendMessage(ChatColor.YELLOW + "Your team finished " + ordinal(place) + " in round " + round + ".");
-            if (last) p.sendMessage(ChatColor.YELLOW + "You eliminated " + totalKills.getOrDefault(e.getKey(), 0) + " opponents in total.");
+            if (place != null) p.sendMessage("§e[▶] " + ChatColor.YELLOW + "Your team finished " + ordinal(place) + " in round " + round + ".");
+            if (last) p.sendMessage("§e[▶] " + ChatColor.YELLOW + "You eliminated " + totalKills.getOrDefault(e.getKey(), 0) + " opponents in total.");
         }
         updateSidebar();
         final int myToken = token;
@@ -979,7 +1006,7 @@ public final class MccSkyBattleGame implements McmGame {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (myToken != token || state != State.PREPARING || ctx == null) return;
                 if (model != null) generated = model;
-                else ctx.broadcast(ChatColor.RED + "Sky Battle: could not build " + layout + "; replaying the last map.");
+                else ctx.broadcast(ChatColor.RED + "Could not build " + layout + "; replaying the last map.");
                 buildMap(myToken, model != null);
             });
         });
@@ -1099,9 +1126,9 @@ public final class MccSkyBattleGame implements McmGame {
                 Map<Integer, ItemStack> left = m.getInventory().addItem(it.clone());
                 for (ItemStack rest : left.values()) m.getWorld().dropItemNaturally(m.getLocation(), rest);
             }
-            if (m.equals(opener)) m.sendMessage(ChatColor.GOLD + "You opened a Team Barrel! " + ChatColor.GRAY + "Your team got loot too.");
+            if (m.equals(opener)) m.sendMessage("§e[▶] " + ChatColor.GOLD + "You opened a Team Barrel! " + ChatColor.GRAY + "Your team got loot too.");
             else {
-                m.sendMessage(ChatColor.GOLD + "You received loot from a Team Barrel opened by " + ChatColor.WHITE + opener.getName() + ChatColor.GOLD + "!");
+                m.sendMessage("§e[▶] " + ChatColor.GOLD + "You received loot from a Team Barrel opened by " + ChatColor.WHITE + opener.getName() + ChatColor.GOLD + "!");
                 McmFx.sound(m, Sound.ENTITY_ITEM_PICKUP, 1f, 1.2f);
             }
         }
@@ -1144,7 +1171,7 @@ public final class MccSkyBattleGame implements McmGame {
         if (state == State.IDLE || state == State.PREPARING || map.world() == null || map.model() == null) return false;
         player.getInventory().clear();
         makeSpectator(player, map.overview());
-        player.sendMessage(ChatColor.GRAY + "Sky Battle is running - you are spectating.");
+        player.sendMessage("§e[▶] " + ChatColor.GRAY + "Sky Battle is running - you are spectating.");
         return true;
     }
 
