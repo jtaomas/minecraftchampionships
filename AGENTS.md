@@ -1,5 +1,7 @@
 # Agent Handoff
 
+**Project overview (server, plugins, configs, build/restart, championship day): `PROJECT.md`.**
+
 This repository contains a completed, research-only investigation of nine downloaded MCC/minigame maps.
 
 **Start here:** `game-plugins/research/existing_maps/README.md`
