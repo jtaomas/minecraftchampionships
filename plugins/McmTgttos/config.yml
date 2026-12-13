@@ -10,7 +10,7 @@ maps:
 # Also load any other TgMap class found in com.mcm.games.tgttos.maps.* inside the jar.
 auto-discover: true
 # owner 2026-12-04: maps taken out of the game (ids)
-removed-maps: [bookshelf_run, tg_skydive]
+removed-maps: [bookshelf_run, tg_badlands]   # owner 2026-12-14: Badlands out, Skydive back in
 # Development stub map (com.mcm.games.tgttos.stub.StubBridgeMap): always | auto (only if fewer real maps than rounds) | never
 stub-map: off 
 # false = every map uses a fixed seed (validated layout); true = new seed each game (variants are re-rolled anyway).

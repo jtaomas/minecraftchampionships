@@ -273,6 +273,33 @@ final class WallPatterns {
 
     private WallPatterns() {}
 
+    /**
+     * Shuffle bag over one tier's pool (owner 2026-12-14: the same few walls kept coming back by plain random luck).
+     * Every design of the pool comes once, in random order, before any design repeats; then the bag is reshuffled.
+     * One bag per tier per game, so a whole game walks through the sets instead of drawing with replacement.
+     */
+    static final class Bag {
+        private final List<Pattern> pool;
+        private final java.util.ArrayDeque<Pattern> left = new java.util.ArrayDeque<>();
+        private final java.util.Random rnd;
+        private Pattern last;
+
+        Bag(List<Pattern> pool, java.util.Random rnd) { this.pool = pool; this.rnd = rnd; }
+
+        int size() { return pool.size(); }
+
+        Pattern next() {
+            if (left.isEmpty()) {
+                List<Pattern> s = new ArrayList<>(pool);
+                Collections.shuffle(s, rnd);
+                if (s.size() > 1 && s.get(0) == last) Collections.swap(s, 0, s.size() - 1);   // no back-to-back repeat across a refill
+                left.addAll(s);
+            }
+            last = left.poll();
+            return last;
+        }
+    }
+
     static List<Pattern> tier(int t) { return BY_TIER.get(Math.max(0, Math.min(3, t))); }
 
     /** Map set of a pattern: its name without the trailing wall id ("Classic", "Fishbowl", "Ice Palace" ...). */

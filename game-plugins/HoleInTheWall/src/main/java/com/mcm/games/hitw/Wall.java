@@ -41,7 +41,7 @@ final class Wall {
     final boolean waltz;
     final Wave wave;
     final int tier;
-    final List<WallPatterns.Pattern> pool;
+    final WallPatterns.Bag pool;
     String patternName = "?";
     double cooldown;
     int pause;
@@ -63,7 +63,7 @@ final class Wall {
     private byte[][] narrow;
     private int shift;
 
-    Wall(boolean axisX, int dir, EnumSet<WallType> types, int baseInterval, int tier, List<WallPatterns.Pattern> pool,
+    Wall(boolean axisX, int dir, EnumSet<WallType> types, int baseInterval, int tier, WallPatterns.Bag pool,
          boolean[] floorLanes, int startDelay, Wave wave, Random rnd) {
         this.axisX = axisX;
         this.dir = dir;
@@ -124,7 +124,7 @@ final class Wall {
     /** Lay an MCC pattern of this wall's tier on the lanes; re-roll until it can be passed on the platform. */
     void carve(boolean[] floorLanes, String avoid) {
         for (int attempt = 0; attempt < 16; attempt++) {
-            WallPatterns.Pattern p = pool.get(rnd.nextInt(pool.size()));
+            WallPatterns.Pattern p = pool.next();   // shuffle bag: no design repeats until the tier's whole set was used
             if (p.name().equals(avoid) && pool.size() > 1) continue;
             lay(p, rnd.nextBoolean());
             if (types.contains(WallType.VENGEFUL)) makeNarrow();

@@ -91,6 +91,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private final HoleInTheWallPlugin plugin;
     private final Arena arena = new Arena();
     private final Random rnd = new Random();
+    /** One shuffle bag of wall designs per difficulty tier, for the whole game (cleared at start). */
+    private final Map<Integer, WallPatterns.Bag> bags = new HashMap<>();
 
     private State state = State.IDLE;
     private McmGameContext ctx;
@@ -192,6 +194,10 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         wallSets.clear();
         for (String s : c.getStringList("wall-sets")) wallSets.add(s.toLowerCase(Locale.ROOT));
         if (!c.contains("wall-sets")) wallSets.add("classic");
+        // the wall pool this server really uses (check in the console if the walls feel repetitive)
+        plugin.getLogger().info("Hole in the Wall walls: sets " + wallSets + " -> Easy " + WallPatterns.tier(0, wallSets).size()
+                + ", Medium " + WallPatterns.tier(1, wallSets).size() + ", Difficult " + WallPatterns.tier(2, wallSets).size()
+                + ", Extreme " + WallPatterns.tier(3, wallSets).size());
 
         typeCaps = c.getBoolean("visuals.type-caps", false);
         announceIncoming = c.getBoolean("visuals.announce-incoming", false);
@@ -644,7 +650,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         if (dirs.isEmpty()) return;
         Wall.Wave wave = new Wall.Wave();
         StringBuilder announce = new StringBuilder();
-        List<WallPatterns.Pattern> pool = WallPatterns.tier(st.tier(), wallSets);
+        WallPatterns.Bag pool = bags.computeIfAbsent(st.tier(), t -> new WallPatterns.Bag(WallPatterns.tier(t, wallSets), rnd));
         List<Wall> launched = new ArrayList<>();
         int made = 0;
         for (int i = 0; i < count && !dirs.isEmpty(); i++) {
@@ -1411,6 +1417,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     }
 
     private void resetFields() {
+        bags.clear();
         participants.clear();
         alive.clear();
         names.clear();
