@@ -24,6 +24,9 @@ staff: # Player names that are staff/spectators: never put on a team or into a g
 finale-game: dodgebolt # Played last, between the top two teams, and never a Decision Dome vote option (MCC: Dodgebolt). Empty = none.
 hidden-games: # Installed games kept out of the menus, map picker and championship playlists (still startable with /mcm play <id>).
   - race
+  - acerace
+  - parkourwarrior
+  - race
   - decisiondome
   - skyblockle
   - sandsoftime
@@ -136,7 +139,7 @@ coins:
 resource-pack:
   enabled: true # Serve the MCC resource pack over HTTP and send it to players on join.
   file: pack/BlockShowdown_Pack.zip # Path under plugins/MinecraftMondayCore/ (falls back to resourcepack/dist/BlockShowdownPack.zip).
-  port: 25582 # Local HTTP port serving the resource pack zip.
+  port: 25565 # Local HTTP port serving the resource pack zip.
   force: false # Disconnect players who decline the resource pack prompt (false for local testing).
   public-host: 203.123.104.64 # Optional override hostname for external players; blank uses the hostname each player joined with.
   prompt: Minecraft Championships uses this pack for the MCC look and sounds.
