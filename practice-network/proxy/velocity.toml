@@ -90,6 +90,7 @@ hub = "127.0.0.1:25601"
 practice = "127.0.0.1:25602"
 smp = "127.0.0.1:25603"
 mcc = "127.0.0.1:25604"
+mcmonday = "127.0.0.1:25605"
 
 # Where players land when they join or get kicked from a server.
 try = [

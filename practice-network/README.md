@@ -12,21 +12,22 @@ sources is backed up to the GitHub repo under `practice-network/` by `tools\back
 | `practice\` | Paper 1.21.1: MCC practice (PracticeCore + modes), ViaVersion | 127.0.0.1:25602 |
 | `smp\` | Paper 26.3: survival, HuskHomes (/tpa), whitelist, 26.3 clients only, no ViaVersion | 127.0.0.1:25603 |
 | MCC tournament | `Desktop\mcc\minecraftchampionships` (its own folder; started by hand) | 127.0.0.1:25604, pack 25581 (public) |
+| `mcmonday\` | Paper 1.21.1: MC Monday (core MM games + Find the Button, open play), ViaVersion | 127.0.0.1:25605 |
 
 Router: forward 24454 and 25581 to this PC. Keep the router's DoS protection off.
 
 ## Running it
 - Double-click `START NETWORK.bat` and leave the window open. The first join wakes the network (that player is told to
-  rejoin in ~20 s). Hub, practice and SMP each stop after 15 min empty; the proxy stops after 15 min with nobody online.
+  rejoin in ~20 s). Hub, practice, SMP and MC Monday each stop after 15 min empty; the proxy stops after 15 min with nobody online.
 - Never start servers from a Claude session: they die when the Claude app updates or restarts.
 - MCC tournament: start `start-mcm-server.bat` in its folder; it is closed to non-admins until an admin runs `/mcc open`
   (`/mcc close` after). Admins: `proxy\plugins\netcore\netcore.properties` (`admins=`).
 
 ## Plugins written for this network (sources in `src\`)
-- `netcore` (Velocity): hub on join (login waits while the hub boots), on-demand start of hub/practice/smp, MCC lock,
+- `netcore` (Velocity): hub on join (login waits while the hub boots), on-demand start of hub/practice/smp/mcmonday, MCC lock,
   `only-version.smp=MINECRAFT_26_3`, `/hub`, idle proxy shutdown.
 - `nethub` (hub): glass box, compass menu with Online / Asleep / Closed status.
-- `netagent` (hub, practice, smp): stop after 15 min empty; removes the MCC resource pack on arrival.
+- `netagent` (hub, practice, smp, mcmonday): stop after 15 min empty; removes the MCC resource pack on arrival.
 - `practicecore` (practice): practice lobby, menu, mode registry for drills.
 Build a Paper plugin: `tools\build-paper-plugin.ps1 -Name <src folder> -Dest <server folder>[,...]`.
 
@@ -39,6 +40,13 @@ Build a Paper plugin: `tools\build-paper-plugin.ps1 -Name <src folder> -Dest <se
 - Results, ELO, website team import, championships are off in practice\plugins\MinecraftMondayCore\config.yml.
 - Race is hidden until the owner supplies practice maps. Free play (Race, Parkour Warrior, Ace Race, Dropper) is not built yet.
 - The practice resource pack is served on port 25582 (needs a router forward); without it practice plays without the MCC pack.
+
+## MC Monday (mcmonday\)
+- Same practice core build (`tools\build-mcc-core.ps1 -Dest C:\Users\duoka\mcnetwork\mcmonday`) + McmFindTheButton, Multiverse,
+  OldCombatMechanics, TAB, ViaVersion/ViaBackwards, netagent. Worlds: world (MM lobby), sg/sg4/parkour/dropper/tntrun/spleef/pvp/
+  oneshot/survival_world, mcc_findthebutton (from the tournament repo's main). No MCC game plugins, no MCC hub, no resource pack.
+- Core config `mcmonday.open-play: true`: any non-staff player starts an MM game from the lobby compass when none is running
+  (built-ins take everyone online). Results, ELO, team import, event multiplier are off. Compass slot 22 in the hub, `/server mcmonday`.
 
 ## Secrets
 `proxy\forwarding.secret` and the `secret:` in each `config\paper-global.yml` (and the MCC server's) must match. They are
