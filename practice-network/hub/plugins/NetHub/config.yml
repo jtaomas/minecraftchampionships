@@ -6,7 +6,7 @@ servers:
     item: GRASS_BLOCK
     name: '&a&lSurvival SMP'
     lore: ['&7Survival with /tpa.', '&7Whitelisted: MCC players only.']
-    version-note: '&6&lJoin with Minecraft 26.3' # other versions can't connect
+    version-note: '&aJoin with almost any version' # ViaVersion + ViaBackwards on the SMP
     port: 25603
   practice:
     slot: 13

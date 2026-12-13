@@ -49,10 +49,10 @@ index 2b4e7f4f..95215061 100644
          }
 diff --git a/game-plugins/AceRace/src/main/java/com/mcm/games/acerace/world/FreeRace.java b/game-plugins/AceRace/src/main/java/com/mcm/games/acerace/world/FreeRace.java
 new file mode 100644
-index 00000000..bb17a7b5
+index 00000000..f1d08492
 --- /dev/null
 +++ b/game-plugins/AceRace/src/main/java/com/mcm/games/acerace/world/FreeRace.java
-@@ -0,0 +1,1085 @@
+@@ -0,0 +1,1137 @@
 +package com.mcm.games.acerace.world;
 +
 +import com.mcm.api.McmApi;
@@ -159,6 +159,55 @@ index 00000000..bb17a7b5
 +        this.itemKey = new NamespacedKey(plugin, "freeplay_item");
 +        this.timesFile = new File(plugin.getDataFolder(), "freeplay-times.yml");
 +        this.times = YamlConfiguration.loadConfiguration(timesFile);
++        // practice: server-wide top 10s per map (full run + best lap), seeded once from the personal bests
++        this.records = new com.mcm.api.McmRecords(plugin, new File(plugin.getDataFolder(), "freeplay-records.yml"));
++        if (records.needsMigration()) {
++            String date = com.mcm.api.McmRecords.dateOf(timesFile);
++            int n = 0;
++            for (String uid : times.getKeys(false)) {
++                UUID id;
++                try { id = UUID.fromString(uid); } catch (IllegalArgumentException e) { continue; }
++                String name = times.getString(uid + ".name", "?");
++                org.bukkit.configuration.ConfigurationSection sec = times.getConfigurationSection(uid);
++                if (sec == null) continue;
++                for (String map : sec.getKeys(false)) {
++                    if (!sec.isConfigurationSection(map)) continue;
++                    long b = sec.getLong(map + ".best", -1L), l = sec.getLong(map + ".lap", -1L);
++                    if (b > 0) { records.migrate(com.mcm.api.McmRecords.RUN, map, id, name, b, date); n++; }
++                    if (l > 0) { records.migrate(com.mcm.api.McmRecords.LAP, map, id, name, l, date); n++; }
++                }
++            }
++            records.finishMigration("Ace Race free play", n);
++        }
++    }
++
++    /** practice: server-wide records (freeplay-records.yml). */
++    private final com.mcm.api.McmRecords records;
++
++    // practice: records in the map picker and /practice records
++    @Override
++    public List<String> mapLore(Player viewer, String mapId) {
++        String run = com.mcm.api.McmRecords.RUN, lap = com.mcm.api.McmRecords.LAP;
++        long pb = best(viewer.getUniqueId(), mapId, "best"), pl = best(viewer.getUniqueId(), mapId, "lap");
++        int rank = records.rankOf(run, mapId, viewer.getUniqueId());
++        return List.of(records.recordLine(run, mapId, "Record"), records.recordLine(lap, mapId, "Lap record"),
++                ChatColor.GRAY + "Your best: " + (pb > 0 ? ChatColor.WHITE + com.mcm.api.McmRecords.time(pb) + (rank > 0 ? ChatColor.GOLD + " (#" + rank + ")" : "") : ChatColor.DARK_GRAY + "none yet")
++                        + ChatColor.GRAY + "  lap " + (pl > 0 ? ChatColor.WHITE + com.mcm.api.McmRecords.time(pl) : ChatColor.DARK_GRAY + "-"));
++    }
++
++    @Override
++    public List<String> recordLines(String mapId) {
++        List<String> out = new ArrayList<>(records.lines(com.mcm.api.McmRecords.RUN, mapId, "Ace Race - " + mapName(mapId) + " - top " + com.mcm.api.McmRecords.SIZE));
++        out.addAll(records.lines(com.mcm.api.McmRecords.LAP, mapId, "Ace Race - " + mapName(mapId) + " - best laps"));
++        return out;
++    }
++
++    @Override
++    public String recordSummary(String mapId) {
++        com.mcm.api.McmRecords.Entry r = records.record(com.mcm.api.McmRecords.RUN, mapId), l = records.record(com.mcm.api.McmRecords.LAP, mapId);
++        if (r == null && l == null) return null;
++        return (r == null ? ChatColor.DARK_GRAY + "no run" : ChatColor.WHITE + com.mcm.api.McmRecords.time(r.ms()) + ChatColor.GRAY + " by " + ChatColor.YELLOW + r.name())
++                + ChatColor.GRAY + "  lap " + (l == null ? ChatColor.DARK_GRAY + "-" : ChatColor.WHITE + com.mcm.api.McmRecords.time(l.ms()) + ChatColor.GRAY + " by " + ChatColor.YELLOW + l.name());
 +    }
 +
 +    // ------------------------------------------------------------------ McmFreePlay
@@ -538,6 +587,9 @@ index 00000000..bb17a7b5
 +        p.setGliding(false);
 +        WorldRace.removeElytra(p);
 +        p.sendMessage(ChatColor.GRAY + "Next run starts in " + (FINISH_PAUSE / 20) + " seconds.");
++        // practice: server-wide top 10s (full run and best lap of this run); a new map record is announced to everyone
++        com.mcm.api.McmRecords.announce(records.submit(com.mcm.api.McmRecords.RUN, r.map.id, p, ms), p, "Ace Race", r.map.name, null, ms);
++        if (lapMs > 0) com.mcm.api.McmRecords.announce(records.submit(com.mcm.api.McmRecords.LAP, r.map.id, p, lapMs), p, "Ace Race", r.map.name, "lap", lapMs);
 +    }
 +
 +    private void respawn(Player p, Run r) {
@@ -1577,10 +1629,10 @@ index ca30cd06..583ef095 100644
              if (mySession != session || phase != Phase.PREPARING) { if (prepTask != null) { prepTask.cancel(); prepTask = null; } return; }
 diff --git a/game-plugins/ParkourWarrior/src/main/java/com/mcm/games/parkourwarrior/PwFreePlay.java b/game-plugins/ParkourWarrior/src/main/java/com/mcm/games/parkourwarrior/PwFreePlay.java
 new file mode 100644
-index 00000000..25a84089
+index 00000000..7db314d2
 --- /dev/null
 +++ b/game-plugins/ParkourWarrior/src/main/java/com/mcm/games/parkourwarrior/PwFreePlay.java
-@@ -0,0 +1,709 @@
+@@ -0,0 +1,758 @@
 +package com.mcm.games.parkourwarrior;
 +
 +import com.mcm.api.McmApi;
@@ -1688,6 +1740,52 @@ index 00000000..25a84089
 +        this.timesFile = new File(plugin.getDataFolder(), "freeplay-times.yml");
 +        this.times = YamlConfiguration.loadConfiguration(timesFile);
 +        this.task = Bukkit.getScheduler().runTaskTimer(plugin, this::onTick, 1L, 1L);
++        // practice: server-wide top 10 per course (overall time, in ms), seeded once from the personal bests (per-ending keys skipped)
++        this.records = new com.mcm.api.McmRecords(plugin, new File(plugin.getDataFolder(), "freeplay-records.yml"));
++        if (records.needsMigration()) {
++            String date = com.mcm.api.McmRecords.dateOf(timesFile);
++            int n = 0;
++            org.bukkit.configuration.ConfigurationSection ts = times.getConfigurationSection("times");
++            if (ts != null) for (String key : ts.getKeys(false)) {
++                boolean ending = false;
++                for (Difficulty d : Difficulty.values()) if (key.endsWith("_" + d.name().toLowerCase(Locale.ROOT))) ending = true;
++                org.bukkit.configuration.ConfigurationSection ks = ts.getConfigurationSection(key);
++                if (ending || ks == null) continue;
++                for (String uid : ks.getKeys(false)) {
++                    try {
++                        records.migrate(com.mcm.api.McmRecords.RUN, key, UUID.fromString(uid), times.getString("names." + uid, "?"), ks.getLong(uid) * 50L, date);
++                        n++;
++                    } catch (IllegalArgumentException ignored) { }
++                }
++            }
++            records.finishMigration("Parkour Warrior free play", n);
++        }
++    }
++
++    /** practice: server-wide records (freeplay-records.yml), times in ms. */
++    private final com.mcm.api.McmRecords records;
++
++    /** practice: record key of a course (same as its overall personal-best key). */
++    private static String recKey(String map) { return map == null ? "" : map.toLowerCase(Locale.ROOT).replace('.', '_'); }
++
++    // practice: records in the map picker and /practice records
++    @Override
++    public List<String> mapLore(Player viewer, String mapId) {
++        Long pb = best(viewer.getUniqueId(), recKey(mapId));
++        int rank = records.rankOf(com.mcm.api.McmRecords.RUN, recKey(mapId), viewer.getUniqueId());
++        return List.of(records.recordLine(com.mcm.api.McmRecords.RUN, recKey(mapId), "Record"),
++                ChatColor.GRAY + "Your best: " + (pb == null ? ChatColor.DARK_GRAY + "none yet" : ChatColor.WHITE + com.mcm.api.McmRecords.time(pb * 50L) + (rank > 0 ? ChatColor.GOLD + " (#" + rank + ")" : "")));
++    }
++
++    @Override
++    public List<String> recordLines(String mapId) {
++        return records.lines(com.mcm.api.McmRecords.RUN, recKey(mapId), "Parkour Warrior - " + mapName(mapId) + " - top " + com.mcm.api.McmRecords.SIZE);
++    }
++
++    @Override
++    public String recordSummary(String mapId) {
++        com.mcm.api.McmRecords.Entry r = records.record(com.mcm.api.McmRecords.RUN, recKey(mapId));
++        return r == null ? null : ChatColor.WHITE + com.mcm.api.McmRecords.time(r.ms()) + ChatColor.GRAY + " by " + ChatColor.YELLOW + r.name();
 +    }
 +
 +    // =====================================================================================
@@ -2198,6 +2296,9 @@ index 00000000..25a84089
 +        if (pb) p.sendMessage(ChatColor.GREEN + "" + ChatColor.BOLD + "New personal best!" + (old != null ? ChatColor.GRAY + " (was " + fmt(old) + ")" : ""));
 +        else p.sendMessage(ChatColor.GRAY + "Personal best: " + ChatColor.YELLOW + fmt(old) + ChatColor.GRAY + " (+" + fmt(ticks - old) + ")");
 +        p.sendMessage(ChatColor.GRAY + "A new run starts in a few seconds (or use Restart / Back to lobby).");
++        // practice: server-wide top 10 of the course (any ending counts); a new record is announced to everyone
++        com.mcm.api.McmRecords.announce(records.submit(com.mcm.api.McmRecords.RUN, recKey(fr.slot.map), p, ticks * 50L), p,
++                "Parkour Warrior", mapName(fr.slot.map), null, ticks * 50L);
 +        McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "FINISHED!", ChatColor.YELLOW + fmt(ticks) + (pb ? ChatColor.GREEN + "  New best!" : ""), 5, 50, 15);
 +        McmFx.sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
 +        try { McmFx.teamFirework(p.getLocation().add(0, 1, 0), ChatColor.GOLD, true); } catch (Throwable ignored) { }
@@ -2802,15 +2903,16 @@ index 00000000..57db7969
 Binary files /dev/null and b/game-plugins/Race/maps/supercircuit_2026/preview.png differ
 diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlay.java b/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlay.java
 new file mode 100644
-index 00000000..45d93ce2
+index 00000000..12d13b29
 --- /dev/null
 +++ b/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlay.java
-@@ -0,0 +1,412 @@
+@@ -0,0 +1,452 @@
 +package com.mcm.games.race;
 +
 +import com.mcm.api.McmApi;
 +import com.mcm.api.McmFreePlay;
 +import com.mcm.api.McmFx;
++import com.mcm.api.McmRecords;
 +import com.mcm.games.race.model.Kit;
 +import com.mcm.games.race.model.TgMapData;
 +import org.bukkit.Bukkit;
@@ -2894,6 +2996,45 @@ index 00000000..45d93ce2
 +                bests.put(id, m);
 +            } catch (IllegalArgumentException ignored) { }
 +        }
++        // practice: server-wide top 10 per map, next to the personal bests; the existing bests seed it once
++        this.records = new McmRecords(plugin, new File(plugin.getDataFolder(), "free-play-records.yml"));
++        if (records.needsMigration()) {
++            String date = McmRecords.dateOf(bestsFile);
++            int n = 0;
++            for (Map.Entry<UUID, Map<String, Long>> e : bests.entrySet()) {
++                String name = bestsYml.getString(e.getKey() + ".name", "?");
++                for (Map.Entry<String, Long> b : e.getValue().entrySet()) { records.migrate(McmRecords.RUN, b.getKey(), e.getKey(), name, b.getValue(), date); n++; }
++            }
++            records.finishMigration("Race free play", n);
++        }
++    }
++
++    /** practice: server-wide records (free-play-records.yml). */
++    private final McmRecords records;
++
++    // practice: records in the map picker and /practice records
++    @Override
++    public List<String> mapLore(Player viewer, String mapId) {
++        Long pb = best(viewer.getUniqueId(), mapId);
++        int rank = records.rankOf(McmRecords.RUN, mapId, viewer.getUniqueId());
++        return List.of(records.recordLine(McmRecords.RUN, mapId, "Record"),
++                "§7Your best: " + (pb == null ? "§8none yet" : "§f" + McmRecords.time(pb) + (rank > 0 ? " §6(#" + rank + ")" : "")));
++    }
++
++    @Override
++    public List<String> recordLines(String mapId) {
++        return records.lines(McmRecords.RUN, mapId, "Race - " + mapName(mapId) + " - top " + McmRecords.SIZE);
++    }
++
++    @Override
++    public String recordSummary(String mapId) {
++        McmRecords.Entry r = records.record(McmRecords.RUN, mapId);
++        return r == null ? null : "§f" + McmRecords.time(r.ms()) + " §7by §e" + r.name();
++    }
++
++    /** practice: a finished free-play run goes into the map's top 10 (server-wide announcement for a new record). */
++    void submitRecord(Player p, String mapId, String mapName, long ms) {
++        McmRecords.announce(records.submit(McmRecords.RUN, mapId, p, ms), p, "Race", mapName, null, ms);
 +    }
 +
 +    // ------------------------------------------------------------------ McmFreePlay
@@ -3596,7 +3737,7 @@ index 625b2373..9a85c3fe 100644
              finish(j, true);
          }
 diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/RaceGame.java b/game-plugins/Race/src/main/java/com/mcm/games/race/RaceGame.java
-index 8c9ccf7b..421a902a 100644
+index 8c9ccf7b..1147cf6f 100644
 --- a/game-plugins/Race/src/main/java/com/mcm/games/race/RaceGame.java
 +++ b/game-plugins/Race/src/main/java/com/mcm/games/race/RaceGame.java
 @@ -113,6 +113,8 @@ final class RaceGame implements McmGame {
@@ -3795,7 +3936,7 @@ index 8c9ccf7b..421a902a 100644
      /** Goal chicken or decoy (both protected). */
      boolean isGameChicken(Entity e) {
          return e instanceof Chicken && (e.getScoreboardTags().contains(CHICKEN_TAG) || e.getScoreboardTags().contains(DECOY_TAG));
-@@ -3147,4 +3198,195 @@ final class RaceGame implements McmGame {
+@@ -3147,4 +3198,196 @@ final class RaceGame implements McmGame {
              com.mcm.api.McmApi.putResultDetail("race", d);
          } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
      }
@@ -3894,6 +4035,7 @@ index 8c9ccf7b..421a902a 100644
 +        p.sendMessage("§6Race §8| §e" + cur.map.displayName() + "§7: §f" + time(ms)
 +                + (prev == null ? " §6(first finish)" : pb ? " §6(new personal best!)" : " §7(best " + time(prev) + ")"));
 +        plugin.getLogger().info("Race free play: " + p.getName() + " finished " + cur.map.id() + " in " + time(ms) + (pb ? " (personal best)" : ""));
++        free.submitRecord(p, cur.map.id(), cur.map.displayName(), ms); // practice: server-wide top 10 / new map record
 +        if (p.isInsideVehicle()) p.leaveVehicle();
 +        removeBoat(r);
 +        p.getInventory().clear();
@@ -4238,7 +4380,7 @@ index de692650..c8c69c3c 100644
                  ChatColor.GRAY + "Teleport to the Minecraft Monday lobby.", ChatColor.DARK_GRAY + "/mcm lobby mm"));
          inv.setItem(22, button(Material.COMPASS, ChatColor.GOLD + "" + ChatColor.BOLD + "Tournament Controller",
 diff --git a/plugin-src/com/mcm/MinecraftMondayPlugin.java b/plugin-src/com/mcm/MinecraftMondayPlugin.java
-index c614974a..00184ca0 100644
+index c614974a..9c06ee81 100644
 --- a/plugin-src/com/mcm/MinecraftMondayPlugin.java
 +++ b/plugin-src/com/mcm/MinecraftMondayPlugin.java
 @@ -131,6 +131,23 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
@@ -4290,7 +4432,15 @@ index c614974a..00184ca0 100644
          scoring.setCoinListener(results::onCoins);
          try { feedbackBridge = new FeedbackBridge(this); feedbackBridge.start(); }
          catch (Throwable t) { getLogger().warning("live feedback bridge failed to start: " + t); feedbackBridge = null; }
-@@ -588,6 +616,11 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -581,6 +609,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+                         return new ArrayList<>(rows.values());
+                     }
+                 });
++                if (practice != null && practice.enabled()) hub.setPickRow(practicePickRowSource()); // practice: Pick a Game NPC row
+                 hub.enable();
+             } catch (Throwable t) {
+                 getLogger().log(Level.SEVERE, "MCC hub failed to start", t);
+@@ -588,6 +617,11 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              }
          }
          com.mcm.lobby.LobbyExtras.start(this, () -> hub, () -> currentGame == GameType.LOBBY && (pendingWaitLabel == null || !pendingWaitLabel.startsWith("Decision Dome")));
@@ -4302,7 +4452,7 @@ index c614974a..00184ca0 100644
          // owner 2026-12-07 ("make the timer in front of the Decision Dome work"): outside a vote the block clock on the dome counts
          // down the lobby wait (results -> Decision Dome, intermission -> next game) and otherwise shows the time of day (HH:MM).
          // During a vote the dome plugin drives the same clock itself.
-@@ -632,6 +665,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -632,6 +666,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @Override
      public void onDisable() {
@@ -4310,7 +4460,7 @@ index c614974a..00184ca0 100644
          if (feedbackBridge != null) feedbackBridge.stop();
          if (results != null) results.shutdown();
          scoring.save();
-@@ -851,7 +885,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -851,7 +886,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** A player who takes part in games: not staff, and during a championship on a team. Everyone else spectates. */
      boolean isEventPlayer(Player p) {
@@ -4319,7 +4469,7 @@ index c614974a..00184ca0 100644
      }
  
      /** Teams cannot change while a championship runs; ops use /mcm team set. */
-@@ -1255,12 +1289,18 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1255,12 +1290,18 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
       * indexed by column, null = filler). Everything else is a dark pane, so the games read as a clean grid.
       */
      private void openMenu(Player p, String title, MenuEntry header, List<MenuEntry> games, MenuEntry[] controls) {
@@ -4339,7 +4489,7 @@ index c614974a..00184ca0 100644
          Map<Integer, Runnable> acts = new HashMap<>();
          ItemStack dark = makeItem(Material.BLACK_STAINED_GLASS_PANE, " ");
          ItemStack light = makeItem(Material.GRAY_STAINED_GLASS_PANE, " ");
-@@ -1282,7 +1322,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1282,7 +1323,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              if (controls[c].action() != null) acts.put(slot, controls[c].action());
          }
          menuActions.put(p.getUniqueId(), acts);
@@ -4348,7 +4498,7 @@ index c614974a..00184ca0 100644
      }
  
      private MenuEntry builtIn(Player p, Material icon, String name, String line, GameType type) {
-@@ -1387,6 +1427,28 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1387,6 +1428,28 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          p.openInventory(inv);
      }
  
@@ -4377,7 +4527,7 @@ index c614974a..00184ca0 100644
      @EventHandler
      public void onGuiClick(InventoryClickEvent e) {
          if (!(e.getWhoClicked() instanceof Player p)) return;
-@@ -1411,7 +1473,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1411,7 +1474,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              return;
          }
          if (!title.equals(ADMIN_GUI_TITLE) && !title.equals(TEAM_GUI_TITLE) && !title.equals(KIT_GUI_TITLE) && !title.equals(EXTRA_GUI_TITLE)) {
@@ -4386,7 +4536,7 @@ index c614974a..00184ca0 100644
                  e.setCancelled(true);
              }
              return;
-@@ -1988,6 +2050,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1988,6 +2051,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** {@code mcc}: MCC championship (MCC games only, MCC hub as lobby, votes in the dome); else the MM championship. */
      private void startChampionship(boolean mcc) {
@@ -4394,7 +4544,7 @@ index c614974a..00184ca0 100644
          playlist.clear();
          playlist.addAll(mcc ? buildMccPlaylist() : buildPlaylist());
          voteReserve.clear();
-@@ -2010,6 +2073,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -2010,6 +2074,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      private void startEvent(GameType game) {
          if (mapEdit != null) mapEdit.evictAll("A game is starting.");
@@ -4403,7 +4553,7 @@ index c614974a..00184ca0 100644
          if (!championshipMode) mccContext = false;
          snapshotGamePoints();
          scoring.snapshotTeamSizes();
-@@ -2510,10 +2575,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -2510,10 +2576,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          if (msg != null && !msg.isEmpty()) broadcast(msg);
          Location lobby = lobbyLocation();
          for (Player p : Bukkit.getOnlinePlayers()) {
@@ -4416,7 +4566,7 @@ index c614974a..00184ca0 100644
      }
  
      private void restoreArenas() {
-@@ -3225,7 +3292,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3225,7 +3293,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          // (wool / /team); joinTeam then hands him to the running game like a reconnecting team member.
          final boolean pickLater = championshipMode && !staff && scoring.getTeam(p.getUniqueId()) == null;
          final String rejoinTeam = scoring.getTeam(p.getUniqueId());
@@ -4425,7 +4575,7 @@ index c614974a..00184ca0 100644
              resetPlayer(p, GameMode.ADVENTURE);
              Location dest = defaultLobby();
              p.teleport(dest);
-@@ -3294,8 +3361,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3294,8 +3362,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onInteract(PlayerInteractEvent e) {
@@ -4436,7 +4586,7 @@ index c614974a..00184ca0 100644
          if (e.getHand() != EquipmentSlot.HAND) return;
          if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
          Player p = e.getPlayer();
-@@ -3319,8 +3387,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3319,8 +3388,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          ItemStack item = e.getItem();
          if (item == null) return;
  
@@ -4447,7 +4597,7 @@ index c614974a..00184ca0 100644
                  cancelItemUse(e, p);
                  openSelector(p);
              } else if (item.getType().name().endsWith("_WOOL")) {
-@@ -3413,8 +3481,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3413,8 +3482,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDropItem(PlayerDropItemEvent e) {
@@ -4459,7 +4609,7 @@ index c614974a..00184ca0 100644
              e.setCancelled(true);
          } else if (currentGame == GameType.PARKOUR || currentGame == GameType.DROPPER
                  || currentGame == GameType.TNT_RUN || currentGame == GameType.SPLEEF || currentGame == GameType.ONE_SHOT) {
-@@ -3424,12 +3493,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3424,12 +3494,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onMove(PlayerMoveEvent e) {
@@ -4475,7 +4625,7 @@ index c614974a..00184ca0 100644
              if (hub != null && hub.isHubWorld(to.getWorld())) {
                  Location hs = hub.spawn();
                  if (hs != null && to.getY() < hs.getY() - 50) { p.setFallDistance(0f); p.teleport(hs); }
-@@ -3680,9 +3750,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3680,9 +3751,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDamage(EntityDamageEvent e) {
@@ -4488,7 +4638,7 @@ index c614974a..00184ca0 100644
              e.setCancelled(true);
              return;
          }
-@@ -3751,6 +3822,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3751,6 +3823,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDamageByEntity(EntityDamageByEntityEvent e) {
@@ -4496,7 +4646,7 @@ index c614974a..00184ca0 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (!(e.getEntity() instanceof Player victim)) return;
  
-@@ -3802,6 +3874,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3802,6 +3875,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDeath(PlayerDeathEvent e) {
@@ -4504,7 +4654,7 @@ index c614974a..00184ca0 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          Player victim = e.getEntity();
          e.setDeathMessage(null);
-@@ -4037,6 +4110,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4037,6 +4111,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onBlockDamage(BlockDamageEvent e) {
@@ -4512,7 +4662,7 @@ index c614974a..00184ca0 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SPLEEF && startFreezeTicks <= 0 && e.getPlayer().getGameMode() != GameMode.SPECTATOR) {
              Block b = e.getBlock();
-@@ -4071,6 +4145,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4071,6 +4146,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
       */
      @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
      public void onFriendlyFire(EntityDamageByEntityEvent e) {
@@ -4520,7 +4670,7 @@ index c614974a..00184ca0 100644
          if (currentGame == GameType.LOBBY || !(e.getEntity() instanceof Player victim)) return;
          Entity d = e.getDamager();
          Player attacker = null;
-@@ -4156,6 +4231,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4156,6 +4232,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onBlockBreak(BlockBreakEvent e) {
@@ -4529,7 +4679,7 @@ index c614974a..00184ca0 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SPLEEF && startFreezeTicks <= 0) {
              Block b = e.getBlock();
-@@ -4274,6 +4351,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4274,6 +4352,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onBlockPlace(BlockPlaceEvent e) {
@@ -4538,7 +4688,7 @@ index c614974a..00184ca0 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SURVIVAL && startFreezeTicks <= 0) {
              if (e.getBlockPlaced().getY() > 240) {
-@@ -4292,6 +4371,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4292,6 +4372,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onItemPickup(EntityPickupItemEvent e) {
@@ -4546,7 +4696,7 @@ index c614974a..00184ca0 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (!(e.getEntity() instanceof Player p)) return;
          if (currentGame == GameType.LOBBY && p.getGameMode() == GameMode.CREATIVE) return;
-@@ -4302,6 +4382,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4302,6 +4383,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onFood(FoodLevelChangeEvent e) {
@@ -4555,7 +4705,7 @@ index c614974a..00184ca0 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame != GameType.SURVIVAL_GAMES && currentGame != GameType.KIT_PVP && currentGame != GameType.SURVIVAL) {
              e.setCancelled(true);
-@@ -4310,6 +4392,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4310,6 +4393,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onPortal(PlayerPortalEvent e) {
@@ -4563,7 +4713,7 @@ index c614974a..00184ca0 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SURVIVAL) {
              e.setCancelled(true);
-@@ -4541,7 +4624,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4541,7 +4625,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              p.getInventory().setItem(4, makeItem(Material.COMPASS,
                      ChatColor.GOLD + "" + ChatColor.BOLD + "Tournament Controller (Right-Click)",
                      ChatColor.GRAY + "Start events, skip, toggle team size, reset",
@@ -4581,7 +4731,7 @@ index c614974a..00184ca0 100644
          } else if (hub != null) {
              p.getInventory().setItem(4, makeItem(Material.COMPASS,
                      ChatColor.AQUA + "" + ChatColor.BOLD + "Lobby Selector (Right-Click)",
-@@ -4663,7 +4755,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4663,7 +4756,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      /** Registered external games that are MCC games (MCC hub, MCC championship, Decision Dome). */
      private List<McmGame> mccGames() {
          List<McmGame> out = new ArrayList<>();
@@ -4592,7 +4742,7 @@ index c614974a..00184ca0 100644
          return out;
      }
  
-@@ -4980,6 +5074,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4980,6 +5075,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      }
  
      private void startExternal(McmGame g) {
@@ -4600,7 +4750,7 @@ index c614974a..00184ca0 100644
          cancelBriefing();
          if (mapEdit != null) mapEdit.evictAll("A game is starting.");
          if (!championshipMode) mccContext = !isMmExternal(g.id()); // MM-group externals use the MM lobby/venue
-@@ -5010,6 +5105,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5010,6 +5106,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          externalRoster.clear();
          for (Player p : Bukkit.getOnlinePlayers()) {
              scoring.ensurePlayer(p.getUniqueId());
@@ -4608,7 +4758,7 @@ index c614974a..00184ca0 100644
              if (!isEventPlayer(p)) {
                  // staff, or no team during a championship: never a side, they watch
                  resetPlayer(p, GameMode.SPECTATOR);
-@@ -5038,9 +5134,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5038,9 +5135,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          String cardSub = championshipMode && !playlist.isEmpty()
                  ? ChatColor.YELLOW + "Round " + Math.min(playlistIndex + 1, playlist.size()) + " of " + playlist.size()
                  : ChatColor.YELLOW + "Get Ready!";
@@ -4622,7 +4772,7 @@ index c614974a..00184ca0 100644
          broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + g.displayName());
          coinMultiplier = computeCoinMultiplier(g.id());
          if (coinMultiplier != 1.0) broadcast(ChatColor.AQUA + "Game Coins: " + ChatColor.YELLOW + "(" + McmCoins.formatMultiplier(coinMultiplier) + ")"
-@@ -5093,6 +5190,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5093,6 +5191,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          boolean ownsActive = activeExternal != null
                  && activeExternal.getClass().getClassLoader() == e.getPlugin().getClass().getClassLoader();
          McmApi.unregisterAll(e.getPlugin());
@@ -4630,7 +4780,7 @@ index c614974a..00184ca0 100644
          if (ownsActive) {
              activeExternal = null;
              if (activeCtx != null) activeCtx.done = true;
-@@ -5109,6 +5207,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5109,6 +5208,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
          ExternalContext(McmGame game) { this.game = game; }
  
@@ -4647,7 +4797,7 @@ index c614974a..00184ca0 100644
          @Override public Collection<Player> participants() {
              List<Player> out = new ArrayList<>();
              for (UUID id : externalParticipants) {
-@@ -5658,7 +5766,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5658,7 +5767,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** Lobby for the current context: the MCC hub for MCC events (when built), else the MM lobby. */
      private Location lobbyLocation() {
@@ -4656,7 +4806,7 @@ index c614974a..00184ca0 100644
          return world.getSpawnLocation().clone().add(0.5, 1.0, 0.5);
      }
  
-@@ -5743,7 +5851,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5743,7 +5852,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** Hub team pads (index in TeamScoring order); only between events. */
      private void joinTeamFromPad(Player p, Integer idx) {
@@ -4665,7 +4815,7 @@ index c614974a..00184ca0 100644
          if (championshipMode && !canPickTeamNow(p)) {
              if (System.currentTimeMillis() - padLockNotice.getOrDefault(p.getUniqueId(), 0L) > 5000) {
                  padLockNotice.put(p.getUniqueId(), System.currentTimeMillis());
-@@ -5841,6 +5949,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5841,6 +5950,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      private void travelToHub(Player p) {
          if (!hubReady()) { p.sendMessage(ChatColor.RED + "The MCC hub is " + (hub == null ? "disabled" : hub.status()) + "."); return; }
          if (currentGame != GameType.LOBBY) { p.sendMessage(ChatColor.RED + "You can only travel between lobbies between events."); return; }
@@ -4673,7 +4823,7 @@ index c614974a..00184ca0 100644
          p.closeInventory();
          p.setFallDistance(0f);
          p.teleport(hub.spawn());
-@@ -5848,8 +5957,27 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5848,8 +5958,27 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1f, 1.3f);
      }
  
@@ -4701,7 +4851,7 @@ index c614974a..00184ca0 100644
          p.closeInventory();
          p.setFallDistance(0f);
          p.teleport(world.getSpawnLocation().clone().add(0.5, 1.0, 0.5));
-@@ -5860,6 +5988,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5860,6 +5989,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      private void openSelector(Player p) {
          if (hub != null && hub.isHubWorld(p.getWorld())) { openMccGui(p); return; }
          if (p.isOp()) { openAdminGui(p); return; }
@@ -4709,7 +4859,7 @@ index c614974a..00184ca0 100644
          Object[][] mm = {{Material.IRON_SWORD, "Survival Games"}, {Material.FEATHER, "Parkour Spiral"}, {Material.WATER_BUCKET, "Multi-Stage Dropper"},
                  {Material.TNT, "TNT Run"}, {Material.GOLDEN_SHOVEL, "Spleef / Splegg"}, {Material.DIAMOND_CHESTPLATE, "Battle Arena"},
                  {Material.GOLDEN_APPLE, "Speed Survival"}, {Material.BOW, "One Shot"}};
-@@ -5875,6 +6004,117 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5875,6 +6005,117 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          openMenu(p, SELECTOR_GUI_TITLE, header, games, controls);
      }
  
@@ -4827,11 +4977,50 @@ index c614974a..00184ca0 100644
      /** Clicking a game in a menu: games with more than one map show a map picker first; the rest start at once. */
      private void pickMapThenStart(Player p, String gameId) {
          List<String> maps = mapsOf(gameId);
-@@ -5916,7 +6156,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5916,7 +6157,55 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          startById(gameId);
      }
  
 -    private void openMccGui(Player p) {
++    /**
++     * practice: data for the hub's Pick a Game row - the practice compass's lobby games (same list and order as openMccGui) and
++     * free-play modes, their live status, and the compass click actions.
++     */
++    private com.mcm.lobby.HubPickRow.Source practicePickRowSource() {
++        return new com.mcm.lobby.HubPickRow.Source() {
++            @Override public List<com.mcm.lobby.HubPickRow.Entry> lobbyGames() {
++                List<com.mcm.lobby.HubPickRow.Entry> out = new ArrayList<>();
++                for (McmGame g : mccGames()) out.add(new com.mcm.lobby.HubPickRow.Entry(g.id(), g.displayName(), g.icon(), false));
++                return out;
++            }
++            @Override public List<com.mcm.lobby.HubPickRow.Entry> freePlays() {
++                List<com.mcm.lobby.HubPickRow.Entry> out = new ArrayList<>();
++                for (McmFreePlay fp : McmApi.freePlays()) out.add(new com.mcm.lobby.HubPickRow.Entry(fp.id(), fp.displayName(), fp.icon(), true));
++                return out;
++            }
++            @Override public String status(com.mcm.lobby.HubPickRow.Entry e) {
++                if (practice == null || !practice.enabled()) return "";
++                if (e.freePlay()) return PracticeMode.playingNow(practice.freeCount(e.id())) + "\n" + ChatColor.YELLOW + "Click to pick a map";
++                McmGame g = McmApi.game(e.id());
++                String live = g == null ? null : practice.liveLine(g);
++                if (live != null) return live;
++                String st = g == null ? "" : practice.statusLine(g);   // another game running / waiting to start
++                if (currentGame != GameType.LOBBY || st.contains("Wait")) return ChatColor.DARK_GRAY + "Wait for the current game";
++                return ChatColor.GREEN + "▶ Click to start";
++            }
++            @Override public void click(Player p, com.mcm.lobby.HubPickRow.Entry e) {
++                if (practice == null || !practice.enabled()) return;
++                if (e.freePlay()) {   // as the compass's free-play icon: its map picker
++                    McmFreePlay fp = McmApi.freePlay(e.id());
++                    if (fp != null) { p.closeInventory(); practice.openFreeMaps(p, fp); }
++                    return;
++                }
++                McmGame g = McmApi.game(e.id());   // as the compass's game icon: setup menu / join window
++                if (g != null) { p.closeInventory(); practice.openSetup(p, g); }
++            }
++        };
++    }
++
 +    /** practice: called every 2 s per online player; rewrites his open practice compass in place (live counts). */
 +    void practiceRefreshCompass(Player p, Inventory top) {
 +        if (practice == null || !practice.enabled() || top == null) return;
@@ -4845,7 +5034,7 @@ index c614974a..00184ca0 100644
          boolean op = p.isOp();
          List<MenuEntry> games = new ArrayList<>();
          for (McmGame g : mccGames()) {
-@@ -5925,18 +6174,39 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5925,18 +6214,39 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              if (!g.description().isEmpty()) lore.add(ChatColor.GRAY + g.description());
              if (maps > 1) lore.add(ChatColor.DARK_AQUA + "" + maps + " maps");
              lore.add("");
@@ -4857,7 +5046,7 @@ index c614974a..00184ca0 100644
              games.add(new MenuEntry(makeItem(g.icon(), ChatColor.AQUA + "" + ChatColor.BOLD + g.displayName(), lore.toArray(new String[0])),
 -                    op ? () -> pickMapThenStart(p, g.id()) : null));
 +                    prac ? () -> { p.closeInventory(); practice.openSetup(p, g); } : op ? () -> pickMapThenStart(p, g.id()) : null));
-+        }
+         }
 +        if (practice != null && practice.enabled()) { // practice: each free-play mode as its own icon next to the lobby games (map picker -> free play)
 +            for (McmFreePlay fp : McmApi.freePlays()) {
 +                games.add(new MenuEntry(makeItem(fp.icon(), ChatColor.AQUA + "" + ChatColor.BOLD + fp.displayName(),
@@ -4865,7 +5054,7 @@ index c614974a..00184ca0 100644
 +                        PracticeMode.playingNow(practice.freeCount(fp.id())), // practice: live count
 +                        ChatColor.YELLOW + "Click to pick a map"), () -> { p.closeInventory(); practice.openFreeMaps(p, fp); }));
 +            }
-         }
++        }
 +        if (practice != null && practice.enabled()) op = false; // practice: no championship start, no admin row here (ops use /mcm)
          MenuEntry header = op
                  ? new MenuEntry(makeItem(Material.NETHER_STAR, ChatColor.GOLD + "" + ChatColor.BOLD + "★ START MCC CHAMPIONSHIP ★",
@@ -4888,7 +5077,7 @@ index c614974a..00184ca0 100644
                  ChatColor.GRAY + "Switch to the Minecraft Monday games", ChatColor.YELLOW + "Click to teleport"), () -> travelToMm(p));
          if (op) {
              // team size, team count and auto-balance moved to the Admin Tools feather (Teams row)
-@@ -5950,7 +6220,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5950,7 +6260,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                      () -> { if (!lastMenuClickShift.contains(p.getUniqueId())) return;
                          p.closeInventory(); scoring.resetScores(); if (hub != null) hub.refreshDisplays(); broadcast(ChatColor.RED + "Tournament scores reset!"); });
          }
@@ -4899,10 +5088,10 @@ index c614974a..00184ca0 100644
      /** /mcm lobby [tp|mm|rebuild|status] */
 diff --git a/plugin-src/com/mcm/PracticeMode.java b/plugin-src/com/mcm/PracticeMode.java
 new file mode 100644
-index 00000000..b539b631
+index 00000000..bf950cd7
 --- /dev/null
 +++ b/plugin-src/com/mcm/PracticeMode.java
-@@ -0,0 +1,673 @@
+@@ -0,0 +1,731 @@
 +package com.mcm;
 +
 +import com.mcm.api.McmGame;
@@ -5356,6 +5545,7 @@ index 00000000..b539b631
 +
 +    private static final class FreeHolder implements InventoryHolder {
 +        Inventory inv; String modeId; List<String> maps = List.of();
++        UUID viewer; // practice: whose "Your best" the map lore shows
 +        @Override public Inventory getInventory() { return inv; }
 +    }
 +
@@ -5388,6 +5578,7 @@ index 00000000..b539b631
 +        if (!enabled) return;
 +        FreeHolder h = new FreeHolder();
 +        h.modeId = m.id();
++        h.viewer = p.getUniqueId(); // practice: records lore
 +        h.maps = new ArrayList<>(m.maps());
 +        h.inv = Bukkit.createInventory(h, 54, ChatColor.DARK_GREEN + "Free Play: " + m.displayName());
 +        renderFreeMaps(h, m);
@@ -5397,10 +5588,15 @@ index 00000000..b539b631
 +    /** practice: free-play map picker, each map with its own live count (re-run every 2 s while open). */
 +    private void renderFreeMaps(FreeHolder h, com.mcm.api.McmFreePlay m) {
 +        Material[] icons = {Material.MAP, Material.FILLED_MAP, Material.PAPER};
++        Player viewer = h.viewer == null ? null : Bukkit.getPlayer(h.viewer);
 +        for (int i = 0; i < h.maps.size() && i < 45; i++) {
++            List<String> lore = new ArrayList<>();
++            lore.add(playingNow(freeMapCount(m.id(), h.maps.get(i)))); // practice: live count
++            try { if (viewer != null) lore.addAll(m.mapLore(viewer, h.maps.get(i))); } // practice: records + personal best
++            catch (Throwable t) { /* a mode's lore must never break the menu */ }
++            lore.add(ChatColor.YELLOW + "Click to play");
 +            h.inv.setItem(i, item(icons[i % icons.length], ChatColor.AQUA + "" + ChatColor.BOLD + m.mapName(h.maps.get(i)),
-+                    playingNow(freeMapCount(m.id(), h.maps.get(i))), // practice: live count
-+                    ChatColor.YELLOW + "Click to play"));
++                    lore.toArray(new String[0])));
 +        }
 +        h.inv.setItem(49, item(Material.ARROW, ChatColor.GRAY + "Back"));
 +    }
@@ -5508,6 +5704,10 @@ index 00000000..b539b631
 +    @Override
 +    public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
 +        if (!enabled) { sender.sendMessage(ChatColor.RED + "Practice mode is off on this server."); return true; }
++        if (args.length > 0 && List.of("records", "record", "top").contains(args[0].toLowerCase(Locale.ROOT))) { // practice: free-play records (console too)
++            records(sender, args);
++            return true;
++        }
 +        if (!(sender instanceof Player p)) { sender.sendMessage("Players only."); return true; }
 +        String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT)
 +                : cmd.getName().equalsIgnoreCase("leave") ? "leave" : cmd.getName().equalsIgnoreCase("freeplay") ? "free"
@@ -5537,13 +5737,60 @@ index 00000000..b539b631
 +            }
 +            default -> {
 +                p.sendMessage(ChatColor.AQUA + "Practice: " + ChatColor.WHITE + "use the compass to pick a game.");
-+                p.sendMessage(ChatColor.GRAY + "/practice join | start | leave | cancel | stop | free   -   /freeplay, /leave");
++                p.sendMessage(ChatColor.GRAY + "/practice join | start | leave | cancel | stop | free | records [map]   -   /freeplay, /leave");
 +                if (pending != null) p.sendMessage(ChatColor.YELLOW + "Waiting: " + pending.game.displayName() + " (" + pending.left + "s, "
 +                        + pending.roster.size() + " joined)");
 +                if (running != null) p.sendMessage(ChatColor.YELLOW + "Playing: " + running.game().displayName() + " (" + running.roster().size() + " players)");
 +            }
 +        }
 +        return true;
++    }
++
++    /**
++     * practice: {@code /practice records [mode] [map]} - the top 10 of a free-play map (your current map when you are in free
++     * play and give none), or the record of every map of the modes that keep records.
++     */
++    private void records(CommandSender sender, String[] args) {
++        List<com.mcm.api.McmFreePlay> modes = new ArrayList<>(com.mcm.api.McmApi.freePlays());
++        com.mcm.api.McmFreePlay only = null;
++        int at = 1;
++        if (args.length > at && com.mcm.api.McmApi.freePlay(args[at]) != null) { only = com.mcm.api.McmApi.freePlay(args[at]); at++; }
++        String map = args.length > at ? String.join("_", Arrays.copyOfRange(args, at, args.length)) : null;
++        if (map == null && only == null && sender instanceof Player p && free.containsKey(p.getUniqueId())) {
++            only = com.mcm.api.McmApi.freePlay(free.get(p.getUniqueId()));
++            map = freeMap.get(p.getUniqueId());
++        }
++        if (only != null) modes = List.of(only);
++        if (map != null) {
++            String want = map.toLowerCase(Locale.ROOT).replace(' ', '_');
++            boolean found = false;
++            for (com.mcm.api.McmFreePlay m : modes) for (String id : m.maps()) {
++                String nice = m.mapName(id).toLowerCase(Locale.ROOT).replace(' ', '_');
++                if (!id.equalsIgnoreCase(want) && !nice.equals(want) && !nice.startsWith(want + "_(")) continue;
++                List<String> lines;
++                try { lines = m.recordLines(id); } catch (Throwable t) { lines = List.of(); }
++                if (lines.isEmpty()) continue;
++                found = true;
++                for (String l : lines) sender.sendMessage(l);
++            }
++            if (!found) sender.sendMessage(ChatColor.RED + "No free-play records for '" + map + "'. Try /practice records to list the maps.");
++            return;
++        }
++        boolean any = false;
++        for (com.mcm.api.McmFreePlay m : modes) {
++            List<String> rows = new ArrayList<>();
++            for (String id : m.maps()) {
++                String s;
++                try { s = m.recordSummary(id); } catch (Throwable t) { s = null; }
++                if (s != null) rows.add(ChatColor.AQUA + "  " + m.mapName(id) + ChatColor.DARK_GRAY + " (" + id + ")" + ChatColor.GRAY + ": " + s);
++            }
++            if (rows.isEmpty()) continue;
++            any = true;
++            sender.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + m.displayName() + " records");
++            for (String r : rows) sender.sendMessage(r);
++        }
++        if (!any) sender.sendMessage(ChatColor.GRAY + "No free-play records yet.");
++        else sender.sendMessage(ChatColor.GRAY + "Top 10 of a map: /practice records [mode] <map>");
 +    }
 +
 +    // ------------------------------------------------------------------ helpers
@@ -5632,10 +5879,10 @@ index 3cc84100..416a261d 100644
      public static McmVoteProvider voteProvider() { return voteProvider; }
 diff --git a/plugin-src/com/mcm/api/McmFreePlay.java b/plugin-src/com/mcm/api/McmFreePlay.java
 new file mode 100644
-index 00000000..a878ee7f
+index 00000000..e3355a70
 --- /dev/null
 +++ b/plugin-src/com/mcm/api/McmFreePlay.java
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,59 @@
 +package com.mcm.api;
 +
 +import org.bukkit.Material;
@@ -5683,6 +5930,17 @@ index 00000000..a878ee7f
 +
 +    /** Remove the player from free play (no teleport). */
 +    void leave(Player p);
++
++    // practice: server-wide records (see McmRecords); defaults = this mode keeps none
++
++    /** practice: extra lore under a map in the free-play map picker, e.g. "Record: 1:23.45 by Name", "Your best: ...". */
++    default List<String> mapLore(Player viewer, String mapId) { return List.of(); }
++
++    /** practice: chat lines of the map's top 10(s) for {@code /practice records}; empty = no records kept. */
++    default List<String> recordLines(String mapId) { return List.of(); }
++
++    /** practice: one short line ("1:23.45 by Name") for the record list of {@code /practice records}, or null. */
++    default String recordSummary(String mapId) { return null; }
 +}
 diff --git a/plugin-src/com/mcm/api/McmGameContext.java b/plugin-src/com/mcm/api/McmGameContext.java
 index 9b58c0d2..bde4b18e 100644
@@ -5704,12 +5962,245 @@ index 9b58c0d2..bde4b18e 100644
      /**
       * End the game: the core prints standings, returns everyone to the lobby and moves to the next event.
       * Runs synchronously: when it returns, players are already in the lobby, so it is safe to clear the arena
+diff --git a/plugin-src/com/mcm/api/McmRecords.java b/plugin-src/com/mcm/api/McmRecords.java
+new file mode 100644
+index 00000000..75bb73d9
+--- /dev/null
++++ b/plugin-src/com/mcm/api/McmRecords.java
+@@ -0,0 +1,227 @@
++package com.mcm.api;
++
++import org.bukkit.Bukkit;
++import org.bukkit.ChatColor;
++import org.bukkit.configuration.ConfigurationSection;
++import org.bukkit.configuration.file.YamlConfiguration;
++import org.bukkit.entity.Player;
++import org.bukkit.plugin.Plugin;
++
++import java.io.File;
++import java.time.Instant;
++import java.time.LocalDate;
++import java.time.ZoneId;
++import java.util.*;
++
++/**
++ * practice: server-wide free-play records (practice server only; nothing on the tournament server creates one). A top-10 per
++ * map and category ("run" = best full run, "lap" = best lap), one entry per player (his best), with name, time and date,
++ * kept in a yml next to the plugin's personal bests:
++ * <pre>
++ * migrated: true
++ * run:
++ *   &lt;map&gt;:
++ *     '1': {uuid: ..., name: ..., ms: 83450, date: 2026-12-13}
++ * </pre>
++ * Main thread only.
++ */
++public final class McmRecords {
++    public static final int SIZE = 10;
++    public static final String RUN = "run", LAP = "lap";
++
++    public record Entry(UUID id, String name, long ms, String date) {}
++
++    /**
++     * Outcome of {@link #submit}: {@code rank} 1..10 when this time is now the player's entry in the top 10, else 0;
++     * {@code newRecord} when it is the new number one; {@code previous} the record before it (may be null).
++     */
++    public record Result(int rank, boolean improved, boolean newRecord, Entry previous) {}
++
++    private final Plugin plugin;
++    private final File file;
++    private final YamlConfiguration yml;
++    /** category -> map -> sorted entries (best first). */
++    private final Map<String, Map<String, List<Entry>>> data = new HashMap<>();
++
++    public McmRecords(Plugin plugin, File file) {
++        this.plugin = plugin;
++        this.file = file;
++        this.yml = YamlConfiguration.loadConfiguration(file);
++        for (String cat : yml.getKeys(false)) {
++            ConfigurationSection cs = yml.getConfigurationSection(cat);
++            if (cs == null) continue;
++            for (String map : cs.getKeys(false)) {
++                ConfigurationSection ms = cs.getConfigurationSection(map);
++                if (ms == null) continue;
++                List<Entry> list = new ArrayList<>();
++                for (String k : ms.getKeys(false)) {
++                    ConfigurationSection e = ms.getConfigurationSection(k);
++                    if (e == null) continue;
++                    try {
++                        list.add(new Entry(UUID.fromString(e.getString("uuid", "")), e.getString("name", "?"), e.getLong("ms"), e.getString("date", "")));
++                    } catch (IllegalArgumentException ignored) { }
++                }
++                list.sort(ORDER);
++                data.computeIfAbsent(cat, c -> new HashMap<>()).put(map, list);
++            }
++        }
++    }
++
++    private static final Comparator<Entry> ORDER = Comparator.comparingLong(Entry::ms).thenComparing(e -> e.name().toLowerCase(Locale.ROOT));
++
++    private static String key(String map) { return map == null ? "" : map.toLowerCase(Locale.ROOT).replace('.', '_'); }
++
++    public static String today() { return LocalDate.now().toString(); }
++
++    /** yyyy-MM-dd of a file's last change (migrated personal bests carry no date of their own). */
++    public static String dateOf(File f) {
++        try { return LocalDate.ofInstant(Instant.ofEpochMilli(f.lastModified()), ZoneId.systemDefault()).toString(); }
++        catch (Throwable t) { return today(); }
++    }
++
++    // ------------------------------------------------------------------ migration of existing personal bests
++
++    /** True until {@link #finishMigration} ran once for this file. */
++    public boolean needsMigration() { return !yml.getBoolean("migrated", false); }
++
++    /** Adds a personal best during the one-off migration (no save, no announcement). */
++    public void migrate(String cat, String map, UUID id, String name, long ms, String date) {
++        if (id == null || ms <= 0) return;
++        put(cat, key(map), new Entry(id, name == null ? "?" : name, ms, date == null ? "" : date));
++    }
++
++    /** Marks the migration done and saves; logs what was moved. */
++    public void finishMigration(String what, int bests) {
++        yml.set("migrated", true);
++        save();
++        int n = 0;
++        for (Map<String, List<Entry>> m : data.values()) for (List<Entry> l : m.values()) n += l.size();
++        plugin.getLogger().info("[practice] " + what + " records: migrated " + bests + " personal bests into the top-" + SIZE + "s ("
++                + n + " entries, " + file.getName() + ")");
++    }
++
++    // ------------------------------------------------------------------ queries
++
++    public List<Entry> top(String cat, String map) {
++        Map<String, List<Entry>> m = data.get(cat);
++        List<Entry> l = m == null ? null : m.get(key(map));
++        return l == null ? List.of() : Collections.unmodifiableList(l);
++    }
++
++    public Entry record(String cat, String map) {
++        List<Entry> l = top(cat, map);
++        return l.isEmpty() ? null : l.get(0);
++    }
++
++    /** 1..10, or 0 when the player has no entry in this top 10. */
++    public int rankOf(String cat, String map, UUID id) {
++        List<Entry> l = top(cat, map);
++        for (int i = 0; i < l.size(); i++) if (l.get(i).id().equals(id)) return i + 1;
++        return 0;
++    }
++
++    // ------------------------------------------------------------------ submit
++
++    /** Puts {@code e} into its list if it beats the player's old entry; keeps the best {@link #SIZE}. True if the list changed. */
++    private boolean put(String cat, String map, Entry e) {
++        List<Entry> l = data.computeIfAbsent(cat, c -> new HashMap<>()).computeIfAbsent(map, m -> new ArrayList<>());
++        for (int i = 0; i < l.size(); i++) {
++            Entry o = l.get(i);
++            if (!o.id().equals(e.id())) continue;
++            if (o.ms() <= e.ms()) return false;
++            l.remove(i);
++            break;
++        }
++        l.add(e);
++        l.sort(ORDER);
++        while (l.size() > SIZE) l.remove(l.size() - 1);
++        return l.contains(e);
++    }
++
++    /** A finished run (or lap) of {@code ms}; saves when the top 10 changed. */
++    public Result submit(String cat, String map, Player p, long ms) {
++        if (ms <= 0 || p == null) return new Result(0, false, false, null);
++        String k = key(map);
++        Entry before = record(cat, k);
++        Entry e = new Entry(p.getUniqueId(), p.getName(), ms, today());
++        boolean changed = put(cat, k, e);
++        if (!changed) return new Result(0, false, false, before);
++        save();
++        int rank = rankOf(cat, k, p.getUniqueId());
++        boolean rec = rank == 1 && (before == null || ms < before.ms());
++        return new Result(rank, true, rec, before);
++    }
++
++    /**
++     * The usual messages for a submitted time: a new number one is announced to the whole server
++     * ("NEW RECORD on Map: Name 1:23.45"); a place in the top 10 is told to the player only.
++     */
++    public static void announce(Result r, Player p, String game, String mapName, String what, long ms) {
++        if (r == null || p == null || !r.improved() || r.rank() <= 0) return;
++        String label = what == null || what.isEmpty() ? "RECORD" : what.toUpperCase(Locale.ROOT) + " RECORD";
++        if (r.newRecord()) {
++            String prev = r.previous() == null ? "" : ChatColor.GRAY + " (was " + time(r.previous().ms()) + " by " + r.previous().name() + ")";
++            Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "★ NEW " + label + ChatColor.GOLD + " on " + ChatColor.YELLOW
++                    + mapName + ChatColor.GRAY + " (" + game + ")" + ChatColor.GOLD + ": " + ChatColor.WHITE + p.getName() + " "
++                    + ChatColor.GREEN + time(ms) + prev);
++        } else {
++            p.sendMessage(ChatColor.AQUA + "You placed " + ChatColor.GOLD + "#" + r.rank() + ChatColor.AQUA + " on the " + mapName
++                    + (what == null || what.isEmpty() ? "" : " " + what) + " leaderboard (" + time(ms) + ").");
++        }
++    }
++
++    // ------------------------------------------------------------------ text
++
++    /** m:ss.cc, e.g. 1:23.45 */
++    public static String time(long ms) {
++        long t = Math.max(0, ms);
++        return String.format(Locale.ROOT, "%d:%02d.%02d", t / 60_000L, (t / 1000L) % 60L, (t / 10L) % 100L);
++    }
++
++    /** "Record: 1:23.45 by Name" (or "Record: none yet"). {@code label} e.g. "Record" / "Lap record". */
++    public String recordLine(String cat, String map, String label) {
++        Entry r = record(cat, map);
++        return ChatColor.GOLD + label + ": " + (r == null ? ChatColor.DARK_GRAY + "none yet"
++                : ChatColor.WHITE + time(r.ms()) + ChatColor.GRAY + " by " + ChatColor.YELLOW + r.name());
++    }
++
++    /** Chat lines of one top 10 (title line first). */
++    public List<String> lines(String cat, String map, String title) {
++        List<String> out = new ArrayList<>();
++        out.add(ChatColor.GOLD + "" + ChatColor.BOLD + title);
++        List<Entry> l = top(cat, map);
++        if (l.isEmpty()) { out.add(ChatColor.GRAY + "  No times yet."); return out; }
++        for (int i = 0; i < l.size(); i++) {
++            Entry e = l.get(i);
++            ChatColor c = i == 0 ? ChatColor.GOLD : i == 1 ? ChatColor.WHITE : i == 2 ? ChatColor.RED : ChatColor.GRAY;
++            out.add(c + "  #" + (i + 1) + " " + ChatColor.WHITE + time(e.ms()) + "  " + ChatColor.YELLOW + e.name()
++                    + (e.date().isEmpty() ? "" : ChatColor.DARK_GRAY + "  " + e.date()));
++        }
++        return out;
++    }
++
++    public void save() {
++        YamlConfiguration y = new YamlConfiguration();
++        y.set("migrated", yml.getBoolean("migrated", false));
++        for (Map.Entry<String, Map<String, List<Entry>>> c : data.entrySet())
++            for (Map.Entry<String, List<Entry>> m : c.getValue().entrySet()) {
++                List<Entry> l = m.getValue();
++                for (int i = 0; i < l.size(); i++) {
++                    String base = c.getKey() + "." + m.getKey() + "." + (i + 1) + ".";
++                    Entry e = l.get(i);
++                    y.set(base + "uuid", e.id().toString());
++                    y.set(base + "name", e.name());
++                    y.set(base + "ms", e.ms());
++                    y.set(base + "date", e.date());
++                }
++            }
++        try {
++            File dir = file.getParentFile();
++            if (dir != null) dir.mkdirs();
++            y.save(file);
++            yml.set("migrated", y.getBoolean("migrated"));
++        } catch (Exception ex) {
++            plugin.getLogger().warning("[practice] could not save " + file.getName() + ": " + ex);
++        }
++    }
++}
 diff --git a/plugin-src/com/mcm/dropper/DropperFreePlay.java b/plugin-src/com/mcm/dropper/DropperFreePlay.java
 new file mode 100644
-index 00000000..ee2be103
+index 00000000..07fb3d30
 --- /dev/null
 +++ b/plugin-src/com/mcm/dropper/DropperFreePlay.java
-@@ -0,0 +1,477 @@
+@@ -0,0 +1,523 @@
 +package com.mcm.dropper;
 +
 +import com.mcm.api.McmApi;
@@ -5815,6 +6306,25 @@ index 00000000..ee2be103
 +        this.itemKey = new NamespacedKey(plugin, "dropper_free_item");
 +        this.timesFile = new File(plugin.getDataFolder(), "practice-dropper-times.yml");
 +        this.times = YamlConfiguration.loadConfiguration(timesFile);
++        // practice: server-wide top 10 per shaft, seeded once from the personal bests
++        this.records = new com.mcm.api.McmRecords(plugin, new File(plugin.getDataFolder(), "practice-dropper-records.yml"));
++        if (records.needsMigration()) {
++            String date = com.mcm.api.McmRecords.dateOf(timesFile);
++            int n = 0;
++            for (String uid : times.getKeys(false)) {
++                UUID id;
++                try { id = UUID.fromString(uid); } catch (IllegalArgumentException e) { continue; }
++                org.bukkit.configuration.ConfigurationSection sec = times.getConfigurationSection(uid);
++                if (sec == null) continue;
++                String name = sec.getString("_name", "?");
++                for (String map : sec.getKeys(false)) {
++                    if (map.equals("_name")) continue;
++                    long ms = sec.getLong(map, 0L);
++                    if (ms > 0) { records.migrate(com.mcm.api.McmRecords.RUN, map, id, name, ms, date); n++; }
++                }
++            }
++            records.finishMigration("Dropper free play", n);
++        }
 +        Bukkit.getPluginManager().registerEvents(this, plugin);
 +        Bukkit.getScheduler().runTaskTimer(plugin, this::tickHud, 4L, 2L);
 +    }
@@ -5856,6 +6366,31 @@ index 00000000..ee2be103
 +        Stage s = stage(mapId);
 +        if (s == null) return McmFreePlay.super.mapName(mapId);
 +        return s.imp() != null ? s.name() + " (map by " + s.imp().credit + ")" : s.name();
++    }
++
++    /** practice: server-wide records (practice-dropper-records.yml). */
++    private final com.mcm.api.McmRecords records;
++
++    // practice: records in the map picker and /practice records
++    @Override
++    public List<String> mapLore(Player viewer, String mapId) {
++        long pb = best(viewer, mapId.toLowerCase(Locale.ROOT));
++        if (pb <= 0) pb = best(viewer, mapId);
++        int rank = records.rankOf(com.mcm.api.McmRecords.RUN, mapId, viewer.getUniqueId());
++        return List.of(records.recordLine(com.mcm.api.McmRecords.RUN, mapId, "Record"),
++                ChatColor.GRAY + "Your best: " + (pb <= 0 ? ChatColor.DARK_GRAY + "none yet" : ChatColor.WHITE + com.mcm.api.McmRecords.time(pb) + (rank > 0 ? ChatColor.GOLD + " (#" + rank + ")" : "")));
++    }
++
++    @Override
++    public List<String> recordLines(String mapId) {
++        Stage s = stage(mapId);
++        return records.lines(com.mcm.api.McmRecords.RUN, mapId, "Dropper - " + (s == null ? mapId : s.name()) + " - top " + com.mcm.api.McmRecords.SIZE);
++    }
++
++    @Override
++    public String recordSummary(String mapId) {
++        com.mcm.api.McmRecords.Entry r = records.record(com.mcm.api.McmRecords.RUN, mapId);
++        return r == null ? null : ChatColor.WHITE + com.mcm.api.McmRecords.time(r.ms()) + ChatColor.GRAY + " by " + ChatColor.YELLOW + r.name();
 +    }
 +
 +    @Override
@@ -5956,6 +6491,8 @@ index 00000000..ee2be103
 +                + (newPb ? ChatColor.GOLD + " - new personal best!" : ChatColor.GRAY + " (best " + ChatColor.GOLD + (shownPb > 0 ? fmt(shownPb) : "-") + ChatColor.GRAY + ")")
 +                + ChatColor.GRAY + "  Fails this session: " + r.fails);
 +        p.playSound(p.getLocation(), newPb ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.3f);
++        // practice: server-wide top 10 of the shaft; a new record is announced to everyone
++        if (time > 0) com.mcm.api.McmRecords.announce(records.submit(com.mcm.api.McmRecords.RUN, mapId, p, time), p, "Dropper", r.stage.name(), null, time);
 +        UUID id = p.getUniqueId();
 +        r.pending = Bukkit.getScheduler().runTaskLater(plugin, () -> {
 +            r.pending = null;
@@ -6187,6 +6724,592 @@ index 00000000..ee2be103
 +        return m > 0 ? String.format(Locale.ROOT, "%d:%02d.%03d", m, s, milli) : String.format(Locale.ROOT, "%d.%03ds", s, milli);
 +    }
 +}
+diff --git a/plugin-src/com/mcm/lobby/HubLayout.java b/plugin-src/com/mcm/lobby/HubLayout.java
+index f9940f8d..2078b1f2 100644
+--- a/plugin-src/com/mcm/lobby/HubLayout.java
++++ b/plugin-src/com/mcm/lobby/HubLayout.java
+@@ -34,6 +34,12 @@ public final class HubLayout {
+     /** Every world column (x, z) the standings build touches (riser, plates, sleeves, gantries); the patch re-places exactly these. */
+     public final List<int[]> standingsCols = new ArrayList<>();
+ 
++    // ---- practice: "Pick a Game" row (practice server only; replaces the player riser, see HubPlaza.pickRow / HubPickRow)
++    /** Plinth NPC spots, west wing south to north: feet x, y, z, yaw (facing the plaza centre), kind (0 lobby game, 1 free play). */
++    public final List<double[]> pickSlots = new ArrayList<>();
++    /** Columns (x, z) the practice patch re-places: the old riser + Your Placement, the new plinths and the west gantry. */
++    public final List<int[]> pickCols = new ArrayList<>();
++
+     // ---- venue
+     public int domeX, domeZ;                   // dome centre
+     public int stageY;                          // stage floor block y (players stand at stageY+1)
+diff --git a/plugin-src/com/mcm/lobby/HubManager.java b/plugin-src/com/mcm/lobby/HubManager.java
+index 1c9372d3..2fc49214 100644
+--- a/plugin-src/com/mcm/lobby/HubManager.java
++++ b/plugin-src/com/mcm/lobby/HubManager.java
+@@ -92,6 +92,22 @@ public final class HubManager implements Listener, McmLobby.Venue {
+         this.standings = new HubStandings(plugin, TAG);
+     }
+ 
++    /**
++     * practice: true on the practice server only (set before {@link #enable()}): the generator builds the Pick a Game row instead
++     * of the player riser, and the one-off patch {@code practice-pickrow-v1} converts an existing hub world in place.
++     */
++    public static volatile boolean practicePickRow = false;
++    private HubPickRow pickRow;
++
++    /** practice: the Pick a Game NPC row (practice server only); set before {@link #enable()}. */
++    public void setPickRow(HubPickRow.Source source) {
++        practicePickRow = source != null;
++        pickRow = source == null ? null : new HubPickRow(plugin, TAG, source);
++    }
++
++    /** practice: NPCs in the Pick a Game row (0 when there is none). */
++    public int pickRowSize() { return pickRow == null ? 0 : pickRow.size(); }
++
+     /** Where the plaza standings (player riser, team columns) get their data; set before {@link #enable()}. */
+     public void setStandingsSource(HubStandings.Source source) { standings.setSource(source); }
+ 
+@@ -139,6 +155,7 @@ public final class HubManager implements Listener, McmLobby.Venue {
+         tasks.clear();
+         if (queue != null) queue.cancel();
+         standings.shutdown();
++        if (pickRow != null) pickRow.shutdown(); // practice
+         removeTagged();
+         ready = false;
+     }
+@@ -375,6 +392,9 @@ public final class HubManager implements Listener, McmLobby.Venue {
+             teamDisplays.add(td);
+         }
+         standings.build(world, layout);
++        if (pickRow != null) { // practice: Pick a Game NPCs
++            try { pickRow.build(world, layout); } catch (Throwable t) { plugin.getLogger().log(Level.WARNING, "[hub] practice: Pick a Game row", t); }
++        }
+         refreshDisplays();
+     }
+ 
+diff --git a/plugin-src/com/mcm/lobby/HubPatches.java b/plugin-src/com/mcm/lobby/HubPatches.java
+index a6264f54..e95b1372 100644
+--- a/plugin-src/com/mcm/lobby/HubPatches.java
++++ b/plugin-src/com/mcm/lobby/HubPatches.java
+@@ -37,6 +37,11 @@ final class HubPatches {
+      */
+     static final String STANDINGS = "standings-v1";
+     private static final String[] ALL = {RING_FILL, STANDINGS};
++    /**
++     * practice: the player riser, Your Placement and the PLAYER RANKINGS gantry become the Pick a Game row and the PICK A GAME
++     * gantry ({@link HubPlaza#pickRow}). Only on the practice server ({@link HubManager#practicePickRow}), only in its own world.
++     */
++    static final String PICK_ROW = "practice-pickrow-v1";
+ 
+     static boolean applied(File worldFolder, String id) {
+         try {
+@@ -55,6 +60,7 @@ final class HubPatches {
+     /** A freshly built hub already has every patch. */
+     static void markAll(File worldFolder) {
+         for (String id : ALL) if (!applied(worldFolder, id)) markApplied(worldFolder, id);
++        if (HubManager.practicePickRow && !applied(worldFolder, PICK_ROW)) markApplied(worldFolder, PICK_ROW); // practice
+     }
+ 
+     /** Columns (x, z) re-placed by {@link #RING_FILL}: the ring around the drum (plus a 1.5 block margin) and the gatehouse notch rows. */
+@@ -91,6 +97,8 @@ final class HubPatches {
+         List<Job> jobs = new ArrayList<>();
+         if (!applied(folder, RING_FILL)) jobs.add(new Job(RING_FILL, "around the Decision Dome", ringColumns()));
+         if (!applied(folder, STANDINGS)) jobs.add(new Job(STANDINGS, "for the plaza standings", standingsColumns(layout)));
++        if (HubManager.practicePickRow && !applied(folder, PICK_ROW) && !layout.pickCols.isEmpty()) // practice
++            jobs.add(new Job(PICK_ROW, "for the practice Pick a Game row", layout.pickCols));
+         if (jobs.isEmpty()) return;
+         runJob(plugin, world, vox, minY, maxY, data, jobs, 0);
+     }
+diff --git a/plugin-src/com/mcm/lobby/HubPickRow.java b/plugin-src/com/mcm/lobby/HubPickRow.java
+new file mode 100644
+index 00000000..c390d0c8
+--- /dev/null
++++ b/plugin-src/com/mcm/lobby/HubPickRow.java
+@@ -0,0 +1,271 @@
++package com.mcm.lobby;
++
++import com.mcm.api.McmFx;
++import org.bukkit.Bukkit;
++import org.bukkit.Color;
++import org.bukkit.Location;
++import org.bukkit.Material;
++import org.bukkit.World;
++import org.bukkit.entity.Display;
++import org.bukkit.entity.Entity;
++import org.bukkit.entity.Interaction;
++import org.bukkit.entity.Player;
++import org.bukkit.entity.TextDisplay;
++import org.bukkit.event.EventHandler;
++import org.bukkit.event.EventPriority;
++import org.bukkit.event.HandlerList;
++import org.bukkit.event.Listener;
++import org.bukkit.event.entity.EntityDamageByEntityEvent;
++import org.bukkit.event.player.PlayerChangedWorldEvent;
++import org.bukkit.event.player.PlayerInteractAtEntityEvent;
++import org.bukkit.event.player.PlayerInteractEntityEvent;
++import org.bukkit.event.player.PlayerJoinEvent;
++import org.bukkit.inventory.EquipmentSlot;
++import org.bukkit.inventory.ItemStack;
++import org.bukkit.plugin.java.JavaPlugin;
++import org.bukkit.scheduler.BukkitTask;
++import org.bukkit.util.Transformation;
++import org.joml.AxisAngle4f;
++import org.joml.Vector3f;
++
++import java.util.*;
++import java.util.logging.Level;
++
++/**
++ * practice: the "Pick a Game" row on the west wing of the practice hub (practice server only; replaces the Player Rankings
++ * riser there, see {@link HubPlaza#pickRow}). One NPC per plinth: a packet fake player ({@link HubStatues}, default skin)
++ * holding the game's icon, an {@link Interaction} hitbox for left and right clicks, and a label with the game's name and its
++ * live status. Middle plinths: the lobby games in compass order; the two at each end: free play (Race + Ace Race south,
++ * Parkour Warrior + Dropper north). A click does exactly what that game's compass icon does ({@link Source#click}).
++ */
++public final class HubPickRow implements Listener {
++
++    /** One NPC: id (game or free-play id), name, held item, free play or lobby game. */
++    public record Entry(String id, String name, Material item, boolean freePlay) {}
++
++    /** What the core tells the row. */
++    public interface Source {
++        /** The lobby games of the practice compass, in its order. */
++        List<Entry> lobbyGames();
++        /** The free-play modes of the practice compass. */
++        List<Entry> freePlays();
++        /** Status line(s) under the name (legacy colour codes). */
++        String status(Entry e);
++        /** Same as clicking the game's icon in the practice compass. */
++        void click(Player p, Entry e);
++    }
++
++    private static final double NPC_SCALE = 1.25;
++    /** Free play at the ends: these two on the south end (left as seen from the plaza), the other two on the north end. */
++    private static final List<String> SOUTH = List.of("race", "acerace"), NORTH = List.of("parkourwarrior", "dropper");
++
++    private final JavaPlugin plugin;
++    private final String tag;
++    private final Source src;
++    private World world;
++    private HubStatues npcs;
++    private final Entry[] bySlot = new Entry[HubPlaza.PICK_COUNT];
++    private final TextDisplay[] labels = new TextDisplay[HubPlaza.PICK_COUNT];
++    private final String[] lastText = new String[HubPlaza.PICK_COUNT];
++    private final Map<UUID, Integer> hitbox = new HashMap<>();
++    private final List<Entity> all = new ArrayList<>();
++    private final Map<UUID, Long> lastClick = new HashMap<>();
++    private BukkitTask task;
++    private List<double[]> slots = List.of();
++
++    public HubPickRow(JavaPlugin plugin, String tag, Source src) {
++        this.plugin = plugin;
++        this.tag = tag;
++        this.src = src;
++    }
++
++    /** (Re)spawn the row; called from HubManager.spawnDisplays after the standings. */
++    public void build(World w, HubLayout layout) {
++        shutdown();
++        world = w;
++        slots = layout.pickSlots;
++        if (slots.size() != HubPlaza.PICK_COUNT) { plugin.getLogger().warning("[hub] practice: layout has no Pick a Game row"); return; }
++        try {
++            if (HubStatues.available()) npcs = new HubStatues(plugin, world);
++        } catch (Throwable t) { plugin.getLogger().log(Level.WARNING, "[hub] practice: NPC packets unavailable", t); }
++        place(assign());
++        task = Bukkit.getScheduler().runTaskTimer(plugin, this::refresh, 20L, 20L);
++        Bukkit.getPluginManager().registerEvents(this, plugin);
++    }
++
++    /** Spawns the NPCs, hitboxes and labels for an assignment (the old ones are removed first). */
++    private void place(Entry[] next) {
++        if (npcs != null) npcs.removeAll();
++        for (Entity e : all) if (e != null && e.isValid()) e.remove();
++        all.clear();
++        hitbox.clear();
++        Arrays.fill(labels, null);
++        Arrays.fill(lastText, null);
++        System.arraycopy(next, 0, bySlot, 0, bySlot.length);
++        int placed = 0;
++        for (int i = 0; i < slots.size(); i++) {
++            Entry e = bySlot[i];
++            if (e == null) continue;
++            double[] s = slots.get(i);
++            Location feet = new Location(world, s[0], s[1], s[2], (float) s[3], 0f);
++            if (npcs != null) npcs.placeNpc("pick_" + e.id(), feet, NPC_SCALE, new ItemStack(e.item()));
++            final int idx = i;
++            Interaction box = world.spawn(feet, Interaction.class, it -> {
++                it.setPersistent(false);
++                it.addScoreboardTag(tag);
++                it.setInteractionWidth((float) (0.6 * NPC_SCALE + 0.25));
++                it.setInteractionHeight((float) (1.8 * NPC_SCALE + 0.1));
++                it.setResponsive(true);
++            });
++            all.add(box);
++            hitbox.put(box.getUniqueId(), idx);
++            double ly = s[1] + 1.8 * NPC_SCALE + 0.35;
++            TextDisplay td = world.spawn(new Location(world, s[0], ly, s[2]), TextDisplay.class, d -> {
++                d.setPersistent(false);
++                d.addScoreboardTag(tag);
++                d.setBillboard(Display.Billboard.CENTER);
++                d.setAlignment(TextDisplay.TextAlignment.CENTER);
++                d.setShadowed(true);
++                d.setBackgroundColor(Color.fromARGB(150, 10, 12, 40));
++                d.setViewRange(1.5f);
++                d.setLineWidth(118);
++                d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(1.05f, 1.05f, 1.05f), new AxisAngle4f()));
++            });
++            all.add(td);
++            labels[i] = td;
++            placed++;
++        }
++        updateLabels();
++        List<String> order = new ArrayList<>();
++        for (Entry e : bySlot) order.add(e == null ? "-" : e.id());
++        plugin.getLogger().info("[hub] practice: Pick a Game row: " + placed + " NPCs (" + (npcs != null ? "player NPCs" : "labels only")
++                + ", south to north: " + String.join(", ", order) + ")");
++    }
++
++    /** Free play on the two ends (Race + Ace Race south, Parkour Warrior + Dropper north), the lobby games in between. */
++    private Entry[] assign() {
++        Entry[] bySlot = new Entry[HubPlaza.PICK_COUNT];
++        int n = HubPlaza.PICK_COUNT;
++        List<Entry> extra = new ArrayList<>();
++        Map<String, Entry> fp = new LinkedHashMap<>();
++        for (Entry e : src.freePlays()) fp.put(e.id().toLowerCase(Locale.ROOT), e);
++        for (int k = 0; k < 2; k++) {
++            Entry s = fp.remove(SOUTH.get(k)), nn = fp.remove(NORTH.get(k));
++            if (s != null) bySlot[k] = s;
++            if (nn != null) bySlot[n - 2 + k] = nn;
++        }
++        extra.addAll(fp.values());               // any other free-play mode: first empty slot
++        List<Entry> games = src.lobbyGames();
++        int slot = 2;
++        for (Entry g : games) {
++            while (slot < n - 2 && bySlot[slot] != null) slot++;
++            if (slot >= n - 2) { extra.add(g); continue; }
++            bySlot[slot++] = g;
++        }
++        for (Entry e : extra) {
++            int free = -1;
++            for (int i = 0; i < n; i++) if (bySlot[i] == null) { free = i; break; }
++            if (free < 0) continue;   // more games than plinths: the compass still lists them
++            bySlot[free] = e;
++        }
++        return bySlot;
++    }
++
++    private static boolean sameIds(Entry[] a, Entry[] b) {
++        for (int i = 0; i < a.length; i++) {
++            if (a[i] == null || b[i] == null) { if (a[i] != b[i]) return false; continue; }
++            if (!a[i].equals(b[i])) return false;
++        }
++        return true;
++    }
++
++    public void shutdown() {
++        HandlerList.unregisterAll(this);
++        if (task != null) { task.cancel(); task = null; }
++        if (npcs != null) { npcs.shutdown(); npcs = null; }
++        for (Entity e : all) if (e != null && e.isValid()) e.remove();
++        all.clear();
++        hitbox.clear();
++        Arrays.fill(labels, null);
++        Arrays.fill(lastText, null);
++    }
++
++    /** Every second: games that registered late (or went away) re-seat the row; then the labels. */
++    private void refresh() {
++        if (world == null) return;
++        Entry[] next = assign();
++        if (!sameIds(next, bySlot)) place(next);
++        else updateLabels();
++    }
++
++    /** Label text: name, status (live counts), FREE PLAY on the free-play NPCs. Only touches a label whose text changed. */
++    private void updateLabels() {
++        for (int i = 0; i < labels.length; i++) {
++            TextDisplay td = labels[i];
++            Entry e = bySlot[i];
++            if (td == null || e == null || !td.isValid()) continue;
++            String st;
++            try { st = src.status(e); } catch (Throwable t) { st = ""; }
++            String txt = (e.freePlay() ? "§a§lFREE PLAY\n" : "") + "§b§l" + e.name() + (st == null || st.isEmpty() ? "" : "\n" + st);
++            if (txt.equals(lastText[i])) continue;
++            lastText[i] = txt;
++            td.text(McmFx.text(txt));
++        }
++    }
++
++    /** Number of NPCs placed (for checks). */
++    public int size() { int n = 0; for (Entry e : bySlot) if (e != null) n++; return n; }
++
++    // ------------------------------------------------------------------ clicks (left and right)
++
++    private void click(Player p, Entity target) {
++        if (p == null || target == null) return;
++        Integer idx = hitbox.get(target.getUniqueId());
++        if (idx == null || bySlot[idx] == null) return;
++        long now = System.currentTimeMillis();
++        Long last = lastClick.get(p.getUniqueId());
++        if (last != null && now - last < 600) return;
++        lastClick.put(p.getUniqueId(), now);
++        Entry e = bySlot[idx];
++        try { src.click(p, e); }
++        catch (Throwable t) { plugin.getLogger().log(Level.WARNING, "[hub] practice: Pick a Game click " + e.id(), t); }
++    }
++
++    @EventHandler(priority = EventPriority.LOWEST)
++    public void onInteract(PlayerInteractEntityEvent e) {
++        if (!hitbox.containsKey(e.getRightClicked().getUniqueId())) return;
++        e.setCancelled(true);
++        if (e.getHand() == EquipmentSlot.HAND) click(e.getPlayer(), e.getRightClicked());
++    }
++
++    @EventHandler(priority = EventPriority.LOWEST)
++    public void onInteractAt(PlayerInteractAtEntityEvent e) {
++        if (!hitbox.containsKey(e.getRightClicked().getUniqueId())) return;
++        e.setCancelled(true);
++        if (e.getHand() == EquipmentSlot.HAND) click(e.getPlayer(), e.getRightClicked());
++    }
++
++    @EventHandler(priority = EventPriority.LOWEST)
++    public void onAttack(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
++        if (!hitbox.containsKey(e.getAttacked().getUniqueId())) return;
++        e.setCancelled(true);
++        click(e.getPlayer(), e.getAttacked());
++    }
++
++    @EventHandler(priority = EventPriority.LOWEST)
++    public void onHit(EntityDamageByEntityEvent e) {
++        if (!hitbox.containsKey(e.getEntity().getUniqueId())) return;
++        e.setCancelled(true);
++        if (e.getDamager() instanceof Player p) click(p, e.getEntity());
++    }
++
++    @EventHandler
++    public void onJoin(PlayerJoinEvent e) {
++        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (npcs != null && e.getPlayer().isOnline()) npcs.resend(e.getPlayer()); }, 20L);
++    }
++
++    @EventHandler
++    public void onWorld(PlayerChangedWorldEvent e) {
++        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (npcs != null && e.getPlayer().isOnline()) npcs.resend(e.getPlayer()); }, 10L);
++    }
++}
+diff --git a/plugin-src/com/mcm/lobby/HubPlaza.java b/plugin-src/com/mcm/lobby/HubPlaza.java
+index 96cc8f54..b37f7a4f 100644
+--- a/plugin-src/com/mcm/lobby/HubPlaza.java
++++ b/plugin-src/com/mcm/lobby/HubPlaza.java
+@@ -31,7 +31,7 @@ final class HubPlaza {
+ 
+     void build() {
+         plaza();
+-        playerRiser();
++        if (HubManager.practicePickRow) pickRow(); else playerRiser();   // practice: the Pick a Game row replaces the riser
+         teamPads();
+         gantries();
+         approach();
+@@ -40,7 +40,8 @@ final class HubPlaza {
+         mascot();
+         L.spawnX = PX; L.spawnY = Y + 1; L.spawnZ = PZ + 28; L.spawnYaw = 180f;
+         L.label(PX + 0.5, Y + 5.2, PZ + 17.5, 0,
+-                "§6§l✦ MINECRAFT CHAMPIONSHIPS ✦\n§e← PLAYER RANKINGS   §8┃   §d↑ DECISION DOME   §8┃   §bTEAMS →");
++                "§6§l✦ MINECRAFT CHAMPIONSHIPS ✦\n§e← " + (HubManager.practicePickRow ? "PICK A GAME" : "PLAYER RANKINGS") // practice
++                        + "   §8┃   §d↑ DECISION DOME   §8┃   §bTEAMS →");
+         L.fireworkSpots.add(new double[]{PX + 0.5, Y + 40, PZ + 0.5});
+         L.fireworkSpots.add(new double[]{PX - 25.5, Y + 35, GATE_Z});
+         L.fireworkSpots.add(new double[]{PX + 25.5, Y + 35, GATE_Z});
+@@ -213,6 +214,51 @@ final class HubPlaza {
+         L.leaderboard[0] = 0; L.leaderboard[1] = 0; L.leaderboard[2] = 0; L.leaderboard[3] = 0;
+     }
+ 
++    // ------------------------------------------------------------------------------------------------ practice: Pick a Game row
++    /** practice: 14 plinths on one arc (radius, first angle, step; 180 = west), mirroring the 10 team pads of the east wing. */
++    static final int PICK_COUNT = 14;
++    static final double PICK_R = 29.5, PICK_A0 = 131.25, PICK_STEP = 7.5;
++
++    private final java.util.Set<Long> pickSet = new java.util.HashSet<>();
++
++    private void pc(int x, int z) {
++        if (pickSet.add(((long) x << 32) ^ (z & 0xffffffffL))) L.pickCols.add(new int[]{x, z});
++    }
++
++    /**
++     * practice: one curved row of 14 low plinths facing the plaza (south to north; the two at each end are the free-play
++     * modes, in lime), an NPC spot on each ({@link HubPickRow}). Records every column of the old riser, Your Placement and
++     * the west gantry too, so the practice patch turns an existing riser into this row in place.
++     */
++    void pickRow() {
++        double cx = PX + 0.5, cz = PZ + 0.5;
++        for (PSlot ps : RISER)
++            for (int x = PX - 36; x <= PX - 16; x++) for (int z = PZ - 28; z <= PZ + 28; z++) {
++                double dx = x + 0.5 - cx, dz = z + 0.5 - cz;
++                double a = Math.toDegrees(Math.atan2(dz, dx)); if (a < 0) a += 360;
++                if (inSlot(ps, Math.hypot(dx, dz), a)) pc(x, z);
++            }
++        double pa = Math.toRadians(PLACE_A);
++        int qx = (int) Math.floor(cx + Math.cos(pa) * PLACE_R), qz = (int) Math.floor(cz + Math.sin(pa) * PLACE_R);
++        for (int x = qx - 1; x <= qx + 1; x++) for (int z = qz - 1; z <= qz + 1; z++) pc(x, z);
++        for (int x = -40; x <= -38; x++) for (int z = PZ - 22; z <= PZ + 22; z++) pc(x, z);   // the west gantry (PICK A GAME)
++        java.util.Set<Long> used = new java.util.HashSet<>();
++        for (int i = 0; i < PICK_COUNT; i++) {
++            double a = Math.toRadians(PICK_A0 + i * PICK_STEP);
++            int bx = (int) Math.floor(cx + Math.cos(a) * PICK_R), bz = (int) Math.floor(cz + Math.sin(a) * PICK_R);
++            boolean free = i < 2 || i >= PICK_COUNT - 2;
++            for (int x = bx - 1; x <= bx + 1; x++) for (int z = bz - 1; z <= bz + 1; z++) {
++                if (!used.add(((long) x << 32) ^ (z & 0xffffffffL))) continue;
++                boolean centre = x == bx && z == bz, corner = x != bx && z != bz;
++                String b = centre ? (free ? "sea_lantern" : "chiseled_quartz_block") : corner ? "gold_block" : free ? "lime_concrete" : "smooth_quartz";
++                d.set(x, Y + 1, z, b);
++                pc(x, z);
++            }
++            L.pickSlots.add(new double[]{bx + 0.5, Y + 2, bz + 0.5, yawToward(bx + 0.5, bz + 0.5, cx, cz), free ? 1 : 0});
++        }
++        L.leaderboard[0] = 0; L.leaderboard[1] = 0; L.leaderboard[2] = 0; L.leaderboard[3] = 0;
++    }
++
+     /** The cell of a slot on its inner (plaza-facing) edge nearest to tangential offset {@code t}. */
+     private int[] faceCell(List<int[]> cells, PSlot ps, double t) {
+         double cx = PX + 0.5, cz = PZ + 0.5;
+@@ -249,6 +295,9 @@ final class HubPlaza {
+         F3.put('I', new String[]{"###", ".#.", ".#.", ".#.", "###"});
+         F3.put('G', new String[]{"###", "#..", "#.#", "#.#", "###"});
+         F3.put('S', new String[]{"###", "#..", "###", "..#", "###"});
++        F3.put('C', new String[]{"###", "#..", "#..", "#..", "###"});            // practice: PICK A GAME
++        F3.put('M', new String[]{"#...#", "##.##", "#.#.#", "#...#", "#...#"});
++        F3.put(' ', new String[]{"...", "...", "...", "...", "..."});
+         F5.put('T', new String[]{"#####", "..#..", "..#..", "..#..", "..#.."});
+         F5.put('E', new String[]{"#####", "#....", "####.", "#....", "#####"});
+         F5.put('A', new String[]{".###.", "#...#", "#####", "#...#", "#...#"});
+@@ -313,7 +362,8 @@ final class HubPlaza {
+ 
+     /** PLAYER RANKINGS over the west hedge, TEAMS over the east one; the posts stand outside the hedge (r about 43). */
+     void gantries() {
+-        gantry(-39, +1, 19, 86, 100, "red_concrete", new String[]{"PLAYER", "RANKINGS"}, false);
++        gantry(-39, +1, 19, 86, 100, "red_concrete", HubManager.practicePickRow ? new String[]{"PICK A", "GAME"} // practice
++                : new String[]{"PLAYER", "RANKINGS"}, false);
+         gantry(39, -1, 16, 92, 100, "cyan_concrete", new String[]{"TEAMS"}, true);
+         L.teamsSignText[0] = 38.5; L.teamsSignText[1] = 90.3; L.teamsSignText[2] = PZ + 0.5; L.teamsSignText[3] = 90;
+     }
+diff --git a/plugin-src/com/mcm/lobby/HubStandings.java b/plugin-src/com/mcm/lobby/HubStandings.java
+index 36fc9b8d..4cd7673d 100644
+--- a/plugin-src/com/mcm/lobby/HubStandings.java
++++ b/plugin-src/com/mcm/lobby/HubStandings.java
+@@ -84,6 +84,8 @@ public final class HubStandings implements Listener {
+     private boolean held, prevRunning, state2;
+     private String lastHash = "";
+     private boolean statueScaled;
++    /** practice: false when the layout has no player riser (practice Pick a Game row): statues, crowns and Your Placement are skipped. */
++    private boolean playerWing = true;
+     /** Packet statues (full-body skins); false = armour-stand fallback. */
+     private boolean useNpc;
+     private HubStatues statues;
+@@ -231,7 +233,9 @@ public final class HubStandings implements Listener {
+         shutdown();
+         world = w;
+         L = layout;
+-        built = layout.playerSlots.size() == 10 && layout.teamSlots.size() == 10;
++        // practice: the Pick a Game row replaces the riser there, so no player wing (statues, crowns, Your Placement)
++        playerWing = layout.playerSlots.size() == 10;
++        built = (playerWing || !layout.pickSlots.isEmpty()) && layout.teamSlots.size() == 10;
+         if (!built) { plugin.getLogger().warning("[hub] standings: layout has no riser/team slots"); return; }
+         loadHeld();
+         prevRunning = false;
+@@ -253,7 +257,7 @@ public final class HubStandings implements Listener {
+             teamCrown.spawn(new Location(world, 0, HubPlaza.Y + 1, 0));
+             for (int k = 0; k < 10; k++) {
+                 slots[k] = new PlayerSlot();
+-                if (k < 3) {
++                if (k < 3 && playerWing) { // practice: no riser, no crowns
+                     slots[k].crown = new Crown(k == 0 ? Material.GOLD_BLOCK : k == 1 ? Material.IRON_BLOCK : Material.COPPER_BLOCK);
+                     double[] p = L.playerSlots.get(k);
+                     slots[k].crown.spawn(new Location(world, p[0], p[1] + 2, p[2]));
+@@ -359,9 +363,9 @@ public final class HubStandings implements Listener {
+             state2 = s2;
+             if (changed) {
+                 applyTeams(s2, n, coins, members, switched);
+-                applyPlayers(rows);
++                if (playerWing) applyPlayers(rows); // practice: no player wing
+             }
+-            maintainViewers(rows, changed);
++            if (playerWing) maintainViewers(rows, changed);
+         } catch (Throwable t) {
+             plugin.getLogger().log(Level.WARNING, "[hub] standings refresh failed", t);
+         }
+diff --git a/plugin-src/com/mcm/lobby/HubStatues.java b/plugin-src/com/mcm/lobby/HubStatues.java
+index 0113d6c4..3b550bec 100644
+--- a/plugin-src/com/mcm/lobby/HubStatues.java
++++ b/plugin-src/com/mcm/lobby/HubStatues.java
+@@ -49,6 +49,9 @@ final class HubStatues {
+     private static Object actionAdd, actionListed, gameTypeCreative, entityTypePlayer, vec3Zero, skinLayersAccessor, scaleHolder, visNever, collNever;
+     private static Method viaVersion;
+     private static Object viaApi;
++    private static Method asNmsCopy, pairOf;             // practice: held item
++    private static Object slotMainHand;
++    private static Constructor<?> equipPacketCtor;
+ 
+     static synchronized boolean available() {
+         if (tried) return ready;
+@@ -117,6 +120,13 @@ final class HubStatues {
+             ready = false;
+             Bukkit.getLogger().log(Level.WARNING, "[hub] player-skin statues unavailable, using armour stands", t);
+         }
++        try {   // practice: optional held item for the "Pick a Game" NPCs (equipment packet); missing = empty hands
++            asNmsCopy = Class.forName("org.bukkit.craftbukkit.inventory.CraftItemStack").getMethod("asNMSCopy", org.bukkit.inventory.ItemStack.class);
++            Class<?> slot = Class.forName("net.minecraft.world.entity.EquipmentSlot");
++            slotMainHand = Enum.valueOf(slot.asSubclass(Enum.class), "MAINHAND");
++            pairOf = Class.forName("com.mojang.datafixers.util.Pair").getMethod("of", Object.class, Object.class);
++            equipPacketCtor = Class.forName("net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket").getConstructor(int.class, List.class);
++        } catch (Throwable t) { equipPacketCtor = null; }
+         try {   // optional: client protocol version
+             Class<?> via = Class.forName("com.viaversion.viaversion.api.Via");
+             viaApi = via.getMethod("getAPI").invoke(null);
+@@ -234,6 +244,7 @@ final class HubStatues {
+         final UUID uuid = UUID.randomUUID();
+         final String entryName = "mcc" + Integer.toHexString(id & 0xFFFFFF);
+         Skin skin;                           // null until resolved; NONE = default skin
++        org.bukkit.inventory.ItemStack hand; // practice: item in the main hand (NPCs), null = none
+         final Set<UUID> shown = new HashSet<>();
+         final Map<UUID, Boolean> infoGone = new HashMap<>();   // viewers whose tab entry was already removed
+ 
+@@ -283,6 +294,26 @@ final class HubStatues {
+         if (k != null) { s.skin = k; sync(); }
+     }
+ 
++    /**
++     * practice: a skin-less NPC (the client picks a default skin from the fake uuid) holding {@code hand}; shown at once, no
++     * skin lookup. Same key, place and item = kept as it is.
++     */
++    void placeNpc(String key, Location at, double scale, org.bukkit.inventory.ItemStack hand) {
++        UUID owner = UUID.nameUUIDFromBytes(("mcm-npc:" + key).getBytes(java.nio.charset.StandardCharsets.UTF_8));
++        Statue old = statues.get(key);
++        if (old != null && old.same(owner, at, null) && old.scale == scale && Objects.equals(old.hand, hand)) return;
++        if (old != null) discard(old);
++        Statue s = new Statue(key, owner, key, at.clone(), null);
++        s.scale = scale;
++        s.hand = hand == null ? null : hand.clone();
++        s.skin = NONE;
++        statues.put(key, s);
++        sync();
++    }
++
++    /** practice: how many statues/NPCs this instance holds (for the boot log). */
++    int size() { return statues.size(); }
++
+     void remove(String key) {
+         Statue s = statues.remove(key);
+         if (s != null) discard(s);
+@@ -388,6 +419,10 @@ final class HubStatues {
+                 entityTypePlayer, 0, vec3Zero, (double) s.at.getYaw()));
+         Object skinLayers = dataValueCreate.invoke(null, skinLayersAccessor, (byte) 0x7F);
+         send(p, dataPacketCtor.newInstance(s.id, List.of(skinLayers)));
++        if (s.hand != null && equipPacketCtor != null) {   // practice: the NPC's themed item
++            try { send(p, equipPacketCtor.newInstance(s.id, List.of(pairOf.invoke(null, slotMainHand, asNmsCopy.invoke(null, s.hand))))); }
++            catch (Throwable ignored) { }
++        }
+ 
+         int proto = protocol(p);
+         if (proto < 0 || proto >= PROTO_1_20_5) {
 diff --git a/plugin-src/plugin.yml b/plugin-src/plugin.yml
 index 620d87bb..a4ba5fc5 100644
 --- a/plugin-src/plugin.yml

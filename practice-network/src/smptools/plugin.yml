@@ -1,0 +1,13 @@
+name: SmpTools
+version: 1.0.0
+main: net.mcnetwork.smp.SmpTools
+api-version: '1.21'
+description: Small SMP commands (/top).
+commands:
+  top:
+    description: Teleport to the highest block above you.
+    permission: smptools.top
+permissions:
+  smptools.top:
+    description: Use /top
+    default: true
