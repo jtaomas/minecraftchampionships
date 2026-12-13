@@ -45,13 +45,39 @@ public final class NetHub extends JavaPlugin implements Listener {
         getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
         Bukkit.getPluginManager().registerEvents(this, this);
         World w = Bukkit.getWorlds().get(0);
-        buildBox(w);
+        // lobby map (owner 2026-12-13): with lobby.build-box false the world's own build is the lobby, spawn from lobby.spawn
+        boolean box = getConfig().getBoolean("lobby.build-box", true);
+        if (box) buildBox(w); else spawn = readSpawn(w);
+        voidY = getConfig().getInt("lobby.void-y", box ? 90 : w.getMinHeight() - 10);
         w.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
         w.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
         w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
         w.setGameRule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
         w.setTime(6000);
         w.setStorm(false);
+    }
+
+    private int voidY = 90;
+
+    private Location readSpawn(World w) {
+        String s = getConfig().getString("lobby.spawn", "");
+        try {
+            String[] a = s.split(",");
+            return new Location(w, Double.parseDouble(a[0].trim()), Double.parseDouble(a[1].trim()), Double.parseDouble(a[2].trim()),
+                    a.length > 3 ? Float.parseFloat(a[3].trim()) : 0f, a.length > 4 ? Float.parseFloat(a[4].trim()) : 0f);
+        } catch (Exception ex) { return w.getSpawnLocation().add(0.5, 0, 0.5); }
+    }
+
+    @Override
+    public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command cmd, String label, String[] args) {
+        if (!(sender instanceof Player p) || !p.isOp()) { sender.sendMessage(ChatColor.RED + "Ops only, in game."); return true; }
+        Location l = p.getLocation();
+        spawn = l.clone();
+        getConfig().set("lobby.spawn", String.format(java.util.Locale.ROOT, "%.2f, %.2f, %.2f, %.1f, %.1f", l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
+        saveConfig();
+        l.getWorld().setSpawnLocation(l);
+        p.sendMessage(ChatColor.GREEN + "Hub spawn set here.");
+        return true;
     }
 
     private void buildBox(World w) {
@@ -106,7 +132,7 @@ public final class NetHub extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onMove(PlayerMoveEvent e) {
-        if (e.getTo() != null && e.getTo().getY() < 90) e.getPlayer().teleport(spawn);
+        if (e.getTo() != null && e.getTo().getY() < voidY) e.getPlayer().teleport(spawn);
     }
 
     @EventHandler(priority = EventPriority.HIGH)

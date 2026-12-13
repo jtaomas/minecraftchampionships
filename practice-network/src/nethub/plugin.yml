@@ -3,3 +3,10 @@ version: 1.0.0
 main: net.mcnetwork.hub.NetHub
 api-version: '1.21'
 description: Hub box with a compass server selector.
+commands:
+  sethubspawn:
+    description: Set the hub spawn to where you stand (ops).
+    permission: nethub.admin
+permissions:
+  nethub.admin:
+    default: op

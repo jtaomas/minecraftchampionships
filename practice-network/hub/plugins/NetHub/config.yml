@@ -28,3 +28,6 @@ servers:
     name: '&e&lMC Monday'
     lore: ['&7Minecraft Monday games, no staff needed:', '&7Blitz SG, Parkour Spiral, Dropper, TNT Run,', '&7Spleef, Battle Arena, One Shot, Speed Survival', '&7and Find the Button. Start one from the compass.']
     port: 25605
+lobby:
+  build-box: false # owner's lobby map is the world
+  spawn: '191.5, -44, 142.5, 0, 0' # set in game with /sethubspawn
