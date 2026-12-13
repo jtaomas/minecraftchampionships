@@ -1,4 +1,4 @@
-param([string]$Message = "")
+﻿param([string]$Message = "")
 # Backs up the network's scripts, configs and plugin sources to the GitHub repo (branch main, folder practice-network/).
 # Never copies jars, worlds, logs, databases, the whitelist or secrets (secret: lines are redacted).
 # Commits without touching the tournament server's working tree (builds the commit with a temporary git index).
@@ -22,7 +22,7 @@ Add-Files 'src' -Recurse
 Add-Files 'tools\*.ps1'
 Add-Files 'sss\sleepingSettings.yml'
 Add-Files 'proxy\velocity.toml'; Add-Files 'proxy\start.bat'; Add-Files 'proxy\plugins\netcore\*.properties'
-foreach ($s in 'hub', 'practice', 'smp') {
+foreach ($s in 'hub', 'practice', 'smp', 'mcmonday') {
     Add-Files "$s\server.properties"; Add-Files "$s\start.bat"; Add-Files "$s\config\paper-global.yml"
     Add-Files "$s\plugins\*\config.yml"
 }
