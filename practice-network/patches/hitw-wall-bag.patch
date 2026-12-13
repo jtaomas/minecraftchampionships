@@ -1,0 +1,110 @@
+diff --git a/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/HoleInTheWallGame.java b/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/HoleInTheWallGame.java
+index c4df0673..031a7bc6 100644
+--- a/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/HoleInTheWallGame.java
++++ b/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/HoleInTheWallGame.java
+@@ -91,6 +91,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
+     private final HoleInTheWallPlugin plugin;
+     private final Arena arena = new Arena();
+     private final Random rnd = new Random();
++    /** One shuffle bag of wall designs per difficulty tier, for the whole game (cleared at start). */
++    private final Map<Integer, WallPatterns.Bag> bags = new HashMap<>();
+ 
+     private State state = State.IDLE;
+     private McmGameContext ctx;
+@@ -192,6 +194,10 @@ public final class HoleInTheWallGame implements McmGame, Listener {
+         wallSets.clear();
+         for (String s : c.getStringList("wall-sets")) wallSets.add(s.toLowerCase(Locale.ROOT));
+         if (!c.contains("wall-sets")) wallSets.add("classic");
++        // the wall pool this server really uses (check in the console if the walls feel repetitive)
++        plugin.getLogger().info("Hole in the Wall walls: sets " + wallSets + " -> Easy " + WallPatterns.tier(0, wallSets).size()
++                + ", Medium " + WallPatterns.tier(1, wallSets).size() + ", Difficult " + WallPatterns.tier(2, wallSets).size()
++                + ", Extreme " + WallPatterns.tier(3, wallSets).size());
+ 
+         typeCaps = c.getBoolean("visuals.type-caps", false);
+         announceIncoming = c.getBoolean("visuals.announce-incoming", false);
+@@ -644,7 +650,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
+         if (dirs.isEmpty()) return;
+         Wall.Wave wave = new Wall.Wave();
+         StringBuilder announce = new StringBuilder();
+-        List<WallPatterns.Pattern> pool = WallPatterns.tier(st.tier(), wallSets);
++        WallPatterns.Bag pool = bags.computeIfAbsent(st.tier(), t -> new WallPatterns.Bag(WallPatterns.tier(t, wallSets), rnd));
+         List<Wall> launched = new ArrayList<>();
+         int made = 0;
+         for (int i = 0; i < count && !dirs.isEmpty(); i++) {
+@@ -1411,6 +1417,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
+     }
+ 
+     private void resetFields() {
++        bags.clear();
+         participants.clear();
+         alive.clear();
+         names.clear();
+diff --git a/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/Wall.java b/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/Wall.java
+index de4d8383..3c0593d9 100644
+--- a/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/Wall.java
++++ b/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/Wall.java
+@@ -41,7 +41,7 @@ final class Wall {
+     final boolean waltz;
+     final Wave wave;
+     final int tier;
+-    final List<WallPatterns.Pattern> pool;
++    final WallPatterns.Bag pool;
+     String patternName = "?";
+     double cooldown;
+     int pause;
+@@ -63,7 +63,7 @@ final class Wall {
+     private byte[][] narrow;
+     private int shift;
+ 
+-    Wall(boolean axisX, int dir, EnumSet<WallType> types, int baseInterval, int tier, List<WallPatterns.Pattern> pool,
++    Wall(boolean axisX, int dir, EnumSet<WallType> types, int baseInterval, int tier, WallPatterns.Bag pool,
+          boolean[] floorLanes, int startDelay, Wave wave, Random rnd) {
+         this.axisX = axisX;
+         this.dir = dir;
+@@ -124,7 +124,7 @@ final class Wall {
+     /** Lay an MCC pattern of this wall's tier on the lanes; re-roll until it can be passed on the platform. */
+     void carve(boolean[] floorLanes, String avoid) {
+         for (int attempt = 0; attempt < 16; attempt++) {
+-            WallPatterns.Pattern p = pool.get(rnd.nextInt(pool.size()));
++            WallPatterns.Pattern p = pool.next();   // shuffle bag: no design repeats until the tier's whole set was used
+             if (p.name().equals(avoid) && pool.size() > 1) continue;
+             lay(p, rnd.nextBoolean());
+             if (types.contains(WallType.VENGEFUL)) makeNarrow();
+diff --git a/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/WallPatterns.java b/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/WallPatterns.java
+index ace1612e..8c541c57 100644
+--- a/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/WallPatterns.java
++++ b/game-plugins/HoleInTheWall/src/main/java/com/mcm/games/hitw/WallPatterns.java
+@@ -273,6 +273,33 @@ final class WallPatterns {
+ 
+     private WallPatterns() {}
+ 
++    /**
++     * Shuffle bag over one tier's pool (owner 2026-12-14: the same few walls kept coming back by plain random luck).
++     * Every design of the pool comes once, in random order, before any design repeats; then the bag is reshuffled.
++     * One bag per tier per game, so a whole game walks through the sets instead of drawing with replacement.
++     */
++    static final class Bag {
++        private final List<Pattern> pool;
++        private final java.util.ArrayDeque<Pattern> left = new java.util.ArrayDeque<>();
++        private final java.util.Random rnd;
++        private Pattern last;
++
++        Bag(List<Pattern> pool, java.util.Random rnd) { this.pool = pool; this.rnd = rnd; }
++
++        int size() { return pool.size(); }
++
++        Pattern next() {
++            if (left.isEmpty()) {
++                List<Pattern> s = new ArrayList<>(pool);
++                Collections.shuffle(s, rnd);
++                if (s.size() > 1 && s.get(0) == last) Collections.swap(s, 0, s.size() - 1);   // no back-to-back repeat across a refill
++                left.addAll(s);
++            }
++            last = left.poll();
++            return last;
++        }
++    }
++
+     static List<Pattern> tier(int t) { return BY_TIER.get(Math.max(0, Math.min(3, t))); }
+ 
+     /** Map set of a pattern: its name without the trailing wall id ("Classic", "Fishbowl", "Ice Palace" ...). */
