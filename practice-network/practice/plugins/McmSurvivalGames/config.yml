@@ -9,6 +9,11 @@ round-maps: # owner 2026-12-04: Balrog removed
   - winter_wonderland
   - imaginaerum
   - pixar               # owner 2026-12-07: Disney Pixar, no cornucopia (open plaza round the pool)
+  - sg4_revamped        # owner 2026-12-13: batch 2
+  - eye_of_horus
+  - section_six
+  - destinys_shiv
+  - survival_games_7
 
 timings:
   countdown-seconds: 12
