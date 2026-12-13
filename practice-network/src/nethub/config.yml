@@ -28,3 +28,49 @@ servers:
     name: '&e&lMC Monday'
     lore: ['&7Minecraft Monday games, no staff needed:', '&7Blitz SG, Parkour Spiral, Dropper, TNT Run,', '&7Spleef, Battle Arena, One Shot, Speed Survival', '&7and Find the Button. Start one from the compass.']
     port: 25605
+lobby:
+  build-box: false # owner's lobby map is the world
+  spawn: '191.5, -44, 142.5, 0, 0' # set in game with /sethubspawn
+  flight: true # everyone may fly (double-jump) in the hub
+# Server NPCs in front of the five purple pillars at the south side of the central plaza (panels at x 175/183/191/199/207).
+# server = id under servers: (click sends the player there like the compass menu). yaw 180 = facing north (towards spawn).
+# skin = a Minecraft name whose skin the NPC wears ('' = default skin). show-status adds Online / Asleep / Closed.
+# Move one in game with /hubnpc set <server> (where you stand, facing your direction); /hubnpc respawn after editing this file.
+# The fifth pillar (x 175, z 187; NPC spot 175.5, -45, 185.5) is free for later: add an entry like the ones below.
+npcs:
+  mcmonday:
+    server: mcmonday
+    x: 207.5
+    y: -45.0
+    z: 185.5
+    yaw: 159.6
+    skin: ''
+    lines: ['&e&lMinecraft Monday', '&7Click to join']
+    show-status: true
+  practice:
+    server: practice
+    x: 199.5
+    y: -45.0
+    z: 189.5
+    yaw: 170.3
+    skin: ''
+    lines: ['&b&lMCC Practice', '&7Click to join']
+    show-status: true
+  mcc:
+    server: mcc
+    x: 191.5
+    y: -45.0
+    z: 192.5
+    yaw: 180.0
+    skin: ''
+    lines: ['&6&lMCC Tournament', '&7Click to join']
+    show-status: true
+  smp:
+    server: smp
+    x: 183.5
+    y: -45.0
+    z: 189.5
+    yaw: -170.3
+    skin: ''
+    lines: ['&a&lSMP', '&7Click to join']
+    show-status: true

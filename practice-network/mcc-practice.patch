@@ -2802,20 +2802,24 @@ index 00000000..57db7969
 Binary files /dev/null and b/game-plugins/Race/maps/supercircuit_2026/preview.png differ
 diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlay.java b/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlay.java
 new file mode 100644
-index 00000000..c79ffd15
+index 00000000..45d93ce2
 --- /dev/null
 +++ b/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlay.java
-@@ -0,0 +1,332 @@
+@@ -0,0 +1,412 @@
 +package com.mcm.games.race;
 +
 +import com.mcm.api.McmApi;
 +import com.mcm.api.McmFreePlay;
++import com.mcm.api.McmFx;
 +import com.mcm.games.race.model.Kit;
 +import com.mcm.games.race.model.TgMapData;
 +import org.bukkit.Bukkit;
 +import org.bukkit.Material;
 +import org.bukkit.NamespacedKey;
 +import org.bukkit.World;
++import org.bukkit.boss.BarColor;
++import org.bukkit.boss.BarStyle;
++import org.bukkit.boss.BossBar;
 +import org.bukkit.configuration.file.YamlConfiguration;
 +import org.bukkit.entity.Entity;
 +import org.bukkit.entity.Player;
@@ -2851,6 +2855,11 @@ index 00000000..c79ffd15
 +    /** A map nobody races any more stays pasted (and its session alive) this long, so a quick re-join does not re-paste it. */
 +    private static final long IDLE_CLOSE_TICKS = 20L * 60;
 +
++    /** practice: async chunk loads in flight for a free-play paste / reload (the tournament default stays {@link Paster#maxInFlight}). */
++    private static final int FREE_IN_FLIGHT = 48;
++    /** practice: build progress bar refresh. */
++    private static final long PROGRESS_TICKS = 10L;
++
 +    private static final class Session {
 +        final MapRegistry.Entry entry;
 +        TgMapData data;
@@ -2858,6 +2867,8 @@ index 00000000..c79ffd15
 +        RaceGame game;                                  // null until the paste is done
 +        final Set<UUID> pending = new LinkedHashSet<>(); // joined while the map was still being pasted
 +        BukkitTask closeTask;
++        BossBar bar;                                    // practice: build progress, shown to every pending player
++        BukkitTask progressTask;
 +        Session(MapRegistry.Entry entry) { this.entry = entry; }
 +    }
 +
@@ -2936,9 +2947,18 @@ index 00000000..c79ffd15
 +            plugin.placer().spacing = st.spacing;
 +            s.data = e.cached;
 +            Session ss = s;
-+            s.job = plugin.paster().paste("free " + e.map.id(), w, e.slot, s.data, Variants.pick(s.data, rnd));
++            // practice: the slot still holds exactly this map from an earlier free-play paste (nothing pasted there since):
++            // skip the paste, only re-load its chunks (tickets were dropped when that session closed)
++            Paster.Job built = plugin.paster().intactPaste(e.slot);
++            if (built != null && built.data == s.data && built.label.startsWith("free ")) {
++                s.job = plugin.paster().reload("free-reload " + e.map.id(), built, FREE_IN_FLIGHT);
++                plugin.getLogger().info("Race free play: reusing the built " + e.map.id() + " (slot " + e.slot + "), loading its chunks for " + p.getName());
++            } else {
++                s.job = plugin.paster().paste("free " + e.map.id(), w, e.slot, s.data, Variants.pick(s.data, rnd));
++                s.job.inFlightCap = FREE_IN_FLIGHT;   // practice: chunk loading, not writing, made a fresh 9k-chunk paste take ~2 min
++                plugin.getLogger().info("Race free play: pasting " + e.map.id() + " (slot " + e.slot + ") for " + p.getName());
++            }
 +            s.job.then(() -> onPasted(ss));
-+            plugin.getLogger().info("Race free play: pasting " + e.map.id() + " (slot " + e.slot + ") for " + p.getName());
 +        }
 +        if (s.closeTask != null) { s.closeTask.cancel(); s.closeTask = null; }
 +        players.put(p.getUniqueId(), s);
@@ -2947,10 +2967,67 @@ index 00000000..c79ffd15
 +        } else {
 +            s.pending.add(p.getUniqueId());
 +            giveWaitItem(p);   // practice: he can leave while the map is still being pasted
-+            p.sendMessage("§7Building §e" + e.map.displayName() + "§7, you are sent there in a moment...");
++            boolean reload = s.job != null && s.job.loadOnly;
++            p.sendMessage("§7" + (reload ? "Loading" : "Building") + " §e" + e.map.displayName() + "§7, you are sent there when it is ready (progress at the top of the screen).");
++            startProgress(s);
++            updateProgress(s);
 +        }
 +        return true;
 +    }
++
++    // ------------------------------------------------------------------ practice: build progress (boss bar + action bar)
++
++    private void startProgress(Session s) {
++        if (s.bar == null) s.bar = Bukkit.createBossBar("Building " + s.entry.map.displayName(), BarColor.YELLOW, BarStyle.SOLID);
++        if (s.progressTask == null) s.progressTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> updateProgress(s), PROGRESS_TICKS, PROGRESS_TICKS);
++    }
++
++    private void stopProgress(Session s) {
++        if (s.progressTask != null) { s.progressTask.cancel(); s.progressTask = null; }
++        if (s.bar != null) { s.bar.removeAll(); s.bar.setVisible(false); s.bar = null; }
++    }
++
++    /** Refreshes the bar for every pending player; detects a paste that was cancelled by someone else (its callback never runs). */
++    private void updateProgress(Session s) {
++        if (sessions.get(key(s)) != s || s.game != null) { stopProgress(s); return; }
++        Paster.Job j = s.job;
++        if (j == null) { stopProgress(s); return; }
++        if (j.cancelled) {   // e.g. an admin paste of the same slot replaced ours: the pending players would wait forever
++            plugin.getLogger().warning("Race free play: the build of " + s.entry.map.id() + " was cancelled by another paste; sending its players back");
++            s.job = null;
++            failPending(s, "§cThe build of this Race map was interrupted. Please pick it again.");
++            close(s);
++            return;
++        }
++        if (s.bar == null) return;
++        String name = s.entry.map.displayName();
++        int ahead = j.ahead();
++        double prog = j.displayProgress();
++        int pct = (int) Math.floor(prog * 100);
++        String title;
++        if (ahead > 0) { title = "Waiting for another build (" + ahead + " ahead) - " + name; prog = 0; pct = 0; }
++        else if (!j.prepared()) title = "Preparing " + name + "...";
++        else title = (j.loadOnly ? "Loading " : "Building ") + name + ": " + pct + "%";
++        s.bar.setTitle("§e" + title);
++        s.bar.setProgress(Math.max(0, Math.min(1, prog)));
++        for (UUID id : s.pending) {
++            Player p = Bukkit.getPlayer(id);
++            if (p == null || !p.isOnline()) continue;
++            if (!s.bar.getPlayers().contains(p)) s.bar.addPlayer(p);
++            McmFx.actionBar(p, "§7" + title + " §8| §7right-click the §cbed §7to leave");
++        }
++    }
++
++    /** Tell the pending players and hand them back to the core (lobby). */
++    private void failPending(Session s, String msg) {
++        stopProgress(s);
++        for (UUID id : new ArrayList<>(s.pending)) {
++            Player p = Bukkit.getPlayer(id);
++            if (p != null) { p.sendMessage(msg); exit(p); }
++        }
++    }
++
++    private static String key(Session s) { return s.entry.map.id().toLowerCase(java.util.Locale.ROOT); }
 +
 +    private void onPasted(Session s) {
 +        boolean failed = s.job != null && s.job.failed;
@@ -2964,14 +3041,12 @@ index 00000000..c79ffd15
 +        } catch (Throwable t) {
 +            plugin.getLogger().severe("Race free play: could not start " + s.entry.map.id() + ": " + t);
 +            g.stopFree();
-+            for (UUID id : new ArrayList<>(s.pending)) {
-+                Player p = Bukkit.getPlayer(id);
-+                if (p != null) { p.sendMessage("§cThis Race map could not be started."); exit(p); }
-+            }
++            failPending(s, "§cThis Race map could not be built / started.");
 +            close(s);
 +            return;
 +        }
 +        s.game = g;
++        stopProgress(s);
 +        for (UUID id : new ArrayList<>(s.pending)) {
 +            Player p = Bukkit.getPlayer(id);
 +            if (p != null && p.isOnline() && players.get(id) == s) g.addFree(p);
@@ -2985,6 +3060,7 @@ index 00000000..c79ffd15
 +        if (s == null) return;
 +        boolean wasPending = s.pending.remove(p.getUniqueId());
 +        if (wasPending) clearWaitItem(p);   // practice: the "Back to lobby" item given while he waited
++        if (s.bar != null) s.bar.removePlayer(p);   // practice: build progress bar
 +        if (s.game != null) s.game.removeFree(p);
 +        if (!hasPlayers(s)) scheduleClose(s);
 +    }
@@ -3004,8 +3080,12 @@ index 00000000..c79ffd15
 +        }, IDLE_CLOSE_TICKS);
 +    }
 +
-+    /** Ends a session and drops its chunk tickets; the next join re-pastes the map. */
++    /**
++     * Ends a session and drops its chunk tickets. practice: the next join re-uses the built map (only its chunks are loaded
++     * again) unless something else was pasted at the slot meanwhile (see {@link Paster#intactPaste}).
++     */
 +    private void close(Session s) {
++        stopProgress(s);
 +        if (s.closeTask != null) { s.closeTask.cancel(); s.closeTask = null; }
 +        if (s.job != null) { plugin.paster().cancel(s.job); s.job = null; }
 +        if (s.game != null) { s.game.stopFree(); s.game = null; }
@@ -3389,6 +3469,132 @@ index 4d7750e9..30dabd21 100644
  
      /** Persistent Race chickens left over from an earlier round (chunk unloaded before cleanup) are removed on load. */
      @EventHandler
+diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/Paster.java b/game-plugins/Race/src/main/java/com/mcm/games/race/Paster.java
+index 625b2373..9a85c3fe 100644
+--- a/game-plugins/Race/src/main/java/com/mcm/games/race/Paster.java
++++ b/game-plugins/Race/src/main/java/com/mcm/games/race/Paster.java
+@@ -75,6 +75,11 @@ final class Paster {
+         Chunk curChunkObj;
+         int chunksDone;
+         long blocks, totalBlocks, ticks, nanos, maxNanos, started = System.nanoTime();
++        /** practice: async chunk loads kept in flight for this job (-1 = {@link #maxInFlight}); only free play raises it. */
++        int inFlightCap = -1;
++        /** practice: re-load (and re-ticket) the chunks of an intact earlier paste; writes no block. */
++        boolean loadOnly;
++        int ox, oy, oz;
+ 
+         Job(String label, World world, int slot, TgMapData data, Map<String, String> choice) {
+             this.label = label; this.world = world; this.slot = slot; this.data = data; this.choice = choice;
+@@ -89,6 +94,59 @@ final class Paster {
+         }
+ 
+         Job then(Runnable r) { if (done) r.run(); else onDone.add(r); return this; }
++
++        /**
++         * practice: progress for a player-facing bar, 0..1. Preparing (worker grouping) = 0..3 %, then chunks done and blocks
++         * written count half each (chunk loading dominates a fresh paste's wall time, writing a re-paste's), so the bar moves
++         * evenly and only reaches 100 % when the last chunk is written. A load-only job counts chunks only.
++         */
++        double displayProgress() {
++            if (done) return 1;
++            long[] keys = chunkKeys;
++            if (keys == null) return 0;
++            double c = keys.length == 0 ? 1 : Math.min(1, chunksDone / (double) keys.length);
++            if (loadOnly) return c;
++            double b = totalBlocks == 0 ? c : Math.min(1, blocks / (double) totalBlocks);
++            return Math.min(0.999, 0.03 + 0.97 * (0.5 * c + 0.5 * b));
++        }
++
++        /** practice: jobs queued before this one (0 = this one is running; -1 = not queued any more). */
++        int ahead() { return jobs.indexOf(this); }
++    }
++
++    /** practice: the last completed (non-load-only) paste of a slot, while nothing else has been started there since. */
++    private final Map<Integer, Job> intact = new HashMap<>();
++
++    /**
++     * practice: the completed paste whose blocks the slot still holds (no paste of any kind started at the slot since, same
++     * slot origin), or null. Free play uses it to skip re-pasting a map it built earlier.
++     */
++    Job intactPaste(int slot) {
++        Job j = intact.get(slot);
++        if (j == null) return null;
++        if (j.ox != placer.ox(slot) || j.oy != placer.oy() || j.oz != placer.oz(slot)) return null;
++        return j;
++    }
++
++    /**
++     * practice: re-acquire the chunk tickets of an intact paste {@code built} (async loads, no block writes, no generation of new
++     * chunks beyond what the paste already touched). Queued like any job; {@code then} runs once every chunk is loaded.
++     */
++    Job reload(String label, Job built, int inFlightCap) {
++        Job j = new Job(label, built.world, built.slot, built.data, built.choice);
++        j.loadOnly = true;
++        j.inFlightCap = inFlightCap;
++        j.ox = built.ox; j.oy = built.oy; j.oz = built.oz;
++        int n = built.chunkKeys.length;
++        j.ops = new int[n][0];
++        j.opCount = new int[n];
++        j.states = new String[] { null };
++        j.now = built.now;
++        j.totalBlocks = 0;
++        j.chunkKeys = built.chunkKeys.clone();
++        jobs.add(j);
++        ensureTask();
++        return j;
+     }
+ 
+     /** Start pasting {@code d} at {@code slot}. {@code then} runs on the main thread once every block is set. */
+@@ -96,8 +154,10 @@ final class Paster {
+         for (Job j : new ArrayList<>(jobs)) if (j.slot == slot) cancel(j);   // newest paste of a slot wins
+         Job j = new Job(label, w, slot, d, choice == null ? Map.of() : Map.copyOf(choice));
+         j.old = pasted.get(slot);
++        intact.remove(slot);    // practice: the slot's blocks change from now on (free play must re-paste)
+         jobs.add(j);
+         final int ox = placer.ox(slot), oy = placer.oy(), oz = placer.oz(slot);
++        j.ox = ox; j.oy = oy; j.oz = oz;
+         final int minY = w.getMinHeight(), maxY = w.getMaxHeight();
+         worker.execute(() -> {
+             try {
+@@ -123,6 +183,7 @@ final class Paster {
+     /** Drop the bookkeeping and chunk tickets of a slot (an edit slot that is no longer used). */
+     void forgetSlot(int slot) {
+         pasted.remove(slot);
++        intact.remove(slot);   // practice
+         Set<Long> t = tickets.remove(slot);
+         World w = Bukkit.getWorld(RacePlugin.WORLD);
+         if (t != null && w != null) for (long k : t) w.removePluginChunkTicket((int) (k >> 32), (int) k, plugin);
+@@ -192,7 +253,7 @@ final class Paster {
+         j.cancelled = true;
+         jobs.remove(j);
+         // blocks may have been written already: remember both sets so the next paste of the slot clears them
+-        if (j.now != null) {
++        if (j.now != null && !j.loadOnly) {   // practice: a load-only job wrote nothing
+             Set<Long> u = new HashSet<>(j.now);
+             if (j.old != null) u.addAll(j.old);
+             pasted.put(j.slot, u);
+@@ -252,7 +313,8 @@ final class Paster {
+             for (int i = 0; i < j.states.length; i++) j.datas[i] = placer.data(j.states[i]);
+         }
+         // keep a few async chunk loads in flight
+-        while (j.inFlight < maxInFlight && j.requested < j.chunkKeys.length) request(j, j.requested++);
++        int cap = j.inFlightCap > 0 ? j.inFlightCap : maxInFlight;   // practice: per-job cap (free play); default unchanged
++        while (j.inFlight < cap && j.requested < j.chunkKeys.length) request(j, j.requested++);
+         long placedThisTick = 0;
+         int n = 0;
+         outer:
+@@ -291,7 +353,10 @@ final class Paster {
+                     j.label, j.ticks, dt / 1e6, placedThisTick, j.chunksDone, j.chunkKeys.length, j.inFlight, j.progress() * 100));
+         if (j.chunksDone >= j.chunkKeys.length && j.curChunk < 0) {
+             jobs.remove(j);
+-            pasted.put(j.slot, j.now);
++            if (!j.loadOnly) {          // practice: a load-only job leaves the slot's bookkeeping as it was
++                pasted.put(j.slot, j.now);
++                intact.put(j.slot, j);
++            }
+             j.done = true;
+             finish(j, true);
+         }
 diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/RaceGame.java b/game-plugins/Race/src/main/java/com/mcm/games/race/RaceGame.java
 index 8c9ccf7b..421a902a 100644
 --- a/game-plugins/Race/src/main/java/com/mcm/games/race/RaceGame.java
@@ -4032,7 +4238,7 @@ index de692650..c8c69c3c 100644
                  ChatColor.GRAY + "Teleport to the Minecraft Monday lobby.", ChatColor.DARK_GRAY + "/mcm lobby mm"));
          inv.setItem(22, button(Material.COMPASS, ChatColor.GOLD + "" + ChatColor.BOLD + "Tournament Controller",
 diff --git a/plugin-src/com/mcm/MinecraftMondayPlugin.java b/plugin-src/com/mcm/MinecraftMondayPlugin.java
-index c614974a..e73335f9 100644
+index c614974a..7c1c8aa4 100644
 --- a/plugin-src/com/mcm/MinecraftMondayPlugin.java
 +++ b/plugin-src/com/mcm/MinecraftMondayPlugin.java
 @@ -131,6 +131,23 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
@@ -4084,7 +4290,19 @@ index c614974a..e73335f9 100644
          scoring.setCoinListener(results::onCoins);
          try { feedbackBridge = new FeedbackBridge(this); feedbackBridge.start(); }
          catch (Throwable t) { getLogger().warning("live feedback bridge failed to start: " + t); feedbackBridge = null; }
-@@ -632,6 +660,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -588,6 +616,11 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+             }
+         }
+         com.mcm.lobby.LobbyExtras.start(this, () -> hub, () -> currentGame == GameType.LOBBY && (pendingWaitLabel == null || !pendingWaitLabel.startsWith("Decision Dome")));
++        if (mmOpenPlay()) { // mcmonday: lobby flight (MC Monday server only; tournament + practice never register it)
++            MmLobbyFlight f = new MmLobbyFlight();
++            Bukkit.getPluginManager().registerEvents(f, this);
++            Bukkit.getScheduler().runTaskTimer(this, f::sweep, 20L, 10L);
++        }
+         // owner 2026-12-07 ("make the timer in front of the Decision Dome work"): outside a vote the block clock on the dome counts
+         // down the lobby wait (results -> Decision Dome, intermission -> next game) and otherwise shows the time of day (HH:MM).
+         // During a vote the dome plugin drives the same clock itself.
+@@ -632,6 +665,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @Override
      public void onDisable() {
@@ -4092,7 +4310,7 @@ index c614974a..e73335f9 100644
          if (feedbackBridge != null) feedbackBridge.stop();
          if (results != null) results.shutdown();
          scoring.save();
-@@ -851,7 +880,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -851,7 +885,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** A player who takes part in games: not staff, and during a championship on a team. Everyone else spectates. */
      boolean isEventPlayer(Player p) {
@@ -4101,7 +4319,7 @@ index c614974a..e73335f9 100644
      }
  
      /** Teams cannot change while a championship runs; ops use /mcm team set. */
-@@ -1387,6 +1416,28 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1387,6 +1421,28 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          p.openInventory(inv);
      }
  
@@ -4130,7 +4348,7 @@ index c614974a..e73335f9 100644
      @EventHandler
      public void onGuiClick(InventoryClickEvent e) {
          if (!(e.getWhoClicked() instanceof Player p)) return;
-@@ -1411,7 +1462,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1411,7 +1467,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              return;
          }
          if (!title.equals(ADMIN_GUI_TITLE) && !title.equals(TEAM_GUI_TITLE) && !title.equals(KIT_GUI_TITLE) && !title.equals(EXTRA_GUI_TITLE)) {
@@ -4139,7 +4357,7 @@ index c614974a..e73335f9 100644
                  e.setCancelled(true);
              }
              return;
-@@ -1988,6 +2039,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1988,6 +2044,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** {@code mcc}: MCC championship (MCC games only, MCC hub as lobby, votes in the dome); else the MM championship. */
      private void startChampionship(boolean mcc) {
@@ -4147,7 +4365,7 @@ index c614974a..e73335f9 100644
          playlist.clear();
          playlist.addAll(mcc ? buildMccPlaylist() : buildPlaylist());
          voteReserve.clear();
-@@ -2010,6 +2062,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -2010,6 +2067,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      private void startEvent(GameType game) {
          if (mapEdit != null) mapEdit.evictAll("A game is starting.");
@@ -4156,7 +4374,7 @@ index c614974a..e73335f9 100644
          if (!championshipMode) mccContext = false;
          snapshotGamePoints();
          scoring.snapshotTeamSizes();
-@@ -2510,10 +2564,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -2510,10 +2569,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          if (msg != null && !msg.isEmpty()) broadcast(msg);
          Location lobby = lobbyLocation();
          for (Player p : Bukkit.getOnlinePlayers()) {
@@ -4169,7 +4387,7 @@ index c614974a..e73335f9 100644
      }
  
      private void restoreArenas() {
-@@ -3225,7 +3281,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3225,7 +3286,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          // (wool / /team); joinTeam then hands him to the running game like a reconnecting team member.
          final boolean pickLater = championshipMode && !staff && scoring.getTeam(p.getUniqueId()) == null;
          final String rejoinTeam = scoring.getTeam(p.getUniqueId());
@@ -4178,7 +4396,7 @@ index c614974a..e73335f9 100644
              resetPlayer(p, GameMode.ADVENTURE);
              Location dest = defaultLobby();
              p.teleport(dest);
-@@ -3294,8 +3350,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3294,8 +3355,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onInteract(PlayerInteractEvent e) {
@@ -4189,7 +4407,7 @@ index c614974a..e73335f9 100644
          if (e.getHand() != EquipmentSlot.HAND) return;
          if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
          Player p = e.getPlayer();
-@@ -3319,8 +3376,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3319,8 +3381,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          ItemStack item = e.getItem();
          if (item == null) return;
  
@@ -4200,7 +4418,7 @@ index c614974a..e73335f9 100644
                  cancelItemUse(e, p);
                  openSelector(p);
              } else if (item.getType().name().endsWith("_WOOL")) {
-@@ -3413,8 +3470,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3413,8 +3475,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDropItem(PlayerDropItemEvent e) {
@@ -4212,7 +4430,7 @@ index c614974a..e73335f9 100644
              e.setCancelled(true);
          } else if (currentGame == GameType.PARKOUR || currentGame == GameType.DROPPER
                  || currentGame == GameType.TNT_RUN || currentGame == GameType.SPLEEF || currentGame == GameType.ONE_SHOT) {
-@@ -3424,12 +3482,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3424,12 +3487,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onMove(PlayerMoveEvent e) {
@@ -4228,7 +4446,7 @@ index c614974a..e73335f9 100644
              if (hub != null && hub.isHubWorld(to.getWorld())) {
                  Location hs = hub.spawn();
                  if (hs != null && to.getY() < hs.getY() - 50) { p.setFallDistance(0f); p.teleport(hs); }
-@@ -3680,9 +3739,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3680,9 +3744,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDamage(EntityDamageEvent e) {
@@ -4241,7 +4459,7 @@ index c614974a..e73335f9 100644
              e.setCancelled(true);
              return;
          }
-@@ -3751,6 +3811,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3751,6 +3816,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDamageByEntity(EntityDamageByEntityEvent e) {
@@ -4249,7 +4467,7 @@ index c614974a..e73335f9 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (!(e.getEntity() instanceof Player victim)) return;
  
-@@ -3802,6 +3863,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3802,6 +3868,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDeath(PlayerDeathEvent e) {
@@ -4257,7 +4475,7 @@ index c614974a..e73335f9 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          Player victim = e.getEntity();
          e.setDeathMessage(null);
-@@ -4037,6 +4099,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4037,6 +4104,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onBlockDamage(BlockDamageEvent e) {
@@ -4265,7 +4483,7 @@ index c614974a..e73335f9 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SPLEEF && startFreezeTicks <= 0 && e.getPlayer().getGameMode() != GameMode.SPECTATOR) {
              Block b = e.getBlock();
-@@ -4071,6 +4134,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4071,6 +4139,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
       */
      @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
      public void onFriendlyFire(EntityDamageByEntityEvent e) {
@@ -4273,7 +4491,7 @@ index c614974a..e73335f9 100644
          if (currentGame == GameType.LOBBY || !(e.getEntity() instanceof Player victim)) return;
          Entity d = e.getDamager();
          Player attacker = null;
-@@ -4156,6 +4220,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4156,6 +4225,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onBlockBreak(BlockBreakEvent e) {
@@ -4282,7 +4500,7 @@ index c614974a..e73335f9 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SPLEEF && startFreezeTicks <= 0) {
              Block b = e.getBlock();
-@@ -4274,6 +4340,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4274,6 +4345,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onBlockPlace(BlockPlaceEvent e) {
@@ -4291,7 +4509,7 @@ index c614974a..e73335f9 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SURVIVAL && startFreezeTicks <= 0) {
              if (e.getBlockPlaced().getY() > 240) {
-@@ -4292,6 +4360,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4292,6 +4365,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onItemPickup(EntityPickupItemEvent e) {
@@ -4299,7 +4517,7 @@ index c614974a..e73335f9 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (!(e.getEntity() instanceof Player p)) return;
          if (currentGame == GameType.LOBBY && p.getGameMode() == GameMode.CREATIVE) return;
-@@ -4302,6 +4371,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4302,6 +4376,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onFood(FoodLevelChangeEvent e) {
@@ -4308,7 +4526,7 @@ index c614974a..e73335f9 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame != GameType.SURVIVAL_GAMES && currentGame != GameType.KIT_PVP && currentGame != GameType.SURVIVAL) {
              e.setCancelled(true);
-@@ -4310,6 +4381,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4310,6 +4386,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onPortal(PlayerPortalEvent e) {
@@ -4316,7 +4534,7 @@ index c614974a..e73335f9 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SURVIVAL) {
              e.setCancelled(true);
-@@ -4541,7 +4613,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4541,7 +4618,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              p.getInventory().setItem(4, makeItem(Material.COMPASS,
                      ChatColor.GOLD + "" + ChatColor.BOLD + "Tournament Controller (Right-Click)",
                      ChatColor.GRAY + "Start events, skip, toggle team size, reset",
@@ -4334,7 +4552,7 @@ index c614974a..e73335f9 100644
          } else if (hub != null) {
              p.getInventory().setItem(4, makeItem(Material.COMPASS,
                      ChatColor.AQUA + "" + ChatColor.BOLD + "Lobby Selector (Right-Click)",
-@@ -4663,7 +4744,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4663,7 +4749,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      /** Registered external games that are MCC games (MCC hub, MCC championship, Decision Dome). */
      private List<McmGame> mccGames() {
          List<McmGame> out = new ArrayList<>();
@@ -4345,7 +4563,7 @@ index c614974a..e73335f9 100644
          return out;
      }
  
-@@ -4980,6 +5063,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4980,6 +5068,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      }
  
      private void startExternal(McmGame g) {
@@ -4353,7 +4571,7 @@ index c614974a..e73335f9 100644
          cancelBriefing();
          if (mapEdit != null) mapEdit.evictAll("A game is starting.");
          if (!championshipMode) mccContext = !isMmExternal(g.id()); // MM-group externals use the MM lobby/venue
-@@ -5010,6 +5094,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5010,6 +5099,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          externalRoster.clear();
          for (Player p : Bukkit.getOnlinePlayers()) {
              scoring.ensurePlayer(p.getUniqueId());
@@ -4361,7 +4579,7 @@ index c614974a..e73335f9 100644
              if (!isEventPlayer(p)) {
                  // staff, or no team during a championship: never a side, they watch
                  resetPlayer(p, GameMode.SPECTATOR);
-@@ -5038,9 +5123,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5038,9 +5128,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          String cardSub = championshipMode && !playlist.isEmpty()
                  ? ChatColor.YELLOW + "Round " + Math.min(playlistIndex + 1, playlist.size()) + " of " + playlist.size()
                  : ChatColor.YELLOW + "Get Ready!";
@@ -4375,7 +4593,7 @@ index c614974a..e73335f9 100644
          broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + g.displayName());
          coinMultiplier = computeCoinMultiplier(g.id());
          if (coinMultiplier != 1.0) broadcast(ChatColor.AQUA + "Game Coins: " + ChatColor.YELLOW + "(" + McmCoins.formatMultiplier(coinMultiplier) + ")"
-@@ -5093,6 +5179,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5093,6 +5184,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          boolean ownsActive = activeExternal != null
                  && activeExternal.getClass().getClassLoader() == e.getPlugin().getClass().getClassLoader();
          McmApi.unregisterAll(e.getPlugin());
@@ -4383,7 +4601,7 @@ index c614974a..e73335f9 100644
          if (ownsActive) {
              activeExternal = null;
              if (activeCtx != null) activeCtx.done = true;
-@@ -5109,6 +5196,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5109,6 +5201,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
          ExternalContext(McmGame game) { this.game = game; }
  
@@ -4400,7 +4618,7 @@ index c614974a..e73335f9 100644
          @Override public Collection<Player> participants() {
              List<Player> out = new ArrayList<>();
              for (UUID id : externalParticipants) {
-@@ -5658,7 +5755,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5658,7 +5760,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** Lobby for the current context: the MCC hub for MCC events (when built), else the MM lobby. */
      private Location lobbyLocation() {
@@ -4409,7 +4627,7 @@ index c614974a..e73335f9 100644
          return world.getSpawnLocation().clone().add(0.5, 1.0, 0.5);
      }
  
-@@ -5743,7 +5840,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5743,7 +5845,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** Hub team pads (index in TeamScoring order); only between events. */
      private void joinTeamFromPad(Player p, Integer idx) {
@@ -4418,7 +4636,7 @@ index c614974a..e73335f9 100644
          if (championshipMode && !canPickTeamNow(p)) {
              if (System.currentTimeMillis() - padLockNotice.getOrDefault(p.getUniqueId(), 0L) > 5000) {
                  padLockNotice.put(p.getUniqueId(), System.currentTimeMillis());
-@@ -5841,6 +5938,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5841,6 +5943,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      private void travelToHub(Player p) {
          if (!hubReady()) { p.sendMessage(ChatColor.RED + "The MCC hub is " + (hub == null ? "disabled" : hub.status()) + "."); return; }
          if (currentGame != GameType.LOBBY) { p.sendMessage(ChatColor.RED + "You can only travel between lobbies between events."); return; }
@@ -4426,7 +4644,7 @@ index c614974a..e73335f9 100644
          p.closeInventory();
          p.setFallDistance(0f);
          p.teleport(hub.spawn());
-@@ -5848,8 +5946,27 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5848,8 +5951,27 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1f, 1.3f);
      }
  
@@ -4454,7 +4672,7 @@ index c614974a..e73335f9 100644
          p.closeInventory();
          p.setFallDistance(0f);
          p.teleport(world.getSpawnLocation().clone().add(0.5, 1.0, 0.5));
-@@ -5860,6 +5977,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5860,6 +5982,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      private void openSelector(Player p) {
          if (hub != null && hub.isHubWorld(p.getWorld())) { openMccGui(p); return; }
          if (p.isOp()) { openAdminGui(p); return; }
@@ -4462,7 +4680,7 @@ index c614974a..e73335f9 100644
          Object[][] mm = {{Material.IRON_SWORD, "Survival Games"}, {Material.FEATHER, "Parkour Spiral"}, {Material.WATER_BUCKET, "Multi-Stage Dropper"},
                  {Material.TNT, "TNT Run"}, {Material.GOLDEN_SHOVEL, "Spleef / Splegg"}, {Material.DIAMOND_CHESTPLATE, "Battle Arena"},
                  {Material.GOLDEN_APPLE, "Speed Survival"}, {Material.BOW, "One Shot"}};
-@@ -5875,6 +5993,50 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5875,6 +5998,117 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          openMenu(p, SELECTOR_GUI_TITLE, header, games, controls);
      }
  
@@ -4470,6 +4688,73 @@ index c614974a..e73335f9 100644
 +    // in the MM lobby starts an MM game (built-ins take every online player) from the compass when no game is running.
 +    // Single games only (championshipMode stays false); nothing else changes.
 +    private boolean mmOpenPlay() { return getConfig().getBoolean("mcmonday.open-play", false) && (practice == null || !practice.enabled()); }
++
++    // mcmonday: owner 2026-12-13 "give all players flight permission in all lobbies except the Minecraft Championships one".
++    // Players in the MM lobby (lobby world, no game running) may fly (double-jump); the flight this grants is taken away
++    // (setFlying false, setAllowFlight false) the moment they leave the lobby world, a game starts or they are teleported
++    // out, and given back when they return. Only flight granted here is ever removed; creative/spectator are left alone.
++    private final class MmLobbyFlight implements Listener {
++        private final Set<UUID> granted = new HashSet<>();
++
++        private boolean eligible(Player p) {
++            if (!mmOpenPlay() || !p.isOnline() || p.isDead()) return false;
++            if (p.getGameMode() != GameMode.ADVENTURE && p.getGameMode() != GameMode.SURVIVAL) return false;
++            if (currentGame != GameType.LOBBY || pendingTransitionTask != null || practiceEditing(p)) return false;
++            return p.getWorld() == world;
++        }
++
++        private void grant(Player p) {
++            if (!p.getAllowFlight()) p.setAllowFlight(true);
++            granted.add(p.getUniqueId());
++        }
++
++        private void revoke(Player p) {
++            if (!granted.remove(p.getUniqueId())) return;
++            if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) return;
++            p.setFlying(false);
++            p.setAllowFlight(false);
++        }
++
++        void sweep() {
++            for (Player p : Bukkit.getOnlinePlayers()) {
++                if (eligible(p)) grant(p);
++                else revoke(p);
++            }
++        }
++
++        private void later(Player p) {
++            Bukkit.getScheduler().runTaskLater(MinecraftMondayPlugin.this, () -> { if (p.isOnline() && eligible(p)) grant(p); }, 3L);
++        }
++
++        @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
++        public void onTeleport(PlayerTeleportEvent e) {
++            // out of the lobby world, or any teleport while a game is running: off now, before the game sets the player up
++            if (e.getTo() == null || e.getTo().getWorld() != world || currentGame != GameType.LOBBY) revoke(e.getPlayer());
++            later(e.getPlayer());
++        }
++
++        @EventHandler(priority = EventPriority.MONITOR)
++        public void onWorld(org.bukkit.event.player.PlayerChangedWorldEvent e) {
++            if (!eligible(e.getPlayer())) revoke(e.getPlayer());
++            later(e.getPlayer());
++        }
++
++        @EventHandler(priority = EventPriority.MONITOR)
++        public void onGameMode(org.bukkit.event.player.PlayerGameModeChangeEvent e) {
++            // setGameMode(adventure/survival) clears allowFlight in vanilla: re-grant next ticks if still in the lobby
++            granted.remove(e.getPlayer().getUniqueId());
++            later(e.getPlayer());
++        }
++
++        @EventHandler(priority = EventPriority.MONITOR)
++        public void onJoin(PlayerJoinEvent e) { later(e.getPlayer()); }
++
++        @EventHandler(priority = EventPriority.MONITOR)
++        public void onRespawn(org.bukkit.event.player.PlayerRespawnEvent e) { later(e.getPlayer()); }
++
++        @EventHandler(priority = EventPriority.MONITOR)
++        public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) { revoke(e.getPlayer()); }
++    }
 +
 +    private void openMmOpenPlay(Player p) {
 +        Object[][] mm = {{Material.IRON_SWORD, "Survival Games", "Blitz SG • SG4 & Kalas, refill, deathmatch", GameType.SURVIVAL_GAMES},
@@ -4513,7 +4798,7 @@ index c614974a..e73335f9 100644
      /** Clicking a game in a menu: games with more than one map show a map picker first; the rest start at once. */
      private void pickMapThenStart(Player p, String gameId) {
          List<String> maps = mapsOf(gameId);
-@@ -5925,18 +6087,35 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5925,18 +6159,35 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              if (!g.description().isEmpty()) lore.add(ChatColor.GRAY + g.description());
              if (maps > 1) lore.add(ChatColor.DARK_AQUA + "" + maps + " maps");
              lore.add("");
@@ -4523,14 +4808,14 @@ index c614974a..e73335f9 100644
              games.add(new MenuEntry(makeItem(g.icon(), ChatColor.AQUA + "" + ChatColor.BOLD + g.displayName(), lore.toArray(new String[0])),
 -                    op ? () -> pickMapThenStart(p, g.id()) : null));
 +                    prac ? () -> { p.closeInventory(); practice.openSetup(p, g); } : op ? () -> pickMapThenStart(p, g.id()) : null));
-         }
++        }
 +        if (practice != null && practice.enabled()) { // practice: each free-play mode as its own icon next to the lobby games (map picker -> free play)
 +            for (McmFreePlay fp : McmApi.freePlays()) {
 +                games.add(new MenuEntry(makeItem(fp.icon(), ChatColor.AQUA + "" + ChatColor.BOLD + fp.displayName(),
 +                        ChatColor.GRAY + "Free play - start any time, on your own", ChatColor.DARK_AQUA + "" + fp.maps().size() + " maps", "",
 +                        ChatColor.YELLOW + "Click to pick a map"), () -> { p.closeInventory(); practice.openFreeMaps(p, fp); }));
 +            }
-+        }
+         }
 +        if (practice != null && practice.enabled()) op = false; // practice: no championship start, no admin row here (ops use /mcm)
          MenuEntry header = op
                  ? new MenuEntry(makeItem(Material.NETHER_STAR, ChatColor.GOLD + "" + ChatColor.BOLD + "★ START MCC CHAMPIONSHIP ★",

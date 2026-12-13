@@ -3,36 +3,48 @@ package net.mcnetwork.hub;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.*;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
+import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
-/** The hub: an empty glass box, a compass that opens the server menu, and nothing else to do. */
+/** The hub: the lobby map (or a glass box), a compass that opens the server menu, flight, and server NPCs. */
 public final class NetHub extends JavaPlugin implements Listener {
     private static final String CHANNEL = "netcore:main";
     private static final int BOX = 10;          // half-size of the box (21 x 21 inside)
     private static final int HEIGHT = 7;
+    private static final String NPC_TAG = "nethub_npc";
     private Location spawn;
+    private boolean flight;
 
     private static final class MenuHolder implements InventoryHolder {
         Inventory inv;
@@ -55,6 +67,17 @@ public final class NetHub extends JavaPlugin implements Listener {
         w.setGameRule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
         w.setTime(6000);
         w.setStorm(false);
+        // owner 2026-12-13: everyone may fly (double-jump) in the hub; kept on by a sweep
+        flight = getConfig().getBoolean("lobby.flight", true);
+        Bukkit.getScheduler().runTaskTimer(this, () -> { for (Player p : Bukkit.getOnlinePlayers()) applyFlight(p); }, 40L, 40L);
+        // owner 2026-12-13: Hypixel-style NPCs in front of the purple pillars of the plaza
+        Bukkit.getScheduler().runTask(this, this::spawnAllNpcs);
+        Bukkit.getScheduler().runTaskTimer(this, this::refreshNpcStatus, 60L, 100L);
+    }
+
+    @Override
+    public void onDisable() {
+        removeAllNpcs();
     }
 
     private int voidY = 90;
@@ -70,10 +93,11 @@ public final class NetHub extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command cmd, String label, String[] args) {
+        if (cmd.getName().equalsIgnoreCase("hubnpc")) return npcCommand(sender, args);
         if (!(sender instanceof Player p) || !p.isOp()) { sender.sendMessage(ChatColor.RED + "Ops only, in game."); return true; }
         Location l = p.getLocation();
         spawn = l.clone();
-        getConfig().set("lobby.spawn", String.format(java.util.Locale.ROOT, "%.2f, %.2f, %.2f, %.1f, %.1f", l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
+        getConfig().set("lobby.spawn", String.format(Locale.ROOT, "%.2f, %.2f, %.2f, %.1f, %.1f", l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch()));
         saveConfig();
         l.getWorld().setSpawnLocation(l);
         p.sendMessage(ChatColor.GREEN + "Hub spawn set here.");
@@ -114,6 +138,15 @@ public final class NetHub extends JavaPlugin implements Listener {
         return it != null && it.getType() == Material.COMPASS && it.hasItemMeta() && it.getItemMeta().getDisplayName().contains("Server Selector");
     }
 
+    /** Hub flight: allowFlight for everyone in adventure/survival (creative/spectator fly anyway). */
+    private void applyFlight(Player p) {
+        if (!flight || !p.isOnline()) return;
+        GameMode gm = p.getGameMode();
+        if ((gm == GameMode.ADVENTURE || gm == GameMode.SURVIVAL) && !p.getAllowFlight()) p.setAllowFlight(true);
+    }
+
+    private void flightLater(Player p) { Bukkit.getScheduler().runTaskLater(this, () -> applyFlight(p), 2L); }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
@@ -125,10 +158,15 @@ public final class NetHub extends JavaPlugin implements Listener {
         p.getInventory().setHeldItemSlot(4);
         p.setHealth(p.getMaxHealth());
         p.setFoodLevel(20);
+        applyFlight(p);
+        flightLater(p);
         p.sendTitle(ChatColor.AQUA + "" + ChatColor.BOLD + "Welcome", ChatColor.GRAY + "Right-click the compass to pick a server", 10, 60, 20);
     }
 
-    @EventHandler public void onQuit(PlayerQuitEvent e) { e.setQuitMessage(null); }
+    @EventHandler public void onQuit(PlayerQuitEvent e) { e.setQuitMessage(null); lastNpcClick.remove(e.getPlayer().getUniqueId()); }
+    @EventHandler(priority = EventPriority.MONITOR) public void onRespawn(PlayerRespawnEvent e) { flightLater(e.getPlayer()); }
+    @EventHandler(priority = EventPriority.MONITOR) public void onWorldChange(PlayerChangedWorldEvent e) { flightLater(e.getPlayer()); }
+    @EventHandler(priority = EventPriority.MONITOR) public void onGameMode(PlayerGameModeChangeEvent e) { flightLater(e.getPlayer()); }
 
     @EventHandler
     public void onMove(PlayerMoveEvent e) {
@@ -160,6 +198,15 @@ public final class NetHub extends JavaPlugin implements Listener {
         p.openInventory(inv);
     }
 
+    private enum Status { CLOSED, ONLINE, ASLEEP, OFFLINE }
+
+    /** The menu's status logic (Closed / Online / Asleep / Offline); {@code up} = the server's port answers. */
+    private Status status(ConfigurationSection s, boolean up) {
+        if (s.getBoolean("locked-until-open", false) && !new File(getConfig().getString("state-dir", "."), "mcc-open").exists()) return Status.CLOSED;
+        if (up) return Status.ONLINE;
+        return s.getBoolean("on-demand", true) ? Status.ASLEEP : Status.OFFLINE;
+    }
+
     private ItemStack serverItem(String id, ConfigurationSection s) {
         Material mat = Material.matchMaterial(s.getString("item", "STONE"));
         ItemStack it = new ItemStack(mat == null ? Material.STONE : mat);
@@ -168,15 +215,11 @@ public final class NetHub extends JavaPlugin implements Listener {
         List<String> lore = new ArrayList<>();
         for (String l : s.getStringList("lore")) lore.add(ChatColor.translateAlternateColorCodes('&', l));
         lore.add("");
-        boolean up = isUp(s.getInt("port"));
-        if (s.getBoolean("locked-until-open", false) && !new File(getConfig().getString("state-dir", "."), "mcc-open").exists()) {
-            lore.add(ChatColor.RED + "Closed" + ChatColor.GRAY + " - opens when an event is running");
-        } else if (up) {
-            lore.add(ChatColor.GREEN + "Online" + ChatColor.GRAY + " - click to join");
-        } else if (s.getBoolean("on-demand", true)) {
-            lore.add(ChatColor.YELLOW + "Asleep" + ChatColor.GRAY + " - click to wake it (about 30 s)");
-        } else {
-            lore.add(ChatColor.RED + "Offline");
+        switch (status(s, isUp(s.getInt("port")))) {
+            case CLOSED -> lore.add(ChatColor.RED + "Closed" + ChatColor.GRAY + " - opens when an event is running");
+            case ONLINE -> lore.add(ChatColor.GREEN + "Online" + ChatColor.GRAY + " - click to join");
+            case ASLEEP -> lore.add(ChatColor.YELLOW + "Asleep" + ChatColor.GRAY + " - click to wake it (about 30 s)");
+            default -> lore.add(ChatColor.RED + "Offline");
         }
         String v = s.getString("version-note", "");
         if (!v.isEmpty()) lore.add(ChatColor.translateAlternateColorCodes('&', v));
@@ -187,12 +230,19 @@ public final class NetHub extends JavaPlugin implements Listener {
     }
 
     private static boolean isUp(int port) {
+        if (port <= 0) return false;
         try (Socket so = new Socket()) {
             so.connect(new InetSocketAddress("127.0.0.1", port), 250);
             return true;
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /** Sends the player to a server through the proxy (the proxy handles waking, the MCC lock and its messages). */
+    private void connect(Player p, String id) {
+        p.sendMessage(ChatColor.GRAY + "Connecting...");
+        p.sendPluginMessage(this, CHANNEL, ("connect " + id).getBytes(StandardCharsets.UTF_8));
     }
 
     @EventHandler
@@ -205,8 +255,7 @@ public final class NetHub extends JavaPlugin implements Listener {
             for (String id : servers.getKeys(false)) {
                 if (servers.getInt(id + ".slot") == e.getSlot()) {
                     p.closeInventory();
-                    p.sendMessage(ChatColor.GRAY + "Connecting...");
-                    p.sendPluginMessage(this, CHANNEL, ("connect " + id).getBytes(StandardCharsets.UTF_8));
+                    connect(p, id);
                 }
             }
             return;
@@ -216,9 +265,347 @@ public final class NetHub extends JavaPlugin implements Listener {
 
     @EventHandler public void onDrag(InventoryDragEvent e) { if (e.getView().getTopInventory().getHolder() instanceof MenuHolder) e.setCancelled(true); }
 
+    // ------------------------------------------------------------------ NPCs (owner 2026-12-13)
+    // One player-shaped NPC per configured entry (npcs.<id>: server, x, y, z, yaw, skin, lines, show-status) with a text
+    // display above it. 26.x mannequin entity when the server has it, else an armour stand with a head and leather armour.
+    // NPCs are never saved with the world (non-persistent, chunks kept loaded by a plugin ticket) and anything still tagged
+    // nethub_npc that is not one of the current NPCs is removed when it loads, so there are never duplicates.
+
+    private static final class Npc {
+        final String id; String server; Location loc; List<String> lines; String skin; boolean showStatus;
+        UUID body, label;
+        Npc(String id) { this.id = id; }
+    }
+
+    private final Map<String, Npc> npcs = new LinkedHashMap<>();
+    private final Map<String, Status> npcStatus = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastNpcClick = new HashMap<>();
+    private final Set<UUID> npcEntities = new HashSet<>();
+    private boolean warnedFallback;
+
+    private void loadNpcs(World w) {
+        npcs.clear();
+        ConfigurationSection sec = getConfig().getConfigurationSection("npcs");
+        if (sec == null) return;
+        for (String id : sec.getKeys(false)) {
+            ConfigurationSection s = sec.getConfigurationSection(id);
+            if (s == null) continue;
+            Npc n = new Npc(id);
+            n.server = s.getString("server", id);
+            n.loc = new Location(w, s.getDouble("x"), s.getDouble("y"), s.getDouble("z"), (float) s.getDouble("yaw", 180), 0f);
+            n.lines = s.getStringList("lines");
+            if (n.lines.isEmpty()) n.lines = List.of(getConfig().getString("servers." + n.server + ".name", n.server), "&7Click to join");
+            n.skin = s.getString("skin", "");
+            n.showStatus = s.getBoolean("show-status", true);
+            npcs.put(id, n);
+        }
+    }
+
+    private void spawnAllNpcs() {
+        World w = Bukkit.getWorlds().get(0);
+        removeAllNpcs();
+        loadNpcs(w);
+        for (Npc n : npcs.values()) spawnNpc(n);
+        refreshNpcStatus();
+        getLogger().info("NPCs: " + npcs.size() + " spawned (" + (mannequinClass() != null ? "mannequin" : "armour stand") + ")");
+    }
+
+    private void removeAllNpcs() {
+        for (World w : Bukkit.getWorlds()) for (Entity e : w.getEntities()) if (e.getScoreboardTags().contains(NPC_TAG)) e.remove();
+        npcEntities.clear();
+        for (Npc n : npcs.values()) { n.body = null; n.label = null; }
+    }
+
+    private void despawn(Npc n) {
+        for (UUID u : new UUID[]{n.body, n.label}) {
+            if (u == null) continue;
+            Entity e = Bukkit.getEntity(u);
+            if (e != null) e.remove();
+            npcEntities.remove(u);
+        }
+        n.body = null; n.label = null;
+        // stragglers with this NPC's tag (e.g. from before a restart)
+        String tag = NPC_TAG + "_" + n.id;
+        for (Entity e : n.loc.getWorld().getEntities()) if (e.getScoreboardTags().contains(tag)) e.remove();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Class<? extends Entity> mannequinClass() {
+        try { return (Class<? extends Entity>) Class.forName("org.bukkit.entity.Mannequin"); } catch (Throwable t) { return null; }
+    }
+
+    private void spawnNpc(Npc n) {
+        despawn(n);
+        World w = n.loc.getWorld();
+        int cx = n.loc.getBlockX() >> 4, cz = n.loc.getBlockZ() >> 4;
+        w.getChunkAt(cx, cz);                 // load now
+        w.addPluginChunkTicket(cx, cz, this);  // and keep loaded while the hub runs (NPCs are not saved)
+        String tag = NPC_TAG + "_" + n.id;
+        Entity body = null;
+        Class<? extends Entity> mc = mannequinClass();
+        if (mc != null) {
+            try {
+                body = w.spawn(n.loc, mc);
+                setupMannequin(body, n.skin);
+            } catch (Throwable t) {
+                getLogger().warning("mannequin NPC failed (" + t + "), using an armour stand");
+                if (body != null) body.remove();
+                body = null;
+            }
+        }
+        if (body == null) {
+            if (!warnedFallback) { warnedFallback = true; getLogger().info("NPCs use armour stands (no mannequin entity on this server)"); }
+            body = spawnArmorStand(n);
+        }
+        body.addScoreboardTag(NPC_TAG);
+        body.addScoreboardTag(tag);
+        body.setInvulnerable(true);
+        body.setGravity(false);
+        body.setSilent(true);
+        body.setPersistent(false);
+        body.setRotation(n.loc.getYaw(), 0f);
+        if (body instanceof LivingEntity le) {
+            le.setCollidable(false);
+            le.setRemoveWhenFarAway(false);
+            try { le.setBodyYaw(n.loc.getYaw()); } catch (Throwable ignored) { }
+        }
+        n.body = body.getUniqueId();
+        npcEntities.add(n.body);
+
+        double h = body instanceof ArmorStand ? 2.0 : 1.95;
+        TextDisplay td = w.spawn(n.loc.clone().add(0, h, 0), TextDisplay.class);
+        td.addScoreboardTag(NPC_TAG);
+        td.addScoreboardTag(tag);
+        td.setPersistent(false);
+        td.setBillboard(Display.Billboard.CENTER);
+        td.setShadowed(true);
+        td.setDefaultBackground(false);
+        td.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+        td.setAlignment(TextDisplay.TextAlignment.CENTER);
+        n.label = td.getUniqueId();
+        npcEntities.add(n.label);
+        updateLabel(n);
+    }
+
+    /** Mannequin setup through reflection (the plugin is compiled against the 1.21.1 API, which has no Mannequin). */
+    private void setupMannequin(Entity m, String skin) throws Exception {
+        Class<?> c = mannequinClass();
+        c.getMethod("setImmovable", boolean.class).invoke(m, true);
+        Class<?> comp = Class.forName("net.kyori.adventure.text.Component");
+        c.getMethod("setDescription", comp).invoke(m, (Object) null);   // hide the "NPC" line under the name
+        if (skin != null && !skin.isBlank()) {
+            try {
+                Class<?> rp = Class.forName("io.papermc.paper.datacomponent.item.ResolvableProfile");
+                Class<?> rb = Class.forName("io.papermc.paper.datacomponent.item.ResolvableProfile$Builder");
+                Object b = rp.getMethod("resolvableProfile").invoke(null);
+                rb.getMethod("name", String.class).invoke(b, skin.trim());
+                Method build = Class.forName("io.papermc.paper.datacomponent.DataComponentBuilder").getMethod("build");
+                c.getMethod("setProfile", rp).invoke(m, build.invoke(b));
+            } catch (Throwable t) {
+                getLogger().warning("NPC skin '" + skin + "' not set: " + t);
+            }
+        }
+    }
+
+    private ArmorStand spawnArmorStand(Npc n) {
+        ArmorStand a = n.loc.getWorld().spawn(n.loc, ArmorStand.class);
+        a.setBasePlate(false);
+        a.setArms(true);
+        a.setCanPickupItems(false);
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        if (n.skin != null && !n.skin.isBlank()) {
+            try {
+                org.bukkit.inventory.meta.SkullMeta sm = (org.bukkit.inventory.meta.SkullMeta) head.getItemMeta();
+                sm.setOwningPlayer(Bukkit.getOfflinePlayer(n.skin.trim()));
+                head.setItemMeta(sm);
+            } catch (Throwable ignored) { }
+        }
+        Color col = switch (n.server) {
+            case "mcmonday" -> Color.YELLOW;
+            case "practice" -> Color.AQUA;
+            case "mcc" -> Color.ORANGE;
+            case "smp" -> Color.LIME;
+            default -> Color.PURPLE;
+        };
+        a.getEquipment().setHelmet(head);
+        a.getEquipment().setChestplate(leather(Material.LEATHER_CHESTPLATE, col));
+        a.getEquipment().setLeggings(leather(Material.LEATHER_LEGGINGS, col));
+        a.getEquipment().setBoots(leather(Material.LEATHER_BOOTS, col));
+        for (EquipmentSlot s : EquipmentSlot.values()) {
+            try { a.addEquipmentLock(s, ArmorStand.LockType.REMOVING_OR_CHANGING); } catch (Throwable ignored) { }
+        }
+        return a;
+    }
+
+    private static ItemStack leather(Material m, Color c) {
+        ItemStack it = new ItemStack(m);
+        LeatherArmorMeta lm = (LeatherArmorMeta) it.getItemMeta();
+        lm.setColor(c);
+        it.setItemMeta(lm);
+        return it;
+    }
+
+    private void updateLabel(Npc n) {
+        if (n.label == null) return;
+        Entity e = Bukkit.getEntity(n.label);
+        if (!(e instanceof TextDisplay td)) return;
+        StringBuilder sb = new StringBuilder();
+        for (String l : n.lines) { if (sb.length() > 0) sb.append('\n'); sb.append(ChatColor.translateAlternateColorCodes('&', l)); }
+        Status st = npcStatus.get(n.server);
+        if (n.showStatus && st != null) {
+            sb.append('\n').append(switch (st) {
+                case ONLINE -> ChatColor.GREEN + "● Online";
+                case ASLEEP -> ChatColor.YELLOW + "● Asleep " + ChatColor.GRAY + "(click to wake it, ~30 s)";
+                case CLOSED -> ChatColor.RED + "● Closed " + ChatColor.GRAY + "(opens when an event is running)";
+                default -> ChatColor.RED + "● Offline";
+            });
+        }
+        String text = sb.toString();
+        td.text(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(text));
+    }
+
+    /** Every 5 s: port checks off the main thread, then labels updated (and killed NPCs put back) on it. */
+    private void refreshNpcStatus() {
+        if (npcs.isEmpty()) return;
+        Map<String, Integer> ports = new HashMap<>();
+        Map<String, ConfigurationSection> secs = new HashMap<>();
+        for (Npc n : npcs.values()) {
+            ConfigurationSection s = getConfig().getConfigurationSection("servers." + n.server);
+            if (s != null) { ports.put(n.server, s.getInt("port")); secs.put(n.server, s); }
+        }
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            Map<String, Boolean> up = new HashMap<>();
+            for (Map.Entry<String, Integer> e : ports.entrySet()) up.put(e.getKey(), isUp(e.getValue()));
+            Bukkit.getScheduler().runTask(this, () -> {
+                for (Map.Entry<String, Boolean> e : up.entrySet()) npcStatus.put(e.getKey(), status(secs.get(e.getKey()), e.getValue()));
+                for (Npc n : npcs.values()) {
+                    Entity b = n.body == null ? null : Bukkit.getEntity(n.body), l = n.label == null ? null : Bukkit.getEntity(n.label);
+                    if (b == null || !b.isValid() || l == null || !l.isValid()) spawnNpc(n);
+                    else updateLabel(n);
+                }
+            });
+        });
+    }
+
+    private Npc npcOf(Entity e) {
+        if (e == null || !e.getScoreboardTags().contains(NPC_TAG)) return null;
+        for (Npc n : npcs.values()) if (e.getUniqueId().equals(n.body) || e.getUniqueId().equals(n.label)) return n;
+        return null;
+    }
+
+    private void clickNpc(Player p, Npc n) {
+        long now = System.currentTimeMillis();
+        Long last = lastNpcClick.get(p.getUniqueId());
+        if (last != null && now - last < 1000) return;
+        lastNpcClick.put(p.getUniqueId(), now);
+        connect(p, n.server);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onNpcInteract(PlayerInteractEntityEvent e) {
+        if (!e.getRightClicked().getScoreboardTags().contains(NPC_TAG)) return;
+        e.setCancelled(true);
+        Npc n = npcOf(e.getRightClicked());
+        if (n != null && e.getHand() == EquipmentSlot.HAND) clickNpc(e.getPlayer(), n);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onNpcInteractAt(PlayerInteractAtEntityEvent e) {
+        if (!e.getRightClicked().getScoreboardTags().contains(NPC_TAG)) return;
+        e.setCancelled(true);
+        Npc n = npcOf(e.getRightClicked());
+        if (n != null && e.getHand() == EquipmentSlot.HAND) clickNpc(e.getPlayer(), n);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onNpcAttack(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
+        if (!e.getAttacked().getScoreboardTags().contains(NPC_TAG)) return;
+        e.setCancelled(true);
+        Npc n = npcOf(e.getAttacked());
+        if (n != null) clickNpc(e.getPlayer(), n);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onNpcHit(EntityDamageByEntityEvent e) {
+        if (!e.getEntity().getScoreboardTags().contains(NPC_TAG)) return;
+        e.setCancelled(true);
+        Npc n = npcOf(e.getEntity());
+        if (n != null && e.getDamager() instanceof Player p) clickNpc(p, n);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onNpcArmorStand(PlayerArmorStandManipulateEvent e) {
+        if (e.getRightClicked().getScoreboardTags().contains(NPC_TAG)) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onEntitiesLoad(EntitiesLoadEvent e) {
+        for (Entity en : e.getEntities()) if (en.getScoreboardTags().contains(NPC_TAG) && !npcEntities.contains(en.getUniqueId())) en.remove();
+    }
+
+    private boolean npcCommand(org.bukkit.command.CommandSender sender, String[] args) {
+        if (!sender.isOp()) { sender.sendMessage(ChatColor.RED + "Ops only."); return true; }
+        String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";
+        if (sub.equals("respawn") || sub.equals("reload")) {
+            reloadConfig();
+            flight = getConfig().getBoolean("lobby.flight", true);
+            spawnAllNpcs();
+            sender.sendMessage(ChatColor.GREEN + "Config reloaded, " + npcs.size() + " NPCs respawned.");
+            return true;
+        }
+        if (sub.equals("list")) {
+            for (Npc n : npcs.values()) sender.sendMessage(ChatColor.YELLOW + n.id + ChatColor.GRAY + " -> " + n.server + String.format(Locale.ROOT, " at %.2f, %.2f, %.2f yaw %.1f", n.loc.getX(), n.loc.getY(), n.loc.getZ(), n.loc.getYaw()));
+            return true;
+        }
+        if (sub.equals("set") && args.length >= 2) {
+            if (!(sender instanceof Player p)) { sender.sendMessage(ChatColor.RED + "In game only."); return true; }
+            String server = args[1].toLowerCase(Locale.ROOT);
+            String id = null;
+            for (Npc n : npcs.values()) if (n.server.equalsIgnoreCase(server) || n.id.equalsIgnoreCase(server)) { id = n.id; break; }
+            if (id == null) {
+                if (getConfig().getConfigurationSection("servers." + server) == null) { sender.sendMessage(ChatColor.RED + "Unknown server " + server + "."); return true; }
+                id = server;
+                getConfig().set("npcs." + id + ".server", server);
+                getConfig().set("npcs." + id + ".lines", List.of(getConfig().getString("servers." + server + ".name", server), "&7Click to join"));
+            }
+            Location l = p.getLocation();
+            String path = "npcs." + id + ".";
+            getConfig().set(path + "x", round(l.getX()));
+            getConfig().set(path + "y", round(l.getY()));
+            getConfig().set(path + "z", round(l.getZ()));
+            getConfig().set(path + "yaw", round(l.getYaw()));
+            saveConfig();
+            loadNpcs(p.getWorld());
+            Npc n = npcs.get(id);
+            if (n != null) spawnNpc(n);
+            refreshNpcStatus();
+            p.sendMessage(ChatColor.GREEN + "NPC " + id + " (-> " + server + ") moved here, facing where you face. Saved.");
+            return true;
+        }
+        sender.sendMessage(ChatColor.GRAY + "/hubnpc set <server>" + ChatColor.DARK_GRAY + " - move that NPC to where you stand (faces your direction)");
+        sender.sendMessage(ChatColor.GRAY + "/hubnpc list" + ChatColor.DARK_GRAY + " - NPC positions");
+        sender.sendMessage(ChatColor.GRAY + "/hubnpc respawn" + ChatColor.DARK_GRAY + " - reload config.yml and respawn all NPCs");
+        return true;
+    }
+
+    private static double round(double v) { return Math.round(v * 100.0) / 100.0; }
+
+    @Override
+    public List<String> onTabComplete(org.bukkit.command.CommandSender sender, org.bukkit.command.Command cmd, String alias, String[] args) {
+        if (!cmd.getName().equalsIgnoreCase("hubnpc")) return List.of();
+        if (args.length == 1) return List.of("set", "list", "respawn");
+        if (args.length == 2 && args[0].equalsIgnoreCase("set")) {
+            ConfigurationSection s = getConfig().getConfigurationSection("servers");
+            return s == null ? List.of() : new ArrayList<>(s.getKeys(false));
+        }
+        return List.of();
+    }
+
     // ------------------------------------------------------------------ keep the hub tidy
 
-    @EventHandler public void onDamage(EntityDamageEvent e) { if (e.getEntity() instanceof Player) e.setCancelled(true); }
+    @EventHandler public void onDamage(EntityDamageEvent e) {
+        if (e.getEntity() instanceof Player || e.getEntity().getScoreboardTags().contains(NPC_TAG)) e.setCancelled(true);
+    }
     @EventHandler public void onFood(FoodLevelChangeEvent e) { e.setCancelled(true); }
     @EventHandler public void onDrop(PlayerDropItemEvent e) { e.setCancelled(true); }
     @EventHandler public void onSwap(PlayerSwapHandItemsEvent e) { e.setCancelled(true); }

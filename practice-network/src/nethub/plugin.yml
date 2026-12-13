@@ -1,11 +1,15 @@
 name: NetHub
-version: 1.0.0
+version: 1.1.0
 main: net.mcnetwork.hub.NetHub
 api-version: '1.21'
-description: Hub box with a compass server selector.
+description: Hub lobby with a compass server selector, flight and server NPCs.
 commands:
   sethubspawn:
     description: Set the hub spawn to where you stand (ops).
+    permission: nethub.admin
+  hubnpc:
+    description: Move a server NPC to where you stand, list or respawn them (ops).
+    usage: /hubnpc set <server> | list | respawn
     permission: nethub.admin
 permissions:
   nethub.admin:
