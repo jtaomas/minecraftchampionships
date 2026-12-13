@@ -44,6 +44,7 @@ try {
             $text = [IO.File]::ReadAllText($full)
             $red = [regex]::Replace($text, "(?m)^(\s*secret:\s*).+$", '${1}''<redacted>''')
     $red = [regex]::Replace($red, "(?m)^(rcon\.password=).+$", '${1}<redacted>')
+    $red = [regex]::Replace($red, "(?m)^(\s*BotToken:\s*).+$", '${1}"<redacted>"')
             if ($red -ne $text) { $full = Join-Path $tmp 'redacted.tmp'; [IO.File]::WriteAllText($full, $red, (New-Object Text.UTF8Encoding $false)) }
         }
         $hash = (& $git hash-object -w --no-filters $full).Trim()

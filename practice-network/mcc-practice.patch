@@ -4238,7 +4238,7 @@ index de692650..c8c69c3c 100644
                  ChatColor.GRAY + "Teleport to the Minecraft Monday lobby.", ChatColor.DARK_GRAY + "/mcm lobby mm"));
          inv.setItem(22, button(Material.COMPASS, ChatColor.GOLD + "" + ChatColor.BOLD + "Tournament Controller",
 diff --git a/plugin-src/com/mcm/MinecraftMondayPlugin.java b/plugin-src/com/mcm/MinecraftMondayPlugin.java
-index c614974a..7c1c8aa4 100644
+index c614974a..00184ca0 100644
 --- a/plugin-src/com/mcm/MinecraftMondayPlugin.java
 +++ b/plugin-src/com/mcm/MinecraftMondayPlugin.java
 @@ -131,6 +131,23 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
@@ -4319,7 +4319,36 @@ index c614974a..7c1c8aa4 100644
      }
  
      /** Teams cannot change while a championship runs; ops use /mcm team set. */
-@@ -1387,6 +1421,28 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1255,12 +1289,18 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+      * indexed by column, null = filler). Everything else is a dark pane, so the games read as a clean grid.
+      */
+     private void openMenu(Player p, String title, MenuEntry header, List<MenuEntry> games, MenuEntry[] controls) {
++        openMenu(p, title, header, games, controls, null);
++    }
++
++    /** {@code into} != null (practice: live refresh): rewrite that open menu in place if the layout still fits, never reopen. */
++    private void openMenu(Player p, String title, MenuEntry header, List<MenuEntry> games, MenuEntry[] controls, Inventory into) {
+         // owner 2026-12-01: keep a gap between games (rows of 4; 5 per row, still spaced, only past 16 games)
+         int perRow = games.size() > 16 ? 5 : 4;
+         int rows = Math.max(1, (games.size() + perRow - 1) / perRow);
+         if (rows > 4) { rows = 4; games = games.subList(0, 4 * perRow); }
+         int size = 9 * (rows + 2);
+-        Inventory inv = Bukkit.createInventory(null, size, title);
++        if (into != null && into.getSize() != size) return; // practice: the game list changed; correct on the next open
++        Inventory inv = into != null ? into : Bukkit.createInventory(null, size, title);
+         Map<Integer, Runnable> acts = new HashMap<>();
+         ItemStack dark = makeItem(Material.BLACK_STAINED_GLASS_PANE, " ");
+         ItemStack light = makeItem(Material.GRAY_STAINED_GLASS_PANE, " ");
+@@ -1282,7 +1322,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+             if (controls[c].action() != null) acts.put(slot, controls[c].action());
+         }
+         menuActions.put(p.getUniqueId(), acts);
+-        p.openInventory(inv);
++        if (into == null) p.openInventory(inv);
+     }
+ 
+     private MenuEntry builtIn(Player p, Material icon, String name, String line, GameType type) {
+@@ -1387,6 +1427,28 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          p.openInventory(inv);
      }
  
@@ -4348,7 +4377,7 @@ index c614974a..7c1c8aa4 100644
      @EventHandler
      public void onGuiClick(InventoryClickEvent e) {
          if (!(e.getWhoClicked() instanceof Player p)) return;
-@@ -1411,7 +1467,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1411,7 +1473,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              return;
          }
          if (!title.equals(ADMIN_GUI_TITLE) && !title.equals(TEAM_GUI_TITLE) && !title.equals(KIT_GUI_TITLE) && !title.equals(EXTRA_GUI_TITLE)) {
@@ -4357,7 +4386,7 @@ index c614974a..7c1c8aa4 100644
                  e.setCancelled(true);
              }
              return;
-@@ -1988,6 +2044,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1988,6 +2050,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** {@code mcc}: MCC championship (MCC games only, MCC hub as lobby, votes in the dome); else the MM championship. */
      private void startChampionship(boolean mcc) {
@@ -4365,7 +4394,7 @@ index c614974a..7c1c8aa4 100644
          playlist.clear();
          playlist.addAll(mcc ? buildMccPlaylist() : buildPlaylist());
          voteReserve.clear();
-@@ -2010,6 +2067,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -2010,6 +2073,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      private void startEvent(GameType game) {
          if (mapEdit != null) mapEdit.evictAll("A game is starting.");
@@ -4374,7 +4403,7 @@ index c614974a..7c1c8aa4 100644
          if (!championshipMode) mccContext = false;
          snapshotGamePoints();
          scoring.snapshotTeamSizes();
-@@ -2510,10 +2569,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -2510,10 +2575,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          if (msg != null && !msg.isEmpty()) broadcast(msg);
          Location lobby = lobbyLocation();
          for (Player p : Bukkit.getOnlinePlayers()) {
@@ -4387,7 +4416,7 @@ index c614974a..7c1c8aa4 100644
      }
  
      private void restoreArenas() {
-@@ -3225,7 +3286,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3225,7 +3292,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          // (wool / /team); joinTeam then hands him to the running game like a reconnecting team member.
          final boolean pickLater = championshipMode && !staff && scoring.getTeam(p.getUniqueId()) == null;
          final String rejoinTeam = scoring.getTeam(p.getUniqueId());
@@ -4396,7 +4425,7 @@ index c614974a..7c1c8aa4 100644
              resetPlayer(p, GameMode.ADVENTURE);
              Location dest = defaultLobby();
              p.teleport(dest);
-@@ -3294,8 +3355,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3294,8 +3361,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onInteract(PlayerInteractEvent e) {
@@ -4407,7 +4436,7 @@ index c614974a..7c1c8aa4 100644
          if (e.getHand() != EquipmentSlot.HAND) return;
          if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
          Player p = e.getPlayer();
-@@ -3319,8 +3381,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3319,8 +3387,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          ItemStack item = e.getItem();
          if (item == null) return;
  
@@ -4418,7 +4447,7 @@ index c614974a..7c1c8aa4 100644
                  cancelItemUse(e, p);
                  openSelector(p);
              } else if (item.getType().name().endsWith("_WOOL")) {
-@@ -3413,8 +3475,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3413,8 +3481,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDropItem(PlayerDropItemEvent e) {
@@ -4430,7 +4459,7 @@ index c614974a..7c1c8aa4 100644
              e.setCancelled(true);
          } else if (currentGame == GameType.PARKOUR || currentGame == GameType.DROPPER
                  || currentGame == GameType.TNT_RUN || currentGame == GameType.SPLEEF || currentGame == GameType.ONE_SHOT) {
-@@ -3424,12 +3487,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3424,12 +3493,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onMove(PlayerMoveEvent e) {
@@ -4446,7 +4475,7 @@ index c614974a..7c1c8aa4 100644
              if (hub != null && hub.isHubWorld(to.getWorld())) {
                  Location hs = hub.spawn();
                  if (hs != null && to.getY() < hs.getY() - 50) { p.setFallDistance(0f); p.teleport(hs); }
-@@ -3680,9 +3744,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3680,9 +3750,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDamage(EntityDamageEvent e) {
@@ -4459,7 +4488,7 @@ index c614974a..7c1c8aa4 100644
              e.setCancelled(true);
              return;
          }
-@@ -3751,6 +3816,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3751,6 +3822,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDamageByEntity(EntityDamageByEntityEvent e) {
@@ -4467,7 +4496,7 @@ index c614974a..7c1c8aa4 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (!(e.getEntity() instanceof Player victim)) return;
  
-@@ -3802,6 +3868,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3802,6 +3874,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDeath(PlayerDeathEvent e) {
@@ -4475,7 +4504,7 @@ index c614974a..7c1c8aa4 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          Player victim = e.getEntity();
          e.setDeathMessage(null);
-@@ -4037,6 +4104,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4037,6 +4110,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onBlockDamage(BlockDamageEvent e) {
@@ -4483,7 +4512,7 @@ index c614974a..7c1c8aa4 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SPLEEF && startFreezeTicks <= 0 && e.getPlayer().getGameMode() != GameMode.SPECTATOR) {
              Block b = e.getBlock();
-@@ -4071,6 +4139,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4071,6 +4145,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
       */
      @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
      public void onFriendlyFire(EntityDamageByEntityEvent e) {
@@ -4491,7 +4520,7 @@ index c614974a..7c1c8aa4 100644
          if (currentGame == GameType.LOBBY || !(e.getEntity() instanceof Player victim)) return;
          Entity d = e.getDamager();
          Player attacker = null;
-@@ -4156,6 +4225,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4156,6 +4231,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onBlockBreak(BlockBreakEvent e) {
@@ -4500,7 +4529,7 @@ index c614974a..7c1c8aa4 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SPLEEF && startFreezeTicks <= 0) {
              Block b = e.getBlock();
-@@ -4274,6 +4345,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4274,6 +4351,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onBlockPlace(BlockPlaceEvent e) {
@@ -4509,7 +4538,7 @@ index c614974a..7c1c8aa4 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SURVIVAL && startFreezeTicks <= 0) {
              if (e.getBlockPlaced().getY() > 240) {
-@@ -4292,6 +4365,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4292,6 +4371,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onItemPickup(EntityPickupItemEvent e) {
@@ -4517,7 +4546,7 @@ index c614974a..7c1c8aa4 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (!(e.getEntity() instanceof Player p)) return;
          if (currentGame == GameType.LOBBY && p.getGameMode() == GameMode.CREATIVE) return;
-@@ -4302,6 +4376,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4302,6 +4382,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onFood(FoodLevelChangeEvent e) {
@@ -4526,7 +4555,7 @@ index c614974a..7c1c8aa4 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame != GameType.SURVIVAL_GAMES && currentGame != GameType.KIT_PVP && currentGame != GameType.SURVIVAL) {
              e.setCancelled(true);
-@@ -4310,6 +4386,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4310,6 +4392,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onPortal(PlayerPortalEvent e) {
@@ -4534,7 +4563,7 @@ index c614974a..7c1c8aa4 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SURVIVAL) {
              e.setCancelled(true);
-@@ -4541,7 +4618,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4541,7 +4624,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              p.getInventory().setItem(4, makeItem(Material.COMPASS,
                      ChatColor.GOLD + "" + ChatColor.BOLD + "Tournament Controller (Right-Click)",
                      ChatColor.GRAY + "Start events, skip, toggle team size, reset",
@@ -4552,7 +4581,7 @@ index c614974a..7c1c8aa4 100644
          } else if (hub != null) {
              p.getInventory().setItem(4, makeItem(Material.COMPASS,
                      ChatColor.AQUA + "" + ChatColor.BOLD + "Lobby Selector (Right-Click)",
-@@ -4663,7 +4749,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4663,7 +4755,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      /** Registered external games that are MCC games (MCC hub, MCC championship, Decision Dome). */
      private List<McmGame> mccGames() {
          List<McmGame> out = new ArrayList<>();
@@ -4563,7 +4592,7 @@ index c614974a..7c1c8aa4 100644
          return out;
      }
  
-@@ -4980,6 +5068,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4980,6 +5074,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      }
  
      private void startExternal(McmGame g) {
@@ -4571,7 +4600,7 @@ index c614974a..7c1c8aa4 100644
          cancelBriefing();
          if (mapEdit != null) mapEdit.evictAll("A game is starting.");
          if (!championshipMode) mccContext = !isMmExternal(g.id()); // MM-group externals use the MM lobby/venue
-@@ -5010,6 +5099,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5010,6 +5105,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          externalRoster.clear();
          for (Player p : Bukkit.getOnlinePlayers()) {
              scoring.ensurePlayer(p.getUniqueId());
@@ -4579,7 +4608,7 @@ index c614974a..7c1c8aa4 100644
              if (!isEventPlayer(p)) {
                  // staff, or no team during a championship: never a side, they watch
                  resetPlayer(p, GameMode.SPECTATOR);
-@@ -5038,9 +5128,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5038,9 +5134,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          String cardSub = championshipMode && !playlist.isEmpty()
                  ? ChatColor.YELLOW + "Round " + Math.min(playlistIndex + 1, playlist.size()) + " of " + playlist.size()
                  : ChatColor.YELLOW + "Get Ready!";
@@ -4593,7 +4622,7 @@ index c614974a..7c1c8aa4 100644
          broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + g.displayName());
          coinMultiplier = computeCoinMultiplier(g.id());
          if (coinMultiplier != 1.0) broadcast(ChatColor.AQUA + "Game Coins: " + ChatColor.YELLOW + "(" + McmCoins.formatMultiplier(coinMultiplier) + ")"
-@@ -5093,6 +5184,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5093,6 +5190,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          boolean ownsActive = activeExternal != null
                  && activeExternal.getClass().getClassLoader() == e.getPlugin().getClass().getClassLoader();
          McmApi.unregisterAll(e.getPlugin());
@@ -4601,7 +4630,7 @@ index c614974a..7c1c8aa4 100644
          if (ownsActive) {
              activeExternal = null;
              if (activeCtx != null) activeCtx.done = true;
-@@ -5109,6 +5201,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5109,6 +5207,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
          ExternalContext(McmGame game) { this.game = game; }
  
@@ -4618,7 +4647,7 @@ index c614974a..7c1c8aa4 100644
          @Override public Collection<Player> participants() {
              List<Player> out = new ArrayList<>();
              for (UUID id : externalParticipants) {
-@@ -5658,7 +5760,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5658,7 +5766,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** Lobby for the current context: the MCC hub for MCC events (when built), else the MM lobby. */
      private Location lobbyLocation() {
@@ -4627,7 +4656,7 @@ index c614974a..7c1c8aa4 100644
          return world.getSpawnLocation().clone().add(0.5, 1.0, 0.5);
      }
  
-@@ -5743,7 +5845,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5743,7 +5851,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** Hub team pads (index in TeamScoring order); only between events. */
      private void joinTeamFromPad(Player p, Integer idx) {
@@ -4636,7 +4665,7 @@ index c614974a..7c1c8aa4 100644
          if (championshipMode && !canPickTeamNow(p)) {
              if (System.currentTimeMillis() - padLockNotice.getOrDefault(p.getUniqueId(), 0L) > 5000) {
                  padLockNotice.put(p.getUniqueId(), System.currentTimeMillis());
-@@ -5841,6 +5943,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5841,6 +5949,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      private void travelToHub(Player p) {
          if (!hubReady()) { p.sendMessage(ChatColor.RED + "The MCC hub is " + (hub == null ? "disabled" : hub.status()) + "."); return; }
          if (currentGame != GameType.LOBBY) { p.sendMessage(ChatColor.RED + "You can only travel between lobbies between events."); return; }
@@ -4644,7 +4673,7 @@ index c614974a..7c1c8aa4 100644
          p.closeInventory();
          p.setFallDistance(0f);
          p.teleport(hub.spawn());
-@@ -5848,8 +5951,27 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5848,8 +5957,27 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1f, 1.3f);
      }
  
@@ -4672,7 +4701,7 @@ index c614974a..7c1c8aa4 100644
          p.closeInventory();
          p.setFallDistance(0f);
          p.teleport(world.getSpawnLocation().clone().add(0.5, 1.0, 0.5));
-@@ -5860,6 +5982,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5860,6 +5988,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      private void openSelector(Player p) {
          if (hub != null && hub.isHubWorld(p.getWorld())) { openMccGui(p); return; }
          if (p.isOp()) { openAdminGui(p); return; }
@@ -4680,7 +4709,7 @@ index c614974a..7c1c8aa4 100644
          Object[][] mm = {{Material.IRON_SWORD, "Survival Games"}, {Material.FEATHER, "Parkour Spiral"}, {Material.WATER_BUCKET, "Multi-Stage Dropper"},
                  {Material.TNT, "TNT Run"}, {Material.GOLDEN_SHOVEL, "Spleef / Splegg"}, {Material.DIAMOND_CHESTPLATE, "Battle Arena"},
                  {Material.GOLDEN_APPLE, "Speed Survival"}, {Material.BOW, "One Shot"}};
-@@ -5875,6 +5998,117 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5875,6 +6004,117 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          openMenu(p, SELECTOR_GUI_TITLE, header, games, controls);
      }
  
@@ -4798,13 +4827,33 @@ index c614974a..7c1c8aa4 100644
      /** Clicking a game in a menu: games with more than one map show a map picker first; the rest start at once. */
      private void pickMapThenStart(Player p, String gameId) {
          List<String> maps = mapsOf(gameId);
-@@ -5925,18 +6159,35 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5916,7 +6156,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+         startById(gameId);
+     }
+ 
+-    private void openMccGui(Player p) {
++    /** practice: called every 2 s per online player; rewrites his open practice compass in place (live counts). */
++    void practiceRefreshCompass(Player p, Inventory top) {
++        if (practice == null || !practice.enabled() || top == null) return;
++        if (!MCC_GUI_TITLE.equals(p.getOpenInventory().getTitle()) || top.getHolder() != null) return;
++        openMccGui(p, top);
++    }
++
++    private void openMccGui(Player p) { openMccGui(p, null); }
++
++    private void openMccGui(Player p, Inventory into) {
+         boolean op = p.isOp();
+         List<MenuEntry> games = new ArrayList<>();
+         for (McmGame g : mccGames()) {
+@@ -5925,18 +6174,39 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              if (!g.description().isEmpty()) lore.add(ChatColor.GRAY + g.description());
              if (maps > 1) lore.add(ChatColor.DARK_AQUA + "" + maps + " maps");
              lore.add("");
 -            lore.add(op ? ChatColor.GREEN + "▶ Click to play" : ChatColor.DARK_GRAY + "Minecraft Championships game");
 +            boolean prac = practice != null && practice.enabled();
 +            lore.add(prac ? practice.statusLine(g) : op ? ChatColor.GREEN + "▶ Click to play" : ChatColor.DARK_GRAY + "Minecraft Championships game");
++            String live = prac ? practice.liveLine(g) : null; // practice: N playing now / N waiting to join
++            if (live != null) lore.add(live);
              games.add(new MenuEntry(makeItem(g.icon(), ChatColor.AQUA + "" + ChatColor.BOLD + g.displayName(), lore.toArray(new String[0])),
 -                    op ? () -> pickMapThenStart(p, g.id()) : null));
 +                    prac ? () -> { p.closeInventory(); practice.openSetup(p, g); } : op ? () -> pickMapThenStart(p, g.id()) : null));
@@ -4813,6 +4862,7 @@ index c614974a..7c1c8aa4 100644
 +            for (McmFreePlay fp : McmApi.freePlays()) {
 +                games.add(new MenuEntry(makeItem(fp.icon(), ChatColor.AQUA + "" + ChatColor.BOLD + fp.displayName(),
 +                        ChatColor.GRAY + "Free play - start any time, on your own", ChatColor.DARK_AQUA + "" + fp.maps().size() + " maps", "",
++                        PracticeMode.playingNow(practice.freeCount(fp.id())), // practice: live count
 +                        ChatColor.YELLOW + "Click to pick a map"), () -> { p.closeInventory(); practice.openFreeMaps(p, fp); }));
 +            }
          }
@@ -4826,6 +4876,7 @@ index c614974a..7c1c8aa4 100644
 +        if (practice != null && practice.enabled()) {
 +            header = new MenuEntry(makeItem(Material.ELYTRA, ChatColor.GREEN + "" + ChatColor.BOLD + "FREE PLAY",
 +                    ChatColor.GRAY + "Race, Parkour Warrior, Ace Race, Dropper:", ChatColor.GRAY + "play any map on your own, any time.",
++                    PracticeMode.playingNow(practice.freeCount(null)), // practice: live count (all free-play modes)
 +                    ChatColor.YELLOW + "Click to choose"), () -> { p.closeInventory(); practice.openFreePlay(p); });
 +        }
          MenuEntry[] controls = new MenuEntry[9];
@@ -4837,12 +4888,21 @@ index c614974a..7c1c8aa4 100644
                  ChatColor.GRAY + "Switch to the Minecraft Monday games", ChatColor.YELLOW + "Click to teleport"), () -> travelToMm(p));
          if (op) {
              // team size, team count and auto-balance moved to the Admin Tools feather (Teams row)
+@@ -5950,7 +6220,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+                     () -> { if (!lastMenuClickShift.contains(p.getUniqueId())) return;
+                         p.closeInventory(); scoring.resetScores(); if (hub != null) hub.refreshDisplays(); broadcast(ChatColor.RED + "Tournament scores reset!"); });
+         }
+-        openMenu(p, MCC_GUI_TITLE, header, games, controls);
++        openMenu(p, MCC_GUI_TITLE, header, games, controls, into);
+     }
+ 
+     /** /mcm lobby [tp|mm|rebuild|status] */
 diff --git a/plugin-src/com/mcm/PracticeMode.java b/plugin-src/com/mcm/PracticeMode.java
 new file mode 100644
-index 00000000..4668e0cf
+index 00000000..b539b631
 --- /dev/null
 +++ b/plugin-src/com/mcm/PracticeMode.java
-@@ -0,0 +1,602 @@
+@@ -0,0 +1,673 @@
 +package com.mcm;
 +
 +import com.mcm.api.McmGame;
@@ -4921,6 +4981,59 @@ index 00000000..4668e0cf
 +        this.plugin = plugin;
 +        reload();
 +        com.mcm.api.McmApi.setFreePlayExit(p -> Bukkit.getScheduler().runTask(plugin, () -> leaveFree(p, true)));
++        // practice: live "playing now" counts in open practice menus, refreshed every 2 s (no-op unless practice is enabled)
++        Bukkit.getScheduler().runTaskTimer(plugin, this::refreshOpenMenus, 40L, 40L);
++    }
++
++    // practice: live counts ------------------------------------------------------------------
++
++    /** Players of the running practice game who are still online. */
++    private int runningOnline() {
++        int n = 0;
++        if (running != null) for (UUID id : running.roster()) if (Bukkit.getPlayer(id) != null) n++;
++        return n;
++    }
++
++    /** practice: extra compass lore for a lobby game: playing now / waiting to join, or null. */
++    String liveLine(McmGame g) {
++        if (!enabled) return null;
++        if (running != null && running.game() == g) return ChatColor.GREEN + "▶ " + runningOnline() + " playing now";
++        if (pending != null && pending.game == g) return ChatColor.YELLOW + "" + pending.roster.size() + " waiting to join (" + pending.left + "s left)";
++        return null;
++    }
++
++    /** practice: players in free play, in one mode (modeId) or all (null). */
++    int freeCount(String modeId) {
++        if (!enabled) return 0;
++        if (modeId == null) return free.size();
++        int n = 0;
++        for (String m : free.values()) if (m.equalsIgnoreCase(modeId)) n++;
++        return n;
++    }
++
++    /** practice: players in free play on one map of one mode (the map they picked). */
++    int freeMapCount(String modeId, String map) {
++        if (!enabled) return 0;
++        int n = 0;
++        for (Map.Entry<UUID, String> e : free.entrySet())
++            if (e.getValue().equalsIgnoreCase(modeId) && map.equals(freeMap.get(e.getKey()))) n++;
++        return n;
++    }
++
++    static String playingNow(int n) { return ChatColor.GREEN + "" + n + " playing now"; }
++
++    /** practice: every 2 s, rewrite the items of open practice menus (compass, free play, free-play map pickers) in place. */
++    private void refreshOpenMenus() {
++        if (!enabled) return;
++        for (Player p : Bukkit.getOnlinePlayers()) {
++            Inventory top = p.getOpenInventory().getTopInventory();
++            if (top.getHolder() instanceof FreeHolder h) {
++                if (h.modeId == null) renderFreePlay(h);
++                else { com.mcm.api.McmFreePlay m = com.mcm.api.McmApi.freePlay(h.modeId); if (m != null) renderFreeMaps(h, m); }
++            } else {
++                plugin.practiceRefreshCompass(p, top);
++            }
++        }
 +    }
 +
 +    void reload() {
@@ -5236,6 +5349,8 @@ index 00000000..4668e0cf
 +
 +    /** Player -> free-play mode id. */
 +    private final Map<UUID, String> free = new HashMap<>();
++    /** practice: player -> the free-play map he picked (for the per-map counts). */
++    private final Map<UUID, String> freeMap = new HashMap<>();
 +
 +    boolean inFreePlay(UUID id) { return enabled && free.containsKey(id); }
 +
@@ -5249,17 +5364,24 @@ index 00000000..4668e0cf
 +        List<com.mcm.api.McmFreePlay> modes = new ArrayList<>(com.mcm.api.McmApi.freePlays());
 +        FreeHolder h = new FreeHolder();
 +        h.inv = Bukkit.createInventory(h, 27, ChatColor.DARK_GREEN + "Free Play");
-+        if (modes.isEmpty()) h.inv.setItem(13, item(Material.BARRIER, ChatColor.RED + "No free play installed"));
-+        int[] slots = {10, 12, 14, 16, 11, 13, 15};
-+        for (int i = 0; i < modes.size() && i < slots.length; i++) {
-+            com.mcm.api.McmFreePlay m = modes.get(i);
-+            h.inv.setItem(slots[i], item(m.icon(), ChatColor.GREEN + "" + ChatColor.BOLD + m.displayName(),
-+                    ChatColor.GRAY + "Play any map on your own, any time.", ChatColor.GRAY + "" + m.maps().size() + " maps",
-+                    ChatColor.YELLOW + "Click to pick a map"));
-+        }
 +        h.maps = new ArrayList<>();
 +        for (com.mcm.api.McmFreePlay m : modes) h.maps.add(m.id());
++        renderFreePlay(h);
 +        p.openInventory(h.inv);
++    }
++
++    /** practice: free-play mode list (also re-run every 2 s while open, for the live counts). */
++    private void renderFreePlay(FreeHolder h) {
++        if (h.maps.isEmpty()) h.inv.setItem(13, item(Material.BARRIER, ChatColor.RED + "No free play installed"));
++        int[] slots = {10, 12, 14, 16, 11, 13, 15};
++        for (int i = 0; i < h.maps.size() && i < slots.length; i++) {
++            com.mcm.api.McmFreePlay m = com.mcm.api.McmApi.freePlay(h.maps.get(i));
++            if (m == null) continue;
++            h.inv.setItem(slots[i], item(m.icon(), ChatColor.GREEN + "" + ChatColor.BOLD + m.displayName(),
++                    ChatColor.GRAY + "Play any map on your own, any time.", ChatColor.GRAY + "" + m.maps().size() + " maps",
++                    playingNow(freeCount(m.id())), // practice: live count
++                    ChatColor.YELLOW + "Click to pick a map"));
++        }
 +    }
 +
 +    void openFreeMaps(Player p, com.mcm.api.McmFreePlay m) { // practice: package-private so the lobby game menu can open it
@@ -5268,13 +5390,19 @@ index 00000000..4668e0cf
 +        h.modeId = m.id();
 +        h.maps = new ArrayList<>(m.maps());
 +        h.inv = Bukkit.createInventory(h, 54, ChatColor.DARK_GREEN + "Free Play: " + m.displayName());
++        renderFreeMaps(h, m);
++        p.openInventory(h.inv);
++    }
++
++    /** practice: free-play map picker, each map with its own live count (re-run every 2 s while open). */
++    private void renderFreeMaps(FreeHolder h, com.mcm.api.McmFreePlay m) {
 +        Material[] icons = {Material.MAP, Material.FILLED_MAP, Material.PAPER};
 +        for (int i = 0; i < h.maps.size() && i < 45; i++) {
 +            h.inv.setItem(i, item(icons[i % icons.length], ChatColor.AQUA + "" + ChatColor.BOLD + m.mapName(h.maps.get(i)),
++                    playingNow(freeMapCount(m.id(), h.maps.get(i))), // practice: live count
 +                    ChatColor.YELLOW + "Click to play"));
 +        }
 +        h.inv.setItem(49, item(Material.ARROW, ChatColor.GRAY + "Back"));
-+        p.openInventory(h.inv);
 +    }
 +
 +    @EventHandler
@@ -5320,12 +5448,14 @@ index 00000000..4668e0cf
 +        String cur = free.get(p.getUniqueId());
 +        if (cur != null) leaveMode(p, cur);
 +        free.put(p.getUniqueId(), m.id());
++        freeMap.put(p.getUniqueId(), map); // practice: per-map count
 +        plugin.practiceResetForPlay(p);
 +        boolean ok;
 +        try { ok = m.join(p, map); }
 +        catch (Throwable t) { plugin.getLogger().log(java.util.logging.Level.WARNING, "[practice] free play " + m.id() + " join failed", t); ok = false; }
 +        if (!ok) {
 +            free.remove(p.getUniqueId());
++            freeMap.remove(p.getUniqueId()); // practice
 +            try { m.leave(p); } catch (Throwable ignored) {}   // drop any half-made plugin state (leave is idempotent)
 +            plugin.practiceToLobby(p);
 +            return;
@@ -5344,6 +5474,7 @@ index 00000000..4668e0cf
 +
 +    private void leaveMode(Player p, String modeId) {
 +        free.remove(p.getUniqueId());
++        freeMap.remove(p.getUniqueId()); // practice
 +        com.mcm.api.McmFreePlay m = com.mcm.api.McmApi.freePlay(modeId);
 +        if (m == null) return;
 +        try { m.leave(p); }

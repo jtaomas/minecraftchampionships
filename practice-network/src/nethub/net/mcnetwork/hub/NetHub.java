@@ -72,7 +72,9 @@ public final class NetHub extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTaskTimer(this, () -> { for (Player p : Bukkit.getOnlinePlayers()) applyFlight(p); }, 40L, 40L);
         // owner 2026-12-13: Hypixel-style NPCs in front of the purple pillars of the plaza
         Bukkit.getScheduler().runTask(this, this::spawnAllNpcs);
-        Bukkit.getScheduler().runTaskTimer(this, this::refreshNpcStatus, 60L, 100L);
+        // live player counts (2026-12-13): Server List Ping of every backend off the main thread every 3 s, cached;
+        // the NPC labels and any open server menu are updated from the cache after each round
+        Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pingAll, 20L, 60L);
     }
 
     @Override
@@ -183,19 +185,140 @@ public final class NetHub extends JavaPlugin implements Listener {
 
     // ------------------------------------------------------------------ menu
 
+    private static final int HEADER_SLOT = 4;
+
     private void openMenu(Player p) {
         MenuHolder h = new MenuHolder();
-        Inventory inv = Bukkit.createInventory(h, 27, ChatColor.DARK_GRAY + "Pick a server");
+        Inventory inv = Bukkit.createInventory(h, 27, ChatColor.DARK_GRAY + "Pick a server " + ChatColor.GRAY + "(" + networkTotal() + " online)");
         h.inv = inv;
         ItemStack pane = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
         ItemMeta pm = pane.getItemMeta(); pm.setDisplayName(" "); pane.setItemMeta(pm);
         for (int i = 0; i < 27; i++) inv.setItem(i, pane);
+        fillMenu(inv);
+        p.openInventory(inv);
+    }
+
+    /** Server items + the network header; called on open and again for open menus after every ping round. */
+    private void fillMenu(Inventory inv) {
         ConfigurationSection servers = getConfig().getConfigurationSection("servers");
+        boolean headerTaken = false;
         if (servers != null) for (String id : servers.getKeys(false)) {
             ConfigurationSection s = servers.getConfigurationSection(id);
+            if (s == null) continue;
+            if (s.getInt("slot") == HEADER_SLOT) headerTaken = true;
             inv.setItem(s.getInt("slot"), serverItem(id, s));
         }
-        p.openInventory(inv);
+        if (!headerTaken) inv.setItem(HEADER_SLOT, headerItem());
+    }
+
+    private ItemStack headerItem() {
+        ItemStack it = new ItemStack(Material.NETHER_STAR);
+        ItemMeta m = it.getItemMeta();
+        int total = networkTotal();
+        m.setDisplayName(ChatColor.AQUA + "" + ChatColor.BOLD + "MCC Network");
+        m.setLore(List.of(ChatColor.GREEN + "" + total + (total == 1 ? " player" : " players") + " online now",
+                ChatColor.GRAY + "Hub: " + ChatColor.WHITE + Bukkit.getOnlinePlayers().size()));
+        it.setItemMeta(m);
+        return it;
+    }
+
+    // ------------------------------------------------------------------ live player counts (Server List Ping)
+
+    /** Last ping result per server id: up = port answered, online = players.online (-1 = unknown). */
+    private record Ping(boolean up, int online) { }
+    private final Map<String, Ping> pings = new ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicBoolean pinging = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Hub players + every backend's players.online (servers counted only while their port answers). */
+    private int networkTotal() {
+        int t = Bukkit.getOnlinePlayers().size();
+        for (Ping p : pings.values()) if (p.up() && p.online() > 0) t += p.online();
+        return t;
+    }
+
+    /** Async: pings every configured server, then (main thread) NPC labels and open menus. */
+    private void pingAll() {
+        if (!pinging.compareAndSet(false, true)) return;
+        try {
+            Map<String, Integer> ports = new HashMap<>();
+            ConfigurationSection servers = getConfig().getConfigurationSection("servers");
+            if (servers != null) for (String id : servers.getKeys(false)) ports.put(id, servers.getInt(id + ".port"));
+            Map<String, Ping> fresh = new HashMap<>();
+            for (Map.Entry<String, Integer> e : ports.entrySet()) fresh.put(e.getKey(), ping(e.getValue()));
+            pings.keySet().retainAll(fresh.keySet());
+            pings.putAll(fresh);
+        } finally {
+            pinging.set(false);
+        }
+        try {
+            if (isEnabled()) Bukkit.getScheduler().runTask(this, () -> { refreshNpcStatus(); refreshOpenMenus(); });
+        } catch (IllegalStateException ignored) { }   // disabled meanwhile (IllegalPluginAccessException)
+    }
+
+    private void refreshOpenMenus() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Inventory top = p.getOpenInventory().getTopInventory();
+            if (top.getHolder() instanceof MenuHolder) fillMenu(top);
+        }
+    }
+
+    /** Status request (handshake + status) to 127.0.0.1:port; falls back to a plain port check if the ping fails. */
+    private static Ping ping(int port) {
+        if (port <= 0) return new Ping(false, -1);
+        try (Socket so = new Socket()) {
+            so.connect(new InetSocketAddress("127.0.0.1", port), 300);
+            so.setSoTimeout(700);
+            java.io.DataOutputStream out = new java.io.DataOutputStream(so.getOutputStream());
+            java.io.DataInputStream in = new java.io.DataInputStream(so.getInputStream());
+            java.io.ByteArrayOutputStream hs = new java.io.ByteArrayOutputStream();
+            java.io.DataOutputStream h = new java.io.DataOutputStream(hs);
+            writeVarInt(h, 0x00);            // handshake
+            writeVarInt(h, 767);             // protocol (1.21.1; any value works for a status request)
+            byte[] host = "127.0.0.1".getBytes(StandardCharsets.UTF_8);
+            writeVarInt(h, host.length); h.write(host);
+            h.writeShort(port);
+            writeVarInt(h, 1);               // next state: status
+            writeVarInt(out, hs.size()); out.write(hs.toByteArray());
+            out.writeByte(1); out.writeByte(0x00);   // status request
+            out.flush();
+            int len = readVarInt(in);
+            int id = readVarInt(in);
+            if (id != 0x00 || len <= 0) return new Ping(true, -1);
+            int strLen = readVarInt(in);
+            if (strLen <= 0 || strLen > 1 << 20) return new Ping(true, -1);
+            byte[] buf = new byte[strLen];
+            in.readFully(buf);
+            String json = new String(buf, StandardCharsets.UTF_8);
+            int online = -1;
+            try {
+                com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+                if (o.has("players")) online = o.getAsJsonObject("players").get("online").getAsInt();
+            } catch (Exception ignored) { }
+            return new Ping(true, online);
+        } catch (Exception e) {
+            return new Ping(isUp(port), -1);
+        }
+    }
+
+    private static void writeVarInt(java.io.DataOutputStream out, int v) throws java.io.IOException {
+        while ((v & ~0x7F) != 0) { out.writeByte((v & 0x7F) | 0x80); v >>>= 7; }
+        out.writeByte(v);
+    }
+
+    private static int readVarInt(java.io.DataInputStream in) throws java.io.IOException {
+        int v = 0, n = 0, b;
+        do {
+            b = in.readUnsignedByte();
+            v |= (b & 0x7F) << (7 * n);
+            if (++n > 5) throw new java.io.IOException("VarInt too big");
+        } while ((b & 0x80) != 0);
+        return v;
+    }
+
+    /** Cached ping of a server (absent before the first round: a quick port check). */
+    private Ping cached(String id, int port) {
+        Ping p = pings.get(id);
+        return p != null ? p : new Ping(isUp(port), -1);
     }
 
     private enum Status { CLOSED, ONLINE, ASLEEP, OFFLINE }
@@ -215,9 +338,13 @@ public final class NetHub extends JavaPlugin implements Listener {
         List<String> lore = new ArrayList<>();
         for (String l : s.getStringList("lore")) lore.add(ChatColor.translateAlternateColorCodes('&', l));
         lore.add("");
-        switch (status(s, isUp(s.getInt("port")))) {
+        Ping ping = cached(id, s.getInt("port"));
+        switch (status(s, ping.up())) {
             case CLOSED -> lore.add(ChatColor.RED + "Closed" + ChatColor.GRAY + " - opens when an event is running");
-            case ONLINE -> lore.add(ChatColor.GREEN + "Online" + ChatColor.GRAY + " - click to join");
+            case ONLINE -> {
+                lore.add(ChatColor.GREEN + "Online" + ChatColor.GRAY + " - click to join");
+                if (ping.online() >= 0) lore.add(ChatColor.GREEN + "" + ping.online() + " playing now");
+            }
             case ASLEEP -> lore.add(ChatColor.YELLOW + "Asleep" + ChatColor.GRAY + " - click to wake it (about 30 s)");
             default -> lore.add(ChatColor.RED + "Offline");
         }
@@ -279,6 +406,7 @@ public final class NetHub extends JavaPlugin implements Listener {
 
     private final Map<String, Npc> npcs = new LinkedHashMap<>();
     private final Map<String, Status> npcStatus = new ConcurrentHashMap<>();
+    private final Map<String, Integer> npcCount = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastNpcClick = new HashMap<>();
     private final Set<UUID> npcEntities = new HashSet<>();
     private boolean warnedFallback;
@@ -454,7 +582,10 @@ public final class NetHub extends JavaPlugin implements Listener {
         Status st = npcStatus.get(n.server);
         if (n.showStatus && st != null) {
             sb.append('\n').append(switch (st) {
-                case ONLINE -> ChatColor.GREEN + "● Online";
+                case ONLINE -> {
+                    Integer c = npcCount.get(n.server);
+                    yield ChatColor.GREEN + "● Online" + (c != null && c >= 0 ? " · " + c + " playing" : "");
+                }
                 case ASLEEP -> ChatColor.YELLOW + "● Asleep " + ChatColor.GRAY + "(click to wake it, ~30 s)";
                 case CLOSED -> ChatColor.RED + "● Closed " + ChatColor.GRAY + "(opens when an event is running)";
                 default -> ChatColor.RED + "● Offline";
@@ -464,27 +595,22 @@ public final class NetHub extends JavaPlugin implements Listener {
         td.text(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(text));
     }
 
-    /** Every 5 s: port checks off the main thread, then labels updated (and killed NPCs put back) on it. */
+    /**
+     * Main thread, after every ping round (every 3 s) and on spawn: status + player count from the ping cache, labels
+     * updated and killed NPCs put back. Before the first ping round the status is left unknown (no status line).
+     */
     private void refreshNpcStatus() {
         if (npcs.isEmpty()) return;
-        Map<String, Integer> ports = new HashMap<>();
-        Map<String, ConfigurationSection> secs = new HashMap<>();
         for (Npc n : npcs.values()) {
             ConfigurationSection s = getConfig().getConfigurationSection("servers." + n.server);
-            if (s != null) { ports.put(n.server, s.getInt("port")); secs.put(n.server, s); }
+            Ping ping = pings.get(n.server);
+            if (s != null && ping != null) { npcStatus.put(n.server, status(s, ping.up())); npcCount.put(n.server, ping.online()); }
         }
-        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
-            Map<String, Boolean> up = new HashMap<>();
-            for (Map.Entry<String, Integer> e : ports.entrySet()) up.put(e.getKey(), isUp(e.getValue()));
-            Bukkit.getScheduler().runTask(this, () -> {
-                for (Map.Entry<String, Boolean> e : up.entrySet()) npcStatus.put(e.getKey(), status(secs.get(e.getKey()), e.getValue()));
-                for (Npc n : npcs.values()) {
-                    Entity b = n.body == null ? null : Bukkit.getEntity(n.body), l = n.label == null ? null : Bukkit.getEntity(n.label);
-                    if (b == null || !b.isValid() || l == null || !l.isValid()) spawnNpc(n);
-                    else updateLabel(n);
-                }
-            });
-        });
+        for (Npc n : npcs.values()) {
+            Entity b = n.body == null ? null : Bukkit.getEntity(n.body), l = n.label == null ? null : Bukkit.getEntity(n.label);
+            if (b == null || !b.isValid() || l == null || !l.isValid()) spawnNpc(n);
+            else updateLabel(n);
+        }
     }
 
     private Npc npcOf(Entity e) {
