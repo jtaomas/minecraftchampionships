@@ -1,0 +1,190 @@
+recap:
+  enabled: true
+  top-players: 5
+  times-shown: 10
+mcc-championship-games: 10 # MCC championship length: this many games (picked in the Decision Dome from the playlist), then the finale (Dodgebolt) between the top 2 teams. 0 = every playlist game.
+health-below-name-games: # Game ids that show each player's health in hearts under their name ('10 ❤' full, '0 ❤' dead). PvP games only; off in the lobby and every other game.
+  - hungergames
+  - sg
+  - kitpvp
+  - mccskybattle
+  - skybattle
+  - battlebox
+  - wizardbattle
+  - dodgebolt
+  - oneshot
+results:
+  enabled: false
+  min-players: 24
+  first-number: 1
+  include-minecraft-monday: false
+  auto-publish: false # After the champion is announced, commit + push only the results files so glenaven.com updates (uses this PC's git sign-in).
+staff: # Player names that are staff/spectators: never put on a team or into a game as a solo side. Same as /mcm spectate on, or the permission mcm.staff.
+  []
+finale-game: dodgebolt # Played last, between the top two teams, and never a Decision Dome vote option (MCC: Dodgebolt). Empty = none.
+hidden-games: # Installed games kept out of the menus, map picker and championship playlists (still startable with /mcm play <id>).
+  - race
+  - decisiondome
+  - skyblockle
+  - sandsoftime
+  - sandsoftime15
+  - wizardbattle
+  - gridrunners
+  - gridrunners15
+  - parkourtag
+  - meltdown
+default-lobby: mcc # Where players spawn: mcc = the Block Showdown MCC hub (when built), mm = the Minecraft Monday lobby. The other one is reached from the compass.
+admin-tools-item: true # Give ops the Admin Tools feather (one copy, top-right inventory slot by default; right-click it to open /mcm tools).
+admin-tools-hidden-in-games: # Game ids during which the Admin Tools feather is removed (default: none, ops always have it). Use /mcm tools then.
+  []
+minecraft-monday-external-games: # Ids of installed external games that belong to Minecraft Monday (with the 7 built-ins, MM lobby, /mcm start),
+                                 # not MCC (excluded from the MCC hub list, /mcm start mcc and the Decision Dome vote).
+  - findthebutton
+mcc-championship-playlist: # MCC game ids for /mcm start mcc. Empty = every installed MCC game.
+  - tgttos
+  - race
+  - hungergames
+  - skyblockle
+  - rocketspleef
+  - parkourwarrior
+  - hitw
+  - footrace
+  - bingo
+  - battlebox
+  - acerace
+  - buildmart
+  - mccskybattle
+  - dodgebolt
+championship-playlist: # Game ids in order. Empty = the 7 built-in events followed by every installed MCC game.
+                       # Built-ins: sg, parkour, dropper, tntrun, spleef, kitpvp, survival, oneshot. Run /mcm games for MCC game ids.
+  - sg
+  - parkour
+  - dropper
+  - tntrun
+  - spleef
+  - kitpvp
+  - survival
+  - findthebutton
+  - tgttos
+  - race
+  - hungergames
+  - skyblockle
+  - rocketspleef
+  - parkourwarrior
+  - hitw
+  - footrace
+  - bingo
+  - battlebox
+  - acerace
+  - buildmart
+  - dodgebolt
+mcc-hub:
+  ambient-fireworks-per-minute: 3.0 # Average ambient fireworks per minute over the MCC hub between games (0 = none). Game wins, the podium and the vote reveal still fire.
+  enabled: true # Build/load the MCC hub island (world mcc_lobby) as the lobby for MCC games.
+fast-test: false # Admin fast-test mode (/mcm fast on|off): every core wait (countdowns, intermissions, votes, reveals) is cut to <= 1 s.
+dropper:
+  stage-count: 5 # Stages per Multi-Stage Dropper round (1-12, capped by the stages available).
+  imported-stages: always # Imported shafts from plugins/MinecraftMondayCore/imported-droppers/: always = every ready one is in the round, the rest
+                          # built-in stages; mixed = shuffled into one pool with the built-ins; off = built-in stages only.
+hud:
+  event-short: MCC
+  event-code: ''
+  event-name: MINECRAFT CHAMPIONSHIPS # Event name at the top of the MCC-style sidebar and tab list.
+teams:
+  size: 4 # Players per full team (/mcm teamsize <n> changes and saves it). Auto-balance and the team cap count registered members, online or not.
+  count: 10 # How many teams are in use (1-10, in the order Red, Orange, Yellow, Lime, Green, Cyan, Aqua, Blue, Purple, Pink): team pads, /team slots, auto-balance, Decision Dome pods.
+coins:
+  mcc-team-size: 4 # MCC team size. A team pool ('160 coins shared amongst the team') pays pool / this to each member, the MCC per-member share.
+  team-pool-split: mcc # mcc = each member gets pool / coins.mcc-team-size (default); team = the pool is split across the side's online members.
+  short-team-bonus: true # Short-team bonus: every coin a player earns is multiplied by teams.size / team size (a team of 3 = x1.33, a duo = x2).
+                         # Live: the team size is the smaller of its registered size (snapshot at game start) and its members ONLINE now (staff/spectators excluded),
+                         # so a team of 4 that loses a player mid-event gets x1.33 in every game until he rejoins (HUD 'Team Bonus' follows). 0 online = x1.
+                         # Head-to-head games (Battle Box, Parkour Tag) pair the two teams of a match: both use the larger factor, so it is fair both ways.
+                         # Team pools and split side points are not scaled twice.
+  event-multiplier:
+    enabled: false # MCC coin multiplier per game slot of a championship (game-plugins/COINS.md). Games award base (x1.0) MCC coins.
+    eight-games: # MCC regular event: game 1 x1.0, 2-3 x1.5, 4-5 x2.0, 6-7 x2.5, 8 x3.0. Other playlist lengths (except 6) map proportionally onto this list.
+      - 1.0
+      - 1.5
+      - 1.5
+      - 2.0
+      - 2.0
+      - 2.5
+      - 2.5
+      - 3.0
+    six-games: # MCC 6-game event: x1.0, x1.5, x2.0, x2.0, x2.5, x3.0.
+      - 1.0
+      - 1.5
+      - 2.0
+      - 2.0
+      - 2.5
+      - 3.0
+    no-coin-games: # Playlist games that award no coins (Dodgebolt, the dome): skipped when counting game slots, always x1.0.
+      - dodgebolt
+      - decisiondome
+    outside-championship: 1.0 # Multiplier for a single game started with /mcm play (not part of a championship). Staging tests can set e.g. 2.5.
+  elo-cap-nerf:
+    enabled: false # ELO-cap coin nerf (owner 2026-12-07): a team whose average ELO is over the website's cap earns fewer coins.
+                   # nerf % = percent-per-100 x ceil(points over / 100), at most max-percent (1-100 over = -5%, 101-200 = -10%, ...).
+                   # The 'points over' per team come from the website (/mcm team import confirm). Every positive coin credit of the team is multiplied by (1 - nerf);
+                   # recorded per payment in the results JSON as "nerf". Teams at or under the cap, and weak teams, are unchanged.
+    # nerf % = percent-per-100 x ceil(points over / 100), at most max-percent (1-100 over = -5%, 101-200 = -10%, ...).
+    # The 'points over' per team come from the website (/mcm team import confirm). Every positive coin credit of the team is multiplied by (1 - nerf);
+    # recorded per payment in the results JSON as "nerf". Teams at or under the cap, and weak teams, are unchanged.
+    percent-per-100: 5
+    max-percent: 25
+resource-pack:
+  enabled: true # Serve the MCC resource pack over HTTP and send it to players on join.
+  file: pack/BlockShowdown_Pack.zip # Path under plugins/MinecraftMondayCore/ (falls back to resourcepack/dist/BlockShowdownPack.zip).
+  port: 25582 # Local HTTP port serving the resource pack zip.
+  force: false # Disconnect players who decline the resource pack prompt (false for local testing).
+  public-host: 203.123.104.64 # Optional override hostname for external players; blank uses the hostname each player joined with.
+  prompt: Minecraft Championships uses this pack for the MCC look and sounds.
+briefing:
+  enabled: true
+  seconds: 20
+  skip-in-fast-test: true
+team-import:
+  url: ''
+  key: '' # /mcm team import: reads the teams players picked on the website (Supabase REST, public read-only anon key).
+health-below-name-games-rev: 2
+
+practice: # PRACTICE SERVER ONLY (mcnetwork). Anyone picks a game from the compass, sets rounds/maps, 30 s join window.
+  enabled: true
+  join-seconds: 30
+  two-team-games: # joiners are split into two teams unless they already form exactly two
+    - battlebox
+    - dodgebolt
+  rounds: # game id: [min, max, default] - only games whose plugin reads ctx.practiceRounds
+    hitw:
+    - 1
+    - 10
+    - 3
+    mccskybattle:
+    - 1
+    - 10
+    - 3
+    tgttos:
+    - 1
+    - 10
+    - 6
+    hungergames:
+    - 1
+    - 10
+    - 3
+    rocketspleef:
+    - 1
+    - 10
+    - 3
+    battlebox:
+    - 1
+    - 15
+    - 3
+    dodgebolt:
+    - 1
+    - 10
+    - 3
+    meltdown15:
+    - 1
+    - 10
+    - 3

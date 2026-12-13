@@ -1,0 +1,81 @@
+# McmBingo settings. Everything except coins: is a default, not a researched value; adjust after playtesting.
+# Changes apply at the next game start (world.* settings at the next server start).
+
+# Lockout Bingo as a separate game on the games screen. Owner decision: off.
+lockout-enabled: false
+
+card:
+  # Items per tier on a card: [easy, medium, hard, very hard] (must add up to 25)
+  bingo-mix: [13, 7, 4, 1]
+  lockout-mix: [6, 10, 6, 3]
+  # At most this many squares that can be made from wood alone
+  max-wood-only-items: 2
+  teleport-cooldown-seconds: 45
+
+# MCC coins (base x1.0; the core applies the event multiplier). Source: MCC wiki, Bingo but Fast "Coin Rewards"
+# (https://mcchampionship.fandom.com/wiki/Bingo_but_Fast, current scoring). See game-plugins/COINS.md.
+# Every value is a TEAM pool shared amongst the team: each member gets the MCC per-member share (pool / 4).
+coins:
+  # Bingo: coins per square by tier [easy, medium, hard, very hard]. MCC pays the same for every square: 50.
+  bingo-tier: [45, 45, 45, 45]   # owner 2026-12-11 balance: Bingo still paid the most (MCC 2: 316/player vs ~240 typical) - was 60
+  # % of that for the 1st team to get the square, 2nd, 3rd, ...; the last value also covers every later team
+  bingo-placement-percent: [125, 100]   # owner 2026-12-07 (player idea): a square never loses value; the 1st team gets a +25% bonus, every later team 100% (was MCC 100/80/60/40/20/10)
+  bingo-line-first-4: 55     # owner 2026-12-11 balance: was 75 (250 before 12-07)
+  bingo-line-later: 30       # owner 2026-12-11 balance: was 40
+  bingo-line-max-paid: 12    # [MCC] all 12 lines pay (was OURS cap 6)
+  bingo-full-card: 0         # OURS: MCC has no full-card bonus (0 = off)
+  # Lockout Bingo (OURS: lockout is not in current MCC; old MCC lockout paid per item, see COINS.md)
+  lockout-tier: [100, 100, 100, 100]
+  lockout-line: 200
+  lockout-placement: [0, 0, 0]
+  # Coins for killing a player of another side (OURS; MCC pays nothing, 0 = off)
+  pvp-kill: 0
+
+top:
+  cooldown-seconds: 30
+  # Block /top for a few seconds after taking PvP damage
+  blocked-in-combat: true
+  combat-seconds: 8
+
+cave-finder:
+  cooldown-seconds: 20
+  # Chunks around the player that are scanned (2 = 5x5 chunks, about 80 blocks across)
+  radius-chunks: 2
+
+kit:
+  cooked-beef: 64
+
+world:
+  # owner 2026-12-04: a big ocean ruins Bingo. At most this % of the play area may be ocean (rivers and beaches do not count);
+  # the game looks for another spot until one fits (100 = no limit).
+  max-ocean-percent: 10
+  # Natural mob spawning (animals and hostile mobs). The server's spawn-animals/spawn-monsters=false would
+  # otherwise switch them off in this world too, so the plugin sets this world's spawn flags itself.
+  mob-spawning: true
+  # Owner 2026-12-01: more animals and hostiles so mob drops are gettable. Caps are per world (vanilla 70 / 10);
+  # animal-spawn-ticks: how often animals try to spawn (vanilla 400 = every 20 s). Top-up: every top-up-seconds, around each
+  # player with fewer than animals-near-player animals (48 blocks) a farm animal is spawned on lit grass 20-40 blocks away,
+  # and with fewer than hostiles-near-player hostiles a zombie/skeleton/spider/creeper in a dark cave spot.
+  mobs:
+    monster-cap: 140
+    animal-cap: 40
+    animal-spawn-ticks: 40
+    top-up: true
+    top-up-seconds: 5
+    animals-near-player: 12
+    hostiles-near-player: 8
+  # Let time run during a game (day-night cycle). Off = time stays at start-time.
+  daylight-cycle: true
+  # Time of day at the start of each game (0 = sunrise, 1000 = morning, 13000 = night)
+  start-time: 0
+  # Place a village, temples, a ruined portal, a shipwreck and buried treasure in each game area
+  place-structures: true
+  # Extra worm caves: chance per chunk that a tunnel system starts there, and the share that opens to the surface
+  cave-systems-per-chunk: 0   # 0 = vanilla caves (owner)
+  cave-entrances-per-system: 1.4
+
+debug-timing: false
+
+# Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
+# glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
+team-glow: true

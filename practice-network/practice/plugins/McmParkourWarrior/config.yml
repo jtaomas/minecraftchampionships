@@ -1,0 +1,88 @@
+# Parkour Warrior (spec v2). Values marked "default" are not researched; tune after playtests.
+map:
+  # auto = use com.mcm.games.parkourwarrior.map.CourseMap when present, else the stub course; coursemap; stub
+  generator: auto
+  seed: 20261124
+  # world position of local course coordinates (default: local == world)
+  offset-x: 0
+  offset-y: 0
+  offset-z: 0
+  blocks-per-tick: 30000
+  # Maps: 'classic' (the built-in course) plus private imported maps, each a sub-folder of maps-folder (relative to
+  # plugins/McmParkourWarrior/) holding course.txt + its *.mcmi.gz pieces. Those files are third-party data: they stay
+  # on the server only, never in git or the jar. Each game picks one map at random from the pool (empty = classic and
+  # every map found); '/pw map <id>' forces the next games' map ('/pw map random' undoes it).
+  maps-folder: maps
+  # mcc6_full = the MCC 6 replica imported 1:1 (one line of 24 sections, checkpoints done by the plugin); see tools/mcc6_import.py
+  pool: [mcc6_full]   # owner 2026-12-04: MCC 6 full only
+
+game:
+  countdown-seconds: 10            # default
+  time-seconds: 720                # MCC: 12:00 (was 10:00; nobody finished MCC 1, +2 min; total with countdown+overtime stays under 14 min)
+  overtime-seconds: 30             # researched: 30 s, a fall ends the run
+  scroll-removed-at-seconds-left: 30      # researched (30 s mark)
+  ending-switch-until-seconds-left: 30    # researched (30 s mark)
+  bonus-return-delay-ticks: 30     # default: delay before auto-return after a bonus path's 3rd obstacle
+  end-delay-seconds: 6             # default: results shown before returning to the lobby
+  # Skip (linear replica course only): after skip.after-falls falls OR skip.after-seconds seconds on the same section, the runner gets a
+  # feather (hotbar slot 7) that moves them to the next checkpoint WITHOUT paying the skipped checkpoint's coins (announced as skipped).
+  skip:
+    enabled: true
+    after-falls: 8
+    after-seconds: 90    # owner 2026-12-01: 90 s (was 150); skips give no coins, unlimited
+    max-per-player: 0   # 0 = unlimited
+    # owner 2026-12-04: the last 4 checkpoints before the finish need more before the feather is offered
+    late-checkpoints: 4
+    late-after-falls: 16
+    late-after-seconds: 180
+  start-leash-blocks: 4            # default: how far players may wander during the countdown
+
+daylight:
+  start-time: 0        # morning (sunrise)
+  end-time: 12500      # sunset
+
+# /pw ghost [on|off] sets this: true = runners are invisible to each other except their team leather boots (MCC style:
+# no body, name tag, held item or other armour), false = fully visible.
+# Player collision is off either way (scoreboard team collision rule NEVER).
+ghost-players: true
+
+players:
+  translucent: true    # older name of ghost-players (boots-only invisibility)
+  hide-within: 0       # default 0 = off; >0 fully hides runners closer than this (blocks) - note: hiding also removes tab entries
+  show-again-at: 5
+  fall-margin-below-course: 8   # default: global fall line below the lowest course block
+
+spectators:
+  bounds-margin: 40    # default
+
+timed:
+  warn-particle: DUST
+
+# Coins (no medals, no team multiplier): every challenge pays straight away; base x1.0, the core applies the event multiplier.
+# The old medal-based tables (stone/bronze/silver/gold, team multiplier) are gone. See game-plugins/COINS.md.
+# Main challenge = main coins; bonus track 1/2/3 of a hub (bronze/silver/gold) pays more; both grow by stage-scale per stage above 1.
+# Finishing an ending (Easy / Medium / Hard) pays a finish bonus.
+coins:
+  main: 10   # owner 2026-12-11 balance: Parkour Warrior paid ~300/player in MCC 2 vs ~240 typical - was 12
+  stage-scale: 0.15
+  bonus:
+    bronze: 8    # owner 2026-12-11 balance: was 10/15/20
+    silver: 12
+    gold: 16
+  ending:
+    easy: 25     # owner 2026-12-11 balance: was 30/60/100
+    medium: 50
+    hard: 80
+  # A linear replica map (format linear, one line of sections, no branches or difficulty multipliers) pays from its own block,
+  # keyed by the map id: checkpoints = coins per checkpoint in course order (the last entry repeats), or checkpoint = one value
+  # for all; finish = the course completion. Missing = coins.main x stage-scale per stage / ending.hard. Reason lines read
+  # "Checkpoint N completed" and "Course completed".
+  course:
+    mcc6_full:
+      # 23 checkpoints, 8 stages of 3 sections (stage 1: 4 coins ... stage 8: 8 coins), the stage scale of coins.main
+      checkpoints: [10, 10, 10, 12, 12, 12, 12, 12, 12, 15, 15, 15, 15, 15, 15, 18, 18, 18, 20, 20, 20, 20, 20]   # owner 2026-12-11 balance: x0.8
+      finish: 80      # the last section, The Final Tower (= the hard-ending value; there is one ending)
+    mcc10_full:
+      # 23 checkpoints, 8 stages of 3 sections, same scale as mcc6_full
+      checkpoints: [10, 10, 10, 12, 12, 12, 12, 12, 12, 15, 15, 15, 15, 15, 15, 18, 18, 18, 20, 20, 20, 20, 20]   # owner 2026-12-11 balance: x0.8
+      finish: 80      # the last section, The Final Tower

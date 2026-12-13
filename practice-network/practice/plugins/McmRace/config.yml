@@ -1,0 +1,139 @@
+# Race - settings (elytra and boat races split out of TGTTOS). Values are defaults, not researched; adjust after playtesting.
+
+# Map classes in preferred order (fully-qualified). Missing classes are skipped with a warning.
+maps:
+  - com.mcm.games.race.maps.b.KiteFestival
+  - com.mcm.games.race.maps.b.FrozenCanal
+# Also load any other TgMap class found in com.mcm.games.race.maps.* inside the jar.
+auto-discover: true
+# owner 2026-12-04: maps taken out of the game (ids)
+removed-maps: [kite_festival, hylur_boat, hylur_northarc, hylur_ribcage, hylur_elytra, hylur_rings]   # owner 2026-12-07: Hylur Elytra + Hylur Rings out, 9 maps left
+# Development stub map (com.mcm.games.race.stub.StubBridgeMap): always | auto (only if fewer real maps than rounds) | never
+stub-map: never
+# false = every map uses a fixed seed (validated layout); true = new seed each game (variants are re-rolled anyway).
+random-seeds: false
+
+debug-timing: true           # log ms per map-paste tick (chunks loaded async, <= 15 ms of block writes per tick)
+
+rounds: 8                    # owner 2026-12-04: 8 maps left after removals. owner 2026-11-30: TSF 1-4, Kite Festival, Frozen Canal, Hylur Elytra, Hylur Boat, Loop Lake
+race:                        # Race rules - defaults, not researched
+  finish: line               # line = crossing the map's finish line / gate volume finishes you; chickens = old TGTTOS goal
+  snowballs: false           # true = racers also get kit.snowballs
+  punching: false            # true = player punches knock back as in TGTTOS
+  hide-racers: true          # true = racers cannot see each other (player, armour, elytra, boat) and never collide; you still see your own boat
+round-seconds: 300           # default limit for a map that sets none (maps' own map.yml round-seconds win over this)
+max-round-seconds: 210       # 0 = off. Hard cap on every map's own limit (owner 2026-12-01: Race was the longest game, 24 min)
+round-seconds-by-map:        # per-map override (wins over map.yml and the cap); map id -> seconds
+  looplake: 240
+  hylur_boat: 210
+  frozen_canal: 330
+  hylur_descent: 360           # owner 2026-12-07: both Hylur boat races 6 min (could not be finished in ~3 min); 50% time skip still applies
+  hylur_grandloop: 360
+  hylur_rings: 310             # owner 2026-12-06: original Hylur elytra course, ~6.9 km (glide sim ~200 s)
+pre-round-seconds: 10        # in the start strip with the kit in hand; the last 3 s are the 3-2-1 title (was 15)
+intermission-seconds: 5      # round results before the next map (was 6); the next map is pasted during the round
+time-skip:
+  enabled: true              # (default, MCC Island rule)
+  finished-fraction: 0.5
+  seconds-left: 15           # was 20
+  finished-fraction-2: 0.8   # second tier: this share finished -> seconds-left-2 (0 = off)
+  seconds-left-2: 6
+  after-first-finish-seconds: 100  # 0 = off. The round ends this long after the FIRST finisher, even if < 50% have finished
+
+world:
+  base-y: 64                 # world y of local y = 0
+  map-spacing: 600           # each map slot sits at x = slot * spacing
+
+kit:
+  concrete: 64
+  snowballs: 25              # owner (playtest 2): 25 per attempt, refilled on every respawn
+  fireworks: 2               # elytra maps (default)
+  pickaxe: IRON_PICKAXE      # (default) no enchantments
+
+knockback:                   # (default) vanilla-like values; no damage is ever dealt
+  punch-horizontal: 0.42
+  punch-vertical: 0.36
+  sprint-bonus: 0.35
+  snowball: 1.375            # owner (playtest 2): 2.5x the old 0.55; horizontal push in the snowball's travel direction
+  snowball-vertical: 0.45    # owner (playtest 2): was 0.30; upward part of a snowball hit (on-foot vertical push is capped at 0.45)
+  log-snowball-hits: true    # log every snowball hit on a player and why it was accepted / rejected
+  hit-cooldown-ticks: 10     # min ticks between two knockbacks on the same victim (vanilla i-frames)
+  glide-multiplier: 1.6      # (default) knockback on a gliding victim is added to its flight velocity, times this
+
+bridging:                    # owner decision (playtest 1): the concrete stack never runs out
+  infinite-blocks: true      # top the team concrete back up to kit.concrete after every placement
+  refill-delay-ticks: 1      # (default) 1 = next tick, i.e. instant; raise for a visible refill delay
+
+elytra:
+  floor-drop-delay-seconds: 0  # (default) elytra maps: at GO the barrier opens but the gantry floor stays this long,
+                               # so racers can shove each other off before it drops. 0 = drop at GO.
+  # owner (feedback 3): crashing kills on maps that opt in (Kite Festival) - no real damage, the racer goes back to
+  # the last checkpoint. Measured every tick from the racer's movement, not vanilla's fly-into-wall threshold.
+  crash-kills: true
+  crash-min-speed: 0.25        # blocks/tick (5 b/s): a glide at least this fast that stops at a wall = crash
+  crash-keep: 0.4              # ... "stops" = less than this share of the horizontal speed is left in one tick
+  hard-landing-speed: 0.75     # blocks/tick downwards (15 b/s) while gliding, then on the ground = crash
+  hard-fall-blocks: 8          # a fall of this many blocks (not into water) = crash
+  floor-kills: false           # discussed, NOT decided: touching the canyon floor = crash (landing field is exempt)
+
+karma:                       # (default) thresholds; karma decays every second
+  enabled: false             # owner (playtest 2): karma off - no karma gain, glow, slowness, punch lock, extra or reduced knockback
+  per-punch: 1.0
+  same-victim-bonus: 0.5     # extra karma when punching the same player again within same-victim-seconds
+  same-victim-seconds: 5
+  decay-per-second: 0.35
+  more-knockback-from: 3.0   # from this karma the puncher takes extra knockback
+  knockback-per-karma: 0.08  # +8% knockback taken per karma point above the threshold
+  max-knockback-mult: 1.8
+  glow-from: 6.0             # red glow (+ slowness if enabled)
+  slowness: true
+  lock-from: 9.0             # punching disabled for lock-seconds
+  lock-seconds: 4
+  snowball-hits-count: false # (default) true = a snowball hit adds karma like a punch
+  # victims: each recent hit taken reduces knockback received, decays per second
+  hit-protection-per-hit: 0.07
+  hit-protection-max: 0.45
+  hit-protection-decay: 0.5
+
+# OURS: Race (elytra and boat races) is not an MCC game. It uses the MCC TGTTOSAWAF coins, the closest MCC race.
+# owner 2026-12-01: 9 rounds stay (more fun); every per-round value is MCC x0.867 so the game totals 1.3x MCC (6 rounds)
+coins:
+  finish-first: 28          # owner 2026-12-11 balance (MCC 3 re-check): Race paid 325/player in MCC 3 vs ~260 typical -> x0.8 (was 35)
+  finish-step: 1             # MCC: 1 less per lower placement (40, 39, 38, ...)
+  finish-minimum: 0
+  top10-bonus: [55, 52, 49, 45, 42, 38, 34, 31, 28, 24]   # x0.8 (was 69..30)
+  team-bonus: [70, 52, 34, 18]   # x0.8 (was 87/65/43/22), shared
+  line-bonus-tier: [5, 15]   # OURS (owner feedback 3; MCC has no line bonus): per gate group the best tier flown pays once: medium (orange) 5, hard (red) 15
+  line-bonus-cap: 75         # OURS: max per racer per round; paid only on finishing
+
+bonus:                       # line bonus (maps with colour-coded gates: Kite Festival, Frozen Canal); coins under coins.line-bonus-*
+  enabled: false              # owner 2026-12-04: no path/line bonuses; only finishing order pays
+
+hud:                         # owner 2026-12-07: action bar while racing
+  position: true             # your place and split gap to the leader in front of the race line ("3rd • +4.2s", leader "1st")
+  refresh-ticks: 5           # how often the action bar is refreshed while racing (2-20)
+
+chickens:
+  count: 10                  # minimum; a map's finish row gets one chicken on every spot (owner, feedback 3)
+  wander: false              # owner (feedback 3): the chickens stand in a row along the finish line (AI off; put back if pushed)
+
+goal:
+  chicken-name: "&e&lPunch me!"  # always-visible name tag of real goal chickens (& colour codes); decoys have none
+  decoys: false                  # owner (feedback 3): no fake chickens - "everyone knows where the ending is". true = the
+                                 # playtest-2 wandering decoys come back (code kept)
+  decoy-penalty-seconds: 0       # reserved for later: punching a decoy currently does nothing
+  decoy-message: "haha lol"      # (decoys only) what a punched decoy answers (to the puncher)
+  decoy-leash-radius: 4          # wandering decoys are put back when they stray further than this from home
+  log-punches: true              # log every chicken punch and why it was accepted / rejected
+
+# Pun death lines (%s = player name). Leave empty to use the built-in list.
+puns-void: []
+puns-hazard: []
+
+# owner 2026-12-07: boat speed on drops ("glitchy ... you kind of teleport downwards"). Read at every game start, tweak live.
+boat-glide:
+  gain-per-block: 0.06        # extra speed (blocks/tick) per block fallen since leaving the ice (was 0.10)
+  max-step-per-tick: 0.06     # most speed added per tick while airborne, so it eases in (0 = old instant jump)
+  smooth-fall: true           # true = keep the boat's own fall (+ lead below); false = old ping-compensated push down
+  push-every-ticks: 2         # owner 2026-12-09 (rubber banding): push the boat at most every N ticks while airborne (1 = every tick)
+  fall-lead: 0.5              # pushed fall speed leads the measured one by (1 + ping-ticks * this) ticks of gravity (0 = hangs, 1 = old dive)

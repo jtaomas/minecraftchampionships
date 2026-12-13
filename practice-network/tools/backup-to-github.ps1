@@ -49,6 +49,23 @@ try {
         $path = "$prefix/" + ($rel -replace '\\', '/')
         & $git update-index --add --cacheinfo "100644,$hash,$path"
     }
+    # practice changes to the MCC core and games: one patch against the main commit they were copied from
+    $srcRoot = "$root\mcc-src"
+    if (Test-Path "$srcRoot\BASE_COMMIT.txt") {
+        $srcBase = (Get-Content "$srcRoot\BASE_COMMIT.txt").Trim()
+        $srcPaths = @('plugin-src') + (Get-ChildItem "$srcRoot\game-plugins" -Directory | % { "game-plugins/$($_.Name)" })
+        $mainIndex = $env:GIT_INDEX_FILE
+        $env:GIT_INDEX_FILE = Join-Path $tmp 'src-index'
+        Remove-Item $env:GIT_INDEX_FILE -ErrorAction SilentlyContinue
+        & $git read-tree $srcBase
+        $ErrorActionPreference = 'Continue'; & $git -c core.autocrlf=false -c core.safecrlf=false "--work-tree=$srcRoot" add -A -- @srcPaths 2>&1 | Out-Null; $ErrorActionPreference = 'Stop'
+        $patch = (& $git diff --cached --no-renames $srcBase -- @srcPaths) -join "`n"
+        $env:GIT_INDEX_FILE = $mainIndex
+        $patchFile = Join-Path $tmp 'mcc-practice.patch'
+        [IO.File]::WriteAllText($patchFile, "# Practice-server changes to the MCC core/games, against main $srcBase`n# Apply in a checkout: git apply mcc-practice.patch`n$patch`n", (New-Object Text.UTF8Encoding $false))
+        $hash = (& $git hash-object -w --no-filters $patchFile).Trim()
+        & $git update-index --add --cacheinfo "100644,$hash,$prefix/mcc-practice.patch"
+    }
     $tree = (& $git write-tree).Trim()
     Remove-Item Env:GIT_INDEX_FILE
     $baseTree = (& $git rev-parse "$base^{tree}").Trim()

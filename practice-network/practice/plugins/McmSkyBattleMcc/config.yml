@@ -1,0 +1,87 @@
+# Sky Battle (MCC 1:1, internal game id mccskybattle) - McmSkyBattleMcc on the islands map from McmSkyBattle.
+# Spec: game-plugins/SkyBattle/SPEC_1to1.md. "/sbm reload" applies from the next game.
+
+rounds: 3
+countdown-seconds: 10         # frozen "ROUND STARTS IN" countdown on the spawn islands
+round-end-seconds: 7          # pause after a round before the map is rebuilt
+end-delay-seconds: 8          # pause after the last round before the core returns everyone to the hub
+
+kill-credit-seconds: 10
+announce-remaining: [10, 5, 3, 2]
+
+# MCC 30 coins (base x1.0, the core applies the event multiplier). Per round.
+coins:
+  kill: 50                    # owner 2026-12-11 balance (MCC 3 re-check): MCC 3 207/player vs ~260 typical -> x1.25 (was MCC 40)
+  survive-death: 2.5          # every other player who dies while you are alive (was 2)
+  alive-at-end: 62            # round pot, split among the surviving members of the winning team (was 50)
+  team-bonus: [81, 69, 58, 46, 36, 28, 20, 15, 10, 6]   # x1.25 (was MCC 65..5); by order knocked out; pool, core divides by 4 per member
+
+death:
+  void-depth: 12
+
+# Border (GUESS timetable from the spec: radii, speed and damage are not public). Seconds are after GO.
+border:
+  enabled: true
+  start-margin: 8             # walls start at map radius + this
+  # owner 2026-12-01: NO round time limit; the round ends when one team is left.
+  walls-start: 0              # walls start closing at GO...
+  walls-at-mid: 180           # ...and reach the mid island (+ mid-margin) 3:00 after GO (owner 2026-12-06: round over in ~5:00)
+  mid-margin: 6
+  floor-end-below-centre: 14  # the floor rises (with the height limit) to this many blocks below the mid island floor
+  mid-hold-seconds: 60        # walls hold on the mid island this long (3:00-4:00)...
+  final-seconds: 60           # ...then close down to 1 block over this many seconds (4:00-5:00)
+  damage-hp: 2.0              # hp per damage tick while outside (2 hp = 1 heart)
+  damage-interval-ticks: 10
+  warn-distance: 10
+  particles-distance: 24
+
+# MCC height limit (owner 2026-12-06). Starts the moment the walls reach the mid island (border.walls-at-mid) and comes
+# down from above the highest build point to just above the centre island floor, pushing the last players into one fight.
+# Shown as a red boss bar (current limit Y) and a red particle layer; living players above it take damage (spectators never).
+# Defaults: Blizzard 39 blocks in ~52 s, Coral 61 in ~81 s, Metro 50 in ~67 s -> on the floor by 3:52-4:21, walls 1 block at 5:00.
+height-limit:
+  enabled: true
+  start-above-map-top: 26     # start Y = the map's highest block + this (2 above the build cap, map.build-height-above-map)
+  end-above-centre-floor: 5   # end Y = the centre island floor + this (room to stand and fight, no towering)
+  # owner 2026-12-09: on the three MCC maps the limit stops 4 blocks above the raised centre ring instead (map y, above
+  # map.base-y), so only the walls push players down into the inner valley / courtyard / plaza.
+  end-y:
+    blizzard: 23              # owner 2026-12-11: world Y 123 (base-y 100 + 23), just stops skybasing
+    coral: 15                 # ring around the valley, highest ground y 11 + 4
+    metro: 26                 # ring around the sunken plaza y 22 + 4
+  sync-with-walls: [blizzard]  # owner 2026-12-11: these maps lower the limit from GO, reaching end-y as the walls reach the middle
+  blocks-per-second: 0.75     # lowering speed...
+  max-seconds: 90             # ...but it always reaches the end within this many seconds (faster on taller maps)
+  damage-hp: 1.0              # hp per damage tick while above the limit (1 hp = half a heart)
+  damage-interval-ticks: 10   # -> 1 heart per second
+  warn-distance: 4            # action-bar warning when the limit is this close above your head
+
+skymart:
+  enabled: true
+  diamonds-per-kill: 1
+
+map:
+  layout: random              # owner 2026-12-11: 3 rounds = the 3 maps in random order. rotate = Blizzard, Coral, Metro in turn; random = any of them, no repeat;
+  rotate-each-round: true     # owner 2026-12-09: with rotate / random every round is the next map (3 rounds = all 3 maps)
+                              # blizzard | coral | metro = always that map; islands = old procedural generator.
+                              # The three maps are MCC recreations, map by Noxcrew / Minecraft Championship. In game: /sbm map <name>
+  seed: 0                    # 0 = new random seed every game (same map for all 3 rounds)
+  base-y: 100
+  min-wedges: 2
+  max-wedges: 12
+  build-height-above-map: 24
+  spectator-margin: 24
+  fluid-physics: true
+  clear-ms-per-tick: 20
+  blocks-per-tick: 40000
+
+world:
+  difficulty: normal
+  natural-regeneration: true
+  fall-damage: true
+  block-portals: true
+  block-ender-chests: true
+
+# Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
+# glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
+team-glow: true

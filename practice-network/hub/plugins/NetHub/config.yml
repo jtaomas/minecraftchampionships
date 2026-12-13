@@ -12,7 +12,7 @@ servers:
     slot: 13
     item: IRON_SWORD
     name: '&b&lMCC Practice'
-    lore: ['&7Ice boats, parkour, elytra, duels,', '&7bridging and Bingo practice.']
+    lore: ['&7Play MCC games with any number', '&7of players. Pick the rounds and maps.']
     port: 25602
   mcc:
     slot: 15

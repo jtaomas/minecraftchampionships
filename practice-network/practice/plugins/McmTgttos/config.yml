@@ -1,0 +1,120 @@
+# To Get To The Other Side - settings. Values marked (default) are not researched; adjust after playtesting.
+
+# Map classes in preferred order (fully-qualified). Missing classes are skipped with a warning.
+maps:
+  - com.mcm.games.tgttos.maps.a.LaundryLineMap
+  - com.mcm.games.tgttos.maps.a.DamFaceMap
+  - com.mcm.games.tgttos.maps.a.BookshelfRunMap
+  - com.mcm.games.tgttos.maps.b.TicketGates
+# (feedback 3: Kite Festival, Frozen Canal and imported elytra / boat / drop maps moved to the Race plugin; Orchard Drop deleted)
+# Also load any other TgMap class found in com.mcm.games.tgttos.maps.* inside the jar.
+auto-discover: true
+# owner 2026-12-04: maps taken out of the game (ids)
+removed-maps: [bookshelf_run, tg_skydive]
+# Development stub map (com.mcm.games.tgttos.stub.StubBridgeMap): always | auto (only if fewer real maps than rounds) | never
+stub-map: off 
+# false = every map uses a fixed seed (validated layout); true = new seed each game (variants are re-rolled anyway).
+random-seeds: false
+
+debug-timing: true           # log ms per map-paste tick (chunks loaded async, <= 15 ms of block writes per tick)
+
+rounds: 9                    # owner 2026-11-30: Laundry Line, Dam Face, Bookshelf Run, Ticket Gates + Sky Race Red, TG Badlands, Industry, Pits, Skydive
+round-seconds: 300
+pre-round-seconds: 15        # in the start strip with the kit in hand; the last 3 s are the 3-2-1 title
+intermission-seconds: 6      # round results before the next map
+time-skip:
+  enabled: true              # (default, MCC Island rule)
+  finished-fraction: 0.5
+  seconds-left: 20
+
+world:
+  base-y: 64                 # world y of local y = 0
+  map-spacing: 600           # each map slot sits at x = slot * spacing
+
+kit:
+  concrete: 64
+  snowballs: 25              # owner (playtest 2): 25 per attempt, refilled on every respawn
+  snowball-regen-seconds: 3  # owner (2026-11-25): one snowball comes back every 3 s, up to kit.snowballs (0 = off)
+  fireworks: 2               # elytra maps (default)
+  pickaxe: IRON_PICKAXE      # (default) no enchantments
+
+knockback:                   # (default) vanilla-like values; no damage is ever dealt
+  punch-horizontal: 0.42
+  punch-vertical: 0.36
+  sprint-bonus: 0.35
+  snowball-back: 0.64        # owner (2026-11-29): horizontal push when hit from behind = 1.6x vanilla (vanilla 0.4)
+  snowball-front: 1.00       # owner (2026-11-29): horizontal push when hit from the front = 2.5x vanilla; sides blend smoothly
+  snowball: 1.375            # (unused since 2026-11-29; kept for reference) the old flat push
+  snowball-vertical: 0.45    # owner (playtest 2): was 0.30; upward part of a snowball hit (on-foot vertical push is capped at 0.45)
+  log-snowball-hits: true    # log every snowball hit on a player and why it was accepted / rejected
+  hit-cooldown-ticks: 10     # min ticks between two knockbacks on the same victim (vanilla i-frames)
+  glide-multiplier: 1.6      # (default) knockback on a gliding victim is added to its flight velocity, times this
+
+bridging:                    # owner decision (playtest 1): the concrete stack never runs out
+  infinite-blocks: true      # top the team concrete back up to kit.concrete after every placement
+  refill-delay-ticks: 1      # (default) 1 = next tick, i.e. instant; raise for a visible refill delay
+
+elytra:
+  floor-drop-delay-seconds: 3  # (default) elytra maps: at GO the barrier opens but the gantry floor stays this long,
+                               # so racers can shove each other off before it drops. 0 = drop at GO.
+  # owner (feedback 3): crashing kills on maps that opt in (Kite Festival) - no real damage, the racer goes back to
+  # the last checkpoint. Measured every tick from the racer's movement, not vanilla's fly-into-wall threshold.
+  crash-kills: true
+  crash-min-speed: 0.25        # blocks/tick (5 b/s): a glide at least this fast that stops at a wall = crash
+  crash-keep: 0.4              # ... "stops" = less than this share of the horizontal speed is left in one tick
+  hard-landing-speed: 0.75     # blocks/tick downwards (15 b/s) while gliding, then on the ground = crash
+  hard-fall-blocks: 8          # a fall of this many blocks (not into water) = crash
+  floor-kills: false           # discussed, NOT decided: touching the canyon floor = crash (landing field is exempt)
+
+karma:                       # (default) thresholds; karma decays every second
+  enabled: false             # owner (playtest 2): karma off - no karma gain, glow, slowness, punch lock, extra or reduced knockback
+  per-punch: 0
+  same-victim-bonus: 0     # extra karma when punching the same player again within same-victim-seconds
+  same-victim-seconds: 5
+  decay-per-second: 0.35
+  more-knockback-from: 3.0   # from this karma the puncher takes extra knockback
+  knockback-per-karma: 0.08  # +8% knockback taken per karma point above the threshold
+  max-knockback-mult: 1.8
+  glow-from: 6.0             # red glow (+ slowness if enabled)
+  slowness: true
+  lock-from: 9.0             # punching disabled for lock-seconds
+  lock-seconds: 4
+  snowball-hits-count: false # (default) true = a snowball hit adds karma like a punch
+  # victims: each recent hit taken reduces knockback received, decays per second
+  hit-protection-per-hit: 0
+  hit-protection-max: 0.45
+  hit-protection-decay: 0.5
+
+# MCC coins, TGTTOSAWAF (base x1.0; the core applies the event multiplier). Source: MCC wiki, TGTTOSAWAF "Coin Rewards"
+# (https://mcchampionship.fandom.com/wiki/TGTTOSAWAF; research/mcc_archive/tgttos). See game-plugins/COINS.md.
+# owner 2026-12-01: 9 rounds stay (more fun); every per-round value is MCC x0.867 so the game totals 1.3x MCC (6 rounds)
+coins:
+  finish-first: 21          # owner 2026-12-11 balance x0.6: TGTTOS paid ~410/player in MCC 1 and 2 vs ~240 typical (was 35)
+  finish-step: 1             # [MCC] 1 less per lower placement (40, 39, 38, ...)
+  finish-minimum: 0
+  top10-bonus: [41, 39, 37, 34, 31, 29, 26, 23, 21, 18]   # x0.6 (was 69..30)
+  team-bonus: [52, 39, 26, 13]   # x0.6 (was 87/65/43/22), shared
+  line-bonus-tier: [5, 15]   # OURS, OFF (bonus.enabled: false): per gate group the best tier flown would pay medium 5, hard 15
+  line-bonus-cap: 75         # OURS, OFF: max per racer per round
+  checkpoint: 0              # [MCC] off: MCC pays nothing for checkpoints (was OURS 2 each, first time per round)
+  checkpoint-cap: 0          # [MCC] off (was OURS 10)
+
+bonus:                       # line bonus (maps with colour-coded gates: Kite Festival, Frozen Canal); coins under coins.line-bonus-*
+  enabled: false             # [MCC] no line bonus (MCC has none); gates stay as route markers
+
+chickens:
+  count: 10                  # minimum; a map's finish row gets one chicken on every spot (owner, feedback 3)
+  wander: false              # owner (feedback 3): the chickens stand in a row along the finish line (AI off; put back if pushed)
+
+goal:
+  chicken-name: "&e&lPunch me!"  # always-visible name tag of real goal chickens (& colour codes); decoys have none
+  decoys: false                  # owner (feedback 3): no fake chickens - "everyone knows where the ending is". true = the
+                                 # playtest-2 wandering decoys come back (code kept)
+  decoy-penalty-seconds: 0       # reserved for later: punching a decoy currently does nothing
+  decoy-message: "haha lol"      # (decoys only) what a punched decoy answers (to the puncher)
+  decoy-leash-radius: 4          # wandering decoys are put back when they stray further than this from home
+  log-punches: true              # log every chicken punch and why it was accepted / rejected
+
+# Pun death lines (%s = player name). Leave empty to use the built-in list.
+puns-void: []
+puns-hazard: []

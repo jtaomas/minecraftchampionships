@@ -1,0 +1,103 @@
+# Modern 1.21.1 MCC-faithful Survival Games / Hunger Games (hungergames)
+# Wiki-researched MCC rules vs configurable defaults are documented in README.md.
+
+prefer-imported-maps: true
+default-map: ""
+
+rounds: 3                     # owner 2026-12-07: 3 rounds (was 2); coins are split by the rounds played
+round-maps: # owner 2026-12-04: Balrog removed
+  - winter_wonderland
+  - imaginaerum
+  - pixar               # owner 2026-12-07: Disney Pixar, no cornucopia (open plaza round the pool)
+
+timings:
+  countdown-seconds: 12
+  grace-seconds: 25                     # owner 2026-12-01: 25 s (was 20); the timers below lost 5 s so the round still ends at the same clock
+  game-seconds: 350                     # owner 2026-12-07: faster round; Last Stand starts at 290 s, 60 s before the timer ends (round ends 6:15 after GO)
+  round-intermission-seconds: 8
+  refill-middle: false                  # owner 2026-12-07: middle-chest refill removed (too strong); true = refill + announcement again
+  refill-at-elapsed-seconds: 263        # only used when refill-middle is true: MIDDLE (cornucopia) chests, seconds after PvP starts
+  crate-count: 4
+  crate-drop-seconds: 16
+  crate-break-seconds: 6
+  last-stand-decay-interval-seconds: 3
+
+border:
+  initial-radius: 124
+  last-stand-radius: 20
+  stages:
+    # Owner 2026-12-07: ~28 % faster to make up for the removed middle refill. Waits count from the end of the 25 s grace.
+    # After GO: 1:45 shrink to 55 % (45 s, done 2:30), 2:45 warning, 3:15 final shrink to the Last Stand radius,
+    # Last Stand at 5:15 (was 7:18), round timer ends 6:15 (game-seconds 350), then overtime if 2+ teams are left.
+    - { wait: 80, shrink: 45, radius-percent: 55 }
+    - { wait: 45, shrink: 120, radius-percent: 0 }
+  # Height limit after the final shrink (owner 2026-12-07, like Sky Battle): when Last Stand starts, a ceiling comes down
+  # from just above the highest block in the Last Stand area to a few blocks above its ground, so nobody can camp on a
+  # roof. Living players whose feet are above it take damage (like outside the border) and get a TOO HIGH title +
+  # action-bar warning; blocks cannot be placed above it. Shown as a red boss bar (current Y) and a red particle layer.
+  # Keeps going in overtime. Never drops below a coin crate that is still in play.
+  height-limit:
+    enabled: true
+    start-above-top: 2          # start Y = the highest block inside the border + 1 + this
+    end-above-ground: 3         # end Y = the map centre's standing level (pad floor + 1) + this: everyone fights on the ground
+    with-final-shrink: true     # owner 2026-12-09: starts with the FINAL SHRINK and reaches the end as Last Stand starts (over the
+                                # shrink's seconds), from above the highest block inside the border (trees, circus top...)
+    seconds: 75                 # only used when with-final-shrink is false (then it starts at Last Stand)
+    damage-hp: 1.0              # hp per damage tick while above it (1 hp = half a heart)...
+    damage-interval-ticks: 10   # ...every this many ticks (-> 1 heart per second)
+
+combat:
+  mace-max-damage: 11.0
+  kill-assist-window-seconds: 10
+  tnt-fuse-ticks: 45
+
+coins:
+  scale-for-multi-round: true          # [MCC] every value below is MCC's one-game value, divided by the rounds played (3 rounds = a third each)
+  kill: 65                   # [MCC] per elimination (3 rounds -> 21.67 per kill)
+  outlive: 3                 # [MCC] each time another player is eliminated while you are alive (3 rounds -> 1.0)
+  airdrop: 180               # [MCC] team pool per crate, split by rounds (3 rounds -> 60 per crate)
+  placement: [650, 600, 560, 520, 480, 450, 420, 390, 360, 330]   # [MCC] team placement, shared (3 rounds -> 216.67..110 each)
+
+# Chest loot extras (owner 2026-12-07). Every chest rolls its normal 5-10 weighted items, then each line below is its
+# own independent flat chance on top (it never replaces a rolled item; a chest never overflows its 27 slots).
+# Read at the start of every round, so a change here needs no rebuild (a config reload / restart is enough).
+loot:
+  diamond-piece-chance: 0.02           # each of diamond sword / helmet / chestplate / leggings / boots (was 0.05)
+  trident-chance: 0.01                 # Loyalty I trident, really rare (no longer in the weighted pool)
+  multishot-book-chance: 0.02          # Multishot I enchanted book
+  raw:                                 # raw crafting resources (players start with crafting tables)
+    sticks:      { chance: 0.60, min: 3, max: 8 }
+    iron-ingots: { chance: 0.30, min: 8, max: 12 }
+    gold-ingots: { chance: 0.20, min: 3, max: 6 }
+    leather:     { chance: 0.15, min: 8, max: 12 }
+    string:      { chance: 0.20, min: 3, max: 6 }
+    feathers:    { chance: 0.20, min: 4, max: 8 }
+    flint:       { chance: 0.15, min: 2, max: 4 }    # + feathers + sticks = arrows
+    lapis:       { chance: 0.12, min: 2, max: 4 }    # enchanting tables have no free lapis
+    diamonds:    { chance: 0.04, min: 1, max: 2 }
+
+# End-of-round Glowing: every living player glows once ANY condition below is met (re-applied each second, removed at round end).
+glowing:
+  enabled: true
+  at-last-stand: true                  # when the Last Stand phase begins (border at final size)
+  when-players-left: 4                 # when this many or fewer players remain (0 = off; needs 2+ teams)
+  seconds-before-end: 60               # when this many seconds of round time remain (0 = off)
+
+# MCC death graves: on death the player's items go into a grave chest (+ their head on top) at the death spot instead of
+# dropping on the ground; anyone alive opens it and takes what they want; it vanishes once empty and at the end of the round.
+# Void / lava / mid-air deaths use the nearest safe ground (or the player's last safe spot).
+graves:
+  enabled: true
+
+# Owner 2026-12-07: enchanting tables no longer get free lapis; lapis is a chest drop (loot.raw.lapis: 12 % per chest, 2-4).
+# true = the old behaviour (64 lapis in every table, slot locked).
+enchanting:
+  free-lapis: false
+
+# Owner 2026-12-07: ~20 anvils per map (map.yml anvils:, placed at round start). true = they never chip or break.
+anvils:
+  unbreakable: true
+
+# owner 2026-12-11: no fall damage for the opening drop (from GO) on these maps
+no-fall-damage-at-start: [pixar]
+no-fall-damage-seconds: 30
