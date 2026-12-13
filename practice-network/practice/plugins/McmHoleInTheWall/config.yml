@@ -7,7 +7,7 @@ round-seconds: 0                   # owner 2026-12-01: no time limit, a round en
 # MCC: "GAME STARTING IN: 00:10" / "Starting in 10" on the platform.
 countdown-seconds: 10              # [MCC] (was 5)
 # MCC: after "Round Over!" the top bar shows NEXT ROUND IN (~30 s in total = this + the countdown).
-between-rounds-seconds: 20         # [MCC] (was 4)
+between-rounds-seconds: 3          # owner 2026-12-13: short pause between rounds (was 20; plus the 10 s countdown)
 
 # Log every wall's pattern and types to the console.
 debug-walls: false
