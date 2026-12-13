@@ -30,6 +30,16 @@ Router: forward 24454 and 25581 to this PC. Keep the router's DoS protection off
 - `practicecore` (practice): practice lobby, menu, mode registry for drills.
 Build a Paper plugin: `tools\build-paper-plugin.ps1 -Name <src folder> -Dest <server folder>[,...]`.
 
+## MCC Practice (practice\)
+- Own copy of the MCC core + 13 games (from main, see `mcc-src\BASE_COMMIT.txt`), patched in `mcc-src\` behind
+  `practice.enabled` (the tournament server never gets these builds). Changes vs main: `practice-network/mcc-practice.patch` on GitHub.
+- Build: `tools\build-mcc-core.ps1 -Dest C:\Users\duoka\mcnetwork\practice`, `tools\build-mcc-game.ps1 -Game <Game> -Dest ...`
+  (both refuse to deploy into the tournament folder).
+- Compass -> game -> rounds/maps -> 30 s join window (`/practice join|leave|cancel|stop`). Round ranges: core config `practice.rounds`.
+- Results, ELO, website team import, championships are off in practice\plugins\MinecraftMondayCore\config.yml.
+- Race is hidden until the owner supplies practice maps. Free play (Race, Parkour Warrior, Ace Race, Dropper) is not built yet.
+- The practice resource pack is served on port 25582 (needs a router forward); without it practice plays without the MCC pack.
+
 ## Secrets
 `proxy\forwarding.secret` and the `secret:` in each `config\paper-global.yml` (and the MCC server's) must match. They are
 never committed; the backup redacts them.
