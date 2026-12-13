@@ -2290,6 +2290,516 @@ index 00000000..25a84089
 +        return String.format(Locale.ROOT, "%d:%02d.%02d", ms / 60000, (ms / 1000) % 60, (ms % 1000) / 10);
 +    }
 +}
+diff --git a/game-plugins/Race/maps/capy_canyon/blocks.mcmi.gz b/game-plugins/Race/maps/capy_canyon/blocks.mcmi.gz
+new file mode 100644
+index 00000000..14d6dba2
+Binary files /dev/null and b/game-plugins/Race/maps/capy_canyon/blocks.mcmi.gz differ
+diff --git a/game-plugins/Race/maps/capy_canyon/convert-report.txt b/game-plugins/Race/maps/capy_canyon/convert-report.txt
+new file mode 100644
+index 00000000..8d32d1da
+--- /dev/null
++++ b/game-plugins/Race/maps/capy_canyon/convert-report.txt
+@@ -0,0 +1,11 @@
++input C:\Users\duoka\mcnetwork\maps\boatrace-incoming\CapyCanyon.schem
++schematic v3 DataVersion 4903 size 194x61x169, palette 77
++origin (schematic coords of local 0,0,0): 97,0,0
++written 316420 blocks, palette 75, local bbox x -97..96 y 0..60 z 0..168
++output C:\Users\duoka\mcnetwork\maps\boatrace-build\capy_canyon\blocks.mcmi.gz
++
++changes (source state -> result, count in schematic):
++  [1.21.1 swap] minecraft:short_dry_grass -> minecraft:dead_bush  x12
++  [1.21.1 swap] minecraft:cactus_flower -> air  x23
++
++time 238 ms
+diff --git a/game-plugins/Race/maps/capy_canyon/course-spec.txt b/game-plugins/Race/maps/capy_canyon/course-spec.txt
+new file mode 100644
+index 00000000..93b0f9c0
+--- /dev/null
++++ b/game-plugins/Race/maps/capy_canyon/course-spec.txt
+@@ -0,0 +1,8 @@
++ymax 5
++cp 1 Canyon_wall -36.5 86 0 -1
++cp 2 Top_bay -27 77 1 0
++cp 3 Fence_gap -3 80 0 -1
++cp 4 Hairpin 2 72 1 0
++cp 5 Right_side 16 82 0 1
++cp 6 Bottom_bend 11 101 -1 0
++lap -14.5 99 -1 0 0
+diff --git a/game-plugins/Race/maps/capy_canyon/map.yml b/game-plugins/Race/maps/capy_canyon/map.yml
+new file mode 100644
+index 00000000..ec682384
+--- /dev/null
++++ b/game-plugins/Race/maps/capy_canyon/map.yml
+@@ -0,0 +1,48 @@
++# Capy Canyon ("CapyCanyonGP") by Capy_King13 - converted from CapyCanyon.schem (WorldEdit 7.4.5, MC 1.21.11) with tools/schem2mcmi
++# (2026-12-13). Map data is the builder's work: private use only. Local = schematic coordinate - (97, 0, 0); track ice at local y 0.
++# Direction (moderate confidence): no grid in the build; inferred from the chequered pressure-plate line across the bottom lane
++# (finish line) and the "Have fun on CapyCanyonGP" sign at the bottom-right bend that faces racers coming down the right side:
++# bottom lane westward, up the canyon wall, east over the top bay, north through the fence gap, hairpin round the fence tip,
++# down the right side.
++id: capy_canyon
++name: "Capy Canyon"
++type: boat
++credit: "Capy_King13"
++source: "CapyCanyon.schem (Sponge v3, DataVersion 4903 = 1.21.11), whole schematic; 1.21.1 swaps: cactus_flower -> air (23), short_dry_grass -> dead_bush (12)"
++licence: "no licence given; private use only"
++blocks: blocks.mcmi.gz
++rotation: false               # practice: free play only until checked in game (true = also in Race game rotation)
++laps: 5
++boat-collision: false
++round-seconds: 150
++void-y: -4                    # the ice is the bottom layer of the build: the powder-snow edges drop into the void
++play-bounds: [-60, -4, 50, 40, 40, 125]
++overview: [-5.5, 30, 112.5, 180, 50]
++start:
++  strip: [-5, 1, 99, 7, 2, 103]
++  yaw: 90
++  spawn-step: 1.5
++  barrier-block: minecraft:glass
++  barrier: [[-7, 1, 96, -7, 3, 105]]
++boats:
++  box: [-5, 1, 99, 7, 1, 103]
++  step: 2.5
++  yaw: 90
++course:
++  mandatory: true
++  missed-title: "MISSED CHECKPOINT"
++  lap-line: {"at": [-14.50, 98.75], "dir": [-1.0000, 0.0000], "width": 12.5, "depth": 2.0, "y": [0, 6]}
++lane-guard:
++  blocks: [packed_ice, blue_ice, ice]
++  seconds: 1.5
++  boatless-seconds: 2.0
++checkpoints:
++  - {"order": 1, "name": "Canyon wall", "gates": [{"gate": {"at": [-36.25, 86.00], "dir": [0.0000, -1.0000], "width": 10.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-37, 1, 83, -180], "name": "Canyon wall"}]}
++  - {"order": 2, "name": "Top bay", "gates": [{"gate": {"at": [-27.00, 76.75], "dir": [1.0000, 0.0000], "width": 14.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-24, 1, 76, -90], "name": "Top bay"}]}
++  - {"order": 3, "name": "Fence gap", "gates": [{"gate": {"at": [-3.25, 80.00], "dir": [0.0000, -1.0000], "width": 12.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-4, 1, 77, -180], "name": "Fence gap"}]}
++  - {"order": 4, "name": "Hairpin", "gates": [{"gate": {"at": [2.00, 71.75], "dir": [1.0000, 0.0000], "width": 10.5, "depth": 2.0, "y": [0, 6]}, "spawn": [5, 1, 71, -90], "name": "Hairpin"}]}
++  - {"order": 5, "name": "Right side", "gates": [{"gate": {"at": [17.25, 82.00], "dir": [0.0000, 1.0000], "width": 17.5, "depth": 2.0, "y": [0, 6]}, "spawn": [17, 1, 85, 0], "name": "Right side"}]}
++  - {"order": 6, "name": "Bottom bend", "gates": [{"gate": {"at": [11.00, 102.75], "dir": [-1.0000, 0.0000], "width": 12.5, "depth": 2.0, "y": [0, 6]}, "spawn": [8, 1, 102, 90], "name": "Bottom bend"}]}
++notes:
++  route: "~200 blocks per lap, 5 laps, 6 checkpoints + lap line (the chequered line across the bottom lane); y20 ice 'tightrope' over the track is decor"
++  direction: "inferred (moderate confidence): finish line + welcome sign; no grid in the build"
+diff --git a/game-plugins/Race/maps/capy_canyon/preview.png b/game-plugins/Race/maps/capy_canyon/preview.png
+new file mode 100644
+index 00000000..13313156
+Binary files /dev/null and b/game-plugins/Race/maps/capy_canyon/preview.png differ
+diff --git a/game-plugins/Race/maps/dijkstra/blocks.mcmi.gz b/game-plugins/Race/maps/dijkstra/blocks.mcmi.gz
+new file mode 100644
+index 00000000..90b43573
+Binary files /dev/null and b/game-plugins/Race/maps/dijkstra/blocks.mcmi.gz differ
+diff --git a/game-plugins/Race/maps/dijkstra/convert-report.txt b/game-plugins/Race/maps/dijkstra/convert-report.txt
+new file mode 100644
+index 00000000..1d764135
+--- /dev/null
++++ b/game-plugins/Race/maps/dijkstra/convert-report.txt
+@@ -0,0 +1,19 @@
++input C:\Users\duoka\mcnetwork\maps\boatrace-incoming\dijkstra_woey-copy.schem
++schematic v2 DataVersion 4189 size 2024x117x1182, palette 113
++origin (schematic coords of local 0,0,0): 1029,0,0
++written 4456377 blocks, palette 102, local bbox x -1029..994 y 0..116 z 0..1181
++output C:\Users\duoka\mcnetwork\maps\boatrace-build\dijkstra\blocks.mcmi.gz
++
++changes (source state -> result, count in schematic):
++  [map swap] minecraft:structure_void -> air  x171
++  [map swap] minecraft:bubble_column[drag=false] -> minecraft:blue_ice  x54
++  [map swap] minecraft:tripwire[attached=false,disarmed=false,east=true,north=false,powered=false,south=false,west=false] -> air  x4
++  [map swap] minecraft:tripwire[attached=false,disarmed=false,east=false,north=false,powered=false,south=false,west=true] -> air  x4
++  [map swap] minecraft:tripwire[attached=false,disarmed=false,east=true,north=false,powered=false,south=false,west=true] -> air  x9
++  [map swap] minecraft:tripwire[attached=true,disarmed=false,east=true,north=false,powered=false,south=false,west=true] -> air  x1
++  [map swap] minecraft:tripwire[attached=false,disarmed=false,east=false,north=false,powered=false,south=true,west=false] -> air  x2
++  [map swap] minecraft:tripwire[attached=false,disarmed=false,east=false,north=true,powered=false,south=false,west=false] -> air  x2
++  [map swap] minecraft:tripwire[attached=false,disarmed=false,east=false,north=true,powered=false,south=true,west=false] -> air  x4
++  [drop] minecraft:gold_block  x10303280
++
++time 3280 ms
+diff --git a/game-plugins/Race/maps/dijkstra/course-spec.txt b/game-plugins/Race/maps/dijkstra/course-spec.txt
+new file mode 100644
+index 00000000..b7c75e79
+--- /dev/null
++++ b/game-plugins/Race/maps/dijkstra/course-spec.txt
+@@ -0,0 +1,7 @@
++# Dijkstra course (counterclockwise). Gates only where every route has to pass.
++ymax 3
++cp 1 West_descent -490 550 0 1
++cp 2 Long_wiggle -660 700 0 1
++cp 3 East_strand -400 850 1 0
++cp 4 Braid_exit 380 815 0.6 -0.8
++lap -230 292 -1 0.35
+diff --git a/game-plugins/Race/maps/dijkstra/map.yml b/game-plugins/Race/maps/dijkstra/map.yml
+new file mode 100644
+index 00000000..e901ae60
+--- /dev/null
++++ b/game-plugins/Race/maps/dijkstra/map.yml
+@@ -0,0 +1,53 @@
++# Dijkstra by Tekad - converted from dijkstra_woey-copy.schem with tools/schem2mcmi (2026-12-13). Private use only.
++# Local = schematic coordinate - (1029, 0, 0); track ice at local y 0, start/pit platform at y 10.
++# Dropped: the gold_block fill (10,303,280 blocks; it sat beside the ice, not under it). Bubble columns (54) -> blue_ice, tripwire
++# (30) and structure_void (171) removed.
++# A route network, true to the name: several ways round. Start on the raised y10 platform (start/pit only), off its west end
++# (mud line x 276) down onto the top straight, west to the plaza, then the lap: west strand, west descent, U-turn, narrow climb,
++# hairpin, long wiggle south, junction J3 (straight on east, or the optional south-west loop with its short-cut chord), east strand,
++# the braid (pick any strand), braid exit, then back north by either the east tunnel (R) to the top straight or the wiggly
++# central road (C) to the plaza, and over the finish line again. Checkpoints only where every route passes.
++# Direction (medium-high confidence): the platform faces west and both return roads (R, C) merge smoothly into westward travel;
++# the other way round would need two ~135 degree turns into R/C. The flush stone-brick infield is drivable: lane guard (2 s).
++id: dijkstra
++name: "Dijkstra"
++type: boat
++credit: "Tekad"
++source: "dijkstra_woey-copy.schem (Sponge v2, DataVersion 4189 = 1.21.4); gold_block fill dropped, bubble_column -> blue_ice, tripwire/structure_void removed"
++licence: "no licence given; private use only"
++blocks: blocks.mcmi.gz
++rotation: false               # practice: free play only until checked in game (true = also in Race game rotation)
++laps: 1
++boat-collision: false
++round-seconds: 300
++void-y: -3                    # off-ice gaps are open void
++play-bounds: [-1029, -4, -5, 994, 120, 1185]
++overview: [300.5, 40, 143.5, 90, 20]
++slot-span: 5                  # x -1029..994 needs the 5-slot width
++start:
++  strip: [290, 11, 132, 340, 12, 153]
++  yaw: 90
++  spawn-step: 1.5
++  barrier-block: minecraft:glass
++  barrier: [[287, 11, 130, 287, 13, 155]]
++boats:
++  box: [290, 11, 132, 340, 11, 153]
++  step: 2.5
++  yaw: 90
++course:
++  mandatory: true
++  missed-title: "MISSED CHECKPOINT"
++  lap-line: {"at": [-218.52, 324.80], "dir": [-0.9439, 0.3304], "width": 41.5, "depth": 2.0, "y": [0, 6]}
++lane-guard:
++  blocks: [blue_ice, packed_ice, ice, mud]
++  seconds: 2.0
++  boatless-seconds: 2.0
++checkpoints:
++  - {"order": 1, "name": "West descent", "gates": [{"gate": {"at": [-503.75, 550.00], "dir": [0.0000, 1.0000], "width": 29.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-504, 1, 553, 0], "name": "West descent"}]}
++  - {"order": 2, "name": "Long wiggle", "gates": [{"gate": {"at": [-670.25, 700.00], "dir": [0.0000, 1.0000], "width": 52.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-671, 1, 703, 0], "name": "Long wiggle"}]}
++  - {"order": 3, "name": "East strand", "gates": [{"gate": {"at": [-400.00, 853.25], "dir": [1.0000, 0.0000], "width": 21.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-397, 1, 853, -90], "name": "East strand"}]}
++  - {"order": 4, "name": "Braid exit", "gates": [{"gate": {"at": [373.00, 809.75], "dir": [0.6000, -0.8000], "width": 22.5, "depth": 2.0, "y": [0, 6]}, "spawn": [374, 1, 807, -143], "name": "Braid exit"}]}
++notes:
++  route: "~3,400 blocks per lap + ~1,000 from the platform, 1 lap, 4 checkpoints on shared segments + finish line west of the plaza"
++  alternatives: "J3: straight east or the south-west loop (chord or lobe); braid: any strand; return: east tunnel R or central road C"
++  direction: "inferred from the start platform and the junction shapes (medium-high confidence)"
+diff --git a/game-plugins/Race/maps/dijkstra/preview.png b/game-plugins/Race/maps/dijkstra/preview.png
+new file mode 100644
+index 00000000..c2a5878a
+Binary files /dev/null and b/game-plugins/Race/maps/dijkstra/preview.png differ
+diff --git a/game-plugins/Race/maps/hii/blocks.mcmi.gz b/game-plugins/Race/maps/hii/blocks.mcmi.gz
+new file mode 100644
+index 00000000..b476d17d
+Binary files /dev/null and b/game-plugins/Race/maps/hii/blocks.mcmi.gz differ
+diff --git a/game-plugins/Race/maps/hii/convert-report.txt b/game-plugins/Race/maps/hii/convert-report.txt
+new file mode 100644
+index 00000000..f3b76e29
+--- /dev/null
++++ b/game-plugins/Race/maps/hii/convert-report.txt
+@@ -0,0 +1,13 @@
++input C:\Users\duoka\mcnetwork\maps\boatrace-incoming\hii.trackexchange
++schematic v3 DataVersion 4189 size 1000x331x1000, palette 186
++origin (schematic coords of local 0,0,0): 488,11,200
++ymax: 266
++written 2910774 blocks, palette 182, local bbox x -405..426 y -11..255 z -105..799
++output C:\Users\duoka\mcnetwork\maps\boatrace-build\hii\blocks.mcmi.gz
++
++changes (source state -> result, count in schematic):
++  [drop] minecraft:orange_stained_glass  x3983807
++  [drop] minecraft:sea_lantern  x996233
++  [drop] minecraft:yellow_wool  x996174
++
++time 2383 ms
+diff --git a/game-plugins/Race/maps/hii/course-spec.txt b/game-plugins/Race/maps/hii/course-spec.txt
+new file mode 100644
+index 00000000..2b4d394c
+--- /dev/null
++++ b/game-plugins/Race/maps/hii/course-spec.txt
+@@ -0,0 +1,13 @@
++# hii course from its TimingSystem data (track.component), local = schematic - (488, 11, 200). Order START -> CP1..CP8 -> START.
++ymax 3
++cp 1 CP1 -182 392 -1 -1
++cp 2 CP2 -112 152 0 -1
++cp 3 CP3 -41 69 1 0
++# extra: the apex of the bulge, so the pit-lane chord (x 26-134, z 64-83) is no shortcut
++cp 4 Bulge 70 15 1 0
++cp 5 CP4 160 69 1 0
++cp 6 CP5 182 205 -1 0
++cp 7 CP6 135 274 0 1
++cp 8 CP7 202 377 0 1
++cp 9 CP8 160 525 0 1
++lap -43 515 -1 -1
+diff --git a/game-plugins/Race/maps/hii/map.yml b/game-plugins/Race/maps/hii/map.yml
+new file mode 100644
+index 00000000..d4359631
+--- /dev/null
++++ b/game-plugins/Race/maps/hii/map.yml
+@@ -0,0 +1,55 @@
++# Hii - author unknown (TrackExchange export "hii.trackexchange" for the TimingSystem ice-boat plugin; no name/author inside).
++# Converted with tools/schem2mcmi (2026-12-13). Private use only. Local = schematic coordinate - (488, 11, 200); ice at local y 0.
++# Dropped: the sky shell / floor layers under the road (orange_stained_glass 3,983,807, sea_lantern 996,233, yellow_wool 996,174)
++# and everything above world height (local y > 255).
++# Course straight from the TimingSystem data (high confidence): grid = the TS grid lane (x 233-253, slots facing +z, ends at z 567), start line
++# = TS START polygon on the long NW diagonal, checkpoints = TS CP1..CP8 in order. One extra gate ("Top bulge") at the apex of
++# the top straight's bulge: the TS pit lane (packed-ice chord x 26-134, z 64-83) would otherwise cut it.
++# The grid lane + the bottom loop are the out-lap to the diagonal only (dead end at the grid's north end).
++# TS reset regions were fall zones under the road -> void-y; the road is one ice layer over a drop.
++id: hii
++name: "Hii"
++type: boat
++credit: "unknown builder (TimingSystem TrackExchange export)"
++source: "hii.trackexchange (TrackExchange v5, Sponge v3 DataVersion 4189 = 1.21.4); sky shell dropped, no 1.21.1 swaps needed"
++licence: "no licence given; private use only"
++blocks: blocks.mcmi.gz
++rotation: false               # practice: free play only until checked in game (true = also in Race game rotation)
++laps: 1
++boat-collision: false
++round-seconds: 210
++void-y: -3                    # replaces the 40 TimingSystem reset regions (fall zones under the road)
++play-bounds: [-410, -4, -110, 430, 80, 800]
++overview: [60.5, 120, 600.5, 135, 45]
++slot-span: 3                  # x -405..426 needs the 3-slot width
++start:
++  strip: [234, 1, 547, 252, 2, 558]   # clear rows between the mud slot brackets (lane x 233-253)
++  yaw: 0
++  spawn-step: 1.5
++  barrier-block: minecraft:glass
++  barrier: [[232, 1, 568, 254, 3, 568]]   # the grid lane's end line (z 567)
++boats:
++  box: [234, 1, 547, 252, 1, 558]
++  step: 2.5
++  yaw: 0
++course:
++  mandatory: true
++  missed-title: "MISSED CHECKPOINT"
++  lap-line: {"at": [-45.12, 517.12], "dir": [-0.7071, -0.7071], "width": 25.0, "depth": 2.0, "y": [0, 6]}
++lane-guard:
++  blocks: [blue_ice, packed_ice, ice]
++  seconds: 2.0
++  boatless-seconds: 2.0
++checkpoints:
++  - {"order": 1, "name": "CP1 diagonal top", "gates": [{"gate": {"at": [-179.53, 389.53], "dir": [-0.7071, -0.7071], "width": 15.0, "depth": 2.0, "y": [0, 6]}, "spawn": [-182, 1, 387, 135], "name": "CP1 diagonal top"}]}
++  - {"order": 2, "name": "CP2 west climb", "gates": [{"gate": {"at": [-112.75, 152.00], "dir": [0.0000, -1.0000], "width": 23.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-113, 1, 149, -180], "name": "CP2 west climb"}]}
++  - {"order": 3, "name": "CP3 top left", "gates": [{"gate": {"at": [-41.00, 71.25], "dir": [1.0000, 0.0000], "width": 23.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-38, 1, 71, -90], "name": "CP3 top left"}]}
++  - {"order": 4, "name": "Top bulge", "gates": [{"gate": {"at": [70.00, 19.25], "dir": [1.0000, 0.0000], "width": 25.5, "depth": 2.0, "y": [0, 6]}, "spawn": [73, 1, 19, -90], "name": "Top bulge"}]}
++  - {"order": 5, "name": "CP4 top right", "gates": [{"gate": {"at": [160.00, 67.25], "dir": [1.0000, 0.0000], "width": 23.5, "depth": 2.0, "y": [0, 6]}, "spawn": [163, 1, 67, -90], "name": "CP4 top right"}]}
++  - {"order": 6, "name": "CP5 east bend", "gates": [{"gate": {"at": [182.00, 202.25], "dir": [-1.0000, 0.0000], "width": 29.5, "depth": 2.0, "y": [0, 6]}, "spawn": [179, 1, 202, 90], "name": "CP5 east bend"}]}
++  - {"order": 7, "name": "CP6", "gates": [{"gate": {"at": [134.25, 274.00], "dir": [0.0000, 1.0000], "width": 23.5, "depth": 2.0, "y": [0, 6]}, "spawn": [134, 1, 277, 0], "name": "CP6"}]}
++  - {"order": 8, "name": "CP7", "gates": [{"gate": {"at": [201.25, 377.00], "dir": [0.0000, 1.0000], "width": 23.5, "depth": 2.0, "y": [0, 6]}, "spawn": [201, 1, 380, 0], "name": "CP7"}]}
++  - {"order": 9, "name": "CP8", "gates": [{"gate": {"at": [157.25, 525.00], "dir": [0.0000, 1.0000], "width": 25.5, "depth": 2.0, "y": [0, 6]}, "spawn": [157, 1, 528, 0], "name": "CP8"}]}
++notes:
++  route: "~2,600 blocks per lap + ~400 out-lap from the grid, 1 lap, 9 checkpoints (TS CP1-8 + top bulge) + TS start line"
++  direction: "TimingSystem checkpoint order + start spawn yaw (high confidence)"
+diff --git a/game-plugins/Race/maps/hii/preview.png b/game-plugins/Race/maps/hii/preview.png
+new file mode 100644
+index 00000000..93bf7ee5
+Binary files /dev/null and b/game-plugins/Race/maps/hii/preview.png differ
+diff --git a/game-plugins/Race/maps/shizuka_raceway/blocks.mcmi.gz b/game-plugins/Race/maps/shizuka_raceway/blocks.mcmi.gz
+new file mode 100644
+index 00000000..562cfefe
+Binary files /dev/null and b/game-plugins/Race/maps/shizuka_raceway/blocks.mcmi.gz differ
+diff --git a/game-plugins/Race/maps/shizuka_raceway/convert-report.txt b/game-plugins/Race/maps/shizuka_raceway/convert-report.txt
+new file mode 100644
+index 00000000..8f3ffa23
+--- /dev/null
++++ b/game-plugins/Race/maps/shizuka_raceway/convert-report.txt
+@@ -0,0 +1,9 @@
++input C:\Users\duoka\mcnetwork\maps\boatrace-incoming\ShizukaRacewayFinalVersion.schem
++schematic v2 DataVersion 4189 size 210x73x452, palette 196
++origin (schematic coords of local 0,0,0): 105,1,0
++written 393034 blocks, palette 195, local bbox x -105..104 y -1..71 z 0..451
++output C:\Users\duoka\mcnetwork\maps\boatrace-build\shizuka_raceway\blocks.mcmi.gz
++
++changes (source state -> result, count in schematic):
++
++time 304 ms
+diff --git a/game-plugins/Race/maps/shizuka_raceway/course-spec.txt b/game-plugins/Race/maps/shizuka_raceway/course-spec.txt
+new file mode 100644
+index 00000000..4066c829
+--- /dev/null
++++ b/game-plugins/Race/maps/shizuka_raceway/course-spec.txt
+@@ -0,0 +1,12 @@
++# Shizuka Raceway course, local coords. Clockwise: main straight +z, bottom straight west, hairpin, back straight north, esses, top straight east.
++ymax 3
++cp 1 Main_straight 30 340 0 1
++cp 2 Bottom_straight 12 390 -1 0
++cp 3 Hairpin_exit -15 370 0 -1
++cp 4 West_bend -45 357 -1 0
++cp 5 Back_straight -34 250 0 -1
++cp 6 Sakura_esses -49 75 0 -1
++cp 7 Top_straight -20 35 1 0
++cp 8 Turn_one 30 85 0 1
++# finish line just after the chequered strip, spanning the pit lane (x10-19) and the track (x22-36)
++lap 23.5 222.5 0 1 0 -28
+diff --git a/game-plugins/Race/maps/shizuka_raceway/map.yml b/game-plugins/Race/maps/shizuka_raceway/map.yml
+new file mode 100644
+index 00000000..8ba7bafb
+--- /dev/null
++++ b/game-plugins/Race/maps/shizuka_raceway/map.yml
+@@ -0,0 +1,51 @@
++# Shizuka Raceway by pierog99 & Capy_King13 - converted from ShizukaRacewayFinalVersion.schem with tools/schem2mcmi (2026-12-13).
++# Map data is the builders' work: private use only. Local = schematic coordinate - (105, 1, 0); track ice at local y 0.
++# Direction (high confidence): starting-grid boxes on the right main straight (x 23-35, z 135-205) face the chequered line at
++# z 215-219 under the start gantry -> main straight runs +z (south), clockwise lap: bottom straight west, hairpin, back straight
++# north, Sakura esses, top straight east, turn one, main straight.
++# Pit lane: x 10-19 beside the main straight between z ~100 and ~330 (behind the pit wall). It is parallel to the straight, not a
++# shortcut; the finish line spans it and checkpoints 8 / 1 sit on the single track before / after it.
++id: shizuka_raceway
++name: "Shizuka Raceway"
++type: boat
++credit: "pierog99 & Capy_King13"
++source: "ShizukaRacewayFinalVersion.schem (Sponge v2, DataVersion 4189 = 1.21.4), whole schematic, no 1.21.1 swaps needed"
++licence: "no licence given; private use only"
++blocks: blocks.mcmi.gz
++rotation: false               # practice: free play only until checked in game (true = also in Race game rotation)
++laps: 2
++boat-collision: false
++round-seconds: 180
++void-y: -6                    # off-track is grass on dirt; only falling out of the build ends up here
++play-bounds: [-100, -6, -5, 100, 60, 455]
++overview: [10.5, 60, 160.5, 0, 45]
++start:
++  strip: [28, 1, 150, 29, 2, 210]   # the clear blue lane between the powder-snow grid marks (x 25-27 / 31-33)
++  yaw: 0
++  spawn-step: 1.5
++  barrier-block: minecraft:glass
++  barrier: [[22, 1, 212, 36, 3, 212]]
++boats:
++  box: [28, 1, 150, 29, 1, 210]
++  step: 2.5
++  yaw: 0
++course:
++  mandatory: true
++  missed-title: "MISSED CHECKPOINT"
++  lap-line: {"at": [23.50, 222.50], "dir": [0.0000, 1.0000], "width": 28.0, "depth": 2.0, "y": [0, 6]}
++lane-guard:
++  blocks: [blue_ice, packed_ice, ice]
++  seconds: 2.0
++  boatless-seconds: 2.0
++checkpoints:
++  - {"order": 1, "name": "Main straight", "gates": [{"gate": {"at": [29.25, 340.00], "dir": [0.0000, 1.0000], "width": 15.5, "depth": 2.0, "y": [0, 6]}, "spawn": [29, 1, 343, 0], "name": "Main straight"}]}
++  - {"order": 2, "name": "Bottom straight", "gates": [{"gate": {"at": [12.00, 391.25], "dir": [-1.0000, 0.0000], "width": 13.5, "depth": 2.0, "y": [0, 6]}, "spawn": [9, 1, 391, 90], "name": "Bottom straight"}]}
++  - {"order": 3, "name": "Hairpin exit", "gates": [{"gate": {"at": [-11.75, 370.00], "dir": [0.0000, -1.0000], "width": 21.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-12, 1, 367, -180], "name": "Hairpin exit"}]}
++  - {"order": 4, "name": "West bend", "gates": [{"gate": {"at": [-45.00, 358.75], "dir": [-1.0000, 0.0000], "width": 12.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-48, 1, 358, 90], "name": "West bend"}]}
++  - {"order": 5, "name": "Back straight", "gates": [{"gate": {"at": [-32.75, 250.00], "dir": [0.0000, -1.0000], "width": 15.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-33, 1, 247, -180], "name": "Back straight"}]}
++  - {"order": 6, "name": "Sakura esses", "gates": [{"gate": {"at": [-49.25, 75.00], "dir": [0.0000, -1.0000], "width": 12.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-50, 1, 72, -180], "name": "Sakura esses"}]}
++  - {"order": 7, "name": "Top straight", "gates": [{"gate": {"at": [-20.00, 34.75], "dir": [1.0000, 0.0000], "width": 14.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-17, 1, 34, -90], "name": "Top straight"}]}
++  - {"order": 8, "name": "Turn one", "gates": [{"gate": {"at": [29.25, 85.00], "dir": [0.0000, 1.0000], "width": 15.5, "depth": 2.0, "y": [0, 6]}, "spawn": [29, 1, 88, 0], "name": "Turn one"}]}
++notes:
++  route: "~955 blocks per lap, 2 laps, 8 checkpoints + finish line (just after the chequered strip, spanning pit lane and track)"
++  direction: "builder's grid + chequered line (high confidence)"
+diff --git a/game-plugins/Race/maps/shizuka_raceway/preview.png b/game-plugins/Race/maps/shizuka_raceway/preview.png
+new file mode 100644
+index 00000000..2e2abf5e
+Binary files /dev/null and b/game-plugins/Race/maps/shizuka_raceway/preview.png differ
+diff --git a/game-plugins/Race/maps/supercircuit_2026/blocks.mcmi.gz b/game-plugins/Race/maps/supercircuit_2026/blocks.mcmi.gz
+new file mode 100644
+index 00000000..2c7059cd
+Binary files /dev/null and b/game-plugins/Race/maps/supercircuit_2026/blocks.mcmi.gz differ
+diff --git a/game-plugins/Race/maps/supercircuit_2026/convert-report.txt b/game-plugins/Race/maps/supercircuit_2026/convert-report.txt
+new file mode 100644
+index 00000000..d50e6c07
+--- /dev/null
++++ b/game-plugins/Race/maps/supercircuit_2026/convert-report.txt
+@@ -0,0 +1,10 @@
++input C:\Users\duoka\mcnetwork\maps\boatrace-incoming\supercircuit2026.schem
++schematic v2 DataVersion 4189 size 711x194x671, palette 144
++origin (schematic coords of local 0,0,0): 355,7,0
++written 882173 blocks, palette 143, local bbox x -355..355 y -7..186 z 0..670
++output C:\Users\duoka\mcnetwork\maps\boatrace-build\supercircuit_2026\blocks.mcmi.gz
++
++changes (source state -> result, count in schematic):
++  [1.21.1 swap] minecraft:pale_oak_planks -> minecraft:birch_planks  x487
++
++time 727 ms
+diff --git a/game-plugins/Race/maps/supercircuit_2026/course-spec.txt b/game-plugins/Race/maps/supercircuit_2026/course-spec.txt
+new file mode 100644
+index 00000000..a04eab65
+--- /dev/null
++++ b/game-plugins/Race/maps/supercircuit_2026/course-spec.txt
+@@ -0,0 +1,16 @@
++# Supercircuit 2026 course, local coords. Main straight runs west (-x); lap = main straight, left strand south, bottom-left hairpin,
++# east strand, north, S section, north strand, hairpin, SE diagonal, pond loop, main straight.
++ymax 1
++cp 1 Left_strand -215 200 0 1
++cp 2 Left_strand_south -210 400 0 1
++cp 3 Bottom_left_hairpin -290 540 0 1
++cp 4 East_strand -130 568 1 0
++cp 5 North_climb -15 470 0 -1
++cp 6 West_strand -125 330 0 -1
++cp 7 S_section -60 285 1 0.8
++cp 8 North_strand 12 230 0 -1
++cp 9 Hairpin_exit 50 182 1 0.8
++cp 10 Pond_loop 292 150 0 -1 1
++cp 10 Pond_loop_pit 314 150 0 -1 1
++# start/finish line = the mud line at x -125, across the pit lane (z 53-59) and the track (z 73-88)
++lap -124.5 71 -1 0 0 -40
+diff --git a/game-plugins/Race/maps/supercircuit_2026/map.yml b/game-plugins/Race/maps/supercircuit_2026/map.yml
+new file mode 100644
+index 00000000..68b54f4f
+--- /dev/null
++++ b/game-plugins/Race/maps/supercircuit_2026/map.yml
+@@ -0,0 +1,55 @@
++# Supercircuit 2026 by 32Nova - converted from supercircuit2026.schem with tools/schem2mcmi (2026-12-13).
++# Map data is the builder's work: private use only. Local = schematic coordinate - (355, 7, 0); track ice at local y 0.
++# Direction (high confidence): the start/finish line is the mud line at x -125 under the gantry, and the grid's "(" boxes on the
++# main straight (x -122 .. +15, z 74-87) open towards it -> main straight runs west (-x). Lap: main straight, left strand south,
++# bottom-left hairpin, east strand, north climb, west strand, S section, north strand, hairpin, SE diagonal, pond loop.
++# Pit lane: branches off the SE diagonal (~x 90), runs OUTSIDE the pond loop (longer, not a shortcut) and along the garages
++# (z 53-59), rejoins at the top-left corner. The pond-loop checkpoint has an alternate gate in the pit lane, the finish line spans
++# pit lane + track. The infield is flush gray concrete: lane guard puts boats back after 2 s off the ice.
++id: supercircuit_2026
++name: "Supercircuit 2026"
++type: boat
++credit: "32Nova"
++source: "supercircuit2026.schem (Sponge v2, DataVersion 4189 = 1.21.4), whole schematic; 1.21.1 swap: pale_oak_planks -> birch_planks (487)"
++licence: "no licence given; private use only"
++blocks: blocks.mcmi.gz
++rotation: false               # practice: free play only until checked in game (true = also in Race game rotation)
++laps: 1
++boat-collision: false
++round-seconds: 210
++void-y: -10
++play-bounds: [-350, -8, -5, 350, 60, 675]
++overview: [-90.5, 70, 130.5, 90, 40]
++slot-span: 3                  # x -355..355 needs the 3-slot width
++start:
++  strip: [-118, 1, 79, -60, 2, 82]   # the rows between the mud grid brackets
++  yaw: 90
++  spawn-step: 1.5
++  barrier-block: minecraft:glass
++  barrier: [[-121, 1, 73, -121, 3, 88]]
++boats:
++  box: [-118, 1, 79, -60, 1, 82]
++  step: 2.5
++  yaw: 90
++course:
++  mandatory: true
++  missed-title: "MISSED CHECKPOINT"
++  lap-line: {"at": [-127.50, 71.00], "dir": [-1.0000, 0.0000], "width": 40.0, "depth": 2.0, "y": [0, 6]}
++lane-guard:
++  blocks: [blue_ice, packed_ice, ice, mud]
++  seconds: 2.0
++  boatless-seconds: 2.0
++checkpoints:
++  - {"order": 1, "name": "Left strand", "gates": [{"gate": {"at": [-185.25, 200.00], "dir": [0.0000, 1.0000], "width": 18.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-186, 1, 203, 0], "name": "Left strand"}]}
++  - {"order": 2, "name": "Left strand south", "gates": [{"gate": {"at": [-185.25, 400.00], "dir": [0.0000, 1.0000], "width": 18.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-186, 1, 403, 0], "name": "Left strand south"}]}
++  - {"order": 3, "name": "Bottom left hairpin", "gates": [{"gate": {"at": [-277.25, 540.00], "dir": [0.0000, 1.0000], "width": 26.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-278, 1, 543, 0], "name": "Bottom left hairpin"}]}
++  - {"order": 4, "name": "East strand", "gates": [{"gate": {"at": [-130.00, 550.75], "dir": [1.0000, 0.0000], "width": 18.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-127, 1, 550, -90], "name": "East strand"}]}
++  - {"order": 5, "name": "North climb", "gates": [{"gate": {"at": [-32.25, 470.00], "dir": [0.0000, -1.0000], "width": 18.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-33, 1, 467, -180], "name": "North climb"}]}
++  - {"order": 6, "name": "West strand", "gates": [{"gate": {"at": [-120.25, 330.00], "dir": [0.0000, -1.0000], "width": 18.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-121, 1, 327, -180], "name": "West strand"}]}
++  - {"order": 7, "name": "S section", "gates": [{"gate": {"at": [-46.10, 267.63], "dir": [0.7809, 0.6247], "width": 18.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-44, 1, 269, -51], "name": "S section"}]}
++  - {"order": 8, "name": "North strand", "gates": [{"gate": {"at": [29.75, 230.00], "dir": [0.0000, -1.0000], "width": 18.5, "depth": 2.0, "y": [0, 6]}, "spawn": [29, 1, 227, -180], "name": "North strand"}]}
++  - {"order": 9, "name": "Hairpin exit", "gates": [{"gate": {"at": [60.00, 169.51], "dir": [0.7809, 0.6247], "width": 19.0, "depth": 2.0, "y": [0, 6]}, "spawn": [62, 1, 171, -51], "name": "Hairpin exit"}]}
++  - {"order": 10, "name": "Pond loop", "gates": [{"gate": {"at": [293.75, 150.00], "dir": [0.0000, -1.0000], "width": 18.5, "depth": 2.0, "y": [0, 6]}, "spawn": [293, 1, 147, -180], "name": "Pond loop"}, {"gate": {"at": [318.25, 150.00], "dir": [0.0000, -1.0000], "width": 9.5, "depth": 2.0, "y": [0, 6]}, "spawn": [318, 1, 147, -180], "name": "Pond loop (pit lane)", "branch": "pit"}]}
++notes:
++  route: "~2,900 blocks per lap, 1 lap, 10 checkpoints (pond loop has a pit-lane alternate) + finish line across pit lane and track"
++  direction: "builder's grid + mud start line under the gantry (high confidence)"
+diff --git a/game-plugins/Race/maps/supercircuit_2026/preview.png b/game-plugins/Race/maps/supercircuit_2026/preview.png
+new file mode 100644
+index 00000000..57db7969
+Binary files /dev/null and b/game-plugins/Race/maps/supercircuit_2026/preview.png differ
 diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlay.java b/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlay.java
 new file mode 100644
 index 00000000..c79ffd15
