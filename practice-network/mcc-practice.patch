@@ -355,10 +355,10 @@ index f61f99eb..e1009f07 100644
  
          for (Player p : ctx.participants()) {
 diff --git a/plugin-src/com/mcm/MinecraftMondayPlugin.java b/plugin-src/com/mcm/MinecraftMondayPlugin.java
-index c614974a..9d4d2b1c 100644
+index c614974a..19e3359c 100644
 --- a/plugin-src/com/mcm/MinecraftMondayPlugin.java
 +++ b/plugin-src/com/mcm/MinecraftMondayPlugin.java
-@@ -131,6 +131,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -131,6 +131,17 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      // External (API-registered) games
      private McmGame activeExternal;
@@ -369,13 +369,14 @@ index c614974a..9d4d2b1c 100644
 +    // ---- bridge for PracticeMode
 +    boolean practiceGameRunning() { return currentGame != GameType.LOBBY; }
 +    String practiceRunningName() { return currentDisplay(); }
-+    boolean practiceStart(String id) { championshipMode = false; return startById(id); }
++    private boolean practiceStarting;
++    boolean practiceStart(String id) { championshipMode = false; practiceStarting = true; try { return startById(id); } finally { practiceStarting = false; } }
 +    void practiceStop(String msg) { championshipMode = false; returnToLobby(msg); }
 +    TeamScoring practiceScoring() { return scoring; }
      private ExternalContext activeCtx;
      private String finishedNameOverride;
      private final List<String> externalSidebar = new ArrayList<>();
-@@ -544,6 +554,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -544,6 +555,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          mapEdit.enable();
          feedback = new FeedbackLog(this);
          results = new ChampionshipResults(this, scoring);
@@ -386,7 +387,15 @@ index c614974a..9d4d2b1c 100644
          scoring.setCoinListener(results::onCoins);
          try { feedbackBridge = new FeedbackBridge(this); feedbackBridge.start(); }
          catch (Throwable t) { getLogger().warning("live feedback bridge failed to start: " + t); feedbackBridge = null; }
-@@ -851,7 +865,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -632,6 +647,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+ 
+     @Override
+     public void onDisable() {
++        if (practice != null) practice.shutdown();
+         if (feedbackBridge != null) feedbackBridge.stop();
+         if (results != null) results.shutdown();
+         scoring.save();
+@@ -851,7 +867,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** A player who takes part in games: not staff, and during a championship on a team. Everyone else spectates. */
      boolean isEventPlayer(Player p) {
@@ -395,7 +404,7 @@ index c614974a..9d4d2b1c 100644
      }
  
      /** Teams cannot change while a championship runs; ops use /mcm team set. */
-@@ -1411,7 +1425,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1411,7 +1427,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              return;
          }
          if (!title.equals(ADMIN_GUI_TITLE) && !title.equals(TEAM_GUI_TITLE) && !title.equals(KIT_GUI_TITLE) && !title.equals(EXTRA_GUI_TITLE)) {
@@ -404,7 +413,7 @@ index c614974a..9d4d2b1c 100644
                  e.setCancelled(true);
              }
              return;
-@@ -1988,6 +2002,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -1988,6 +2004,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** {@code mcc}: MCC championship (MCC games only, MCC hub as lobby, votes in the dome); else the MM championship. */
      private void startChampionship(boolean mcc) {
@@ -412,7 +421,7 @@ index c614974a..9d4d2b1c 100644
          playlist.clear();
          playlist.addAll(mcc ? buildMccPlaylist() : buildPlaylist());
          voteReserve.clear();
-@@ -2510,10 +2525,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -2510,10 +2527,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          if (msg != null && !msg.isEmpty()) broadcast(msg);
          Location lobby = lobbyLocation();
          for (Player p : Bukkit.getOnlinePlayers()) {
@@ -425,16 +434,16 @@ index c614974a..9d4d2b1c 100644
      }
  
      private void restoreArenas() {
-@@ -3225,7 +3242,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3225,7 +3244,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          // (wool / /team); joinTeam then hands him to the running game like a reconnecting team member.
          final boolean pickLater = championshipMode && !staff && scoring.getTeam(p.getUniqueId()) == null;
          final String rejoinTeam = scoring.getTeam(p.getUniqueId());
 -        if (currentGame == GameType.LOBBY) {
-+        if (currentGame == GameType.LOBBY || (practice != null && practice.enabled())) {
++        if (currentGame == GameType.LOBBY || practiceLobby(p)) {
              resetPlayer(p, GameMode.ADVENTURE);
              Location dest = defaultLobby();
              p.teleport(dest);
-@@ -3295,7 +3312,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3295,7 +3314,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
      @EventHandler
      public void onInteract(PlayerInteractEvent e) {
          if (AdminTools.isTool(e.getItem())) return; // the admin feather is handled by AdminTools, never by game items
@@ -443,7 +452,7 @@ index c614974a..9d4d2b1c 100644
          if (e.getHand() != EquipmentSlot.HAND) return;
          if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
          Player p = e.getPlayer();
-@@ -3319,7 +3336,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3319,7 +3338,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          ItemStack item = e.getItem();
          if (item == null) return;
  
@@ -452,7 +461,7 @@ index c614974a..9d4d2b1c 100644
              if (item.getType() == Material.COMPASS && (p.isOp() || hub != null)) {
                  cancelItemUse(e, p);
                  openSelector(p);
-@@ -3413,8 +3430,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3413,8 +3432,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDropItem(PlayerDropItemEvent e) {
@@ -463,7 +472,7 @@ index c614974a..9d4d2b1c 100644
              e.setCancelled(true);
          } else if (currentGame == GameType.PARKOUR || currentGame == GameType.DROPPER
                  || currentGame == GameType.TNT_RUN || currentGame == GameType.SPLEEF || currentGame == GameType.ONE_SHOT) {
-@@ -3424,12 +3441,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3424,12 +3443,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onMove(PlayerMoveEvent e) {
@@ -478,7 +487,7 @@ index c614974a..9d4d2b1c 100644
              if (hub != null && hub.isHubWorld(to.getWorld())) {
                  Location hs = hub.spawn();
                  if (hs != null && to.getY() < hs.getY() - 50) { p.setFallDistance(0f); p.teleport(hs); }
-@@ -3680,9 +3697,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -3680,9 +3699,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onDamage(EntityDamageEvent e) {
@@ -490,7 +499,7 @@ index c614974a..9d4d2b1c 100644
              e.setCancelled(true);
              return;
          }
-@@ -4156,6 +4173,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4156,6 +4175,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onBlockBreak(BlockBreakEvent e) {
@@ -498,7 +507,7 @@ index c614974a..9d4d2b1c 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SPLEEF && startFreezeTicks <= 0) {
              Block b = e.getBlock();
-@@ -4274,6 +4292,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4274,6 +4294,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onBlockPlace(BlockPlaceEvent e) {
@@ -506,7 +515,7 @@ index c614974a..9d4d2b1c 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame == GameType.SURVIVAL && startFreezeTicks <= 0) {
              if (e.getBlockPlaced().getY() > 240) {
-@@ -4302,6 +4321,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4302,6 +4323,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      @EventHandler
      public void onFood(FoodLevelChangeEvent e) {
@@ -514,7 +523,15 @@ index c614974a..9d4d2b1c 100644
          if (currentGame == GameType.EXTERNAL) return; // external games handle their own rules
          if (currentGame != GameType.SURVIVAL_GAMES && currentGame != GameType.KIT_PVP && currentGame != GameType.SURVIVAL) {
              e.setCancelled(true);
-@@ -5010,6 +5030,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -4980,6 +5002,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+     }
+ 
+     private void startExternal(McmGame g) {
++        if (practice != null && !practiceStarting) practice.clearSession(); // an op-started game is not a practice session
+         cancelBriefing();
+         if (mapEdit != null) mapEdit.evictAll("A game is starting.");
+         if (!championshipMode) mccContext = !isMmExternal(g.id()); // MM-group externals use the MM lobby/venue
+@@ -5010,6 +5033,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          externalRoster.clear();
          for (Player p : Bukkit.getOnlinePlayers()) {
              scoring.ensurePlayer(p.getUniqueId());
@@ -522,7 +539,7 @@ index c614974a..9d4d2b1c 100644
              if (!isEventPlayer(p)) {
                  // staff, or no team during a championship: never a side, they watch
                  resetPlayer(p, GameMode.SPECTATOR);
-@@ -5038,9 +5059,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5038,9 +5062,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
          String cardSub = championshipMode && !playlist.isEmpty()
                  ? ChatColor.YELLOW + "Round " + Math.min(playlistIndex + 1, playlist.size()) + " of " + playlist.size()
                  : ChatColor.YELLOW + "Get Ready!";
@@ -536,7 +553,7 @@ index c614974a..9d4d2b1c 100644
          broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + g.displayName());
          coinMultiplier = computeCoinMultiplier(g.id());
          if (coinMultiplier != 1.0) broadcast(ChatColor.AQUA + "Game Coins: " + ChatColor.YELLOW + "(" + McmCoins.formatMultiplier(coinMultiplier) + ")"
-@@ -5109,6 +5131,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5109,6 +5134,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
          ExternalContext(McmGame game) { this.game = game; }
  
@@ -553,7 +570,7 @@ index c614974a..9d4d2b1c 100644
          @Override public Collection<Player> participants() {
              List<Player> out = new ArrayList<>();
              for (UUID id : externalParticipants) {
-@@ -5743,7 +5775,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5743,7 +5778,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
  
      /** Hub team pads (index in TeamScoring order); only between events. */
      private void joinTeamFromPad(Player p, Integer idx) {
@@ -562,7 +579,7 @@ index c614974a..9d4d2b1c 100644
          if (championshipMode && !canPickTeamNow(p)) {
              if (System.currentTimeMillis() - padLockNotice.getOrDefault(p.getUniqueId(), 0L) > 5000) {
                  padLockNotice.put(p.getUniqueId(), System.currentTimeMillis());
-@@ -5925,10 +5957,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
+@@ -5925,10 +5960,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
              if (!g.description().isEmpty()) lore.add(ChatColor.GRAY + g.description());
              if (maps > 1) lore.add(ChatColor.DARK_AQUA + "" + maps + " maps");
              lore.add("");
@@ -579,10 +596,10 @@ index c614974a..9d4d2b1c 100644
                          ChatColor.GRAY + "" + mccGamesPlayed() + " MCC games, votes in the Decision Dome", ChatColor.DARK_GRAY + "/mcm start mcc",
 diff --git a/plugin-src/com/mcm/PracticeMode.java b/plugin-src/com/mcm/PracticeMode.java
 new file mode 100644
-index 00000000..73a10a9f
+index 00000000..9598ed84
 --- /dev/null
 +++ b/plugin-src/com/mcm/PracticeMode.java
-@@ -0,0 +1,419 @@
+@@ -0,0 +1,463 @@
 +package com.mcm;
 +
 +import com.mcm.api.McmGame;
@@ -699,6 +716,7 @@ index 00000000..73a10a9f
 +    // ------------------------------------------------------------------ setup menu
 +
 +    void openSetup(Player p, McmGame g) {
++        if (plugin.isStaff(p)) { p.sendMessage(ChatColor.RED + "You are marked as staff/spectator, so you can't start games. (/mcm spectate off)"); return; }
 +        if (plugin.practiceGameRunning()) {
 +            p.sendMessage(ChatColor.RED + "A game is in progress (" + plugin.practiceRunningName() + "). Try again when it ends.");
 +            return;
@@ -726,7 +744,7 @@ index 00000000..73a10a9f
 +                ChatColor.GRAY + s.game.description()));
 +        int[] r = rounds.get(s.game.id().toLowerCase(Locale.ROOT));
 +        if (r != null) {
-+            ItemStack clock = item(Material.CLOCK, ChatColor.GOLD + "" + ChatColor.BOLD + "Rounds: " + ChatColor.WHITE + s.rounds,
++            ItemStack clock = item(Material.CLOCK, ChatColor.GOLD + "" + ChatColor.BOLD + (s.game.id().equalsIgnoreCase("dodgebolt") ? "Rounds to win: " : "Rounds: ") + ChatColor.WHITE + s.rounds,
 +                    ChatColor.YELLOW + "Left-click: +1   Right-click: -1",
 +                    ChatColor.YELLOW + "Shift-click: +5 / -5", ChatColor.DARK_GRAY + "Between " + r[0] + " and " + r[1]);
 +            clock.setAmount(Math.max(1, Math.min(64, s.rounds)));
@@ -828,6 +846,7 @@ index 00000000..73a10a9f
 +
 +    void join(Player p) {
 +        if (pending == null) { p.sendMessage(ChatColor.RED + "No game is waiting for players. Pick one from the compass."); return; }
++        if (plugin.isStaff(p)) { p.sendMessage(ChatColor.RED + "You are marked as staff/spectator, so you can't play. (/mcm spectate off)"); return; }
 +        if (!pending.roster.add(p.getUniqueId())) { p.sendMessage(ChatColor.YELLOW + "You're already in. Type /practice leave to drop out."); return; }
 +        Bukkit.broadcastMessage(ChatColor.GREEN + p.getName() + ChatColor.GRAY + " joined " + pending.game.displayName()
 +                + " (" + pending.roster.size() + ").");
@@ -871,21 +890,34 @@ index 00000000..73a10a9f
 +    private void assignTeams(McmGame g, Set<UUID> roster) {
 +        TeamScoring sc = plugin.practiceScoring();
 +        String[] names = TeamScoring.TEAM_NAMES;
-+        if (twoTeamGames.contains(g.id().toLowerCase(Locale.ROOT))) {
-+            Set<String> chosen = new HashSet<>();
-+            boolean allChosen = true;
-+            for (UUID id : roster) { String t = sc.getTeam(id); if (t == null) allChosen = false; else chosen.add(t); }
-+            if (allChosen && chosen.size() == 2) return; // they set up the two sides themselves
-+            if (roster.size() >= 2) {
-+                List<UUID> shuffled = new ArrayList<>(roster);
-+                Collections.shuffle(shuffled);
-+                for (int i = 0; i < shuffled.size(); i++) setAuto(sc, shuffled.get(i), i % 2 == 0 ? "Red" : "Blue");
-+                return;
++        if (twoTeamGames.contains(g.id().toLowerCase(Locale.ROOT)) && roster.size() >= 2) {
++            Map<String, Integer> chosen = new LinkedHashMap<>();
++            List<UUID> free = new ArrayList<>();
++            for (UUID id : roster) { String t = sc.getTeam(id); if (t == null) free.add(id); else chosen.merge(t, 1, Integer::sum); }
++            if (chosen.size() <= 2) {
++                // keep the sides players picked; fill the smaller one with teamless players
++                List<String> sides = new ArrayList<>(chosen.keySet());
++                if (sides.isEmpty()) sides.add("Red");
++                if (sides.size() == 1 && !free.isEmpty()) sides.add(sides.get(0).equals("Blue") ? "Red" : "Blue");
++                Map<String, Integer> size = new LinkedHashMap<>();
++                for (String s : sides) size.put(s, chosen.getOrDefault(s, 0));
++                Collections.shuffle(free);
++                for (UUID id : free) {
++                    String small = null;
++                    for (String s : sides) if (small == null || size.get(s) < size.get(small)) small = s;
++                    setAuto(sc, id, small);
++                    size.merge(small, 1, Integer::sum);
++                }
++                return; // one side only (everyone picked the same team): the game splits it itself
 +            }
++            List<UUID> shuffled = new ArrayList<>(roster); // more than two picked teams: two fresh sides for this game
++            Collections.shuffle(shuffled);
++            for (int i = 0; i < shuffled.size(); i++) setAuto(sc, shuffled.get(i), i % 2 == 0 ? "Red" : "Blue");
++            return;
 +        }
 +        Map<String, Integer> count = new LinkedHashMap<>();
-+        for (String n : names) count.put(n, 0);
-+        for (UUID id : roster) { String t = sc.getTeam(id); if (t != null) count.merge(t, 1, Integer::sum); }
++        for (int i = 0; i < Math.min(names.length, Math.max(1, sc.getActiveTeams())); i++) count.put(names[i], 0);
++        for (UUID id : roster) { String t = sc.getTeam(id); if (t != null && count.containsKey(t)) count.merge(t, 1, Integer::sum); }
 +        for (UUID id : roster) {
 +            if (sc.getTeam(id) != null) continue;
 +            String best = null;
@@ -902,24 +934,53 @@ index 00000000..73a10a9f
 +        }
 +        sc.setTeam(id, team);
 +        autoTeamed.add(id);
++        assigned.put(id, team);
 +        Player p = Bukkit.getPlayer(id);
 +        if (p != null) p.sendMessage(ChatColor.YELLOW + "You're on " + sc.teamColor(team) + team + " Team" + ChatColor.YELLOW + " for this game.");
 +    }
 +    private final Map<UUID, String> previousTeam = new HashMap<>();
++    private final Map<UUID, String> assigned = new HashMap<>();
 +
 +    private void clearAutoTeams() {
 +        TeamScoring sc = plugin.practiceScoring();
-+        for (UUID id : autoTeamed) sc.setTeam(id, previousTeam.get(id));
++        for (UUID id : autoTeamed) {
++            // a player who picked another team himself during the game keeps it
++            if (Objects.equals(sc.getTeam(id), assigned.get(id))) sc.setTeam(id, previousTeam.get(id));
++        }
 +        autoTeamed.clear();
 +        previousTeam.clear();
++        assigned.clear();
 +    }
 +
 +    /** Called by the core when the game is over and everyone is back in the lobby. */
 +    void onGameEnded() {
 +        if (!enabled || running == null) return;
 +        running = null;
++        // after the core's end-of-game recap and placements, which still group players by the teams they played in
++        Bukkit.getScheduler().runTask(plugin, () -> {
++            if (running != null) return; // a new game already took the teams over
++            clearAutoTeams();
++            plugin.practiceScoring().applyTabNames();
++        });
++    }
++
++    /** An op started a non-practice game over a practice one. */
++    void clearSession() {
++        if (running == null) return;
++        running = null;
 +        clearAutoTeams();
-+        plugin.practiceScoring().applyTabNames();
++    }
++
++    /** Plugin disable: never leave per-game teams saved in teams.yml. */
++    void shutdown() {
++        cancelWindow(null);
++        running = null;
++        clearAutoTeams();
++    }
++
++    @EventHandler
++    public void onJoinServer(org.bukkit.event.player.PlayerJoinEvent e) {
++        if (pending != null) pending.bar.addPlayer(e.getPlayer());
 +    }
 +
 +    @EventHandler
@@ -944,7 +1005,7 @@ index 00000000..73a10a9f
 +    public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
 +        if (!enabled) { sender.sendMessage(ChatColor.RED + "Practice mode is off on this server."); return true; }
 +        if (!(sender instanceof Player p)) { sender.sendMessage("Players only."); return true; }
-+        String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";
++        String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : label.equalsIgnoreCase("pjoin") ? "join" : "";
 +        switch (sub) {
 +            case "join" -> join(p);
 +            case "leave" -> leaveWindow(p);
@@ -976,7 +1037,7 @@ index 00000000..73a10a9f
 +
 +    String describe(McmGame g, int r, List<String> maps) {
 +        List<String> parts = new ArrayList<>();
-+        if (r > 0) parts.add(r + (r == 1 ? " round" : " rounds"));
++        if (r > 0) parts.add(g.id().equalsIgnoreCase("dodgebolt") ? "first to " + r : r + (r == 1 ? " round" : " rounds"));
 +        if (!maps.isEmpty()) parts.add(String.join(", ", maps));
 +        return String.join(" · ", parts);
 +    }
