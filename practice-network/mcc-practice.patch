@@ -2696,6 +2696,268 @@ diff --git a/game-plugins/Race/maps/hii/preview.png b/game-plugins/Race/maps/hii
 new file mode 100644
 index 00000000..93bf7ee5
 Binary files /dev/null and b/game-plugins/Race/maps/hii/preview.png differ
+diff --git a/game-plugins/Race/maps/lucky_ducky_festival/blocks.mcmi.gz b/game-plugins/Race/maps/lucky_ducky_festival/blocks.mcmi.gz
+new file mode 100644
+index 00000000..173924f9
+Binary files /dev/null and b/game-plugins/Race/maps/lucky_ducky_festival/blocks.mcmi.gz differ
+diff --git a/game-plugins/Race/maps/lucky_ducky_festival/convert-report.txt b/game-plugins/Race/maps/lucky_ducky_festival/convert-report.txt
+new file mode 100644
+index 00000000..841e5a17
+--- /dev/null
++++ b/game-plugins/Race/maps/lucky_ducky_festival/convert-report.txt
+@@ -0,0 +1,48 @@
++﻿input C:\Users\duoka\.claude\uploads\35daba6c-a09b-42d7-9bbd-1e52049fc672\0d8087ca-LuckyDuckyFestival.trackexchange
++schematic v3 DataVersion 4189 size 1000x384x1000, palette 1272
++origin (schematic coords of local 0,0,0): 482,64,0
++crop x/z: [50, 30, 915, 700]
++ymax: 194
++ymin: 56
++written 5742020 blocks, palette 1250, local bbox x -432..427 y -8..130 z 30..700
++output C:\Users\duoka\mcnetwork\maps\boatrace-build\lucky_ducky_festival\blocks.mcmi.gz
++
++changes (source state -> result, count in schematic):
++  [1.21.1 swap] minecraft:resin_block -> minecraft:orange_terracotta  x613
++  [1.21.1 swap] minecraft:pale_oak_wood[axis=x] -> minecraft:birch_wood[axis=x]  x1
++  [1.21.1 swap] minecraft:pale_oak_wood[axis=y] -> minecraft:birch_wood[axis=y]  x15962
++  [1.21.1 swap] minecraft:pale_oak_wood[axis=z] -> minecraft:birch_wood[axis=z]  x503
++  [1.21.1 swap] minecraft:pale_oak_button[face=floor,facing=south,powered=false] -> minecraft:birch_button[face=floor,facing=south,powered=false]  x2
++  [1.21.1 swap] minecraft:pale_oak_button[face=floor,facing=west,powered=false] -> minecraft:birch_button[face=floor,facing=west,powered=false]  x3
++  [1.21.1 swap] minecraft:stripped_pale_oak_wood[axis=y] -> minecraft:stripped_birch_wood[axis=y]  x40
++  [1.21.1 swap] minecraft:pale_oak_button[face=floor,facing=north,powered=false] -> minecraft:birch_button[face=floor,facing=north,powered=false]  x2
++  [1.21.1 swap] minecraft:pale_oak_button[face=floor,facing=east,powered=false] -> minecraft:birch_button[face=floor,facing=east,powered=false]  x5
++  [1.21.1 swap] minecraft:resin_brick_stairs[facing=south,half=bottom,shape=outer_left,waterlogged=false] -> minecraft:brick_stairs[facing=south,half=bottom,shape=outer_left,waterlogged=false]  x1
++  [1.21.1 swap] minecraft:resin_brick_stairs[facing=west,half=bottom,shape=outer_left,waterlogged=false] -> minecraft:brick_stairs[facing=west,half=bottom,shape=outer_left,waterlogged=false]  x1
++  [1.21.1 swap] minecraft:resin_brick_stairs[facing=east,half=bottom,shape=outer_left,waterlogged=false] -> minecraft:brick_stairs[facing=east,half=bottom,shape=outer_left,waterlogged=false]  x1
++  [1.21.1 swap] minecraft:resin_brick_stairs[facing=west,half=bottom,shape=outer_right,waterlogged=false] -> minecraft:brick_stairs[facing=west,half=bottom,shape=outer_right,waterlogged=false]  x1
++  [1.21.1 swap] minecraft:stripped_pale_oak_wood[axis=z] -> minecraft:stripped_birch_wood[axis=z]  x1
++  [1.21.1 swap] minecraft:pale_oak_button[face=wall,facing=north,powered=false] -> minecraft:birch_button[face=wall,facing=north,powered=false]  x4
++  [1.21.1 swap] minecraft:pale_oak_button[face=wall,facing=south,powered=false] -> minecraft:birch_button[face=wall,facing=south,powered=false]  x4
++  [1.21.1 swap] minecraft:stripped_pale_oak_wood[axis=x] -> minecraft:stripped_birch_wood[axis=x]  x1
++  [1.21.1 swap] minecraft:pale_oak_planks -> minecraft:birch_planks  x124
++  [1.21.1 swap] minecraft:pale_oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] -> minecraft:birch_fence[east=false,north=false,south=false,waterlogged=false,west=false]  x2
++  [1.21.1 swap] minecraft:pale_oak_fence_gate[facing=west,in_wall=false,open=true,powered=false] -> minecraft:birch_fence_gate[facing=west,in_wall=false,open=true,powered=false]  x1
++  [1.21.1 swap] minecraft:resin_brick_slab[type=bottom,waterlogged=false] -> minecraft:brick_slab[type=bottom,waterlogged=false]  x17
++  [1.21.1 swap] minecraft:resin_brick_slab[type=top,waterlogged=false] -> minecraft:brick_slab[type=top,waterlogged=false]  x19
++  [1.21.1 swap] minecraft:stripped_pale_oak_log[axis=y] -> minecraft:stripped_birch_log[axis=y]  x54
++  [1.21.1 swap] minecraft:pale_moss_block -> minecraft:moss_block  x15
++  [1.21.1 swap] minecraft:stripped_pale_oak_log[axis=x] -> minecraft:stripped_birch_log[axis=x]  x13
++  [1.21.1 swap] minecraft:pale_oak_log[axis=x] -> minecraft:birch_log[axis=x]  x19
++  [1.21.1 swap] minecraft:pale_oak_fence[east=false,north=false,south=false,waterlogged=false,west=true] -> minecraft:birch_fence[east=false,north=false,south=false,waterlogged=false,west=true]  x1
++  [1.21.1 swap] minecraft:pale_oak_fence[east=false,north=true,south=false,waterlogged=false,west=true] -> minecraft:birch_fence[east=false,north=true,south=false,waterlogged=false,west=true]  x1
++  [1.21.1 swap] minecraft:pale_oak_stairs[facing=north,half=top,shape=straight,waterlogged=false] -> minecraft:birch_stairs[facing=north,half=top,shape=straight,waterlogged=false]  x10
++  [1.21.1 swap] minecraft:pale_moss_carpet[bottom=true,east=none,north=none,south=none,west=none] -> minecraft:moss_carpet  x132
++  [1.21.1 swap] minecraft:resin_brick_stairs[facing=east,half=top,shape=straight,waterlogged=false] -> minecraft:brick_stairs[facing=east,half=top,shape=straight,waterlogged=false]  x1
++  [1.21.1 swap] minecraft:resin_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false] -> minecraft:brick_stairs[facing=west,half=top,shape=straight,waterlogged=false]  x2
++  [1.21.1 swap] minecraft:resin_brick_wall[east=none,north=none,south=none,up=false,waterlogged=false,west=tall] -> minecraft:brick_wall[east=none,north=none,south=none,up=false,waterlogged=false,west=tall]  x1
++  [1.21.1 swap] minecraft:resin_brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false] -> minecraft:brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]  x1
++  [drop] minecraft:light  x15407207
++
++time 4342 ms
++
+diff --git a/game-plugins/Race/maps/lucky_ducky_festival/course-spec.txt b/game-plugins/Race/maps/lucky_ducky_festival/course-spec.txt
+new file mode 100644
+index 00000000..e827b267
+--- /dev/null
++++ b/game-plugins/Race/maps/lucky_ducky_festival/course-spec.txt
+@@ -0,0 +1,18 @@
++# Lucky Ducky Festival course from its TimingSystem data (track.component), local = schematic - (482, 64, 0)
++# = world - (22707, 0, -18175). Order START -> CP1..CP13 -> START (TS checkpoint indexes, travel = TS spawn yaw).
++ymax 2
++cp 1 CP1 294 565 0 1
++cp 2 CP2 294 610 0 1
++cp 3 CP3 328 616 0 -1
++cp 4 CP4 322 485 0 -1
++cp 5 CP5 308 327 -0.84 0.54
++cp 6 CP6 147 282 -0.42 -0.91
++cp 7 CP7 101 210 -1 0
++cp 8 CP8 -52 150 -0.63 -0.78
++cp 9 CP9 -188 150 -0.26 0.97
++cp 10 CP10 -300 174 -1 0
++# CP11 spans the main lane and the walled side lane west of it (TS polygon covers both): fixed 56 wide
++cp 11 CP11 -347 297 0 1 2 -56
++cp 12 CP12 -261 488 0.71 0.71
++cp 13 CP13 -111 444 1 0
++lap 155 444 1 0
+diff --git a/game-plugins/Race/maps/lucky_ducky_festival/map.yml b/game-plugins/Race/maps/lucky_ducky_festival/map.yml
+new file mode 100644
+index 00000000..2d894f31
+--- /dev/null
++++ b/game-plugins/Race/maps/lucky_ducky_festival/map.yml
+@@ -0,0 +1,64 @@
++﻿# Lucky Ducky Festival - build by @amethystblocks (TikTok; three signs in the build say "@amethystblocks on ticktok made this build"),
++# TimingSystem TrackExchange export "LuckyDuckyFestival.trackexchange". Converted with tools/schem2mcmi (2026-12-13). Private use only.
++# (Sign texts / heads / banners are block entities: not carried by MCMI, so the signs come out blank.)
++# Local = schematic coordinate - (482, 64, 0) = world - (22707, 0, -18175); track ice at local y 0 (one flat level, no steps on the route;
++# TS boatUtilsMode -1 = built for vanilla boats).
++# The build is a festival hall floating 60 blocks above its own ground. Kept: the hall x 50..915 / z 30..700, schematic y 56..194.
++# Dropped (6 M block cap): 15.4 M light blocks, the ground / supports below the floor (schematic y < 56), the roof and everything on it
++# (schematic y > 194; the hall is open to the sky now, so it is lit without the light blocks). 1.21.1 swaps: pale oak -> birch,
++# resin -> terracotta / brick.
++# Course straight from the TimingSystem data (high confidence): start line = just past the builder's chequered line (x 153-157) inside
++# the TS START box at the east end of the grid straight (grid = east end of the TS 40-slot grid, slab brackets),
++# checkpoints = TS CP1..CP13 in order, travel = TS checkpoint spawn yaw. CP11 spans the main lane and the walled side lane west of it
++# (as the TS polygon does). The thin walled lane east of the hairpin is a dead end (TS pit). TS powerup / orb spots are not used.
++# TS reset regions were pits under the floor (beside the hairpin, beside CP10) -> void-y.
++id: lucky_ducky_festival
++name: "Lucky Ducky Festival"
++type: boat
++credit: "@amethystblocks (per signs in the build; TimingSystem TrackExchange export)"
++source: "LuckyDuckyFestival.trackexchange (TrackExchange v5, Sponge v3 DataVersion 4189 = 1.21.4); light blocks, under-floor and roof dropped; pale oak / resin swapped for 1.21.1"
++licence: "no licence given; private use only"
++blocks: blocks.mcmi.gz
++rotation: false               # practice: free play only until checked in game (true = also in Race game rotation)
++laps: 1
++boat-collision: false
++round-seconds: 210
++void-y: -3                    # replaces the 2 TimingSystem reset regions (pits under the floor)
++play-bounds: [-435, -8, 25, 430, 140, 705]
++overview: [0.5, 100, 690.5, 180, 40]
++slot-span: 3                  # x -432..427 needs the 3-slot width
++start:
++  strip: [114, 1, 437, 123, 2, 463]   # east end of the TS grid straight (lane z 435-463), between the slab grid brackets as far as possible
++  yaw: -90
++  spawn-step: 2.5
++  barrier-block: minecraft:glass
++  barrier: [[126, 1, 434, 126, 3, 464]]
++boats:
++  box: [114, 1, 437, 123, 1, 463]
++  step: 2.5
++  yaw: -90
++course:
++  mandatory: true
++  missed-title: "MISSED CHECKPOINT"
++  lap-line: {"at": [158.50, 449.25], "dir": [1.0000, 0.0000], "width": 33.5, "depth": 2.0, "y": [0, 6]}
++lane-guard:
++  blocks: [blue_ice, packed_ice, ice, petrified_oak_slab]   # the grid brackets and the centre line of the straight are oak slabs
++  seconds: 2.0
++  boatless-seconds: 2.0
++checkpoints:
++  - {"order": 1, "name": "CP1", "gates": [{"gate": {"at": [295.25, 565.00], "dir": [0.0000, 1.0000], "width": 33.5, "depth": 2.0, "y": [0, 6]}, "spawn": [295, 1, 568, 0], "name": "CP1"}]}
++  - {"order": 2, "name": "CP2 hairpin entry", "gates": [{"gate": {"at": [299.25, 610.00], "dir": [0.0000, 1.0000], "width": 27.5, "depth": 2.0, "y": [0, 6]}, "spawn": [299, 1, 613, 0], "name": "CP2 hairpin entry"}]}
++  - {"order": 3, "name": "CP3 hairpin exit", "gates": [{"gate": {"at": [330.25, 616.00], "dir": [0.0000, -1.0000], "width": 27.5, "depth": 2.0, "y": [0, 6]}, "spawn": [330, 1, 613, -180], "name": "CP3 hairpin exit"}]}
++  - {"order": 4, "name": "CP4", "gates": [{"gate": {"at": [322.25, 485.00], "dir": [0.0000, -1.0000], "width": 25.5, "depth": 2.0, "y": [0, 6]}, "spawn": [322, 1, 482, -180], "name": "CP4"}]}
++  - {"order": 5, "name": "CP5", "gates": [{"gate": {"at": [307.86, 326.79], "dir": [-0.8412, 0.5408], "width": 25.5, "depth": 2.0, "y": [0, 6]}, "spawn": [305, 1, 328, 57], "name": "CP5"}]}
++  - {"order": 6, "name": "CP6", "gates": [{"gate": {"at": [145.87, 282.52], "dir": [-0.4191, -0.9080], "width": 28.5, "depth": 2.0, "y": [0, 6]}, "spawn": [144, 1, 279, 155], "name": "CP6"}]}
++  - {"order": 7, "name": "CP7", "gates": [{"gate": {"at": [101.00, 204.25], "dir": [-1.0000, 0.0000], "width": 39.5, "depth": 2.0, "y": [0, 6]}, "spawn": [110, 1, 214, 90], "name": "CP7"}]}
++  - {"order": 8, "name": "CP8", "gates": [{"gate": {"at": [-75.92, 169.32], "dir": [-0.6283, -0.7779], "width": 33.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-78, 1, 166, 141], "name": "CP8"}]}
++  - {"order": 9, "name": "CP9", "gates": [{"gate": {"at": [-186.55, 150.39], "dir": [-0.2589, 0.9659], "width": 26.0, "depth": 2.0, "y": [0, 6]}, "spawn": [-188, 1, 153, 15], "name": "CP9"}]}
++  - {"order": 10, "name": "CP10", "gates": [{"gate": {"at": [-300.00, 173.75], "dir": [-1.0000, 0.0000], "width": 24.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-303, 1, 173, 90], "name": "CP10"}]}
++  - {"order": 11, "name": "CP11", "gates": [{"gate": {"at": [-347.00, 297.00], "dir": [0.0000, 1.0000], "width": 56.0, "depth": 2.0, "y": [0, 6]}, "spawn": [-340, 1, 300, 0], "name": "CP11"}]}
++  - {"order": 12, "name": "CP12", "gates": [{"gate": {"at": [-254.99, 481.99], "dir": [0.7071, 0.7071], "width": 31.0, "depth": 2.0, "y": [0, 6]}, "spawn": [-253, 1, 484, -45], "name": "CP12"}]}
++  - {"order": 13, "name": "CP13", "gates": [{"gate": {"at": [-111.00, 449.25], "dir": [1.0000, 0.0000], "width": 33.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-108, 1, 446, -90], "name": "CP13"}]}
++notes:
++  route: "~2,300 blocks per lap, 1 lap, 13 checkpoints (TS CP1-13) + TS start line; grid straight, hairpin, winding back half"
++  direction: "TimingSystem checkpoint order + spawn yaws (high confidence)"
+diff --git a/game-plugins/Race/maps/lucky_ducky_festival/preview.png b/game-plugins/Race/maps/lucky_ducky_festival/preview.png
+new file mode 100644
+index 00000000..08192867
+Binary files /dev/null and b/game-plugins/Race/maps/lucky_ducky_festival/preview.png differ
+diff --git a/game-plugins/Race/maps/lucyd/blocks.mcmi.gz b/game-plugins/Race/maps/lucyd/blocks.mcmi.gz
+new file mode 100644
+index 00000000..d3bcbd07
+Binary files /dev/null and b/game-plugins/Race/maps/lucyd/blocks.mcmi.gz differ
+diff --git a/game-plugins/Race/maps/lucyd/convert-report.txt b/game-plugins/Race/maps/lucyd/convert-report.txt
+new file mode 100644
+index 00000000..fd91a51a
+--- /dev/null
++++ b/game-plugins/Race/maps/lucyd/convert-report.txt
+@@ -0,0 +1,9 @@
++input C:\Users\duoka\.claude\uploads\35daba6c-a09b-42d7-9bbd-1e52049fc672\98a3fcfe-LucyD.schem
++schematic v3 DataVersion 4189 size 500x145x488, palette 130
++origin (schematic coords of local 0,0,0): 250,0,0
++written 4392406 blocks, palette 129, local bbox x -250..249 y 0..93 z 0..487
++output C:\Users\duoka\mcnetwork\maps\boatrace-build\lucyd\blocks.mcmi.gz
++
++changes (source state -> result, count in schematic):
++
++time 2682 ms
+diff --git a/game-plugins/Race/maps/lucyd/course-spec.txt b/game-plugins/Race/maps/lucyd/course-spec.txt
+new file mode 100644
+index 00000000..3dcde096
+--- /dev/null
++++ b/game-plugins/Race/maps/lucyd/course-spec.txt
+@@ -0,0 +1,13 @@
++# LucyD course (no course data in the file: authored). Local = schematic - (250, 0, 0). Direction counter-clockwise (low confidence):
++# north through the builder's finish arch at the north end of the long east straight, grid on that straight south of the arch. Gates: ice run + 12 (the water margins either side are part of the channel).
++cp 1 Top_straight -35 124 -1 0 2 12
++cp 2 West_bend -96 165 -0.7 0.7 2 12
++cp 3 West_side -122 220 0 1 2 12
++cp 4 South-west_bend -80 262 1 0 2 12
++cp 5 Middle_chute -14 320 0 1 2 12
++cp 6 South_straight 20 368 1 0 2 12
++cp 7 South-east 95 389 1 0 2 12
++cp 8 East_climb 116 345 0 -1 2 12
++cp 9 East_hook 85 316 -1 0 2 12
++cp 10 Back_straight 72 262 0 -1 2 12
++lap 59.5 167.5 -0.42 -0.90 2 12
+diff --git a/game-plugins/Race/maps/lucyd/map.yml b/game-plugins/Race/maps/lucyd/map.yml
+new file mode 100644
+index 00000000..06b62b6f
+--- /dev/null
++++ b/game-plugins/Race/maps/lucyd/map.yml
+@@ -0,0 +1,58 @@
++# LucyD - author unknown (WorldEdit/FAWE Sponge v3 schematic "LucyD.schem", 1.21.4, no name / author / sign inside; saved two days after
++# the Lucky Ducky Festival export, but a different track). Converted with tools/schem2mcmi (2026-12-13). Private use only.
++# Local = schematic coordinate - (250, 0, 0); whole schematic, no swaps needed. One flat level: a blue-ice river (~12 wide) with water
++# margins (~5 each side) at local y 0 in a stone / coral canyon, nothing above the lane, no steps.
++# The file has NO course data: no grid, no checkpoints, no direction marks. Only cue = the builder's finish arch (warped-fence posts,
++# chequered wool banner, mud / snow chequer line in the floor) at the north end of the long east straight.
++# Course authored here (direction LOW confidence, chosen because the long straight south of the arch is the natural grid):
++# counter-clockwise = north through the arch, top straight west, down the west side, S-bends, south straight east, east hook,
++# back up the east straight. 10 gates spanning ice + water. Flip = reverse gate order and dirs.
++# The schematic ends at the ice layer (water has air under it): a stone floor is sealed under the channel at local y -1.
++id: lucyd
++name: "LucyD"
++type: boat
++credit: "unknown builder (LucyD.schem)"
++source: "LucyD.schem (Sponge v3, DataVersion 4189 = 1.21.4), whole schematic, no 1.21.1 swaps needed"
++licence: "no licence given; private use only"
++blocks: blocks.mcmi.gz
++rotation: false               # practice: free play only until checked in game (true = also in Race game rotation)
++laps: 2
++boat-collision: false
++round-seconds: 180
++void-y: -3
++play-bounds: [-250, -3, 0, 249, 100, 487]
++overview: [0.5, 90, 470.5, 180, 45]
++seal:
++  - [-152, -1, 110, 130, -1, 408, minecraft:stone]   # floor under the river (the schematic stops at the ice / water layer)
++start:
++  strip: [80, 1, 210, 86, 2, 228]   # on the ice of the east straight, ~40 blocks south of the finish arch
++  yaw: 170
++  spawn-step: 2.0
++  barrier-block: minecraft:glass
++  barrier: [[66, 1, 208, 94, 3, 208]]
++boats:
++  box: [80, 1, 210, 86, 1, 228]
++  step: 2.0
++  yaw: 170
++course:
++  mandatory: true
++  missed-title: "MISSED CHECKPOINT"
++  lap-line: {"at": [60.18, 167.18], "dir": [-0.4229, -0.9062], "width": 25.5, "depth": 2.0, "y": [0, 6]}
++lane-guard:
++  blocks: [blue_ice, water, mud, snow]   # the water margins and the mud / snow finish chequer are part of the channel
++  seconds: 2.0
++  boatless-seconds: 2.0
++checkpoints:
++  - {"order": 1, "name": "Top straight", "gates": [{"gate": {"at": [-35.00, 124.25], "dir": [-1.0000, 0.0000], "width": 25.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-38, 1, 124, 90], "name": "Top straight"}]}
++  - {"order": 2, "name": "West bend", "gates": [{"gate": {"at": [-96.53, 164.47], "dir": [-0.7071, 0.7071], "width": 27.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-99, 1, 166, 45], "name": "West bend"}]}
++  - {"order": 3, "name": "West side", "gates": [{"gate": {"at": [-122.75, 220.00], "dir": [0.0000, 1.0000], "width": 25.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-123, 1, 223, 0], "name": "West side"}]}
++  - {"order": 4, "name": "South-west bend", "gates": [{"gate": {"at": [-80.00, 259.25], "dir": [1.0000, 0.0000], "width": 25.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-77, 1, 259, -90], "name": "South-west bend"}]}
++  - {"order": 5, "name": "Middle chute", "gates": [{"gate": {"at": [-16.75, 320.00], "dir": [0.0000, 1.0000], "width": 27.5, "depth": 2.0, "y": [0, 6]}, "spawn": [-17, 1, 323, 0], "name": "Middle chute"}]}
++  - {"order": 6, "name": "South straight", "gates": [{"gate": {"at": [20.00, 366.25], "dir": [1.0000, 0.0000], "width": 25.5, "depth": 2.0, "y": [0, 6]}, "spawn": [23, 1, 366, -90], "name": "South straight"}]}
++  - {"order": 7, "name": "South-east", "gates": [{"gate": {"at": [95.00, 393.25], "dir": [1.0000, 0.0000], "width": 25.5, "depth": 2.0, "y": [0, 6]}, "spawn": [98, 1, 393, -90], "name": "South-east"}]}
++  - {"order": 8, "name": "East climb", "gates": [{"gate": {"at": [107.25, 345.00], "dir": [0.0000, -1.0000], "width": 27.5, "depth": 2.0, "y": [0, 6]}, "spawn": [107, 1, 342, -180], "name": "East climb"}]}
++  - {"order": 9, "name": "East hook", "gates": [{"gate": {"at": [85.00, 319.25], "dir": [-1.0000, 0.0000], "width": 25.5, "depth": 2.0, "y": [0, 6]}, "spawn": [82, 1, 319, 90], "name": "East hook"}]}
++  - {"order": 10, "name": "Back straight", "gates": [{"gate": {"at": [65.25, 262.00], "dir": [0.0000, -1.0000], "width": 27.5, "depth": 2.0, "y": [0, 6]}, "spawn": [65, 1, 259, -180], "name": "Back straight"}]}
++notes:
++  route: "~1,050 blocks per lap, 2 laps, 10 checkpoints + finish arch line; flat ice river with water margins"
++  direction: "authored: counter-clockwise through the builder's finish arch (low confidence; the file has no course data)"
+diff --git a/game-plugins/Race/maps/lucyd/preview.png b/game-plugins/Race/maps/lucyd/preview.png
+new file mode 100644
+index 00000000..ff940fd7
+Binary files /dev/null and b/game-plugins/Race/maps/lucyd/preview.png differ
 diff --git a/game-plugins/Race/maps/shizuka_raceway/blocks.mcmi.gz b/game-plugins/Race/maps/shizuka_raceway/blocks.mcmi.gz
 new file mode 100644
 index 00000000..562cfefe
