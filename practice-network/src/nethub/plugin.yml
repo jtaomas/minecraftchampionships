@@ -1,0 +1,5 @@
+name: NetHub
+version: 1.0.0
+main: net.mcnetwork.hub.NetHub
+api-version: '1.21'
+description: Hub box with a compass server selector.

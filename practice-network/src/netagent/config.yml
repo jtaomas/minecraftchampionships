@@ -1,0 +1,4 @@
+# Stop this server after this many minutes with nobody online (0 = never). The proxy starts it again on demand.
+idle-minutes: 15
+# Remove any server resource pack a player arrives with (e.g. the MCC pack), so it only applies on the MCC server.
+clear-resource-packs: true

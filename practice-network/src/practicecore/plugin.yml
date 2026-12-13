@@ -1,0 +1,11 @@
+name: PracticeCore
+version: 1.0.0
+main: net.mcnetwork.practice.PracticeCore
+api-version: '1.21'
+description: MCC practice server core (lobby, practice menu, mode registry).
+commands:
+  practice:
+    description: Open the practice menu.
+  leave:
+    description: Back to the practice lobby.
+    aliases: [l, spawn, plobby]

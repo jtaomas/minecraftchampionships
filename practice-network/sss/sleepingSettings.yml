@@ -1,0 +1,12 @@
+serverName: MCC Network is asleep - join to wake it up
+serverPort: 24454
+maxPlayers: 100
+loginMessage: The network is waking up. Rejoin in about 20 seconds!
+startMinecraft: true
+minecraftWorkingDirectory: C:/Users/duoka/mcnetwork/proxy
+minecraftCommand: C:\Users\duoka\mcnetwork\proxy\start.bat
+restartDelay: 5000
+version: false
+useWhitelistFile: false
+useBlacklistFiles: false
+useNativeFiles: false

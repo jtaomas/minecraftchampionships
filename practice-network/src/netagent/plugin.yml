@@ -1,0 +1,5 @@
+name: NetAgent
+version: 1.0.0
+main: net.mcnetwork.agent.NetAgent
+api-version: '1.21'
+description: Stops this server when empty for a while; removes leftover server resource packs on join.

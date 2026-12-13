@@ -1,0 +1,24 @@
+# Hub server menu. port = the server's local port (for the Online/Asleep status), slot = position in the 27-slot menu.
+state-dir: C:/Users/duoka/mcnetwork/state
+servers:
+  smp:
+    slot: 11
+    item: GRASS_BLOCK
+    name: '&a&lSurvival SMP'
+    lore: ['&7Survival with /tpa.', '&7Whitelisted: MCC players only.']
+    version-note: '&6Minecraft 26.3 clients only'
+    port: 25603
+  practice:
+    slot: 13
+    item: IRON_SWORD
+    name: '&b&lMCC Practice'
+    lore: ['&7Ice boats, parkour, elytra, duels,', '&7bridging and Bingo practice.']
+    port: 25602
+  mcc:
+    slot: 15
+    item: GOLD_BLOCK
+    name: '&6&lMCC Championship'
+    lore: ['&7The official competition.']
+    port: 25604
+    on-demand: false
+    locked-until-open: true

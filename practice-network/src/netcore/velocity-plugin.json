@@ -1,0 +1,1 @@
+{"id":"netcore","name":"NetCore","version":"1.0.0","description":"Hub network glue: on-demand servers, MCC lock, idle sleep","authors":["mcnetwork"],"dependencies":[],"main":"net.mcnetwork.core.NetCore"}
