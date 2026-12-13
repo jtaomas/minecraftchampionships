@@ -138,7 +138,7 @@ resource-pack:
   public-host: '' # Optional override hostname for external players; blank uses the hostname each player joined with.
   prompt: Minecraft Championships uses this pack for the MCC look and sounds.
 briefing:
-  enabled: true
+  enabled: false # owner 2026-12-13: briefings off
   seconds: 20
   skip-in-fast-test: true
 team-import:
