@@ -58,8 +58,8 @@ try {
         $env:GIT_INDEX_FILE = Join-Path $tmp 'src-index'
         Remove-Item $env:GIT_INDEX_FILE -ErrorAction SilentlyContinue
         & $git read-tree $srcBase
-        $ErrorActionPreference = 'Continue'; & $git -c core.autocrlf=false -c core.safecrlf=false "--work-tree=$srcRoot" add -A -- @srcPaths 2>&1 | Out-Null; $ErrorActionPreference = 'Stop'
-        $patch = (& $git diff --cached --no-renames $srcBase -- @srcPaths) -join "`n"
+        $ErrorActionPreference = 'Continue'; & $git -c core.autocrlf=true -c core.safecrlf=false "--work-tree=$srcRoot" add -A -- @srcPaths 2>&1 | Out-Null; $ErrorActionPreference = 'Stop'
+        $patch = (& $git diff --cached --no-renames --ignore-cr-at-eol $srcBase -- @srcPaths) -join "`n"
         $env:GIT_INDEX_FILE = $mainIndex
         $patchFile = Join-Path $tmp 'mcc-practice.patch'
         [IO.File]::WriteAllText($patchFile, "# Practice-server changes to the MCC core/games, against main $srcBase`n# Apply in a checkout: git apply mcc-practice.patch`n$patch`n", (New-Object Text.UTF8Encoding $false))
