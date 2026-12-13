@@ -973,14 +973,14 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         if (remaining >= 2 && remaining <= 5) ctx.broadcast("§e[☠] Only " + remaining + " players remain!");
     }
 
-    /** MCC: "You received 72 coins from dodging 24 walls this round." when you fall or the round ends. */
+    /** Pays the walls dodged this round when you fall or the round ends. */
     private void payDodges(UUID id) {
         Integer n = dodged.remove(id);
         if (n == null || n <= 0 || wallCoins <= 0 || ctx == null) return;
         Player p = Bukkit.getPlayer(id);
         if (p == null) return;
+        // owner 2026-12-13: only the core's "[+48] Dodged 4 walls" line; the extra "You received ... coins" line is gone
         ctx.addPoints(id, n * wallCoins, "Dodged " + n + " walls");
-        p.sendMessage("§a[▣] §fYou received §6" + (n * wallCoins) + " coins§f from dodging " + n + " wall" + (n == 1 ? "" : "s") + " this round.");
     }
 
     private int aliveTeams() {
@@ -1296,7 +1296,9 @@ public final class HoleInTheWallGame implements McmGame, Listener {
                 if (sb.length() > 0) sb.append("§7, ");
                 sb.append(names.getOrDefault(id, "?"));
             }
-            podium.add("§e#" + (place + 1) + " " + sb + " §7(+" + each + ")");
+            // MCC style "(+140 coins)": the coins actually paid (event multiplier; a lone player's short-team bonus too)
+            double factor = ctx.coinMultiplier() * (g.size() == 1 ? ctx.teamCoinFactor(g.get(0)) : 1.0);
+            podium.add("§e#" + (place + 1) + " " + sb + " §7(§6+" + Math.round(each * factor) + " coins§7)");
             place += g.size();
         }
         if (wasPlaying) {

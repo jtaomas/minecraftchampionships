@@ -1,0 +1,137 @@
+x,y,z,reason
+-111,101,17,clumped
+-30,91,25,unreachable
+-94,68,44,unreachable
+-92,64,53,clumped
+-91,64,53,clumped
+-67,108,74,unreachable
+-61,87,76,unreachable
+-6,68,71,unreachable
+-165,70,93,clumped
+-137,66,82,unreachable
+-132,69,89,unreachable
+-113,60,87,unreachable
+-186,72,104,unreachable
+-4,101,107,unreachable
+-175,66,127,unreachable
+-69,68,124,unreachable
+-1,70,126,unreachable
+-16,79,136,unreachable
+-236,45,144,unreachable
+-238,45,146,unreachable
+-238,45,147,unreachable
+-182,67,155,unreachable
+-150,77,155,unreachable
+-152,67,151,unreachable
+-121,67,148,clumped
+-109,67,159,unreachable
+-107,67,159,unreachable
+-109,67,161,unreachable
+-107,67,161,unreachable
+-57,37,164,unreachable
+-22,56,164,unreachable
+-220,75,179,unreachable
+-222,79,177,unreachable
+-171,78,177,clumped
+-167,83,177,clumped
+-107,66,187,unreachable
+-36,149,186,unreachable
+-30,131,190,unreachable
+-28,151,190,unreachable
+-73,149,201,unreachable
+-54,124,202,within 10 of a pad
+-245,88,215,outside border
+-121,71,213,unreachable
+-65,40,214,unreachable
+-33,147,219,extra cornucopia chest
+-33,147,221,extra cornucopia chest
+-38,147,216,extra cornucopia chest
+-36,147,216,extra cornucopia chest
+-41,147,219,extra cornucopia chest
+-41,147,221,extra cornucopia chest
+-32,125,209,within 10 of a pad
+-6,152,220,unreachable
+-239,153,237,unreachable
+-236,160,239,unreachable
+-34,118,224,extra cornucopia chest
+-38,147,224,extra cornucopia chest
+-36,147,224,extra cornucopia chest
+-27,125,231,within 10 of a pad
+-19,125,224,within 10 of a pad
+-30,126,235,within 10 of a pad
+-231,79,241,unreachable
+-123,77,240,unreachable
+-123,78,240,unreachable
+-71,150,242,unreachable
+-45,28,255,unreachable
+-47,150,250,unreachable
+-15,131,250,unreachable
+-238,143,268,unreachable
+-238,143,269,unreachable
+-214,193,257,unreachable
+-214,194,257,unreachable
+-44,123,263,unreachable
+-40,150,256,unreachable
+-34,148,259,unreachable
+-55,19,278,unreachable
+-49,43,283,unreachable
+-48,43,292,unreachable
+-177,75,320,unreachable
+-143,76,351,unreachable
+-196,82,364,unreachable
+-164,185,356,unreachable
+-150,71,367,unreachable
+-177,79,376,unreachable
+-149,77,371,unreachable
+-124,73,384,unreachable
+-116,64,398,clumped
+-87,63,386,unreachable
+-24,14,390,unreachable
+-134,84,409,unreachable
+-134,84,410,unreachable
+-66,88,427,outside border
+-78,102,431,outside border
+-28,71,438,outside border
+30,76,18,unreachable
+4,108,74,unreachable
+177,29,71,outside border
+89,93,105,unreachable
+128,66,101,unreachable
+144,73,107,unreachable
+88,78,112,unreachable
+121,67,112,unreachable
+142,69,121,unreachable
+135,80,124,unreachable
+138,87,127,clumped
+5,63,134,unreachable
+4,108,130,unreachable
+147,64,134,unreachable
+33,67,146,clumped
+24,62,188,unreachable
+33,28,177,unreachable
+54,81,239,unreachable
+85,78,225,clumped
+154,98,236,unreachable
+175,112,232,outside border
+175,112,233,outside border
+56,81,241,unreachable
+65,61,255,unreachable
+145,114,242,clumped
+43,44,269,unreachable
+53,44,268,unreachable
+165,20,271,unreachable
+137,60,277,unreachable
+167,20,273,unreachable
+169,21,302,outside border
+35,36,304,unreachable
+119,74,307,unreachable
+165,21,304,unreachable
+27,78,338,unreachable
+27,67,367,clumped
+50,70,367,unreachable
+145,6,354,unreachable
+48,78,371,unreachable
+74,62,380,unreachable
+74,74,379,unreachable
+44,66,389,unreachable
+29,86,427,outside border

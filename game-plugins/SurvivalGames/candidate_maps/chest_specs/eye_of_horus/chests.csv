@@ -1,0 +1,311 @@
+id,x,y,z,rel_x,rel_z,tier,status,note
+1,-36,63,222,1,2,centre,kept,cornucopia
+2,-36,63,218,1,-2,centre,kept,cornucopia
+3,-35,178,221,2,1,centre,kept,cornucopia
+4,-35,178,218,2,-2,centre,kept,cornucopia
+5,-38,62,223,-1,3,centre,kept,cornucopia
+6,-34,62,219,3,-1,centre,kept,cornucopia
+7,-38,62,217,-1,-3,centre,kept,cornucopia
+8,-40,63,221,-3,1,centre,kept,cornucopia
+9,-34,64,221,3,1,centre,kept,cornucopia
+10,-40,64,218,-3,-2,centre,kept,cornucopia
+11,-40,178,218,-3,-2,centre,kept,cornucopia
+12,-40,178,222,-3,2,centre,kept,cornucopia
+13,-135,99,29,-98,-191,normal,kept,
+14,-112,101,17,-75,-203,normal,kept,
+15,-84,83,24,-47,-196,normal,kept,
+16,-43,77,20,-6,-200,normal,kept,
+17,-28,73,21,9,-199,normal,kept,
+18,-79,74,34,-42,-186,normal,kept,
+19,-72,78,34,-35,-186,normal,kept,
+20,-39,78,37,-2,-183,normal,kept,
+21,-130,72,58,-93,-162,normal,kept,
+22,-120,77,63,-83,-157,good,kept,
+23,-99,68,51,-62,-169,normal,kept,
+24,-101,69,58,-64,-162,normal,kept,
+25,-93,64,55,-56,-165,normal,kept,
+26,-94,68,57,-57,-163,normal,kept,
+27,-56,66,60,-19,-160,normal,kept,
+28,-6,63,53,31,-167,normal,kept,
+29,-153,81,75,-116,-145,normal,kept,
+30,-76,65,75,-39,-145,normal,kept,
+31,-202,103,83,-165,-137,good,kept,
+32,-169,68,93,-132,-127,normal,kept,
+33,-175,81,93,-138,-127,normal,kept,
+34,-135,67,82,-98,-138,normal,kept,
+35,-140,78,87,-103,-133,good,kept,
+36,-116,65,92,-79,-128,normal,kept,
+37,-101,74,87,-64,-133,normal,kept,
+38,-88,64,90,-51,-130,normal,kept,
+39,-62,64,92,-25,-128,normal,kept,
+40,-11,64,87,26,-133,normal,kept,
+41,-192,70,107,-155,-113,normal,kept,
+42,-181,75,110,-144,-110,normal,kept,
+43,-152,68,107,-115,-113,normal,kept,
+44,-152,75,104,-115,-116,normal,kept,
+45,-157,82,108,-120,-112,normal,kept,
+46,-20,89,102,17,-118,normal,kept,
+47,-2,64,111,35,-109,normal,kept,
+48,-129,68,117,-92,-103,normal,kept,
+49,-223,73,133,-186,-87,normal,kept,
+50,-163,72,128,-126,-92,normal,kept,
+51,-153,68,135,-116,-85,normal,kept,
+52,-123,68,143,-86,-77,normal,kept,
+53,-52,64,133,-15,-87,normal,kept,
+54,-43,64,132,-6,-88,normal,kept,
+55,-232,67,157,-195,-63,normal,kept,
+56,-234,66,150,-197,-70,normal,kept,
+57,-80,64,147,-43,-73,normal,kept,
+58,-56,64,144,-19,-76,normal,kept,
+59,-223,68,165,-186,-55,normal,kept,
+60,-178,74,163,-141,-57,normal,kept,
+61,-184,67,160,-147,-60,normal,kept,
+62,-163,63,170,-126,-50,normal,kept,
+63,-171,78,163,-134,-57,normal,kept,
+64,-168,78,175,-131,-45,good,kept,
+65,-126,67,164,-89,-56,normal,kept,
+66,-8,65,167,29,-53,normal,kept,
+67,-227,71,190,-190,-30,normal,kept,
+68,-182,67,177,-145,-43,normal,kept,
+69,-171,73,177,-134,-43,normal,kept,
+70,-171,83,177,-134,-43,normal,kept,
+71,-175,83,184,-138,-36,good,kept,
+72,-145,68,183,-108,-37,normal,kept,
+73,-152,69,185,-115,-35,normal,kept,
+74,-107,68,187,-70,-33,normal,kept,
+75,-110,67,180,-73,-40,normal,kept,
+76,-227,62,194,-190,-26,normal,kept,
+77,-198,67,198,-161,-22,normal,kept,
+78,-236,67,215,-199,-5,normal,kept,
+79,-214,62,212,-177,-8,normal,kept,
+80,-168,68,211,-131,-9,normal,kept,
+81,-166,69,221,-129,1,normal,kept,
+82,-134,68,214,-97,-6,normal,kept,
+83,-103,66,215,-66,-5,normal,kept,
+84,-102,67,223,-65,3,normal,kept,
+85,-81,65,221,-44,1,normal,kept,
+86,-231,64,229,-194,9,normal,kept,
+87,-209,84,237,-172,17,normal,kept,
+88,-233,96,248,-196,28,good,kept,
+89,-198,102,247,-161,27,normal,kept,
+90,-192,80,255,-155,35,normal,kept,
+91,-175,91,247,-138,27,normal,kept,
+92,-149,84,247,-112,27,normal,kept,
+93,-123,79,240,-86,20,normal,kept,
+94,-216,64,256,-179,36,normal,kept,
+95,-173,66,270,-136,50,normal,kept,
+96,-129,67,257,-92,37,normal,kept,
+97,-231,64,284,-194,64,normal,kept,
+98,-155,66,283,-118,63,normal,kept,
+99,-140,65,277,-103,57,normal,kept,
+100,-112,65,280,-75,60,normal,kept,
+101,-4,65,278,33,58,normal,kept,
+102,-237,75,292,-200,72,normal,kept,
+103,-215,67,302,-178,82,normal,kept,
+104,-154,64,290,-117,70,normal,kept,
+105,-67,65,291,-30,71,normal,kept,
+106,-46,65,288,-9,68,normal,kept,
+107,-19,65,296,18,76,normal,kept,
+108,-15,65,302,22,82,normal,kept,
+109,-195,67,312,-158,92,normal,kept,
+110,-159,65,305,-122,85,normal,kept,
+111,-106,64,305,-69,85,normal,kept,
+112,-194,67,334,-157,114,normal,kept,
+113,-217,57,340,-180,120,normal,kept,
+114,-174,67,351,-137,131,normal,kept,
+115,-12,62,345,25,125,normal,kept,
+116,-192,72,359,-155,139,normal,kept,
+117,-49,61,354,-12,134,normal,kept,
+118,-138,68,368,-101,148,normal,kept,
+119,-107,67,381,-70,161,normal,kept,
+120,-60,64,383,-23,163,normal,kept,
+121,-157,74,390,-120,170,normal,kept,
+122,-120,66,396,-83,176,normal,kept,
+123,-83,65,393,-46,173,normal,kept,
+124,-33,64,392,4,172,normal,kept,
+125,-149,97,406,-112,186,good,kept,
+126,-83,63,400,-46,180,normal,kept,
+127,11,64,20,48,-200,normal,kept,
+128,30,71,26,67,-194,normal,kept,
+129,48,64,28,85,-192,normal,kept,
+130,51,71,31,88,-189,normal,kept,
+131,8,65,34,45,-186,normal,kept,
+132,18,71,40,55,-180,good,kept,
+133,29,64,58,66,-162,normal,kept,
+134,41,64,55,78,-165,normal,kept,
+135,76,64,61,113,-159,normal,kept,
+136,80,64,55,117,-165,normal,kept,
+137,94,85,49,131,-171,normal,kept,
+138,96,70,51,133,-169,normal,kept,
+139,13,66,76,50,-144,normal,kept,
+140,0,79,65,37,-155,normal,kept,
+141,47,64,68,84,-152,normal,kept,
+142,33,72,68,70,-152,normal,kept,
+143,53,67,68,90,-152,normal,kept,
+144,108,69,75,145,-145,normal,kept,
+145,110,78,65,147,-155,normal,kept,
+146,6,64,83,43,-137,normal,kept,
+147,105,64,80,142,-140,normal,kept,
+148,124,72,94,161,-126,normal,kept,
+149,126,85,84,163,-136,normal,kept,
+150,129,79,87,166,-133,normal,kept,
+151,30,64,98,67,-122,normal,kept,
+152,54,55,107,91,-113,normal,kept,
+153,46,64,123,83,-97,normal,kept,
+154,35,71,123,72,-97,good,kept,
+155,37,75,115,74,-105,normal,kept,
+156,43,64,114,80,-106,normal,kept,
+157,127,64,121,164,-99,normal,kept,
+158,140,70,118,177,-102,normal,kept,
+159,137,87,127,174,-93,normal,kept,
+160,11,68,136,48,-84,normal,kept,
+161,0,87,139,37,-81,normal,kept,
+162,33,61,143,70,-77,normal,kept,
+163,35,64,132,72,-88,normal,kept,
+164,105,64,128,142,-92,normal,kept,
+165,29,65,150,66,-70,normal,kept,
+166,16,64,154,53,-66,normal,kept,
+167,57,59,156,94,-64,normal,kept,
+168,69,57,146,106,-74,normal,kept,
+169,57,59,170,94,-50,normal,kept,
+170,108,65,175,145,-45,normal,kept,
+171,123,52,172,160,-48,normal,kept,
+172,140,59,164,177,-56,normal,kept,
+173,23,66,191,60,-29,normal,kept,
+174,159,78,176,196,-44,normal,kept,
+175,26,70,192,63,-28,normal,kept,
+176,70,69,204,107,-16,normal,kept,
+177,158,84,201,195,-19,normal,kept,
+178,23,64,222,60,2,normal,kept,
+179,50,58,216,87,-4,normal,kept,
+180,129,68,220,166,0,normal,kept,
+181,21,64,231,58,11,normal,kept,
+182,33,72,236,70,16,normal,kept,
+183,75,82,227,112,7,normal,kept,
+184,65,83,231,102,11,normal,kept,
+185,85,78,224,122,4,normal,kept,
+186,148,81,237,185,17,normal,kept,
+187,148,87,231,185,11,normal,kept,
+188,31,79,241,68,21,normal,kept,
+189,31,84,241,68,21,normal,kept,
+190,38,91,255,75,35,normal,kept,
+191,37,98,251,74,31,normal,kept,
+192,70,67,241,107,21,normal,kept,
+193,148,82,248,185,28,normal,kept,
+194,145,114,241,182,21,good,kept,
+195,42,100,270,79,50,normal,kept,
+196,53,68,260,90,40,normal,kept,
+197,67,66,268,104,48,normal,kept,
+198,64,99,258,101,38,normal,kept,
+199,109,64,257,146,37,normal,kept,
+200,5,65,273,42,53,normal,kept,
+201,21,73,274,58,54,normal,kept,
+202,86,74,283,123,63,normal,kept,
+203,87,68,276,124,56,normal,kept,
+204,8,67,303,45,83,normal,kept,
+205,38,83,290,75,70,normal,kept,
+206,60,81,296,97,76,normal,kept,
+207,86,68,292,123,72,normal,kept,
+208,87,81,289,124,69,normal,kept,
+209,114,63,295,151,75,normal,kept,
+210,155,78,289,192,69,normal,kept,
+211,32,68,319,69,99,normal,kept,
+212,73,71,307,110,87,normal,kept,
+213,92,68,315,129,95,normal,kept,
+214,153,68,316,190,96,normal,kept,
+215,45,74,329,82,109,good,kept,
+216,65,67,326,102,106,normal,kept,
+217,93,67,321,130,101,normal,kept,
+218,98,67,334,135,114,normal,kept,
+219,71,67,340,108,120,normal,kept,
+220,126,71,340,163,120,normal,kept,
+221,137,76,338,174,118,normal,kept,
+222,22,66,366,59,146,normal,kept,
+223,80,66,355,117,135,normal,kept,
+224,120,86,359,157,139,normal,kept,
+225,123,102,365,160,145,normal,kept,
+226,15,67,376,52,156,normal,kept,
+227,4,65,373,41,153,normal,kept,
+228,18,78,381,55,161,good,kept,
+229,64,65,379,101,159,normal,kept,
+230,85,71,387,122,167,normal,kept,
+231,51,82,414,88,194,good,kept,
+232,65,76,403,102,183,normal,kept,
+233,-55,79,425,-18,205,normal,added,loot gap
+234,-37,117,81,0,-139,normal,added,loot gap
+235,-102,93,425,-65,205,good,added,loot gap
+236,1,73,425,38,205,normal,added,loot gap
+237,-66,88,115,-29,-105,normal,added,loot gap
+238,-20,111,123,17,-97,normal,added,loot gap
+239,-243,90,176,-206,-44,normal,added,loot gap
+240,-70,97,14,-33,-206,normal,added,loot gap
+241,-223,94,321,-186,101,good,added,loot gap
+242,-173,99,52,-136,-168,normal,added,loot gap
+243,168,95,283,205,63,good,added,loot gap
+244,-71,102,62,-34,-158,normal,added,loot gap
+245,-227,100,116,-190,-104,normal,added,loot gap
+246,-90,67,343,-53,123,normal,added,loot gap
+247,-30,94,284,7,64,normal,added,loot gap
+248,-5,86,14,32,-206,normal,added,loot gap
+249,-65,64,186,-28,-34,normal,added,loot gap
+250,80,106,401,117,181,good,added,loot gap
+251,70,75,163,107,-57,normal,added,loot gap
+252,-16,102,63,21,-157,good,added,loot gap
+253,-66,103,133,-29,-87,normal,added,loot gap
+254,148,91,330,185,110,good,added,loot gap
+255,-205,100,355,-168,135,good,added,loot gap
+256,39,92,17,76,-203,good,added,loot gap
+257,147,64,277,184,57,normal,added,loot gap
+258,-63,64,253,-26,33,normal,added,loot gap
+259,-133,67,330,-96,110,normal,added,loot gap
+260,8,102,142,45,-78,normal,added,loot gap
+261,-243,85,212,-206,-8,normal,added,loot gap
+262,-1,106,94,36,-126,normal,added,loot gap
+263,-68,83,70,-31,-150,normal,added,loot gap
+264,-175,89,384,-138,164,good,added,loot gap
+265,167,97,203,204,-17,normal,added,loot gap
+266,-238,81,258,-201,38,normal,added,loot gap
+267,-28,64,255,9,35,normal,added,loot gap
+268,-52,64,321,-15,101,normal,added,loot gap
+269,-75,95,425,-38,205,normal,added,loot gap
+270,-9,62,197,28,-23,normal,added,loot gap
+271,-62,112,101,-25,-119,good,added,loot gap
+272,12,90,102,49,-118,good,added,loot gap
+273,164,84,145,201,-75,good,added,loot gap
+274,-91,78,251,-54,31,normal,added,loot gap
+275,-97,64,120,-60,-100,normal,added,loot gap
+276,-239,94,144,-202,-76,good,added,loot gap
+277,98,86,381,135,161,good,added,loot gap
+278,-36,64,171,1,-49,normal,added,loot gap
+279,-132,79,406,-95,186,normal,added,loot gap
+280,127,81,209,164,-11,good,added,loot gap
+281,-112,84,34,-75,-186,normal,added,loot gap
+282,-58,91,294,-21,74,normal,added,loot gap
+283,-2,91,294,35,74,normal,added,loot gap
+284,-48,90,91,-11,-129,normal,added,loot gap
+285,83,64,98,120,-122,normal,added,loot gap
+286,-35,64,104,2,-116,normal,added,loot gap
+287,-241,59,256,-204,36,normal,added,loot gap
+288,167,95,247,204,27,normal,added,loot gap
+289,-10,63,235,27,15,normal,added,loot gap
+290,-26,65,420,11,200,normal,added,loot gap
+291,8,102,62,45,-158,normal,added,loot gap
+292,106,64,203,143,-17,normal,added,loot gap
+293,-80,66,315,-43,95,normal,added,loot gap
+294,22,70,407,59,187,normal,added,loot gap
+295,-198,64,281,-161,61,normal,added,loot gap
+296,-17,66,140,20,-80,normal,added,loot gap
+297,155,68,141,192,-79,normal,added,loot gap
+298,-195,67,135,-158,-85,normal,added,loot gap
+299,-117,67,351,-80,131,normal,added,loot gap
+300,48,67,359,85,139,normal,added,loot gap
+301,-208,85,110,-171,-110,normal,added,loot gap
+302,-7,64,399,30,179,normal,added,loot gap
+303,13,65,340,50,120,normal,added,loot gap
+304,168,108,229,205,9,normal,added,loot gap
+305,107,72,360,144,140,normal,added,loot gap
+306,-41,111,139,-4,-81,normal,added,loot gap
+307,28,84,424,65,204,normal,added,loot gap
+308,-99,78,414,-62,194,normal,added,loot gap
+309,-36,64,76,1,-144,normal,added,loot gap
+310,-132,64,303,-95,83,normal,added,loot gap

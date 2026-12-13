@@ -1,0 +1,99 @@
+x,y,z,reason
+-95,74,-265,outside border
+-93,79,-255,outside border
+-93,79,-247,outside border
+-139,49,-216,outside border
+-138,49,-216,outside border
+-66,70,-215,outside border
+-137,71,-166,unreachable
+-4,91,-162,unreachable
+-256,70,-153,outside border
+-68,63,-124,unreachable
+-50,78,-119,unreachable
+-142,82,-108,clumped
+-72,62,-111,unreachable
+-36,67,-111,unreachable
+-34,67,-111,unreachable
+-234,86,-90,outside border
+-278,114,-73,outside border
+-216,105,-48,outside border
+-295,139,-27,outside border
+-224,118,-18,outside border
+-191,106,-22,unreachable
+-266,132,-13,outside border
+-270,133,85,outside border
+-143,87,84,unreachable
+-143,87,85,unreachable
+-90,138,92,unreachable
+-216,102,104,outside border
+-273,115,121,outside border
+-151,82,123,unreachable
+-59,90,126,unreachable
+-35,72,143,unreachable
+-232,81,152,outside border
+-33,90,147,unreachable
+-215,69,207,outside border
+-173,73,222,outside border
+-82,64,216,outside border
+-109,72,227,outside border
+-155,77,248,outside border
+-109,70,244,outside border
+-52,70,243,outside border
+-120,65,268,outside border
+-37,73,268,outside border
+-23,96,265,outside border
+-40,88,287,outside border
+-36,111,284,outside border
+-35,111,284,outside border
+-31,96,284,outside border
+-13,70,283,outside border
+-49,66,295,outside border
+40,75,-269,outside border
+37,80,-253,outside border
+4,69,-236,outside border
+125,86,-240,outside border
+184,65,-236,outside border
+45,76,-220,outside border
+51,66,-203,clumped
+84,74,-142,clumped
+245,74,-129,outside border
+18,68,-118,unreachable
+240,77,-115,outside border
+91,90,-111,clumped
+118,87,-72,clumped
+238,64,-59,outside border
+238,61,-29,outside border
+229,66,-28,outside border
+298,65,-28,outside border
+253,65,-1,outside border
+209,68,14,outside border
+299,61,13,outside border
+288,65,15,outside border
+73,65,26,unreachable
+83,66,16,unreachable
+83,66,17,unreachable
+259,65,42,outside border
+239,73,61,outside border
+16,56,72,unreachable
+17,56,72,unreachable
+160,96,65,unreachable
+236,65,84,outside border
+19,57,101,unreachable
+243,77,122,outside border
+61,72,134,clumped
+187,73,135,clumped
+210,97,152,outside border
+256,90,153,outside border
+108,68,205,outside border
+225,100,198,outside border
+142,65,235,outside border
+49,69,249,outside border
+82,78,241,outside border
+85,89,252,outside border
+113,77,242,outside border
+79,83,267,outside border
+92,78,263,outside border
+112,89,262,outside border
+15,69,283,outside border
+74,78,283,outside border
+74,89,281,outside border

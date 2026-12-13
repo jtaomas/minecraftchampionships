@@ -1,0 +1,2489 @@
+{
+ "map_id": "eye_of_horus",
+ "world": "sgview_eye_of_horus",
+ "bounds": [
+  -288,
+  -48,
+  207,
+  479
+ ],
+ "spawn": [
+  -15,
+  64,
+  208
+ ],
+ "centre": [
+  -37,
+  62,
+  220
+ ],
+ "centre_how": "densest chest cluster (8 chests within 8)",
+ "half": 208,
+ "border": [
+  -245,
+  12,
+  170,
+  427
+ ],
+ "walkable_columns": 143413,
+ "walkable_share": 0.811,
+ "water_share": 0.017,
+ "pad_radius": 16,
+ "pad_rotation": 6,
+ "pads": [
+  [
+   -21,
+   62,
+   222
+  ],
+  [
+   -25,
+   62,
+   231
+  ],
+  [
+   -34,
+   62,
+   236
+  ],
+  [
+   -44,
+   62,
+   235
+  ],
+  [
+   -51,
+   62,
+   228
+  ],
+  [
+   -53,
+   62,
+   218
+  ],
+  [
+   -49,
+   62,
+   209
+  ],
+  [
+   -40,
+   62,
+   204
+  ],
+  [
+   -30,
+   62,
+   205
+  ],
+  [
+   -23,
+   62,
+   212
+  ]
+ ],
+ "pad_worst_bump": 1,
+ "pad_height_spread": 0,
+ "chests": [
+  {
+   "x": -36,
+   "y": 63,
+   "z": 222,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -36,
+   "y": 63,
+   "z": 218,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -35,
+   "y": 178,
+   "z": 221,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -35,
+   "y": 178,
+   "z": 218,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -38,
+   "y": 62,
+   "z": 223,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -34,
+   "y": 62,
+   "z": 219,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -38,
+   "y": 62,
+   "z": 217,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -40,
+   "y": 63,
+   "z": 221,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -34,
+   "y": 64,
+   "z": 221,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -40,
+   "y": 64,
+   "z": 218,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -40,
+   "y": 178,
+   "z": 218,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -40,
+   "y": 178,
+   "z": 222,
+   "tier": "centre",
+   "status": "kept"
+  },
+  {
+   "x": -135,
+   "y": 99,
+   "z": 29,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -112,
+   "y": 101,
+   "z": 17,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -84,
+   "y": 83,
+   "z": 24,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -43,
+   "y": 77,
+   "z": 20,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -28,
+   "y": 73,
+   "z": 21,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -79,
+   "y": 74,
+   "z": 34,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -72,
+   "y": 78,
+   "z": 34,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -39,
+   "y": 78,
+   "z": 37,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -130,
+   "y": 72,
+   "z": 58,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -120,
+   "y": 77,
+   "z": 63,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": -99,
+   "y": 68,
+   "z": 51,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -101,
+   "y": 69,
+   "z": 58,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -93,
+   "y": 64,
+   "z": 55,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -94,
+   "y": 68,
+   "z": 57,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -56,
+   "y": 66,
+   "z": 60,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -6,
+   "y": 63,
+   "z": 53,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -153,
+   "y": 81,
+   "z": 75,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -76,
+   "y": 65,
+   "z": 75,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -202,
+   "y": 103,
+   "z": 83,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": -169,
+   "y": 68,
+   "z": 93,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -175,
+   "y": 81,
+   "z": 93,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -135,
+   "y": 67,
+   "z": 82,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -140,
+   "y": 78,
+   "z": 87,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": -116,
+   "y": 65,
+   "z": 92,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -101,
+   "y": 74,
+   "z": 87,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -88,
+   "y": 64,
+   "z": 90,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -62,
+   "y": 64,
+   "z": 92,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -11,
+   "y": 64,
+   "z": 87,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -192,
+   "y": 70,
+   "z": 107,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -181,
+   "y": 75,
+   "z": 110,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -152,
+   "y": 68,
+   "z": 107,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -152,
+   "y": 75,
+   "z": 104,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -157,
+   "y": 82,
+   "z": 108,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -20,
+   "y": 89,
+   "z": 102,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -2,
+   "y": 64,
+   "z": 111,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -129,
+   "y": 68,
+   "z": 117,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -223,
+   "y": 73,
+   "z": 133,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -163,
+   "y": 72,
+   "z": 128,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -153,
+   "y": 68,
+   "z": 135,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -123,
+   "y": 68,
+   "z": 143,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -52,
+   "y": 64,
+   "z": 133,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -43,
+   "y": 64,
+   "z": 132,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -232,
+   "y": 67,
+   "z": 157,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -234,
+   "y": 66,
+   "z": 150,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -80,
+   "y": 64,
+   "z": 147,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -56,
+   "y": 64,
+   "z": 144,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -223,
+   "y": 68,
+   "z": 165,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -178,
+   "y": 74,
+   "z": 163,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -184,
+   "y": 67,
+   "z": 160,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -163,
+   "y": 63,
+   "z": 170,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -171,
+   "y": 78,
+   "z": 163,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -168,
+   "y": 78,
+   "z": 175,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": -126,
+   "y": 67,
+   "z": 164,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -8,
+   "y": 65,
+   "z": 167,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -227,
+   "y": 71,
+   "z": 190,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -182,
+   "y": 67,
+   "z": 177,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -171,
+   "y": 73,
+   "z": 177,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -171,
+   "y": 83,
+   "z": 177,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -175,
+   "y": 83,
+   "z": 184,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": -145,
+   "y": 68,
+   "z": 183,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -152,
+   "y": 69,
+   "z": 185,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -107,
+   "y": 68,
+   "z": 187,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -110,
+   "y": 67,
+   "z": 180,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -227,
+   "y": 62,
+   "z": 194,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -198,
+   "y": 67,
+   "z": 198,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -236,
+   "y": 67,
+   "z": 215,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -214,
+   "y": 62,
+   "z": 212,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -168,
+   "y": 68,
+   "z": 211,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -166,
+   "y": 69,
+   "z": 221,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -134,
+   "y": 68,
+   "z": 214,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -103,
+   "y": 66,
+   "z": 215,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -102,
+   "y": 67,
+   "z": 223,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -81,
+   "y": 65,
+   "z": 221,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -231,
+   "y": 64,
+   "z": 229,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -209,
+   "y": 84,
+   "z": 237,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -233,
+   "y": 96,
+   "z": 248,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": -198,
+   "y": 102,
+   "z": 247,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -192,
+   "y": 80,
+   "z": 255,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -175,
+   "y": 91,
+   "z": 247,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -149,
+   "y": 84,
+   "z": 247,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -123,
+   "y": 79,
+   "z": 240,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -216,
+   "y": 64,
+   "z": 256,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -173,
+   "y": 66,
+   "z": 270,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -129,
+   "y": 67,
+   "z": 257,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -231,
+   "y": 64,
+   "z": 284,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -155,
+   "y": 66,
+   "z": 283,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -140,
+   "y": 65,
+   "z": 277,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -112,
+   "y": 65,
+   "z": 280,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -4,
+   "y": 65,
+   "z": 278,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -237,
+   "y": 75,
+   "z": 292,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -215,
+   "y": 67,
+   "z": 302,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -154,
+   "y": 64,
+   "z": 290,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -67,
+   "y": 65,
+   "z": 291,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -46,
+   "y": 65,
+   "z": 288,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -19,
+   "y": 65,
+   "z": 296,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -15,
+   "y": 65,
+   "z": 302,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -195,
+   "y": 67,
+   "z": 312,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -159,
+   "y": 65,
+   "z": 305,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -106,
+   "y": 64,
+   "z": 305,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -194,
+   "y": 67,
+   "z": 334,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -217,
+   "y": 57,
+   "z": 340,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -174,
+   "y": 67,
+   "z": 351,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -12,
+   "y": 62,
+   "z": 345,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -192,
+   "y": 72,
+   "z": 359,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -49,
+   "y": 61,
+   "z": 354,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -138,
+   "y": 68,
+   "z": 368,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -107,
+   "y": 67,
+   "z": 381,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -60,
+   "y": 64,
+   "z": 383,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -157,
+   "y": 74,
+   "z": 390,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -120,
+   "y": 66,
+   "z": 396,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -83,
+   "y": 65,
+   "z": 393,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -33,
+   "y": 64,
+   "z": 392,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -149,
+   "y": 97,
+   "z": 406,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": -83,
+   "y": 63,
+   "z": 400,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 11,
+   "y": 64,
+   "z": 20,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 30,
+   "y": 71,
+   "z": 26,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 48,
+   "y": 64,
+   "z": 28,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 51,
+   "y": 71,
+   "z": 31,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 8,
+   "y": 65,
+   "z": 34,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 18,
+   "y": 71,
+   "z": 40,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": 29,
+   "y": 64,
+   "z": 58,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 41,
+   "y": 64,
+   "z": 55,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 76,
+   "y": 64,
+   "z": 61,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 80,
+   "y": 64,
+   "z": 55,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 94,
+   "y": 85,
+   "z": 49,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 96,
+   "y": 70,
+   "z": 51,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 13,
+   "y": 66,
+   "z": 76,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 0,
+   "y": 79,
+   "z": 65,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 47,
+   "y": 64,
+   "z": 68,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 33,
+   "y": 72,
+   "z": 68,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 53,
+   "y": 67,
+   "z": 68,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 108,
+   "y": 69,
+   "z": 75,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 110,
+   "y": 78,
+   "z": 65,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 6,
+   "y": 64,
+   "z": 83,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 105,
+   "y": 64,
+   "z": 80,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 124,
+   "y": 72,
+   "z": 94,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 126,
+   "y": 85,
+   "z": 84,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 129,
+   "y": 79,
+   "z": 87,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 30,
+   "y": 64,
+   "z": 98,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 54,
+   "y": 55,
+   "z": 107,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 46,
+   "y": 64,
+   "z": 123,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 35,
+   "y": 71,
+   "z": 123,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": 37,
+   "y": 75,
+   "z": 115,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 43,
+   "y": 64,
+   "z": 114,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 127,
+   "y": 64,
+   "z": 121,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 140,
+   "y": 70,
+   "z": 118,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 137,
+   "y": 87,
+   "z": 127,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 11,
+   "y": 68,
+   "z": 136,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 0,
+   "y": 87,
+   "z": 139,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 33,
+   "y": 61,
+   "z": 143,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 35,
+   "y": 64,
+   "z": 132,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 105,
+   "y": 64,
+   "z": 128,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 29,
+   "y": 65,
+   "z": 150,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 16,
+   "y": 64,
+   "z": 154,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 57,
+   "y": 59,
+   "z": 156,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 69,
+   "y": 57,
+   "z": 146,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 57,
+   "y": 59,
+   "z": 170,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 108,
+   "y": 65,
+   "z": 175,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 123,
+   "y": 52,
+   "z": 172,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 140,
+   "y": 59,
+   "z": 164,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 23,
+   "y": 66,
+   "z": 191,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 159,
+   "y": 78,
+   "z": 176,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 26,
+   "y": 70,
+   "z": 192,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 70,
+   "y": 69,
+   "z": 204,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 158,
+   "y": 84,
+   "z": 201,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 23,
+   "y": 64,
+   "z": 222,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 50,
+   "y": 58,
+   "z": 216,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 129,
+   "y": 68,
+   "z": 220,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 21,
+   "y": 64,
+   "z": 231,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 33,
+   "y": 72,
+   "z": 236,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 75,
+   "y": 82,
+   "z": 227,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 65,
+   "y": 83,
+   "z": 231,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 85,
+   "y": 78,
+   "z": 224,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 148,
+   "y": 81,
+   "z": 237,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 148,
+   "y": 87,
+   "z": 231,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 31,
+   "y": 79,
+   "z": 241,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 31,
+   "y": 84,
+   "z": 241,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 38,
+   "y": 91,
+   "z": 255,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 37,
+   "y": 98,
+   "z": 251,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 70,
+   "y": 67,
+   "z": 241,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 148,
+   "y": 82,
+   "z": 248,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 145,
+   "y": 114,
+   "z": 241,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": 42,
+   "y": 100,
+   "z": 270,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 53,
+   "y": 68,
+   "z": 260,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 67,
+   "y": 66,
+   "z": 268,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 64,
+   "y": 99,
+   "z": 258,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 109,
+   "y": 64,
+   "z": 257,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 5,
+   "y": 65,
+   "z": 273,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 21,
+   "y": 73,
+   "z": 274,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 86,
+   "y": 74,
+   "z": 283,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 87,
+   "y": 68,
+   "z": 276,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 8,
+   "y": 67,
+   "z": 303,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 38,
+   "y": 83,
+   "z": 290,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 60,
+   "y": 81,
+   "z": 296,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 86,
+   "y": 68,
+   "z": 292,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 87,
+   "y": 81,
+   "z": 289,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 114,
+   "y": 63,
+   "z": 295,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 155,
+   "y": 78,
+   "z": 289,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 32,
+   "y": 68,
+   "z": 319,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 73,
+   "y": 71,
+   "z": 307,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 92,
+   "y": 68,
+   "z": 315,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 153,
+   "y": 68,
+   "z": 316,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 45,
+   "y": 74,
+   "z": 329,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": 65,
+   "y": 67,
+   "z": 326,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 93,
+   "y": 67,
+   "z": 321,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 98,
+   "y": 67,
+   "z": 334,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 71,
+   "y": 67,
+   "z": 340,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 126,
+   "y": 71,
+   "z": 340,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 137,
+   "y": 76,
+   "z": 338,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 22,
+   "y": 66,
+   "z": 366,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 80,
+   "y": 66,
+   "z": 355,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 120,
+   "y": 86,
+   "z": 359,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 123,
+   "y": 102,
+   "z": 365,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 15,
+   "y": 67,
+   "z": 376,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 4,
+   "y": 65,
+   "z": 373,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 18,
+   "y": 78,
+   "z": 381,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": 64,
+   "y": 65,
+   "z": 379,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 85,
+   "y": 71,
+   "z": 387,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": 51,
+   "y": 82,
+   "z": 414,
+   "tier": "good",
+   "status": "kept"
+  },
+  {
+   "x": 65,
+   "y": 76,
+   "z": 403,
+   "tier": "normal",
+   "status": "kept"
+  },
+  {
+   "x": -55,
+   "y": 79,
+   "z": 425,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -37,
+   "y": 117,
+   "z": 81,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -102,
+   "y": 93,
+   "z": 425,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": 1,
+   "y": 73,
+   "z": 425,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -66,
+   "y": 88,
+   "z": 115,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -20,
+   "y": 111,
+   "z": 123,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -243,
+   "y": 90,
+   "z": 176,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -70,
+   "y": 97,
+   "z": 14,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -223,
+   "y": 94,
+   "z": 321,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": -173,
+   "y": 99,
+   "z": 52,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 168,
+   "y": 95,
+   "z": 283,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": -71,
+   "y": 102,
+   "z": 62,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -227,
+   "y": 100,
+   "z": 116,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -90,
+   "y": 67,
+   "z": 343,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -30,
+   "y": 94,
+   "z": 284,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -5,
+   "y": 86,
+   "z": 14,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -65,
+   "y": 64,
+   "z": 186,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 80,
+   "y": 106,
+   "z": 401,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": 70,
+   "y": 75,
+   "z": 163,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -16,
+   "y": 102,
+   "z": 63,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": -66,
+   "y": 103,
+   "z": 133,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 148,
+   "y": 91,
+   "z": 330,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": -205,
+   "y": 100,
+   "z": 355,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": 39,
+   "y": 92,
+   "z": 17,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": 147,
+   "y": 64,
+   "z": 277,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -63,
+   "y": 64,
+   "z": 253,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -133,
+   "y": 67,
+   "z": 330,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 8,
+   "y": 102,
+   "z": 142,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -243,
+   "y": 85,
+   "z": 212,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -1,
+   "y": 106,
+   "z": 94,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -68,
+   "y": 83,
+   "z": 70,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -175,
+   "y": 89,
+   "z": 384,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": 167,
+   "y": 97,
+   "z": 203,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -238,
+   "y": 81,
+   "z": 258,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -28,
+   "y": 64,
+   "z": 255,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -52,
+   "y": 64,
+   "z": 321,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -75,
+   "y": 95,
+   "z": 425,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -9,
+   "y": 62,
+   "z": 197,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -62,
+   "y": 112,
+   "z": 101,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": 12,
+   "y": 90,
+   "z": 102,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": 164,
+   "y": 84,
+   "z": 145,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": -91,
+   "y": 78,
+   "z": 251,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -97,
+   "y": 64,
+   "z": 120,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -239,
+   "y": 94,
+   "z": 144,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": 98,
+   "y": 86,
+   "z": 381,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": -36,
+   "y": 64,
+   "z": 171,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -132,
+   "y": 79,
+   "z": 406,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 127,
+   "y": 81,
+   "z": 209,
+   "tier": "good",
+   "status": "added"
+  },
+  {
+   "x": -112,
+   "y": 84,
+   "z": 34,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -58,
+   "y": 91,
+   "z": 294,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -2,
+   "y": 91,
+   "z": 294,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -48,
+   "y": 90,
+   "z": 91,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 83,
+   "y": 64,
+   "z": 98,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -35,
+   "y": 64,
+   "z": 104,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -241,
+   "y": 59,
+   "z": 256,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 167,
+   "y": 95,
+   "z": 247,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -10,
+   "y": 63,
+   "z": 235,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -26,
+   "y": 65,
+   "z": 420,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 8,
+   "y": 102,
+   "z": 62,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 106,
+   "y": 64,
+   "z": 203,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -80,
+   "y": 66,
+   "z": 315,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 22,
+   "y": 70,
+   "z": 407,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -198,
+   "y": 64,
+   "z": 281,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -17,
+   "y": 66,
+   "z": 140,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 155,
+   "y": 68,
+   "z": 141,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -195,
+   "y": 67,
+   "z": 135,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -117,
+   "y": 67,
+   "z": 351,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 48,
+   "y": 67,
+   "z": 359,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -208,
+   "y": 85,
+   "z": 110,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -7,
+   "y": 64,
+   "z": 399,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 13,
+   "y": 65,
+   "z": 340,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 168,
+   "y": 108,
+   "z": 229,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 107,
+   "y": 72,
+   "z": 360,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -41,
+   "y": 111,
+   "z": 139,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": 28,
+   "y": 84,
+   "z": 424,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -99,
+   "y": 78,
+   "z": 414,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -36,
+   "y": 64,
+   "z": 76,
+   "tier": "normal",
+   "status": "added"
+  },
+  {
+   "x": -132,
+   "y": 64,
+   "z": 303,
+   "tier": "normal",
+   "status": "added"
+  }
+ ],
+ "tiers": {
+  "centre": 12,
+  "normal": 270,
+  "good": 28
+ },
+ "loot_gap": {
+  "max": 26.0,
+  "p95": 19.4,
+  "mean": 10.9
+ },
+ "ender_chests": [
+  [
+   -153,
+   68,
+   101
+  ],
+  [
+   -67,
+   108,
+   130
+  ],
+  [
+   -32,
+   119,
+   139
+  ],
+  [
+   -31,
+   119,
+   139
+  ],
+  [
+   -224,
+   77,
+   169
+  ],
+  [
+   -173,
+   88,
+   168
+  ],
+  [
+   -18,
+   134,
+   203
+  ],
+  [
+   -18,
+   134,
+   204
+  ],
+  [
+   -146,
+   80,
+   214
+  ],
+  [
+   -58,
+   126,
+   219
+  ],
+  [
+   -33,
+   117,
+   221
+  ],
+  [
+   -35,
+   117,
+   218
+  ],
+  [
+   -35,
+   117,
+   219
+  ],
+  [
+   -31,
+   117,
+   218
+  ],
+  [
+   -31,
+   117,
+   219
+  ],
+  [
+   -223,
+   75,
+   246
+  ],
+  [
+   -222,
+   75,
+   246
+  ],
+  [
+   -247,
+   58,
+   258
+  ],
+  [
+   -36,
+   92,
+   287
+  ],
+  [
+   -30,
+   89,
+   291
+  ],
+  [
+   -105,
+   73,
+   329
+  ],
+  [
+   -214,
+   58,
+   348
+  ],
+  [
+   -208,
+   101,
+   353
+  ],
+  [
+   65,
+   70,
+   43
+  ],
+  [
+   43,
+   70,
+   119
+  ],
+  [
+   145,
+   64,
+   113
+  ],
+  [
+   145,
+   64,
+   114
+  ],
+  [
+   42,
+   57,
+   160
+  ],
+  [
+   42,
+   57,
+   161
+  ],
+  [
+   175,
+   98,
+   176
+  ],
+  [
+   83,
+   62,
+   197
+  ],
+  [
+   36,
+   71,
+   237
+  ],
+  [
+   48,
+   50,
+   254
+  ],
+  [
+   46,
+   94,
+   282
+  ],
+  [
+   50,
+   43,
+   279
+  ],
+  [
+   134,
+   56,
+   317
+  ],
+  [
+   135,
+   56,
+   317
+  ],
+  [
+   85,
+   104,
+   397
+  ],
+  [
+   86,
+   104,
+   397
+  ]
+ ],
+ "strip": {
+  "redstone_wire": 1220,
+  "repeater": 169,
+  "furnace": 166,
+  "redstone_torch": 251,
+  "sticky_piston": 147,
+  "piston_head": 181,
+  "comparator": 2,
+  "trapped_chest": 32,
+  "anvil": 14,
+  "enchanting_table": 6,
+  "piston": 169,
+  "brewing_stand": 23,
+  "ender_chest": 39,
+  "dropper": 3,
+  "moving_piston": 88,
+  "dispenser": 5,
+  "beacon": 6,
+  "spawner": 12,
+  "rail": 163,
+  "hopper": 12,
+  "chipped_anvil": 1
+ }
+}

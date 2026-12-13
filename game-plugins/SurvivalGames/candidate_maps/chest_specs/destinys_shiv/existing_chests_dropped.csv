@@ -1,0 +1,198 @@
+x,y,z,reason
+-4773,72,319,outside border
+-4725,140,320,outside border
+-4719,156,335,outside border
+-4675,40,322,outside border
+-4749,69,345,outside border
+-4739,141,340,outside border
+-4823,147,362,outside border
+-4761,132,358,outside border
+-4686,132,352,outside border
+-4666,113,366,outside border
+-4661,120,352,outside border
+-4648,123,358,outside border
+-4634,132,362,outside border
+-4829,149,380,outside border
+-4789,141,382,outside border
+-4799,147,372,outside border
+-4780,10,375,outside border
+-4778,10,376,outside border
+-4768,59,376,outside border
+-4716,107,382,outside border
+-4652,117,375,outside border
+-4796,141,388,outside border
+-4775,123,399,outside border
+-4832,164,404,outside border
+-4785,117,410,outside border
+-4794,128,412,outside border
+-4857,155,423,outside border
+-4805,128,428,outside border
+-4813,138,417,outside border
+-4783,92,416,outside border
+-4767,112,430,unreachable
+-4868,145,438,outside border
+-4783,112,443,outside border
+-4657,84,433,unreachable
+-4855,130,461,outside border
+-4818,105,452,outside border
+-4821,117,451,outside border
+-4816,111,453,outside border
+-4804,96,459,outside border
+-4755,88,458,unreachable
+-4724,111,454,unreachable
+-4703,45,458,unreachable
+-4891,149,472,outside border
+-4851,105,475,outside border
+-4843,104,467,outside border
+-4800,78,478,outside border
+-4710,106,470,unreachable
+-4871,125,490,outside border
+-4839,110,480,outside border
+-4794,117,490,outside border
+-4734,107,483,unreachable
+-4871,107,503,outside border
+-4805,73,510,outside border
+-4744,42,506,unreachable
+-4727,106,506,unreachable
+-4727,120,496,unreachable
+-4869,107,512,outside border
+-4846,90,513,outside border
+-4790,65,514,outside border
+-4770,119,515,unreachable
+-4765,119,520,unreachable
+-4746,103,514,unreachable
+-4718,60,517,unreachable
+-4778,59,529,outside border
+-4670,115,536,unreachable
+-4875,92,551,outside border
+-4827,63,547,outside border
+-4776,35,569,outside border
+-4775,35,569,outside border
+-4735,58,569,unreachable
+-4703,58,571,unreachable
+-4616,56,569,clumped
+-4699,105,576,unreachable
+-4615,104,583,unreachable
+-4853,62,594,outside border
+-4653,88,598,unreachable
+-4837,41,620,outside border
+-4842,41,620,outside border
+-4846,41,609,outside border
+-4788,56,618,outside border
+-4721,115,613,unreachable
+-4678,59,609,unreachable
+-4617,51,622,unreachable
+-4884,77,627,outside border
+-4697,116,639,unreachable
+-4673,49,625,unreachable
+-4660,59,624,unreachable
+-4882,42,648,outside border
+-4870,46,652,outside border
+-4880,53,650,outside border
+-4917,68,668,outside border
+-4836,33,664,outside border
+-4841,40,670,outside border
+-4803,49,664,outside border
+-4775,92,668,outside border
+-4833,30,684,outside border
+-4832,26,675,outside border
+-4824,40,681,outside border
+-4828,42,679,outside border
+-4724,105,677,clumped
+-4610,74,687,unreachable
+-4903,58,694,outside border
+-4905,85,689,outside border
+-4872,43,689,outside border
+-4790,25,699,outside border
+-4836,37,719,outside border
+-4751,71,714,unreachable
+-4694,97,706,unreachable
+-4908,119,729,outside border
+-4839,32,731,outside border
+-4791,59,732,outside border
+-4911,136,750,outside border
+-4839,28,745,outside border
+-4836,30,739,outside border
+-4622,40,743,unreachable
+-4825,26,753,outside border
+-4794,32,758,outside border
+-4835,65,799,outside border
+-4810,35,785,outside border
+-4791,35,803,outside border
+-4635,25,807,outside border
+-4804,58,826,outside border
+-4705,30,853,outside border
+-4617,69,861,outside border
+-4611,69,861,outside border
+-4723,33,876,outside border
+-4720,44,872,outside border
+-4677,60,870,outside border
+-4760,15,888,outside border
+-4658,65,886,outside border
+-4647,71,888,outside border
+-4653,71,888,outside border
+-4680,92,899,outside border
+-4558,139,336,outside border
+-4558,134,361,outside border
+-4598,132,377,outside border
+-4596,143,380,outside border
+-4550,117,371,outside border
+-4532,129,382,outside border
+-4593,124,385,unreachable
+-4578,52,397,unreachable
+-4576,50,390,unreachable
+-4575,50,390,unreachable
+-4578,115,408,unreachable
+-4550,120,403,clumped
+-4550,122,408,clumped
+-4533,124,423,clumped
+-4459,116,427,unreachable
+-4566,42,433,unreachable
+-4490,102,432,clumped
+-4563,79,450,unreachable
+-4482,89,458,unreachable
+-4585,86,465,unreachable
+-4495,87,477,unreachable
+-4451,104,465,unreachable
+-4561,50,509,unreachable
+-4418,78,505,unreachable
+-4381,52,505,unreachable
+-4562,61,526,unreachable
+-4544,52,512,unreachable
+-4480,48,543,clumped
+-4531,70,586,unreachable
+-4570,57,597,within 10 of a pad
+-4568,57,598,within 10 of a pad
+-4562,57,598,within 10 of a pad
+-4565,57,599,within 10 of a pad
+-4560,57,597,within 10 of a pad
+-4553,56,610,within 10 of a pad
+-4496,54,616,unreachable
+-4471,58,621,unreachable
+-4567,69,624,unreachable
+-4547,52,644,unreachable
+-4506,49,642,unreachable
+-4420,70,655,unreachable
+-4370,57,651,unreachable
+-4575,27,669,unreachable
+-4418,46,667,unreachable
+-4401,64,660,unreachable
+-4405,58,684,unreachable
+-4405,58,686,unreachable
+-4371,50,689,unreachable
+-4384,51,717,unreachable
+-4594,43,741,unreachable
+-4589,41,759,unreachable
+-4532,23,769,unreachable
+-4423,68,773,unreachable
+-4411,51,779,unreachable
+-4356,24,791,outside border
+-4539,22,804,outside border
+-4527,31,826,outside border
+-4526,43,827,outside border
+-4467,45,836,outside border
+-4545,59,852,outside border
+-4542,42,861,outside border
+-4532,57,874,outside border
+-4449,17,895,outside border
+-4452,17,896,outside border

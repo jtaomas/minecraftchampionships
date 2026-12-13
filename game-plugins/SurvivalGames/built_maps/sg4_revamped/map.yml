@@ -1,0 +1,368 @@
+schema: 2
+id: sg4_revamped
+name: "SG4 Revamped"
+credit: "Survival Games 4 (MCSG), revamped version (adapted)"
+center: [0, 35, -4]
+radius: 216
+boat: false
+min_y: 1
+max_y: 160
+build_pads: false
+# SG4 Revamped (MCSG Survival Games 4, revamped). Adapted by map_build/build_sg4_revamped.py (owner 2026-12-13):
+# whole map, the construction site in the middle is the cornucopia (12 chests on the basement floor round the crane base),
+# pads on the surface round the pit; chests are new (the original server spawned them by plugin).
+pads:
+  - { slot: 0, center: [31, 35, -4], half: 2, y: 35, yaw: 90.0 }
+  - { slot: 1, center: [25, 35, 14], half: 2, y: 35, yaw: 125.8 }
+  - { slot: 2, center: [10, 35, 25], half: 2, y: 35, yaw: 161.0 }
+  - { slot: 3, center: [-10, 35, 25], half: 2, y: 35, yaw: -161.0 }
+  - { slot: 4, center: [-25, 35, 14], half: 2, y: 35, yaw: -125.8 }
+  - { slot: 5, center: [-31, 35, -4], half: 2, y: 35, yaw: -90.0 }
+  - { slot: 6, center: [-25, 35, -22], half: 2, y: 35, yaw: -54.2 }
+  - { slot: 7, center: [-10, 35, -33], half: 2, y: 35, yaw: -19.0 }
+  - { slot: 8, center: [10, 35, -33], half: 2, y: 35, yaw: 19.0 }
+  - { slot: 9, center: [25, 35, -22], half: 2, y: 35, yaw: 54.2 }
+chests:
+  - { pos: [-11, 30, -7], tier: centre }
+  - { pos: [-6, 30, -10], tier: centre }
+  - { pos: [-3, 30, -15], tier: centre }
+  - { pos: [3, 30, -15], tier: centre }
+  - { pos: [6, 30, -10], tier: centre }
+  - { pos: [11, 30, -7], tier: centre }
+  - { pos: [11, 30, -1], tier: centre }
+  - { pos: [7, 30, 3], tier: centre }
+  - { pos: [3, 30, 7], tier: centre }
+  - { pos: [-3, 30, 7], tier: centre }
+  - { pos: [-6, 30, 2], tier: centre }
+  - { pos: [-11, 30, -1], tier: centre }
+  - { pos: [-64, 37, -151], tier: normal }
+  - { pos: [-9, 33, 182], tier: normal }
+  - { pos: [142, 37, -37], tier: normal }
+  - { pos: [94, 41, -23], tier: good }
+  - { pos: [48, 40, -8], tier: normal }
+  - { pos: [-211, 34, 44], tier: good }
+  - { pos: [152, 56, 155], tier: good }
+  - { pos: [92, 55, -188], tier: good }
+  - { pos: [-154, 58, -66], tier: normal }
+  - { pos: [-73, 36, 59], tier: normal }
+  - { pos: [196, 71, 55], tier: normal }
+  - { pos: [-136, 37, 169], tier: good }
+  - { pos: [187, 70, -118], tier: good }
+  - { pos: [77, 36, 105], tier: normal }
+  - { pos: [41, 36, -119], tier: normal }
+  - { pos: [-147, 72, -166], tier: good }
+  - { pos: [-52, 36, -46], tier: normal }
+  - { pos: [64, 51, 207], tier: good }
+  - { pos: [106, 68, 43], tier: normal }
+  - { pos: [-137, 34, -2], tier: normal }
+  - { pos: [-212, 34, -46], tier: normal }
+  - { pos: [128, 38, -136], tier: normal }
+  - { pos: [-99, 56, -199], tier: good }
+  - { pos: [-3, 50, -79], tier: normal }
+  - { pos: [-182, 35, -121], tier: normal }
+  - { pos: [-4, 33, 101], tier: normal }
+  - { pos: [-145, 32, 91], tier: normal }
+  - { pos: [148, 42, 75], tier: normal }
+  - { pos: [147, 54, -87], tier: normal }
+  - { pos: [-112, 35, -93], tier: normal }
+  - { pos: [38, 56, 74], tier: normal }
+  - { pos: [-66, 38, 136], tier: good }
+  - { pos: [48, 36, -188], tier: normal }
+  - { pos: [-73, 34, 204], tier: normal }
+  - { pos: [169, 52, 13], tier: normal }
+  - { pos: [112, 40, 160], tier: normal }
+  - { pos: [94, 36, -85], tier: normal }
+  - { pos: [48, 36, 161], tier: normal }
+  - { pos: [-38, 55, 164], tier: good }
+  - { pos: [149, 69, -164], tier: good }
+  - { pos: [-4, 36, -158], tier: normal }
+  - { pos: [94, 66, 190], tier: normal }
+  - { pos: [72, 36, 47], tier: normal }
+  - { pos: [132, 36, 21], tier: normal }
+  - { pos: [169, 41, 129], tier: normal }
+  - { pos: [-122, 41, -150], tier: normal }
+  - { pos: [-54, 36, -99], tier: normal }
+  - { pos: [47, 36, -61], tier: normal }
+  - { pos: [33, 56, 27], tier: normal }
+  - { pos: [192, 56, 103], tier: good }
+  - { pos: [-197, 32, 94], tier: good }
+  - { pos: [19, 53, -172], tier: normal }
+  - { pos: [-85, 33, -6], tier: normal }
+  - { pos: [154, 53, -138], tier: normal }
+  - { pos: [-73, 69, -204], tier: normal }
+  - { pos: [22, 36, 57], tier: normal }
+  - { pos: [93, 52, 64], tier: normal }
+  - { pos: [-160, 33, 43], tier: normal }
+  - { pos: [80, 36, -150], tier: normal }
+  - { pos: [165, 53, -41], tier: normal }
+  - { pos: [-163, 36, -44], tier: good }
+  - { pos: [-171, 32, 134], tier: good }
+  - { pos: [-114, 34, -45], tier: normal }
+  - { pos: [-113, 32, 127], tier: normal }
+  - { pos: [-30, 50, -174], tier: good }
+  - { pos: [-26, 36, 54], tier: normal }
+  - { pos: [125, 36, 115], tier: normal }
+  - { pos: [-114, 35, 36], tier: normal }
+  - { pos: [-83, 59, -155], tier: good }
+  - { pos: [194, 60, -75], tier: normal }
+  - { pos: [-48, 35, 96], tier: normal }
+  - { pos: [173, 37, -5], tier: normal }
+  - { pos: [-156, 35, -88], tier: normal }
+  - { pos: [35, 35, 119], tier: normal }
+  - { pos: [113, 40, -177], tier: normal }
+  - { pos: [-23, 33, 141], tier: normal }
+  - { pos: [-57, 55, -212], tier: normal }
+  - { pos: [-93, 41, -182], tier: normal }
+  - { pos: [-95, 31, 167], tier: normal }
+  - { pos: [-17, 36, -118], tier: normal }
+  - { pos: [106, 37, 74], tier: normal }
+  - { pos: [-104, 34, 86], tier: normal }
+  - { pos: [-203, 35, -86], tier: good }
+  - { pos: [71, 50, 168], tier: normal }
+  - { pos: [176, 66, -21], tier: normal }
+  - { pos: [132, 37, -76], tier: normal }
+  - { pos: [-135, 55, -157], tier: normal }
+  - { pos: [-50, 30, 172], tier: normal }
+  - { pos: [162, 55, 76], tier: normal }
+  - { pos: [-161, 38, -152], tier: normal }
+  - { pos: [-83, 34, -68], tier: normal }
+  - { pos: [93, 36, 15], tier: normal }
+  - { pos: [-91, 36, -125], tier: normal }
+  - { pos: [13, 34, 149], tier: normal }
+  - { pos: [80, 34, 142], tier: normal }
+  - { pos: [47, 36, 84], tier: normal }
+  - { pos: [30, 35, -157], tier: normal }
+  - { pos: [12, 36, -192], tier: normal }
+  - { pos: [172, 67, 28], tier: good }
+  - { pos: [26, 50, -59], tier: normal }
+  - { pos: [-170, 33, 8], tier: normal }
+  - { pos: [-123, 50, -77], tier: good }
+  - { pos: [-143, 35, -121], tier: normal }
+  - { pos: [-66, 36, 24], tier: normal }
+  - { pos: [-119, 72, -187], tier: normal }
+  - { pos: [43, 40, 27], tier: normal }
+  - { pos: [76, 36, -115], tier: normal }
+  - { pos: [102, 54, 30], tier: normal }
+  - { pos: [205, 60, -2], tier: normal }
+  - { pos: [78, 36, -54], tier: normal }
+  - { pos: [125, 55, 177], tier: normal }
+  - { pos: [142, 34, 149], tier: normal }
+  - { pos: [110, 36, -51], tier: normal }
+  - { pos: [154, 39, 44], tier: normal }
+  - { pos: [-186, 33, 64], tier: normal }
+  - { pos: [50, 50, -182], tier: normal }
+  - { pos: [-78, 34, 104], tier: normal }
+  - { pos: [124, 36, -10], tier: normal }
+  - { pos: [-34, 36, -74], tier: normal }
+  - { pos: [119, 36, -105], tier: normal }
+  - { pos: [-135, 35, 60], tier: normal }
+  - { pos: [12, 36, -131], tier: normal }
+  - { pos: [25, 36, -91], tier: normal }
+  - { pos: [14, 50, -204], tier: normal }
+  - { pos: [-84, 32, -37], tier: normal }
+  - { pos: [56, 36, -91], tier: normal }
+  - { pos: [-188, 33, -28], tier: normal }
+  - { pos: [-143, 33, 122], tier: normal }
+  - { pos: [-62, 43, -182], tier: normal }
+  - { pos: [20, 33, 178], tier: normal }
+  - { pos: [-34, 36, -144], tier: normal }
+  - { pos: [-139, 35, -60], tier: normal }
+  - { pos: [112, 36, 43], tier: normal }
+  - { pos: [-178, 35, -69], tier: normal }
+  - { pos: [154, 45, 104], tier: normal }
+  - { pos: [74, 36, 76], tier: normal }
+  - { pos: [-3, 35, 72], tier: normal }
+  - { pos: [-83, 36, -97], tier: normal }
+  - { pos: [130, 56, -156], tier: good }
+  - { pos: [-21, 37, -49], tier: normal }
+  - { pos: [-170, 32, 105], tier: normal }
+  - { pos: [-110, 33, -16], tier: normal }
+  - { pos: [51, 56, 49], tier: normal }
+  - { pos: [100, 36, -130], tier: normal }
+  - { pos: [-59, 35, -17], tier: normal }
+  - { pos: [-94, 36, -153], tier: normal }
+  - { pos: [-138, 35, -30], tier: normal }
+  - { pos: [32, 31, -31], tier: normal }
+  - { pos: [-112, 54, -174], tier: normal }
+  - { pos: [66, 31, -28], tier: normal }
+  - { pos: [20, 35, 88], tier: normal }
+  - { pos: [77, 41, -179], tier: normal }
+  - { pos: [160, 61, -111], tier: normal }
+  - { pos: [-3, 37, 39], tier: normal }
+  - { pos: [91, 66, 64], tier: good }
+  - { pos: [167, 55, -67], tier: normal }
+  - { pos: [-140, 34, 26], tier: normal }
+  - { pos: [-100, 35, 59], tier: normal }
+  - { pos: [-64, 36, -124], tier: normal }
+  - { pos: [54, 36, -143], tier: normal }
+  - { pos: [66, 36, 13], tier: normal }
+  - { pos: [99, 36, 122], tier: normal }
+  - { pos: [191, 59, -47], tier: normal }
+  - { pos: [-28, 32, 114], tier: normal }
+  - { pos: [-6, 56, -185], tier: normal }
+  - { pos: [45, 37, 187], tier: normal }
+  - { pos: [-48, 32, 69], tier: normal }
+  - { pos: [-163, 34, -18], tier: normal }
+  - { pos: [-95, 34, 20], tier: normal }
+  - { pos: [67, 54, -203], tier: normal }
+  - { pos: [-99, 34, 193], tier: good }
+  - { pos: [-32, 48, -200], tier: normal }
+  - { pos: [-117, 35, -123], tier: normal }
+  - { pos: [-1, 33, 127], tier: normal }
+  - { pos: [-46, 22, 25], tier: normal }
+  - { pos: [-42, 22, -36], tier: normal }
+  - { pos: [-36, 35, 206], tier: normal }
+  - { pos: [9, 42, 206], tier: normal }
+  - { pos: [209, 58, 29], tier: normal }
+  - { pos: [-48, 22, -6], tier: normal }
+  - { pos: [47, 48, -215], tier: normal }
+  - { pos: [210, 66, -26], tier: normal }
+  - { pos: [-9, 48, -215], tier: normal }
+  - { pos: [7, 36, -44], tier: normal }
+  - { pos: [-160, 33, 69], tier: normal }
+  - { pos: [-188, 33, 39], tier: normal }
+  - { pos: [54, 34, 136], tier: normal }
+  - { pos: [143, 46, -114], tier: normal }
+  - { pos: [150, 30, 2], tier: normal }
+  - { pos: [-148, 32, 148], tier: normal }
+  - { pos: [-27, 33, 83], tier: normal }
+  - { pos: [49, 40, 58], tier: normal }
+  - { pos: [203, 61, 80], tier: normal }
+  - { pos: [-117, 30, 152], tier: normal }
+  - { pos: [127, 36, 87], tier: normal }
+  - { pos: [-178, 35, -97], tier: normal }
+  - { pos: [-127, 32, 106], tier: normal }
+  - { pos: [-93, 32, 142], tier: normal }
+  - { pos: [5, 36, -107], tier: normal }
+  - { pos: [175, 66, -91], tier: normal }
+  - { pos: [-60, 36, -74], tier: normal }
+  - { pos: [171, 59, 53], tier: normal }
+  - { pos: [105, 36, -152], tier: normal }
+  - { pos: [-108, 35, -69], tier: normal }
+  - { pos: [22, 36, 27], tier: normal }
+  - { pos: [-74, 30, 179], tier: normal }
+  - { pos: [-25, 36, 25], tier: normal }
+  - { pos: [28, 58, 52], tier: normal }
+  - { pos: [102, 37, 98], tier: normal }
+  - { pos: [128, 37, 62], tier: normal }
+  - { pos: [-211, 34, 19], tier: normal }
+  - { pos: [31, 42, 205], tier: normal }
+  - { pos: [151, 42, -60], tier: normal }
+  - { pos: [210, 62, -61], tier: normal }
+  - { pos: [-67, 59, -171], tier: normal }
+  - { pos: [-30, 36, -99], tier: normal }
+  - { pos: [-133, 51, -55], tier: normal }
+  - { pos: [-120, 34, 12], tier: normal }
+  - { pos: [-27, 40, 166], tier: normal }
+  - { pos: [-68, 35, 82], tier: normal }
+  - { pos: [-136, 35, -98], tier: normal }
+  - { pos: [-45, 32, 148], tier: normal }
+  - { pos: [117, 34, 138], tier: normal }
+  - { pos: [-41, 36, -120], tier: normal }
+  - { pos: [-11, 36, -188], tier: normal }
+  - { pos: [147, 31, 126], tier: normal }
+  - { pos: [54, 36, 107], tier: normal }
+  - { pos: [113, 66, 64], tier: normal }
+  - { pos: [77, 36, -7], tier: normal }
+  - { pos: [93, 68, 26], tier: normal }
+  - { pos: [-51, 32, 119], tier: normal }
+  - { pos: [73, 36, -76], tier: normal }
+  - { pos: [93, 36, 54], tier: normal }
+  - { pos: [-115, 31, 177], tier: normal }
+  - { pos: [-99, 32, 107], tier: normal }
+  - { pos: [-86, 36, 40], tier: normal }
+  - { pos: [197, 67, -98], tier: normal }
+  - { pos: [-208, 34, 67], tier: normal }
+  - { pos: [191, 60, 16], tier: normal }
+  - { pos: [97, 36, -107], tier: normal }
+  - { pos: [-190, 34, -50], tier: normal }
+  - { pos: [-50, 33, 48], tier: normal }
+  - { pos: [-11, 39, 205], tier: normal }
+  - { pos: [-73, 27, 157], tier: normal }
+  - { pos: [157, 42, -20], tier: normal }
+  - { pos: [-177, 32, 85], tier: normal }
+  - { pos: [-126, 34, 80], tier: normal }
+  - { pos: [-40, 36, -8], tier: normal }
+  - { pos: [36, 36, 9], tier: normal }
+  - { pos: [115, 31, -31], tier: normal }
+  - { pos: [-6, 32, 157], tier: normal }
+  - { pos: [33, 34, 144], tier: normal }
+  - { pos: [62, 36, -163], tier: normal }
+  - { pos: [15, 33, 111], tier: normal }
+  - { pos: [93, 49, 170], tier: normal }
+  - { pos: [114, 36, 9], tier: normal }
+  - { pos: [-109, 54, -154], tier: normal }
+  - { pos: [183, 62, 84], tier: normal }
+  - { pos: [-161, 35, -111], tier: normal }
+  - { pos: [-39, 36, -29], tier: normal }
+  - { pos: [34, 57, -196], tier: normal }
+  - { pos: [-211, 33, -27], tier: normal }
+  - { pos: [13, 36, -172], tier: normal }
+  - { pos: [-142, 35, -143], tier: normal }
+  - { pos: [-126, 35, -78], tier: normal }
+  - { pos: [-13, 35, -138], tier: normal }
+  - { pos: [110, 36, -72], tier: normal }
+  - { pos: [175, 60, -134], tier: normal }
+  - { pos: [-74, 43, -167], tier: normal }
+  - { pos: [-48, 36, -166], tier: normal }
+  - { pos: [21, 50, -80], tier: normal }
+  - { pos: [132, 36, -55], tier: normal }
+  - { pos: [131, 36, 42], tier: normal }
+  - { pos: [-83, 31, 124], tier: normal }
+  - { pos: [-204, 35, -65], tier: normal }
+  - { pos: [-32, 32, 186], tier: normal }
+  - { pos: [-168, 35, -132], tier: normal }
+  - { pos: [-87, 35, 75], tier: normal }
+  - { pos: [50, 36, -41], tier: normal }
+  - { pos: [-67, 35, 4], tier: normal }
+  - { pos: [73, 54, 189], tier: normal }
+  - { pos: [-158, 35, -67], tier: normal }
+  - { pos: [32, 36, -136], tier: normal }
+  - { pos: [51, 56, 27], tier: normal }
+  - { pos: [152, 38, 24], tier: normal }
+  - { pos: [-45, 36, 23], tier: normal }
+crate_sites:
+  - [200, 61, -81]
+  - [56, 36, -183]
+  - [-26, 36, -184]
+  - [-76, 35, 85]
+  - [71, 36, -113]
+  - [62, 36, -146]
+  - [-107, 35, -67]
+  - [-1, 36, -143]
+  - [83, 36, 27]
+  - [-106, 35, 72]
+  - [-20, 36, 53]
+  - [-31, 32, 132]
+  - [-6, 36, -78]
+  - [119, 36, 49]
+  - [69, 36, 110]
+  - [83, 36, 75]
+# anvils + enchanting tables (owner 2026-12-07), generated by map_build/anvils.py; placed by the plugin at round start
+anvils:
+  - { pos: [-160, 35, -54], facing: east }
+  - { pos: [-67, 36, -53], facing: north }
+  - { pos: [-86, 36, -148], facing: north }
+  - { pos: [-25, 36, -101], facing: east }
+  - { pos: [-2, 36, -181], facing: east }
+  - { pos: [43, 36, -108], facing: north }
+  - { pos: [101, 36, -156], facing: north }
+  - { pos: [159, 61, -92], facing: north }
+  - { pos: [51, 31, -31], facing: east }
+  - { pos: [112, 37, -58], facing: north }
+  - { pos: [167, 38, -4], facing: east }
+  - { pos: [163, 52, 86], facing: east }
+  - { pos: [93, 42, 53], facing: north }
+  - { pos: [82, 38, 159], facing: north }
+  - { pos: [30, 36, 68], facing: north }
+  - { pos: [-3, 33, 170], facing: north }
+  - { pos: [-103, 32, 145], facing: north }
+  - { pos: [-63, 35, 94], facing: north }
+  - { pos: [-156, 34, 66], facing: east }
+  - { pos: [-85, 35, 18], facing: north }
+enchanting_tables:
+  - { pos: [-112, 34, -53] }
+  - { pos: [1, 36, -148] }
+  - { pos: [133, 36, -62] }
+  - { pos: [84, 36, 98] }
+  - { pos: [-92, 35, 86] }
