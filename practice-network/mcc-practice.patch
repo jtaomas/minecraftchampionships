@@ -4839,10 +4839,10 @@ index c614974a..7c1c8aa4 100644
              // team size, team count and auto-balance moved to the Admin Tools feather (Teams row)
 diff --git a/plugin-src/com/mcm/PracticeMode.java b/plugin-src/com/mcm/PracticeMode.java
 new file mode 100644
-index 00000000..a7afaee3
+index 00000000..4668e0cf
 --- /dev/null
 +++ b/plugin-src/com/mcm/PracticeMode.java
-@@ -0,0 +1,588 @@
+@@ -0,0 +1,602 @@
 +package com.mcm;
 +
 +import com.mcm.api.McmGame;
@@ -5072,6 +5072,14 @@ index 00000000..a7afaee3
 +            p.sendMessage(msg);
 +            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.6f);
 +        }
++        // practice: the starter can launch at once instead of waiting out the window
++        starter.sendMessage(Component.text("Everyone in? ", NamedTextColor.GRAY)
++                .append(Component.text("[START NOW]", NamedTextColor.GOLD, TextDecoration.BOLD)
++                        .clickEvent(ClickEvent.runCommand("/practice start"))
++                        .hoverEvent(HoverEvent.showText(Component.text("Skip the countdown and start " + w.game.displayName()))))
++                .append(Component.text("  ", NamedTextColor.GRAY))
++                .append(Component.text("[CANCEL]", NamedTextColor.RED, TextDecoration.BOLD)
++                        .clickEvent(ClickEvent.runCommand("/practice cancel"))));
 +        updateBar();
 +        w.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
 +            if (pending != w) return;
@@ -5385,6 +5393,12 @@ index 00000000..a7afaee3
 +                }
 +                plugin.practiceStop(ChatColor.YELLOW + running.game().displayName() + " was stopped by " + p.getName() + ".");
 +            }
++            case "start", "now" -> {   // practice: the starter can skip the rest of the join window
++                if (pending == null) { p.sendMessage(ChatColor.RED + "No game is waiting."); return true; }
++                if (!p.isOp() && !p.getUniqueId().equals(pending.starter)) { p.sendMessage(ChatColor.RED + "Only the player who opened it can start it early."); return true; }
++                Bukkit.broadcastMessage(ChatColor.GREEN + p.getName() + ChatColor.GRAY + " started " + pending.game.displayName() + " now.");
++                launch();
++            }
 +            case "cancel" -> {
 +                if (pending == null) { p.sendMessage(ChatColor.RED + "No game is waiting."); return true; }
 +                if (!p.isOp() && !p.getUniqueId().equals(pending.starter)) { p.sendMessage(ChatColor.RED + "Only the player who opened it can cancel it."); return true; }
@@ -5392,7 +5406,7 @@ index 00000000..a7afaee3
 +            }
 +            default -> {
 +                p.sendMessage(ChatColor.AQUA + "Practice: " + ChatColor.WHITE + "use the compass to pick a game.");
-+                p.sendMessage(ChatColor.GRAY + "/practice join | leave | cancel | stop | free   -   /freeplay, /leave");
++                p.sendMessage(ChatColor.GRAY + "/practice join | start | leave | cancel | stop | free   -   /freeplay, /leave");
 +                if (pending != null) p.sendMessage(ChatColor.YELLOW + "Waiting: " + pending.game.displayName() + " (" + pending.left + "s, "
 +                        + pending.roster.size() + " joined)");
 +                if (running != null) p.sendMessage(ChatColor.YELLOW + "Playing: " + running.game().displayName() + " (" + running.roster().size() + " players)");
