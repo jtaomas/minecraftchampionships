@@ -39,10 +39,6 @@ Build a Paper plugin: `tools\build-paper-plugin.ps1 -Name <src folder> -Dest <se
 - Compass -> game -> rounds/maps -> 30 s join window (`/practice join|leave|cancel|stop`). Round ranges: core config `practice.rounds`.
 - Results, ELO, website team import, championships are off in practice\plugins\MinecraftMondayCore\config.yml.
 - Race is hidden until the owner supplies practice maps. Free play (Race, Parkour Warrior, Ace Race, Dropper) is not built yet.
-- Parkour Warrior maps: MCC 6 (`mcc6_full`) and MCC 28 (`mcc28_full`, pool in `practice\plugins\McmParkourWarrior\config.yml`).
-  Install or update the map files on the hosting PC with `tools\install-pw-maps.ps1` (copies them from the tournament repo).
-- Fixes from main that need a practice rebuild come as patches in `patches\` with a script: `tools\update-practice-hitw.ps1`
-  (Hole in the Wall shuffle bag, main f071c091). Run after a pull while practice is asleep.
 - The practice resource pack is served on port 25582 (needs a router forward); without it practice plays without the MCC pack.
 
 ## MC Monday (mcmonday\)

@@ -3165,10 +3165,10 @@ index 00000000..57db7969
 Binary files /dev/null and b/game-plugins/Race/maps/supercircuit_2026/preview.png differ
 diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlay.java b/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlay.java
 new file mode 100644
-index 00000000..12d13b29
+index 00000000..9852afbd
 --- /dev/null
 +++ b/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlay.java
-@@ -0,0 +1,452 @@
+@@ -0,0 +1,486 @@
 +package com.mcm.games.race;
 +
 +import com.mcm.api.McmApi;
@@ -3552,6 +3552,40 @@ index 00000000..12d13b29
 +    void giveItems(Player p) {
 +        p.getInventory().setItem(7, item(Material.CLOCK, "§eRestart §7(right-click)", ITEM_RESTART, "§7Back to the start, timer reset"));
 +        p.getInventory().setItem(8, item(Material.RED_BED, "§cBack to lobby §7(right-click)", ITEM_LOBBY, "§7Leave Race free play"));
++        giveLineItem(p);
++    }
++
++    // ------------------------------------------------------------------ practice: racing line toggle
++
++    static final String ITEM_LINE = "line";
++
++    private void giveLineItem(Player p) {
++        RaceGame g = sessionOf(p);
++        if (plugin.lines() == null || g == null || g.current() == null || g.current().map.kit() == Kit.ELYTRA_FIREWORKS) return;
++        boolean on = plugin.lines().wants(p);
++        var inv = p.getInventory();
++        int slot = -1;
++        for (int i = 0; i < 9; i++) if (ITEM_LINE.equals(action(inv.getItem(i)))) { slot = i; break; }
++        if (slot < 0) slot = inv.getItem(6) == null ? 6 : inv.firstEmpty();   // never over a map's own extra item
++        if (slot < 0) return;
++        inv.setItem(slot, item(on ? Material.LIME_DYE : Material.GRAY_DYE,
++                "§aRacing line: " + (on ? "§aON" : "§7OFF") + " §7(right-click)", ITEM_LINE,
++                g.hasLine() ? "§7The green line and arrows show the fastest run" : "§7No line on this map yet: the first clean finish records it"));
++    }
++
++    void toggleLine(Player p) {
++        if (plugin.lines() == null) return;
++        boolean on = plugin.lines().toggle(p);
++        RaceGame g = sessionOf(p);
++        if (g != null) g.lineVisibility(p);
++        giveLineItem(p);
++        McmFx.actionBar(p, on ? "§aRacing line shown" : "§7Racing line hidden");
++    }
++
++    /** An admin cleared a map's line: redraw it in its running session. */
++    void redrawLine(String mapId) {
++        Session s = sessions.get(mapId.toLowerCase(java.util.Locale.ROOT));
++        if (s != null && s.game != null) s.game.redrawLine();
 +    }
 +
 +    /** practice: while his map is being pasted a player only gets "Back to lobby" (FreePlayListener handles it for pending players). */
@@ -3623,10 +3657,10 @@ index 00000000..12d13b29
 +}
 diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlayListener.java b/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlayListener.java
 new file mode 100644
-index 00000000..639fb991
+index 00000000..ecbfd7e5
 --- /dev/null
 +++ b/game-plugins/Race/src/main/java/com/mcm/games/race/FreePlayListener.java
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,232 @@
 +package com.mcm.games.race;
 +
 +import org.bukkit.Bukkit;
@@ -3761,6 +3795,7 @@ index 00000000..639fb991
 +            if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
 +            if (FreePlay.ITEM_RESTART.equals(act)) free.restart(p);
 +            else if (FreePlay.ITEM_LOBBY.equals(act)) free.toLobby(p);
++            else if (FreePlay.ITEM_LINE.equals(act)) free.toggleLine(p);   // practice: racing line on / off
 +            return;
 +        }
 +        // right-clicks never toggle map blocks (doors, trapdoors, buttons ...)
@@ -3999,7 +4034,7 @@ index 625b2373..9a85c3fe 100644
              finish(j, true);
          }
 diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/RaceGame.java b/game-plugins/Race/src/main/java/com/mcm/games/race/RaceGame.java
-index 8c9ccf7b..1147cf6f 100644
+index 8c9ccf7b..f936f2b5 100644
 --- a/game-plugins/Race/src/main/java/com/mcm/games/race/RaceGame.java
 +++ b/game-plugins/Race/src/main/java/com/mcm/games/race/RaceGame.java
 @@ -113,6 +113,8 @@ final class RaceGame implements McmGame {
@@ -4169,7 +4204,7 @@ index 8c9ccf7b..1147cf6f 100644
          if (phase == Phase.RUNNING && s.hudPosition && tick % s.hudRefreshTicks == 0) actionBars(on);   // owner 2026-12-07: live place + gap
          if (phase != Phase.PRE && phase != Phase.RUNNING && phase != Phase.INTERMISSION) return;
          int lethalFall = cur.map.lethalFallHeight();
-@@ -2700,6 +2736,18 @@ final class RaceGame implements McmGame {
+@@ -2700,6 +2736,26 @@ final class RaceGame implements McmGame {
              if (phase == Phase.RUNNING) boatSettle(p, r);
              if (r != null && r.finished) oneHeart(p, false);
              if (phase != Phase.RUNNING || r.finished) continue;
@@ -4185,10 +4220,18 @@ index 8c9ccf7b..1147cf6f 100644
 +                    McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 2f);
 +                }
 +            }
++            // practice: racing line - record the run (the boat's position when seated: that is the driven surface)
++            if (free != null && r.startMs > 0 && lineMap()) {
++                RaceLines.Recording rec = lineRec.computeIfAbsent(p.getUniqueId(), k -> {
++                    RaceLines.Recording n = new RaceLines.Recording(); n.lap = r.lap; n.sinceRespawnTick = r.lastRespawnTick; return n;
++                });
++                Location at = p.getVehicle() != null ? p.getVehicle().getLocation() : l;
++                RaceLines.sample(rec, lx(at.getX()), ly(at.getY()), lz(at.getZ()), r.lap, r.lastRespawnTick);
++            }
              if (cur.map.kit() == Kit.ELYTRA_FIREWORKS) {
                  // owner 2026-12-06: put back at the start after GO = held on the spot for START_HOLD_TICKS, then the "floor" opens
                  if (r.holdUntil > tick && r.holdAt != null) {
-@@ -3071,6 +3119,9 @@ final class RaceGame implements McmGame {
+@@ -3071,6 +3127,9 @@ final class RaceGame implements McmGame {
  
      boolean inWorld(World w) { return running && w != null && w.equals(world); }
  
@@ -4198,7 +4241,7 @@ index 8c9ccf7b..1147cf6f 100644
      /** Goal chicken or decoy (both protected). */
      boolean isGameChicken(Entity e) {
          return e instanceof Chicken && (e.getScoreboardTags().contains(CHICKEN_TAG) || e.getScoreboardTags().contains(DECOY_TAG));
-@@ -3147,4 +3198,196 @@ final class RaceGame implements McmGame {
+@@ -3147,4 +3206,235 @@ final class RaceGame implements McmGame {
              com.mcm.api.McmApi.putResultDetail("race", d);
          } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
      }
@@ -4237,7 +4280,31 @@ index 8c9ccf7b..1147cf6f 100644
 +            fx.begin();
 +        }
 +        tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::onTick, 1L, 1L);
++        drawLine();
 +    }
++
++    // ------------------------------------------------------------------ practice: racing line (see RaceLines)
++
++    private RaceLines.View lineView;
++    private final Map<UUID, RaceLines.Recording> lineRec = new HashMap<>();
++
++    /** Racing lines on ground maps only (boat / running), not elytra. */
++    private boolean lineMap() { return plugin.lines() != null && cur != null && cur.map.kit() != Kit.ELYTRA_FIREWORKS; }
++
++    /** (Re)spawns this session's line and shows it to every racer who has it switched on. */
++    private void drawLine() {
++        if (lineView != null) { lineView.remove(); lineView = null; }
++        if (!lineMap()) return;
++        lineView = plugin.lines().draw(cur.map.id(), world, plugin.placer().ox(cur.slot), plugin.placer().oy(), plugin.placer().oz(cur.slot));
++        if (lineView != null) for (Player p : participants()) lineView.show(plugin, p, plugin.lines().wants(p));
++    }
++
++    /** practice: the racer flipped the line toggle. */
++    void lineVisibility(Player p) {
++        if (lineView != null) lineView.show(plugin, p, plugin.lines().wants(p));
++    }
++
++    boolean hasLine() { return lineView != null && !lineView.parts.isEmpty(); }
 +
 +    boolean hasFree(Player p) { return racers.containsKey(p.getUniqueId()); }
 +
@@ -4250,6 +4317,7 @@ index 8c9ccf7b..1147cf6f 100644
 +    void addFree(Player p) {
 +        Racer r = racers.computeIfAbsent(p.getUniqueId(), k -> new Racer(p.getUniqueId(), p.getName(), 1));
 +        restartFree(p);
++        if (lineView != null) lineView.show(plugin, p, plugin.lines().wants(p));   // practice: racing line
 +        boolean elytra = cur.map.kit() == Kit.ELYTRA_FIREWORKS;
 +        p.sendMessage("§6Race free play: §e" + cur.map.displayName() + " §8- §7" + (elytra ? "you drop in after the countdown." : "the timer starts when you move.")
 +                + " §7Right-click the §eclock §7to restart, the §cbed §7to go back to the lobby.");
@@ -4269,6 +4337,7 @@ index 8c9ccf7b..1147cf6f 100644
 +        r.zoneCd = new long[0]; r.hitCd.clear(); r.stages.clear(); r.wrongTicks = 0;
 +        r.tempMsg = null; r.tempUntil = 0;
 +        r.lastRespawnTick = tick;
++        lineRec.remove(p.getUniqueId());   // practice: racing line - a new run is recorded from scratch
 +        if (fx != null) fx.arrowsReset(p);
 +        r.spawnIdx = rnd.nextInt(data.startSpawns.size());
 +        placeAtStart(p, r, r.spawnIdx, true);
@@ -4298,6 +4367,12 @@ index 8c9ccf7b..1147cf6f 100644
 +                + (prev == null ? " §6(first finish)" : pb ? " §6(new personal best!)" : " §7(best " + time(prev) + ")"));
 +        plugin.getLogger().info("Race free play: " + p.getName() + " finished " + cur.map.id() + " in " + time(ms) + (pb ? " (personal best)" : ""));
 +        free.submitRecord(p, cur.map.id(), cur.map.displayName(), ms); // practice: server-wide top 10 / new map record
++        // practice: racing line - the fastest clean run becomes the map's line
++        RaceLines.Recording rec = lineRec.remove(p.getUniqueId());
++        if (lineMap() && plugin.lines().offer(cur.map.id(), rec, ms, p.getName())) {
++            drawLine();
++            for (Player o : participants()) o.sendMessage("§a§lRacing line §7updated: §e" + p.getName() + "§7's " + time(ms) + " run is the new line on §e" + cur.map.displayName());
++        }
 +        if (p.isInsideVehicle()) p.leaveVehicle();
 +        removeBoat(r);
 +        p.getInventory().clear();
@@ -4348,6 +4423,8 @@ index 8c9ccf7b..1147cf6f 100644
 +    void removeFree(Player p) {
 +        Racer r = racers.remove(p.getUniqueId());
 +        if (r == null) return;
++        lineRec.remove(p.getUniqueId());                          // practice: racing line
++        if (lineView != null) lineView.show(plugin, p, false);
 +        if (p.isInsideVehicle()) p.leaveVehicle();
 +        removeBoat(r);
 +        glide.reset(p.getUniqueId());
@@ -4393,13 +4470,321 @@ index 8c9ccf7b..1147cf6f 100644
 +        }
 +        spawned.clear();
 +        clearGhosts();
++        if (lineView != null) { lineView.remove(); lineView = null; }   // practice: racing line
++        lineRec.clear();
 +    }
++
++    /** practice: an admin changed this map's line (/race line): draw it again. */
++    void redrawLine() { if (free != null && running) drawLine(); }
  }
+diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/RaceLines.java b/game-plugins/Race/src/main/java/com/mcm/games/race/RaceLines.java
+new file mode 100644
+index 00000000..444bb0a6
+--- /dev/null
++++ b/game-plugins/Race/src/main/java/com/mcm/games/race/RaceLines.java
+@@ -0,0 +1,297 @@
++package com.mcm.games.race;
++
++import org.bukkit.Bukkit;
++import org.bukkit.Location;
++import org.bukkit.Material;
++import org.bukkit.World;
++import org.bukkit.block.data.BlockData;
++import org.bukkit.configuration.file.YamlConfiguration;
++import org.bukkit.entity.BlockDisplay;
++import org.bukkit.entity.Display;
++import org.bukkit.entity.Player;
++import org.bukkit.util.Transformation;
++import org.joml.Quaternionf;
++import org.joml.Vector3f;
++
++import java.io.File;
++import java.io.IOException;
++import java.time.LocalDate;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++import java.util.Set;
++import java.util.UUID;
++
++/**
++ * practice: racing lines (owner 2026-12-14: "a solid green line ... showing you the most optimal way to go", plus arrows "if they get
++ * spun around", server-side only, no mods, no particles).
++ * <p>
++ * A map's line is the path of its fastest clean free-play run (no respawn / teleport during the recorded lap; on a lap map only the
++ * last lap is kept). Every finished run is offered; a faster one replaces the line unless an admin locked it ({@code /race line}).
++ * Lines are stored in map-local coordinates in {@code racing-lines/<map>.yml}, so they follow the map to whatever slot it is pasted at.
++ * <p>
++ * Drawn with thin, full-bright lime block displays (a vanilla entity every 1.19.4+ client renders) plus lime chevrons every
++ * {@link #ARROW_EVERY} blocks pointing the way. The entities are invisible by default and shown per racer (hotbar toggle).
++ */
++final class RaceLines {
++    /** Ribbon size (blocks) and lift above the recorded surface (no z-fighting with the ice). */
++    static final float WIDTH = 0.11f, HEIGHT = 0.02f, LIFT = 0.03f;
++    static final double MAX_SEG = 6.0, SIMPLIFY = 0.12, ARROW_EVERY = 20.0, ARROW_ARM = 1.1, ARROW_WIDTH = 0.16;
++    static final String BLOCK = "minecraft:lime_concrete";
++
++    /** A stored line: map-local points (x, y, z triples) plus where it came from. */
++    static final class Line {
++        final double[] pts; final long ms; final String by, date; boolean locked;
++        Line(double[] pts, long ms, String by, String date, boolean locked) { this.pts = pts; this.ms = ms; this.by = by; this.date = date; this.locked = locked; }
++        int size() { return pts.length / 3; }
++    }
++
++    /** A run being recorded (one per racer). */
++    static final class Recording {
++        final List<double[]> pts = new ArrayList<>();
++        int lap; long sinceRespawnTick; boolean dirty;
++        double lx = Double.NaN, ly, lz;
++    }
++
++    private final RacePlugin plugin;
++    private final File dir;
++    private final Map<String, Line> lines = new HashMap<>();
++    private final Set<String> loaded = new HashSet<>();
++    private final Set<UUID> hidden = new HashSet<>();   // racers who switched the line off (this server run)
++
++    RaceLines(RacePlugin plugin) {
++        this.plugin = plugin;
++        this.dir = new File(plugin.getDataFolder(), "racing-lines");
++    }
++
++    private static String key(String mapId) { return mapId.toLowerCase(Locale.ROOT); }
++
++    Line get(String mapId) {
++        String k = key(mapId);
++        if (loaded.add(k)) {
++            File f = new File(dir, k + ".yml");
++            if (f.isFile()) {
++                try {
++                    YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
++                    String[] raw = y.getString("points", "").split(";");
++                    List<Double> v = new ArrayList<>();
++                    for (String t : raw) {
++                        String[] c = t.split(",");
++                        if (c.length != 3) continue;
++                        v.add(Double.parseDouble(c[0])); v.add(Double.parseDouble(c[1])); v.add(Double.parseDouble(c[2]));
++                    }
++                    double[] pts = new double[v.size()];
++                    for (int i = 0; i < pts.length; i++) pts[i] = v.get(i);
++                    Object d = y.get("date");   // a hand-written unquoted date is read as a Date
++                    String date = d instanceof java.util.Date dd ? new java.text.SimpleDateFormat("yyyy-MM-dd").format(dd) : String.valueOf(d);
++                    if (pts.length >= 6) lines.put(k, new Line(pts, y.getLong("ms"), y.getString("by", "?"), date, y.getBoolean("locked", false)));
++                } catch (RuntimeException ex) {
++                    plugin.getLogger().warning("Race lines: could not read " + f.getName() + ": " + ex);
++                }
++            }
++        }
++        return lines.get(k);
++    }
++
++    private void save(String mapId, Line l) {
++        String k = key(mapId);
++        File f = new File(dir, k + ".yml");
++        if (l == null) { if (f.isFile() && !f.delete()) plugin.getLogger().warning("Race lines: could not delete " + f.getName()); return; }
++        YamlConfiguration y = new YamlConfiguration();
++        y.set("map", mapId);
++        y.set("ms", l.ms);
++        y.set("by", l.by);
++        y.set("date", l.date);
++        y.set("locked", l.locked);
++        StringBuilder sb = new StringBuilder();
++        for (int i = 0; i < l.pts.length; i += 3) {
++            if (i > 0) sb.append(';');
++            sb.append(String.format(Locale.ROOT, "%.2f,%.2f,%.2f", l.pts[i], l.pts[i + 1], l.pts[i + 2]));
++        }
++        y.set("points", sb.toString());
++        try {
++            if (!dir.exists()) dir.mkdirs();
++            y.save(f);
++        } catch (IOException ex) {
++            plugin.getLogger().warning("Race lines: could not save " + f.getName() + ": " + ex);
++        }
++    }
++
++    // ------------------------------------------------------------------ recording
++
++    /** One tick of a running racer (map-local surface position: the boat's when seated). */
++    static void sample(Recording r, double x, double y, double z, int lap, long lastRespawnTick) {
++        if (lap != r.lap) { r.pts.clear(); r.dirty = false; r.lap = lap; r.lx = Double.NaN; }   // lap maps: keep the last lap only
++        if (lastRespawnTick > r.sinceRespawnTick) { r.dirty = true; r.sinceRespawnTick = lastRespawnTick; }
++        if (!Double.isNaN(r.lx)) {
++            double d2 = (x - r.lx) * (x - r.lx) + (y - r.ly) * (y - r.ly) + (z - r.lz) * (z - r.lz);
++            if (d2 > 12 * 12) r.dirty = true;   // a teleport, not driving
++            if (d2 < 0.3 * 0.3) return;
++        }
++        r.pts.add(new double[]{x, y, z});
++        r.lx = x; r.ly = y; r.lz = z;
++        if (r.pts.size() > 40000) r.dirty = true;   // ~3 km of samples: something is off
++    }
++
++    /** A finished run. Returns true if it became the map's new line. */
++    boolean offer(String mapId, Recording r, long ms, String by) {
++        if (r == null || r.dirty || r.pts.size() < 10) return false;
++        Line cur = get(mapId);
++        if (cur != null && (cur.locked || cur.ms <= ms)) return false;
++        double[] pts = simplify(r.pts, SIMPLIFY);
++        Line l = new Line(pts, ms, by, LocalDate.now().toString(), false);
++        lines.put(key(mapId), l);
++        save(mapId, l);
++        plugin.getLogger().info("Race lines: new line for " + mapId + " from " + by + " (" + ms + " ms, " + l.size() + " points)");
++        return true;
++    }
++
++    String setLocked(String mapId, boolean locked) {
++        Line l = get(mapId);
++        if (l == null) return "§cNo racing line recorded for " + mapId + " yet.";
++        l.locked = locked;
++        save(mapId, l);
++        return locked ? "§aRacing line of " + mapId + " locked: faster runs no longer replace it." : "§aRacing line of " + mapId + " unlocked: the next faster run replaces it.";
++    }
++
++    String clear(String mapId) {
++        if (get(mapId) == null) return "§cNo racing line recorded for " + mapId + ".";
++        lines.remove(key(mapId));
++        save(mapId, null);
++        return "§aRacing line of " + mapId + " cleared; the next finished clean run becomes the new one.";
++    }
++
++    String info(String mapId) {
++        Line l = get(mapId);
++        if (l == null) return "§7" + mapId + ": §8no racing line yet (the first clean finish records one)";
++        return "§7" + mapId + ": §f" + RaceGame.time(l.ms) + " §7by §e" + l.by + " §7(" + l.date + ", " + l.size() + " points)" + (l.locked ? " §6locked" : "");
++    }
++
++    /** Ramer-Douglas-Peucker on the recorded points (3D). */
++    private static double[] simplify(List<double[]> in, double eps) {
++        int n = in.size();
++        boolean[] keep = new boolean[n];
++        keep[0] = keep[n - 1] = true;
++        java.util.ArrayDeque<int[]> st = new java.util.ArrayDeque<>();
++        st.push(new int[]{0, n - 1});
++        while (!st.isEmpty()) {
++            int[] s = st.pop();
++            int a = s[0], b = s[1];
++            if (b - a < 2) continue;
++            double[] A = in.get(a), B = in.get(b);
++            double best = -1; int bi = -1;
++            for (int i = a + 1; i < b; i++) { double d = distToSeg(in.get(i), A, B); if (d > best) { best = d; bi = i; } }
++            if (best > eps) { keep[bi] = true; st.push(new int[]{a, bi}); st.push(new int[]{bi, b}); }
++        }
++        List<Double> out = new ArrayList<>();
++        for (int i = 0; i < n; i++) if (keep[i]) { double[] p = in.get(i); out.add(p[0]); out.add(p[1]); out.add(p[2]); }
++        double[] r = new double[out.size()];
++        for (int i = 0; i < r.length; i++) r[i] = out.get(i);
++        return r;
++    }
++
++    private static double distToSeg(double[] p, double[] a, double[] b) {
++        double vx = b[0] - a[0], vy = b[1] - a[1], vz = b[2] - a[2];
++        double wx = p[0] - a[0], wy = p[1] - a[1], wz = p[2] - a[2];
++        double vv = vx * vx + vy * vy + vz * vz;
++        double t = vv <= 1e-9 ? 0 : Math.max(0, Math.min(1, (wx * vx + wy * vy + wz * vz) / vv));
++        double dx = wx - t * vx, dy = wy - t * vy, dz = wz - t * vz;
++        return Math.sqrt(dx * dx + dy * dy + dz * dz);
++    }
++
++    // ------------------------------------------------------------------ per-player toggle
++
++    boolean wants(Player p) { return !hidden.contains(p.getUniqueId()); }
++
++    /** Flip; returns the new state (true = shown). */
++    boolean toggle(Player p) {
++        if (!hidden.remove(p.getUniqueId())) { hidden.add(p.getUniqueId()); return false; }
++        return true;
++    }
++
++    // ------------------------------------------------------------------ drawing
++
++    /** The entities of one session's line. */
++    static final class View {
++        final List<BlockDisplay> parts = new ArrayList<>();
++        void remove() { for (BlockDisplay d : parts) if (d != null && d.isValid()) d.remove(); parts.clear(); }
++        void show(org.bukkit.plugin.Plugin pl, Player p, boolean on) {
++            for (BlockDisplay d : parts) if (d != null && d.isValid()) { if (on) p.showEntity(pl, d); else p.hideEntity(pl, d); }
++        }
++    }
++
++    /** Spawns the line of a map pasted with origin (ox, oy, oz). Null when the map has no line. */
++    View draw(String mapId, World w, int ox, int oy, int oz) {
++        Line l = get(mapId);
++        if (l == null || w == null) return null;
++        View v = new View();
++        BlockData bd = Bukkit.createBlockData(Material.LIME_CONCRETE);
++        double[] p = l.pts;
++        int n = l.size();
++        double sinceArrow = ARROW_EVERY / 2;
++        for (int i = 0; i + 1 < n; i++) {
++            double ax = p[i * 3], ay = p[i * 3 + 1] + LIFT, az = p[i * 3 + 2];
++            double bx = p[i * 3 + 3], by = p[i * 3 + 4] + LIFT, bz = p[i * 3 + 5];
++            double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
++            if (len < 1e-4) continue;
++            int pieces = (int) Math.ceil(len / MAX_SEG);
++            for (int k = 0; k < pieces; k++) {
++                double t0 = k / (double) pieces, t1 = (k + 1) / (double) pieces;
++                ribbon(v, w, bd, ox + ax + (bx - ax) * t0, oy + ay + (by - ay) * t0, oz + az + (bz - az) * t0,
++                        ox + ax + (bx - ax) * t1, oy + ay + (by - ay) * t1, oz + az + (bz - az) * t1, WIDTH, HEIGHT, 0.04);
++            }
++            // chevrons along the line, pointing the way (flat on the surface)
++            double dx = (bx - ax) / len, dz = (bz - az) / len, h = Math.sqrt(dx * dx + dz * dz);
++            double walked = 0;
++            while (sinceArrow + (len - walked) >= ARROW_EVERY) {
++                double step = ARROW_EVERY - sinceArrow;
++                walked += step;
++                sinceArrow = 0;
++                if (h < 0.5) continue;   // steep (jump / drop): no arrow
++                double t = walked / len;
++                chevron(v, w, bd, ox + ax + (bx - ax) * t, oy + ay + (by - ay) * t + 0.005, oz + az + (bz - az) * t, dx / h, dz / h);
++            }
++            sinceArrow += len - walked;
++        }
++        return v;
++    }
++
++    private static void chevron(View v, World w, BlockData bd, double x, double y, double z, double dx, double dz) {
++        double tipX = x + dx * 0.6, tipZ = z + dz * 0.6;
++        double ang = Math.toRadians(40), c = Math.cos(ang), s = Math.sin(ang);
++        for (int sgn = -1; sgn <= 1; sgn += 2) {
++            // backwards from the tip, turned +-40 degrees
++            double ux = -(dx * c - sgn * dz * s), uz = -(dz * c + sgn * dx * s);
++            ribbon(v, w, bd, tipX, y, tipZ, tipX + ux * ARROW_ARM, y, tipZ + uz * ARROW_ARM, (float) ARROW_WIDTH, HEIGHT, ARROW_WIDTH / 2);
++        }
++    }
++
++    /** A thin box from (ax, ay, az) to (bx, by, bz), width across, flat (no roll); extended by {@code over} at both ends. */
++    private static void ribbon(View v, World w, BlockData bd, double ax, double ay, double az, double bx, double by, double bz,
++                               float width, float height, double over) {
++        double dx = bx - ax, dy = by - ay, dz = bz - az;
++        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
++        if (len < 1e-4) return;
++        dx /= len; dy /= len; dz /= len;
++        ax -= dx * over; ay -= dy * over; az -= dz * over;
++        float L = (float) (len + 2 * over);
++        float yaw = (float) Math.atan2(-dz, dx), pitch = (float) Math.asin(Math.max(-1, Math.min(1, dy)));
++        Quaternionf q = new Quaternionf().rotateY(yaw).rotateZ(pitch);
++        Vector3f off = q.transform(new Vector3f(0f, height / 2f, width / 2f)).negate();
++        Location at = new Location(w, ax, ay, az);
++        BlockDisplay d = w.spawn(at, BlockDisplay.class, e -> {
++            e.addScoreboardTag(RaceGame.ENT_TAG);
++            e.setPersistent(false);
++            e.setVisibleByDefault(false);
++            e.setBlock(bd);
++            e.setBrightness(new Display.Brightness(15, 15));
++            e.setViewRange(1.5f);
++            e.setShadowRadius(0f);
++            e.setTransformation(new Transformation(off, q, new Vector3f(L, height, width), new Quaternionf()));
++        });
++        v.parts.add(d);
++    }
++}
 diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/RacePlugin.java b/game-plugins/Race/src/main/java/com/mcm/games/race/RacePlugin.java
-index cb6a8ec3..f030e011 100644
+index cb6a8ec3..1beb5e10 100644
 --- a/game-plugins/Race/src/main/java/com/mcm/games/race/RacePlugin.java
 +++ b/game-plugins/Race/src/main/java/com/mcm/games/race/RacePlugin.java
-@@ -65,11 +65,41 @@ public final class RacePlugin extends JavaPlugin {
+@@ -65,12 +65,51 @@ public final class RacePlugin extends JavaPlugin {
          } catch (Throwable t) {
              getLogger().info("Map Edit is not available on this core (" + t.getClass().getSimpleName() + ").");
          }
@@ -4407,6 +4792,7 @@ index cb6a8ec3..f030e011 100644
 +        try {
 +            org.bukkit.plugin.Plugin core = Bukkit.getPluginManager().getPlugin("MinecraftMondayCore");
 +            if (core != null && core.getConfig().getBoolean("practice.enabled", false)) {
++                lines = new RaceLines(this);   // practice: racing lines (free play only)
 +                freePlay = new FreePlay(this);
 +                getServer().getPluginManager().registerEvents(new FreePlayListener(this, freePlay), this);
 +                McmApi.registerFreePlay(this, freePlay);
@@ -4419,6 +4805,12 @@ index cb6a8ec3..f030e011 100644
  
 +    // practice: free play (null on the tournament server)
 +    private FreePlay freePlay;
++    // practice: racing lines (null on the tournament server)
++    private RaceLines lines;
++
++    RaceLines lines() { return lines; }
++    /** practice: admin line previews (/race line preview), map id -> entities. */
++    private final java.util.Map<String, RaceLines.View> linePreviews = new java.util.HashMap<>();
 +
 +    RaceGame game() { return game; }
 +
@@ -4439,8 +4831,71 @@ index cb6a8ec3..f030e011 100644
 +                freePlay.shutdown();
 +            }
              if (game != null) game.stop();
++            for (RaceLines.View v : linePreviews.values()) v.remove();   // practice: racing line previews
++            linePreviews.clear();
              TsfView.shutdown();
              if (paster != null) { paster.cancelAll(); paster.releaseAll(); }
+             if (worker != null) worker.shutdownNow();
+@@ -247,8 +286,45 @@ public final class RacePlugin extends JavaPlugin {
+                 sender.sendMessage(ChatColor.GRAY + "Reloading config and rebuilding maps off-thread...");
+                 loadMaps(() -> sender.sendMessage(ChatColor.GREEN + "Reloaded config; " + registry.playable().size() + " playable maps."));
+             }
++            case "line" -> {   // practice: racing lines
++                if (lines == null) { sender.sendMessage(ChatColor.RED + "Racing lines only exist on the practice server."); return true; }
++                String op = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
++                MapRegistry.Entry e = args.length > 2 ? registry.byId(args[2]) : null;
++                if (op.equals("list")) {
++                    for (MapRegistry.Entry m : registry.playable())
++                        if (m.map.kit() != com.mcm.games.race.model.Kit.ELYTRA_FIREWORKS) sender.sendMessage(lines.info(m.map.id()));
++                    return true;
++                }
++                if (op.equals("preview") && e != null) {
++                    // draws the line at the map's slot (build it first with /race tp); again = remove
++                    RaceLines.View old = linePreviews.remove(e.map.id());
++                    if (old != null) { old.remove(); sender.sendMessage(ChatColor.GRAY + "Preview of " + e.map.id() + " removed."); return true; }
++                    World w = world();
++                    Settings st = Settings.load(getConfig());
++                    placer.baseY = st.baseY; placer.spacing = st.spacing;
++                    RaceLines.View v = lines.draw(e.map.id(), w, placer.ox(e.slot), placer.oy(), placer.oz(e.slot));
++                    if (v == null) { sender.sendMessage(ChatColor.RED + "No racing line recorded for " + e.map.id() + " yet."); return true; }
++                    linePreviews.put(e.map.id(), v);
++                    if (sender instanceof Player pl) v.show(this, pl, true);
++                    sender.sendMessage(ChatColor.GREEN + "Previewing the line of " + e.map.id() + ": " + v.parts.size() + " pieces (only you see it). Same command again removes it.");
++                    return true;
++                }
++                if (e == null || !List.of("info", "clear", "lock", "unlock").contains(op)) {
++                    sender.sendMessage(ChatColor.GOLD + "Racing lines: " + ChatColor.YELLOW + "/race line list | info <map> | preview <map> | clear <map> | lock <map> | unlock <map>");
++                    sender.sendMessage(ChatColor.GRAY + "Each map's line is its fastest clean free-play run; lock keeps the current one, clear starts over.");
++                    return true;
++                }
++                String msg = switch (op) {
++                    case "clear" -> lines.clear(e.map.id());
++                    case "lock" -> lines.setLocked(e.map.id(), true);
++                    case "unlock" -> lines.setLocked(e.map.id(), false);
++                    default -> lines.info(e.map.id());
++                };
++                sender.sendMessage(msg);
++                if (op.equals("clear") && freePlay != null) freePlay.redrawLine(e.map.id());
++            }
+             default -> sender.sendMessage(ChatColor.GOLD + "Race admin: " + ChatColor.YELLOW
+-                    + "/race list | map <id> | info [id] | chickens | tp <id> | build <id> | reload");
++                    + "/race list | map <id> | info [id] | chickens | tp <id> | build <id> | reload" + (lines != null ? " | line" : ""));
+         }
+         return true;
+     }
+@@ -261,7 +337,11 @@ public final class RacePlugin extends JavaPlugin {
+     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+         List<String> out = new ArrayList<>();
+         if (args.length == 1) {
+-            for (String s : List.of("list", "map", "info", "chickens", "tp", "build", "reload")) if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
++            for (String s : List.of("list", "map", "info", "chickens", "tp", "build", "reload", "line")) if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
++        } else if (args.length == 2 && args[0].equalsIgnoreCase("line")) {
++            for (String s : List.of("list", "info", "preview", "clear", "lock", "unlock")) if (s.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(s);
++        } else if (args.length == 3 && args[0].equalsIgnoreCase("line")) {
++            for (String s : registry.ids()) if (s.startsWith(args[2].toLowerCase(Locale.ROOT))) out.add(s);
+         } else if (args.length == 2) {
+             for (String s : registry.ids()) if (s.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(s);
+         }
 diff --git a/game-plugins/RocketSpleef/src/main/java/com/mcm/games/rocketspleef/RocketSpleefGame.java b/game-plugins/RocketSpleef/src/main/java/com/mcm/games/rocketspleef/RocketSpleefGame.java
 index 5148b842..811eac28 100644
 --- a/game-plugins/RocketSpleef/src/main/java/com/mcm/games/rocketspleef/RocketSpleefGame.java
