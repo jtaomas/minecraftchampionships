@@ -73,3 +73,10 @@ Sky Battle and Rocket Spleef are the other top-heavy games; both are kill / plac
 | Meltdown | 20 / 30 / 40 / 50 | 17 / 18 / 18 / 19% | 37 / 41 / 39 / 38% | 1.9 / 2.2 / 2.3 / 2.5 | 1.7 / 1.8 / 1.8 / 1.8 | 0.20 / 0.22 / 0.22 / 0.23 | 2.6 / 3.7 / 3.6 / 4.3 |
 
 The full tables (including the old rules simulated and every real event from `mcc1-4.json`) are printed by the script.
+
+## Update (same day): Ace Race rebalanced
+Owner: raise checkpoint coins so non-finishers earn more, cut the rest to stay consistent. Now checkpoint 7, lap 10,
+finish 200 (-5 per place, stretched to the field), placement table halved (150/120/90/60x6/30x5/8x5).
+Simulated: average 251 / 248 / 245 / 246 at 20 / 30 / 40 / 50 racers; Gini 0.29 at every size (was 0.45),
+top 25% get ~42% (was 55%), a non-finisher earns ~100 (was ~40) against ~320 for an average finisher.
+Ace Race is now "moderately top-heavy", in line with TGTTOS and Race.

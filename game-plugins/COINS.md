@@ -63,7 +63,7 @@ config is true) and scale them with four rules, set per game in its `coins:` con
 | Per-round values scale to MCC's round count | `rounds-reference` | Every per-round value x MCC rounds / rounds played: TGTTOS and Race x 6 / rounds (9 rounds: x0.667, 8: x0.75), Battle Box x 9 / rounds (7 rounds with 8 teams: x1.29). Survival Games already divides MCC's one-game values by its rounds (`scale-for-multi-round`). | TGTTOS, Race, Battle Box, (SG) |
 
 The old balance factors (x0.6, x0.8, x0.867, x1.1, x1.25, x1.4-1.5) are gone. What remains on purpose, each documented in its config:
-- **Ace Race:** checkpoint 2 / lap 5 (OURS, cut from 10 / 10).
+- **Ace Race:** checkpoint 7 / lap 10 (OURS); finish and placement at half MCC so the average stays ~250 and the game is no more top-heavy than TGTTOS (Gini 0.29).
 - **Hole in the Wall:** wall 3 (MCC 2). The walls are what every survivor earns, so the gap to the target goes there, not to placement.
 - **Bingo:** square 68 with a gentle claim-order decay (100 / 87.5 / 75 / 62.5 / 50%), lines 55 / 30.
 - **Meltdown:** `game-weight: 0.8` on every award (our Laboratory has far more crates than MCC's map).
@@ -96,13 +96,13 @@ larger automatic factor, x4/3 for a trio or x2 for a duo, every match.) Other ga
 
 ## Per game (base x1.0 coins)
 
-### Ace Race (`acerace`): **[MCC]** values stretched over the field (2026-12-15)
+### Ace Race (`acerace`): MCC shape at half value, stretched over the field, bigger checkpoints (2026-12-15)
 | Action | Coins | Source |
 |---|---|---|
-| Finish all laps | MCC: 1st 400, 10 less per later finisher, made for 40 racers. Stretched (`field-reference: 40`): place p of N gets MCC place 1 + floor((p - 1) x 40 / N), so 20 racers: 400, 380, 360 ... 20 | R; scaling |
-| Placement bonus | MCC 1st 300, 2nd 240, 3rd 180, 4th-9th 120, 10th-14th 60, 15th-19th 15 (the top 19 of 40), stretched to the same share of the field (20 racers: the top 10) | R; scaling |
-| Checkpoint | **OURS** 2 per checkpoint per lap (was 10; Clouds 2: 10 a lap x 2 laps) | owner 2026-12-04 / 12-15 |
-| Lap (not the last) | **OURS** 5 (was 10) | owner 2026-12-04 / 12-15 |
+| Finish all laps | 1st 200, 5 less per later finisher (MCC 400 / 10, halved), made for 40 racers. Stretched (`field-reference: 40`): place p of N gets place 1 + floor((p - 1) x 40 / N), so 20 racers: 200, 190, 180 ... 10 | R halved; scaling |
+| Placement bonus | 1st 150, 2nd 120, 3rd 90, 4th-9th 60, 10th-14th 30, 15th-19th 8 (MCC's table halved; the top 19 of 40), stretched to the same share of the field (20 racers: the top 10) | R halved; scaling |
+| Checkpoint | **OURS** 7 per checkpoint per lap (Clouds 2: 10 a lap x 2 laps; a non-finisher earns ~100) | owner 2026-12-04 / 12-15 |
+| Lap (not the last) | **OURS** 10 | owner 2026-12-04 / 12-15 |
 | Not finishing | only the checkpoint / lap coins | R |
 
 ### Battle Box (`battlebox`): **[MCC]** values x 9 / rounds (2026-12-15; was x1.1)
