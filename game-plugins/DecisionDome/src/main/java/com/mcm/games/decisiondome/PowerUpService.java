@@ -82,8 +82,9 @@ final class PowerUpService {
                     pod.addExtraEggs(1);
                     Player p = firstOnline(pod);
                     if (p != null) hooks.grantEggItem(p, def.eggKind());
+                    // owner 2026-12-15: say what the egg does; a frog egg takes a vote AWAY from the wedge it lands in
                     hooks.announce("§d[➤] §f" + teamName(pod) + " received a §d" + def.name()
-                            + "§f for reaching Game " + engine.eventIndex() + "!");
+                            + "§f for reaching Game " + engine.eventIndex() + "! §7(" + def.lore() + ")");
                 } else {
                     PowerUp instance = new PowerUp(def.id(), def.name(), def.category(), pod.teamKey(), null, 1);
                     byTeam.computeIfAbsent(pod.teamKey(), k -> new ArrayList<>()).add(instance);
@@ -198,6 +199,9 @@ final class PowerUpService {
                 return true;
             }
             case "coin_of_fate" -> {
+                // owner 2026-12-15: the "doubled" eggs can only be thrown while voting is open; after that the good side
+                // did nothing (and the bad side still dunked), so keep the coin until a throw is possible
+                if (engine.phase() != Phase.VOTING) return false;
                 boolean good = rng.nextBoolean();
                 if (good) {
                     for (UUID uuid : pod.members()) {

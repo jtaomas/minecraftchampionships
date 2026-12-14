@@ -11,9 +11,29 @@ import java.util.Map;
  * Ties are resolved uniformly among the leaders only (or among all live wedges when nobody voted).
  */
 public final class VoteTally {
-    public record Line(int slot, String gameId, int chickens, int frogs, int score, boolean live, boolean removed) {
+    public record Line(int slot, String gameId, int chickens, int frogs, int score, boolean live, boolean removed,
+                       int megaChickens, int megaFrogs) {
+        public Line(int slot, String gameId, int chickens, int frogs, int score, boolean live, boolean removed) {
+            this(slot, gameId, chickens, frogs, score, live, removed, 0, 0);
+        }
+
         public String displayName() {
             return gameId == null ? "(blank)" : gameId;
+        }
+
+        /**
+         * owner 2026-12-15: what the score is made of, e.g. "6 chickens, 1 frog" for a 5. The label used to show only
+         * the net number, so a frog (-1) looked like it "did nothing". Empty when the wedge has no votes.
+         */
+        public String breakdown() {
+            List<String> parts = new ArrayList<>();
+            int plainChickens = chickens - megaChickens;
+            int plainFrogs = frogs - megaFrogs;
+            if (plainChickens > 0) parts.add(plainChickens + (plainChickens == 1 ? " chicken" : " chickens"));
+            if (megaChickens > 0) parts.add(megaChickens + (megaChickens == 1 ? " mega chicken" : " mega chickens"));
+            if (plainFrogs > 0) parts.add(plainFrogs + (plainFrogs == 1 ? " frog" : " frogs"));
+            if (megaFrogs > 0) parts.add(megaFrogs + (megaFrogs == 1 ? " mega frog" : " mega frogs"));
+            return String.join(", ", parts);
         }
     }
 
@@ -79,7 +99,7 @@ public final class VoteTally {
                     removed++;
                     continue;
                 }
-                wedge.addVote(chicken.value(), chicken.frog());
+                wedge.addVote(chicken.value(), chicken.frog(), chicken.mega()); // owner 2026-12-15: megas tracked for the label breakdown
                 counted++;
                 if (chicken.frog()) frogs++;
                 if (chicken.mega()) megas++;
@@ -124,7 +144,7 @@ public final class VoteTally {
         List<Line> lines = new ArrayList<>();
         for (Wedge w : dial.wedges()) {
             lines.add(new Line(w.slot(), w.gameId(), w.chickens(), w.frogs(), w.score(),
-                    w.live(), w.removed()));
+                    w.live(), w.removed(), w.megaChickens(), w.megaFrogs()));
         }
 
         return new VoteTally(lines, leaders, byTeam, winnerSlot, winnerGame, tie, empty, audienceVote,

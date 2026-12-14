@@ -311,6 +311,12 @@ final class DomeArena {
         return new Location(world, x, floorY + 1, z, yaw, 0f);
     }
 
+    /** owner 2026-12-15: label with the vote breakdown under the net count, so a frog's -1 is visible. */
+    static String labelText(int colorIndex, String id, int votes, boolean showVotes, boolean winner, String detail) {
+        String base = labelText(colorIndex, id, votes, showVotes, winner);
+        return showVotes && detail != null && !detail.isBlank() ? base + "\n§7" + detail : base;
+    }
+
     static String labelText(int colorIndex, String id, int votes, boolean showVotes, boolean winner) {
         String col = COLOR_CODES[Math.floorMod(colorIndex, COLOR_CODES.length)];
         String name = McmApi.displayName(id);

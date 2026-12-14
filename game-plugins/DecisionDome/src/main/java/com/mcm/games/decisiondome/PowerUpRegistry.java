@@ -39,15 +39,15 @@ final class PowerUpRegistry {
         add(new Def("coin_of_fate", "Coin of Fate", PowerUp.Category.RELIC, Material.GOLD_INGOT,
                 "50/50: double your team's eggs or dunk your own pod.", false, null, false));
         add(new Def("spellcheck", "Spellcheck", PowerUp.Category.RELIC, Material.BOOK,
-                "Block all spells and curses for ten seconds.", false, null, false));
+                "Block all spells and curses for six seconds.", false, null, false)); // owner 2026-12-15: lore matched to the 6 s lock (was "ten")
         add(new Def("swinging_watch", "Swinging Watch", PowerUp.Category.RELIC, Material.CLOCK,
-                "Hypnotise every chicken in the dome for ten seconds.", false, null, false));
+                "Hypnotise every chicken in the dome for five seconds.", false, null, false)); // owner 2026-12-15: lore matched to the 5 s freeze (was "ten")
         add(new Def("frog_egg", "Frog Egg", PowerUp.Category.EGG, Material.EGG,
-                "Spawns a frog: -1 vote.", true, Egg.Kind.FROG, false));
+                "Spawns a frog: -1 vote. Throw it at a game you don't want.", true, Egg.Kind.FROG, false)); // owner 2026-12-15
         add(new Def("mega_chicken_egg", "Mega Chicken Egg", PowerUp.Category.EGG, Material.EGG,
                 "Spawns a mega chicken: +3 votes.", true, Egg.Kind.MEGA_CHICKEN, false));
         add(new Def("mega_frog_egg", "Mega Frog Egg", PowerUp.Category.EGG, Material.EGG,
-                "Spawns a mega frog: -3 votes.", true, Egg.Kind.MEGA_FROG, false));
+                "Spawns a mega frog: -3 votes. Throw it at a game you don't want.", true, Egg.Kind.MEGA_FROG, false)); // owner 2026-12-15
 
         add(new Def("levitas", "Spell of Levitas", PowerUp.Category.SPELL, Material.FEATHER,
                 "Lift every chicken in one wedge into the air.", false, null, true));

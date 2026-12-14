@@ -47,10 +47,23 @@ final class EggService {
                 case MEGA_FROG -> "§2§lMega Frog Egg §7(-3 votes)";
             };
             meta.setDisplayName(name);
-            meta.setLore(List.of(
-                    "§7Right-click to throw at a game.",
-                    "§7The chicken's wedge at tally is the vote.",
-                    "§8One egg, one chicken."));
+            // owner 2026-12-15: frog eggs said "throw at a game" like a normal egg, so players threw them at the game
+            // they wanted and the frog took a vote away from it. Each kind now says what it does to the wedge.
+            meta.setLore(switch (kind) {
+                case CHICKEN -> List.of(
+                        "§7Right-click to throw at a game.",
+                        "§7The chicken's wedge at tally is the vote.",
+                        "§8One egg, one chicken.");
+                case MEGA_CHICKEN -> List.of(
+                        "§7Right-click to throw at a game you §awant§7.",
+                        "§7Hatches a mega chicken: §a+3 votes §7for its wedge.");
+                case FROG -> List.of(
+                        "§7Right-click to throw at a game you §cdon't want§7.",
+                        "§7Hatches a frog: §c-1 vote §7for its wedge.");
+                case MEGA_FROG -> List.of(
+                        "§7Right-click to throw at a game you §cdon't want§7.",
+                        "§7Hatches a mega frog: §c-3 votes §7for its wedge.");
+            });
             PersistentDataContainer pdc = meta.getPersistentDataContainer();
             pdc.set(keySession, PersistentDataType.STRING, sessionId);
             pdc.set(keyKind, PersistentDataType.STRING, kind.name());

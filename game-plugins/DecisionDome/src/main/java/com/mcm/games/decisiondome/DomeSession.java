@@ -411,6 +411,14 @@ final class DomeSession {
         if (winner == null) return;
         if (engine.confirmation()) return;
         domeSay("§6§l" + McmApi.displayName(winner) + "!");
+        // owner 2026-12-15: the winning count in chat, same signed number and breakdown as the dial label
+        VoteTally t = engine.tally();
+        VoteTally.Line line = t == null ? null : t.line(t.winnerSlot());
+        if (line != null && !t.emptyVotes()) {
+            String detail = line.breakdown();
+            domeSay("§e" + line.score() + (line.score() == 1 ? " vote" : " votes")
+                    + (detail.isEmpty() ? "" : " §7(" + detail + ")"));
+        }
         playAll(Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
     }
 
@@ -445,7 +453,8 @@ final class DomeSession {
             if (line.gameId() == null) {
                 venue.updateLabel(line.slot(), null, 0, false);
             } else {
-                venue.updateLabel(line.slot(), line.gameId(), line.score(), true);
+                // owner 2026-12-15: the label shows the signed total the winner was picked on plus its breakdown
+                venue.updateLabel(line.slot(), line.gameId(), line.score(), true, line.breakdown());
             }
         }
     }
@@ -600,7 +609,9 @@ final class DomeSession {
             try { log.event("miss", String.format(Locale.ROOT, "x=%.2f y=%.2f z=%.2f r=%.2f block=%s", lx, hit.getY(), lz, hr,
                     event == null || event.getHitBlock() == null ? "entity/none" : event.getHitBlock().getType() + "@" + event.getHitBlock().getY())); } catch (Throwable ignored) { }
             Player thrower = Bukkit.getPlayer(logical.owner());
-            if (thrower != null && thrower.isOnline() && engine.phase() == Phase.VOTING && !hasDomeEgg(thrower)) {
+            // owner 2026-12-15: always give the missed egg back. The old "&& !hasDomeEgg(thrower)" check meant a missed
+            // Frog/Mega egg was silently lost while the thrower still held their normal egg (and the other way round).
+            if (thrower != null && thrower.isOnline() && engine.phase() == Phase.VOTING) {
                 thrower.sendMessage(c("§7Your egg missed the dial. §eHere's another one, aim for the wedges."));
                 giveEgg(thrower, logical.kind(), false);
             }

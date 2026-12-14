@@ -11,6 +11,8 @@ public final class Wedge {
     private int score;
     private int chickens;
     private int frogs;
+    private int megaChickens;   // owner 2026-12-15: kept apart so the reveal label can show what made the number
+    private int megaFrogs;
     private int eggs;
 
     Wedge(int slot, String gameId, int colorIndex) {
@@ -40,14 +42,22 @@ public final class Wedge {
 
     public int frogs() { return frogs; }
 
+    public int megaChickens() { return megaChickens; }
+
+    public int megaFrogs() { return megaFrogs; }
+
     public int eggs() { return eggs; }
 
-    void resetTally() { score = 0; chickens = 0; frogs = 0; eggs = 0; }
+    void resetTally() { score = 0; chickens = 0; frogs = 0; megaChickens = 0; megaFrogs = 0; eggs = 0; }
 
-    void addVote(int value, boolean frog) {
+    void addVote(int value, boolean frog) { addVote(value, frog, false); }
+
+    void addVote(int value, boolean frog, boolean mega) {
         score += value;
         if (frog) frogs++;
         else chickens++;
+        if (mega && frog) megaFrogs++;
+        else if (mega) megaChickens++;
     }
 
     void addEgg() { eggs++; }

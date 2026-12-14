@@ -63,3 +63,7 @@ resourcepack/staged/mcc15*/
 
 # yearbook pages (other students): local only, never in the public repo
 tools/mcc_results/yearbook/
+
+# owner 2026-12-15: third-party MCC footage for the dome research, local only
+game-plugins/research/decision_dome_real/frames/
+game-plugins/research/decision_dome_real/raw/

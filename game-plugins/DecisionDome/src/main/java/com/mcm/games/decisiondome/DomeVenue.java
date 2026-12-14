@@ -49,6 +49,11 @@ interface DomeVenue {
     /** Show the game name; when {@code showCount} is true append the tally line beneath it. */
     void updateLabel(int slot, String gameId, int count, boolean showCount);
 
+    /** owner 2026-12-15: same, plus a small grey line saying what the count is made of ("6 chickens, 1 frog"). */
+    default void updateLabel(int slot, String gameId, int count, boolean showCount, String detail) {
+        updateLabel(slot, gameId, count, showCount);
+    }
+
     void setDividers(double progress);
 
     void setPodGate(int pod, boolean open);

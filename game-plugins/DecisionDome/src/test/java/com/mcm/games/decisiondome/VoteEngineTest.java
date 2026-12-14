@@ -36,6 +36,7 @@ public final class VoteEngineTest {
         removalDropsWinnerChickens();
         simulator();
         hubDialV6();
+        ownerFrogReport();
 
         System.out.println();
         System.out.println("RESULT: " + passed + " passed, " + failed + " failed");
@@ -331,6 +332,63 @@ public final class VoteEngineTest {
     // ---------------------------------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------------------------------
+
+    /**
+     * owner 2026-12-15: "a section had 6 chickens and a frog but counted only 6". Runs the real throw -> land -> hatch
+     * path (not dropChicken) for six chicken eggs and a Frog Egg into one wedge, then settles and tallies.
+     */
+    private static void ownerFrogReport() {
+        VoteEngine e = engine(8, 1215L);
+        e.forcePhase(Phase.VOTING);
+        int wedge = 2;
+        for (int i = 0; i < 7; i++) {
+            Egg.Kind kind = i == 6 ? Egg.Kind.FROG : Egg.Kind.CHICKEN;
+            double[] p = point(DialGeometry.orrery(), wedge, 8, 9.0 + (i % 3) * 0.4);
+            Egg egg = e.throwEgg(UUID.randomUUID(), "Red", kind, 0, 0);
+            Chicken c = egg == null ? null : e.landEgg(egg.id(), p[0], p[1]);
+            check("frog report: egg " + i + " hatches " + kind, c != null && c.kind() == kind && c.frog() == (kind == Egg.Kind.FROG),
+                    String.valueOf(c));
+        }
+        e.freezeAll(10_000);                      // keep them in the wedge while the clock runs to the tally
+        e.advance();                              // VOTING -> SETTLE
+        e.tick(e.durationOf(Phase.SETTLE) + e.durationOf(Phase.DIVIDERS) + 1);
+        VoteTally t = e.tally();
+        VoteTally.Line line = t == null ? null : t.line(wedge);
+        check("frog report: tally ran through the phase clock", t != null && e.phase().ordinal() >= Phase.TALLY.ordinal(),
+                String.valueOf(e.phase()));
+        check("frog report: 6 chickens + 1 frog = 5", line != null && line.score() == 5, t == null ? "no tally" : t.debug());
+        check("frog report: frog recorded", line != null && line.frogs() == 1 && line.chickens() == 6 && t.frogCount() == 1,
+                t == null ? "no tally" : t.debug());
+        check("frog report: winner decided on the signed score", t != null && t.winnerSlot() == wedge, t == null ? "" : t.debug());
+        check("frog report: label breakdown", line != null && "6 chickens, 1 frog".equals(line.breakdown()),
+                line == null ? "" : line.breakdown());
+
+        VoteEngine m = engine(8, 1216L);
+        m.forcePhase(Phase.VOTING);
+        drop(m, 1, Egg.Kind.CHICKEN, 6);
+        drop(m, 1, Egg.Kind.MEGA_CHICKEN, 1);
+        drop(m, 4, Egg.Kind.CHICKEN, 6);
+        drop(m, 4, Egg.Kind.MEGA_FROG, 1);
+        VoteTally tm = m.forceTally();
+        check("6 chickens + mega chicken = 9", tm.line(1).score() == 9, tm.debug());
+        check("6 chickens + mega frog = 3", tm.line(4).score() == 3, tm.debug());
+        check("mega breakdowns", "6 chickens, 1 mega chicken".equals(tm.line(1).breakdown())
+                && "6 chickens, 1 mega frog".equals(tm.line(4).breakdown()),
+                tm.line(1).breakdown() + " / " + tm.line(4).breakdown());
+        check("empty wedge has no breakdown", tm.line(0).breakdown().isEmpty(), tm.line(0).breakdown());
+
+        // Mitosis on a frog copies a frog (-1 again); Transmutation flips the sign; both reach the tally.
+        VoteEngine s = engine(8, 1217L);
+        s.forcePhase(Phase.VOTING);
+        drop(s, 5, Egg.Kind.CHICKEN, 3);
+        drop(s, 5, Egg.Kind.FROG, 1);
+        Chicken frog = null;
+        for (Chicken c : s.chickens()) if (c.frog()) frog = c;
+        Chicken copy = s.duplicateChicken(frog.id());
+        check("mitosis copies a frog", copy != null && copy.frog(), String.valueOf(copy));
+        VoteTally ts = s.forceTally();
+        check("3 chickens + 2 frogs = 1", ts.line(ts.line(5) == null ? 0 : 5).score() == 1, ts.debug());
+    }
 
     private static VoteEngine engine(int gameCount, long seed) {
         return new VoteEngine(games(gameCount), Map.of(), 8, seed, false, false, 3, true,

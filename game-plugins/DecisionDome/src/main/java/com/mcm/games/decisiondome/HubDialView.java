@@ -178,6 +178,11 @@ final class HubDialView implements DomeVenue {
 
     @Override
     public void updateLabel(int slot, String gameId, int count, boolean showCount) {
+        updateLabel(slot, gameId, count, showCount, null);
+    }
+
+    @Override
+    public void updateLabel(int slot, String gameId, int count, boolean showCount, String detail) {
         if (slot < 0 || slot >= labels.size()) return;
         TextDisplay td = labels.get(slot);
         if (td == null || !td.isValid()) return;
@@ -185,7 +190,8 @@ final class HubDialView implements DomeVenue {
             td.text(c("§8§m—"));
             return;
         }
-        td.text(c(DomeArena.labelText(Math.floorMod(slot, 12), gameId, count, showCount, false)));
+        // owner 2026-12-15: breakdown line under the count (frogs/megas visible, not just the net number)
+        td.text(c(DomeArena.labelText(Math.floorMod(slot, 12), gameId, count, showCount, false, detail)));
     }
 
     @Override
