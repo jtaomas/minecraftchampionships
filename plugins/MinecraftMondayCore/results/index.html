@@ -115404,7 +115404,7 @@ var DATA = [{
     {"t":"2026-12-14T12:20:47.823Z","uuid":"a74c6ffd-0f7b-47c5-bc4d-4cdfc7962693","game":10,"round":1,"coins":131,"reason":"Battle Box round win","team":"Green"},
     {"t":"2026-12-14T12:20:47.823Z","uuid":"b07ab84d-a9a0-49d0-9c63-040c30d3671f","game":10,"round":1,"coins":132,"raw":131,"reason":"Battle Box round win","team":"Green"},
     {"t":"2026-12-14T12:20:47.823Z","uuid":"58b84631-e518-4347-b08a-2a7f0349779b","game":10,"round":1,"coins":131,"reason":"Battle Box round win","team":"Green"}]}];
-/* Optional photo overrides: window.MCC_PHOTOS = {"username":"https://.../photo.png"}. Order tried: that map, then photos/<username>.png next to this page, then the Minecraft skin head, then a plain coloured square. */
+/* Optional photo overrides: window.MCC_PHOTOS = {"username":"https://.../photo.png"}. Order tried: that map, then photos/<lowercase username>.png next to this page, then the Minecraft skin head, then a plain coloured square. */
 var PHOTOS = window.MCC_PHOTOS || {};
 var COL = {Red:"#e53935",Orange:"#fb8c00",Yellow:"#f9c80e",Lime:"#8ed32a",Green:"#2e8b3d",Cyan:"#0e9aa7",Aqua:"#52d6e8",Blue:"#2f62e0",Purple:"#8e3bb5",Pink:"#f06fb4"};
 var ICON = {race:"race",battlebox:"battle_box",tgttos:"tgttosawaf",hitw:"hole_in_the_wall",parkourwarrior:"parkour_warrior",parkourtag:"parkour_tag",rocketspleef:"rocket_spleef",skyblockle:"sky_blockle",acerace:"ace_race",bingo:"bingo_but_fast",dodgebolt:"dodge_bolt",skybattle:"sky_battle",mccskybattle:"sky_battle",meltdown15:"meltdown",sandsoftime15:"sands_of_time",sg:"survival_games",hungergames:"survival_games",survivalgames:"survival_games",buildmart:"big_sales_at_build_mart",gridrunners:"grid_runners",meltdown:"meltdown",railroadrush:"railroad_rush",sandsoftime:"sands_of_time"};
@@ -115426,7 +115426,7 @@ function crown(){var i=el("img","crown");i.alt="";i.src="icons/winnerCrown.png";
 function head(name,team,sz,skin){
   var i=el("img");i.alt="";i.loading="lazy";i.width=i.height=sz||32;
   var srcs=[];if(!skin&&PHOTOS[name])srcs.push(PHOTOS[name]);
-  if(!skin)srcs.push("photos/"+encodeURIComponent(name)+".png");srcs.push("https://mc-heads.net/avatar/"+encodeURIComponent(name)+"/32");
+  if(!skin)srcs.push("photos/"+encodeURIComponent(String(name).toLowerCase())+".png");srcs.push("https://mc-heads.net/avatar/"+encodeURIComponent(name)+"/32");
   var k=0;i.onerror=function(){k++;if(k<srcs.length)i.src=srcs[k];else{i.onerror=null;i.removeAttribute("src");i.style.background=tc(team)}};
   i.onload=function(){i.style.imageRendering=/mc-heads\.net/.test(i.src)?"pixelated":"auto"};
   i.src=srcs[0];return i}
