@@ -4477,12 +4477,463 @@ index 8c9ccf7b..f936f2b5 100644
 +    /** practice: an admin changed this map's line (/race line): draw it again. */
 +    void redrawLine() { if (free != null && running) drawLine(); }
  }
+diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/RaceLineGen.java b/game-plugins/Race/src/main/java/com/mcm/games/race/RaceLineGen.java
+new file mode 100644
+index 00000000..ac5e222a
+--- /dev/null
++++ b/game-plugins/Race/src/main/java/com/mcm/games/race/RaceLineGen.java
+@@ -0,0 +1,445 @@
++package com.mcm.games.race;
++
++import com.mcm.games.race.model.MapFeatures;
++import com.mcm.games.race.model.TgMapData;
++
++import javax.imageio.ImageIO;
++import java.awt.BasicStroke;
++import java.awt.Color;
++import java.awt.Graphics2D;
++import java.awt.RenderingHints;
++import java.awt.image.BufferedImage;
++import java.io.File;
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.PriorityQueue;
++
++/**
++ * practice: an automatic guide line for a ground map (owner 2026-12-14: "it doesn't have to be the best line, just a line to follow that
++ * makes it obvious where to go"). Pure Java, Bukkit-free (runs on the Race worker thread).
++ * <p>
++ * The map's own centre line ({@code routes}) is used when it has one. Otherwise: the drivable surface (a floor block with two free blocks
++ * above; boats prefer ice, then water) is searched with A* from the start grid through every checkpoint in order to the lap line / finish,
++ * with a cost that grows near the lane edges, so the path keeps to the middle of the track. The result is smoothed. A leg A* cannot connect
++ * (a jump over a gap) becomes a straight segment.
++ */
++final class RaceLineGen {
++    static final class Result {
++        double[] pts;        // x, y, z triples (map-local, y = surface top)
++        String how;          // short description for the log
++        int straightLegs;    // legs that fell back to a straight segment
++    }
++
++    private final TgMapData d;
++    private final MapFeatures f;
++    private final boolean boat;
++    private final Map<Long, Integer> idx = new HashMap<>();
++    private int[] nx = new int[1 << 16], ny = new int[1 << 16], nz = new int[1 << 16];
++    private float[] w = new float[1 << 16];   // per-node cost multiplier (surface type x edge distance)
++    private float[] top = new float[1 << 16]; // surface height (local y)
++    private int n;
++
++    private RaceLineGen(TgMapData d, MapFeatures f, boolean boat) { this.d = d; this.f = f; this.boat = boat; }
++
++    private static long key(int x, int y, int z) { return TgMapData.SparseBlocks.key(x, y, z); }
++
++    static Result generate(TgMapData d, MapFeatures f, boolean boat, File png) {
++        RaceLineGen g = new RaceLineGen(d, f, boat);
++        g.buildNodes();
++        Result r = g.route();
++        if (r != null && png != null) {
++            try { g.render(r, png); } catch (Throwable ignored) { }
++        }
++        return r;
++    }
++
++    // ------------------------------------------------------------------ surface
++
++    private static String id(String b) {
++        if (b == null) return null;
++        int i = b.indexOf('[');
++        String s = i > 0 ? b.substring(0, i) : b;
++        return s.startsWith("minecraft:") ? s.substring(10) : s;
++    }
++
++    /** Nothing to bump into (a boat or a runner passes through it). */
++    private static boolean open(String b) {
++        String s = id(b);
++        if (s == null) return true;
++        return s.endsWith("air") || s.equals("light") || s.equals("structure_void") || s.contains("torch") || s.endsWith("sign")
++                || s.endsWith("banner") || s.endsWith("button") || s.endsWith("pressure_plate") || s.equals("lever") || s.contains("rail")
++                || s.equals("short_grass") || s.equals("grass") || s.equals("tall_grass") || s.equals("fern") || s.equals("large_fern")
++                || s.equals("tripwire") || s.equals("vine") || s.endsWith("_flower") || s.equals("dandelion") || s.equals("poppy")
++                || s.endsWith("tulip") || s.equals("cornflower") || s.equals("allium") || s.equals("azure_bluet") || s.equals("oxeye_daisy")
++                || s.equals("dead_bush") || s.endsWith("_sapling") || s.equals("snow") || s.endsWith("_carpet");
++    }
++
++    private static boolean liquid(String s) { return s.equals("water") || s.equals("lava") || s.equals("bubble_column") || s.equals("kelp") || s.equals("seagrass") || s.equals("kelp_plant") || s.equals("tall_seagrass"); }
++
++    private void add(int x, int y, int z, float weight, float surf) {
++        if (n == nx.length) {
++            int m = n * 2;
++            nx = Arrays.copyOf(nx, m); ny = Arrays.copyOf(ny, m); nz = Arrays.copyOf(nz, m); w = Arrays.copyOf(w, m); top = Arrays.copyOf(top, m);
++        }
++        nx[n] = x; ny[n] = y; nz[n] = z; w[n] = weight; top[n] = surf;
++        idx.put(key(x, y, z), n);
++        n++;
++    }
++
++    private void buildNodes() {
++        java.util.Set<String> hazards = new java.util.HashSet<>();
++        for (String h : d.hazardBlocks) hazards.add(id(h));
++        TgMapData.Blocks b = d.blocks;
++        // the start gate and drop floor are removed in free play: they are air for the line
++        java.util.Set<Long> gone = new java.util.HashSet<>();
++        for (TgMapData.Pos p : d.startBarrier) gone.add(key(p.x(), p.y(), p.z()));
++        for (TgMapData.Pos p : d.dropFloor) gone.add(key(p.x(), p.y(), p.z()));
++        java.util.Set<String> lane;
++        if (f.laneGuard != null && !f.laneGuard.blocks().isEmpty()) { lane = new java.util.HashSet<>(); for (String s : f.laneGuard.blocks()) lane.add(id(s)); }
++        else lane = null;
++        b.forEach((x, y, z, s) -> {
++            if (gone.contains(key(x, y, z))) return;
++            String t = id(s);
++            if (t == null || hazards.contains(t) || t.equals("lava") || t.equals("magma_block")) return;
++            boolean water = t.equals("water") || t.equals("bubble_column");
++            if (!water && (open(s) || liquid(t))) return;
++            if (water && !boat) return;
++            String a1 = gone.contains(key(x, y + 1, z)) ? null : b.get(x, y + 1, z), a2 = gone.contains(key(x, y + 2, z)) ? null : b.get(x, y + 2, z);
++            if (!open(a1) || !open(a2)) return;
++            if (a1 != null && liquid(id(a1))) return;
++            float weight, surf = y + 1f;
++            if (water) surf = y + 0.9f;
++            if (boat && lane != null) {
++                // the map says which blocks are the lane (lane guard): everything else (decorative pools, verges) is a last resort
++                weight = lane.contains(t) ? (water ? 1.5f : 1f) : 20f;
++            } else if (boat) {
++                if (t.contains("ice")) weight = 1f;
++                else if (water) weight = 2.5f;
++                else weight = 6f;
++            } else weight = 1f;
++            if (t.endsWith("_slab") && s.contains("type=bottom")) surf = y + 0.5f;
++            add(x, y, z, weight, surf);
++        });
++        // keep away from the edges: the share of drivable cells (same level, +-1) in a 7x7 square around each node
++        float[] edge = new float[n];
++        for (int i = 0; i < n; i++) {
++            int c = 0;
++            for (int dx = -3; dx <= 3; dx++)
++                for (int dz = -3; dz <= 3; dz++)
++                    for (int dy = -1; dy <= 1; dy++) {
++                        int j = node(nx[i] + dx, ny[i] + dy, nz[i] + dz);
++                        if (j >= 0 && Math.abs(top[j] - top[i]) <= 0.6f) { c++; break; }
++                    }
++            float open = c / 49f;
++            edge[i] = 1f + 6f * (1f - open) * (1f - open);
++        }
++        for (int i = 0; i < n; i++) w[i] *= edge[i];
++    }
++
++    private int node(int x, int y, int z) { Integer i = idx.get(key(x, y, z)); return i == null ? -1 : i; }
++
++    // ------------------------------------------------------------------ waypoints
++
++    /** Nearest node to (x, y, z): within 12 blocks sideways, 6 up / down; prefers the middle of the lane. */
++    private int snap(double x, double y, double z) {
++        int bx = (int) Math.floor(x), bz = (int) Math.floor(z), by = (int) Math.floor(y);
++        int best = -1; double bd = Double.MAX_VALUE;
++        for (int dy = -6; dy <= 6; dy++)
++            for (int dx = -12; dx <= 12; dx++)
++                for (int dz = -12; dz <= 12; dz++) {
++                    int i = node(bx + dx, by + dy, bz + dz);
++                    if (i < 0) continue;
++                    double dist = dx * dx + dz * dz + 4.0 * dy * dy;
++                    double score = dist + 6.0 * w[i];
++                    if (score < bd) { bd = score; best = i; }
++                }
++        return best;
++    }
++
++    private Result route() {
++        Result r = new Result();
++        if (n == 0) return null;
++        // 1. the map's own centre line
++        if (!f.routes.isEmpty() && f.routes.get(0).pts().length >= 2) {
++            double[][] rp = f.routes.get(0).pts();
++            List<double[]> out = new ArrayList<>();
++            double lastY = startY();
++            for (double[] p : rp) {
++                double y = surfaceNear(p[0], lastY, p[1]);
++                if (Double.isNaN(y)) y = lastY;
++                out.add(new double[]{p[0], y, p[1]});
++                lastY = y;
++            }
++            r.pts = flatten(smooth(densify(out, 1.0), 2));
++            r.how = "map centre line (" + rp.length + " points)";
++            return r;
++        }
++        // 2. start -> checkpoints in order -> lap line / finish
++        // targets: a gate (any drivable cell on it counts, so a wide gate over two lanes is crossed where the natural path is) or a point
++        List<double[]> way = new ArrayList<>();
++        List<MapFeatures.Gate> gates = new ArrayList<>();
++        double[] st = start();
++        if (st != null) { way.add(st); gates.add(null); }
++        Map<Integer, MapFeatures.Checkpoint> byOrder = new java.util.TreeMap<>();
++        for (MapFeatures.Checkpoint c : f.checkpoints) if (c.branch() == null || !byOrder.containsKey(c.order())) byOrder.putIfAbsent(c.order(), c);
++        for (MapFeatures.Checkpoint c : byOrder.values()) {
++            double[] p = cpPos(c);
++            if (p != null) { way.add(p); gates.add(c.gate()); }
++        }
++        if (f.course != null && f.course.lapLine() != null) {
++            MapFeatures.Gate g = f.course.lapLine();
++            way.add(new double[]{g.cx(), g.y0(), g.cz()});
++            gates.add(g);
++        } else if (d.pen != null) {
++            TgMapData.Region p = d.pen;
++            way.add(new double[]{(p.minX() + p.maxX() + 1) / 2.0, p.minY(), (p.minZ() + p.maxZ() + 1) / 2.0});
++            gates.add(null);
++        }
++        if (way.size() < 2) return null;
++        List<double[]> path = new ArrayList<>();
++        int prev = snap(way.get(0)[0], way.get(0)[1], way.get(0)[2]);
++        double[] prevPt = way.get(0);
++        for (int k = 1; k < way.size(); k++) {
++            double[] q = way.get(k);
++            MapFeatures.Gate g = gates.get(k);
++            boolean[] goal = g == null ? null : gateNodes(g);
++            int to = goal == null ? snap(q[0], q[1], q[2]) : -1;
++            List<double[]> leg = null;
++            if (prev >= 0 && (goal != null || to >= 0)) {
++                if (goal == null) { goal = new boolean[n]; goal[to] = true; }
++                leg = astar(prev, goal, q[0], q[2], g == null ? 0 : g.halfW());
++                if (leg != null) to = reached;
++            }
++            if (leg == null) {
++                if (to < 0) to = snap(q[0], q[1], q[2]);
++                r.straightLegs++;
++                double[] a = prev >= 0 ? pt(prev) : prevPt, b = to >= 0 ? pt(to) : new double[]{q[0], q[1] + 1, q[2]};
++                leg = new ArrayList<>(List.of(a, b));
++            }
++            if (!path.isEmpty()) leg.remove(0);
++            path.addAll(leg);
++            prev = to; prevPt = q;
++        }
++        // lap maps: the grid sits behind the lap line, so start -> lap line and the last leg -> lap line overlap. Start the line where it
++        // first crosses the lap line forwards: one clean loop.
++        if (f.laps > 1 && f.course != null && f.course.lapLine() != null && path.size() > 20) {
++            MapFeatures.Gate ll = f.course.lapLine();
++            for (int i = 1; i < path.size() / 2; i++) {
++                double[] a = path.get(i - 1), b = path.get(i);
++                if (ll.along(a[0], a[2]) < 0 && ll.along(b[0], b[2]) >= 0 && Math.abs(ll.across(b[0], b[2])) <= ll.halfW() + 2) {
++                    path = new ArrayList<>(path.subList(i, path.size()));
++                    break;
++                }
++            }
++        }
++        r.pts = flatten(smooth(path, 6));
++        r.how = "A* through " + byOrder.size() + " checkpoint(s)" + (r.straightLegs > 0 ? ", " + r.straightLegs + " straight leg(s)" : "");
++        return r;
++    }
++
++    private double[] pt(int i) { return new double[]{nx[i] + 0.5, top[i], nz[i] + 0.5}; }
++
++    private double startY() {
++        double[] s = start();
++        return s == null ? 0 : s[1];
++    }
++
++    private double[] start() {
++        List<TgMapData.Spawn> sp = boat && !d.boatSpawns.isEmpty() ? d.boatSpawns : d.startSpawns;
++        if (sp.isEmpty()) return null;
++        double x = 0, y = 0, z = 0;
++        for (TgMapData.Spawn s : sp) { x += s.x(); y += s.y(); z += s.z(); }
++        return new double[]{x / sp.size(), y / sp.size() - 1, z / sp.size()};
++    }
++
++    private static double[] cpPos(MapFeatures.Checkpoint c) {
++        if (c.gate() != null) return new double[]{c.gate().cx(), c.gate().y0(), c.gate().cz()};
++        if (c.trigger() != null) {
++            TgMapData.Region t = c.trigger();
++            return new double[]{(t.minX() + t.maxX() + 1) / 2.0, t.minY(), (t.minZ() + t.maxZ() + 1) / 2.0};
++        }
++        if (c.spawns() != null && !c.spawns().isEmpty()) { TgMapData.Spawn s = c.spawns().get(0); return new double[]{s.x(), s.y() - 1, s.z()}; }
++        return null;
++    }
++
++    /** Surface height of the drivable node in column (x, z) nearest to height y (NaN: none within 8). */
++    private double surfaceNear(double x, double y, double z) {
++        int bx = (int) Math.floor(x), bz = (int) Math.floor(z), by = (int) Math.floor(y);
++        for (int r = 0; r <= 1; r++)
++            for (int dy = 0; dy <= 8; dy++)
++                for (int s = -1; s <= 1; s += 2)
++                    for (int dx = -r; dx <= r; dx++)
++                        for (int dz = -r; dz <= r; dz++) {
++                            int i = node(bx + dx, by - 1 + s * dy, bz + dz);
++                            if (i >= 0) return top[i];
++                        }
++        return Double.NaN;
++    }
++
++    // ------------------------------------------------------------------ A*
++
++    private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
++
++    /** Nodes an earlier leg already drove over (2-block band): later legs pay 8x there, so they go on instead of back. */
++    private boolean[] used;
++
++    private void markUsed(int c) {
++        if (used == null) used = new boolean[n];
++        for (int dx = -2; dx <= 2; dx++)
++            for (int dz = -2; dz <= 2; dz++)
++                for (int dy = -1; dy <= 1; dy++) {
++                    int j = node(nx[c] + dx, ny[c] + dy, nz[c] + dz);
++                    if (j >= 0) used[j] = true;
++                }
++    }
++
++    /** The node a successful {@link #astar} ended on. */
++    private int reached = -1;
++
++    /** Drivable cells on a gate (within its depth, across its width, near its height). */
++    private boolean[] gateNodes(MapFeatures.Gate g) {
++        boolean[] m = new boolean[n];
++        boolean any = false;
++        for (int i = 0; i < n; i++) {
++            double x = nx[i] + 0.5, z = nz[i] + 0.5;
++            if (ny[i] < g.y0() - 3 || ny[i] > g.y1()) continue;
++            if (Math.abs(g.along(x, z)) <= Math.max(1.5, g.halfD()) && Math.abs(g.across(x, z)) <= g.halfW()) { m[i] = true; any = true; }
++        }
++        return any ? m : null;
++    }
++
++    /** A* from a node to any goal node; heuristic = distance to the target centre less its half width. */
++    private List<double[]> astar(int from, boolean[] goal, double tx, double tz, double tr) {
++        if (goal[from]) { reached = from; return new ArrayList<>(List.of(pt(from))); }
++        float[] g = new float[n];
++        Arrays.fill(g, Float.MAX_VALUE);
++        int[] par = new int[n];
++        Arrays.fill(par, -1);
++        boolean[] closed = new boolean[n];
++        PriorityQueue<long[]> open = new PriorityQueue<>((a, b) -> Long.compare(a[0], b[0]));
++        g[from] = 0;
++        open.add(new long[]{(long) (h(from, tx, tz, tr) * 1000), from});
++        int expanded = 0, to = -1;
++        while (!open.isEmpty()) {
++            int cur = (int) open.poll()[1];
++            if (closed[cur]) continue;
++            if (goal[cur]) { to = cur; break; }
++            closed[cur] = true;
++            if (++expanded > 1_500_000) return null;
++            for (int[] dd : DIRS) {
++                boolean diag = dd[0] != 0 && dd[1] != 0;
++                for (int dy = 1; dy >= -4; dy--) {
++                    if (dy < -1 && diag) continue;
++                    int j = node(nx[cur] + dd[0], ny[cur] + dy, nz[cur] + dd[1]);
++                    if (j < 0) continue;
++                    if (top[j] - top[cur] > (boat ? 0.6f : 1.25f)) break;   // a wall / kerb: boats cannot climb a full block
++                    if (diag && (!near(nx[cur] + dd[0], ny[cur], nz[cur]) || !near(nx[cur], ny[cur], nz[cur] + dd[1]))) break;
++                    float step = (float) Math.sqrt(dd[0] * dd[0] + dd[1] * dd[1] + dy * dy * 0.25);
++                    float ng = g[cur] + step * (w[cur] + w[j]) * 0.5f * (used != null && used[j] ? 8f : 1f);   // no doubling back
++                    if (ng < g[j]) { g[j] = ng; par[j] = cur; open.add(new long[]{(long) ((ng + h(j, tx, tz, tr)) * 1000), j}); }
++                    break;   // the highest reachable level in this direction only
++                }
++            }
++        }
++        if (to < 0) return null;
++        reached = to;
++        List<double[]> out = new ArrayList<>();
++        for (int c = to; c >= 0; c = par[c]) {
++            out.add(pt(c));
++            markUsed(c);
++            if (c == from) break;
++        }
++        java.util.Collections.reverse(out);
++        return out;
++    }
++
++    private boolean near(int x, int y, int z) { return node(x, y, z) >= 0 || node(x, y + 1, z) >= 0 || node(x, y - 1, z) >= 0; }
++
++    private float h(int a, double tx, double tz, double tr) {
++        double dx = nx[a] + 0.5 - tx, dz = nz[a] + 0.5 - tz;
++        return (float) Math.max(0, Math.sqrt(dx * dx + dz * dz) - tr - 2);
++    }
++
++    // ------------------------------------------------------------------ smoothing
++
++    private static List<double[]> densify(List<double[]> in, double step) {
++        List<double[]> out = new ArrayList<>();
++        for (int i = 0; i + 1 < in.size(); i++) {
++            double[] a = in.get(i), b = in.get(i + 1);
++            double len = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[2] - a[2]) * (b[2] - a[2]));
++            int k = Math.max(1, (int) Math.ceil(len / step));
++            for (int j = 0; j < k; j++) { double t = j / (double) k; out.add(new double[]{a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t}); }
++        }
++        out.add(in.get(in.size() - 1));
++        return out;
++    }
++
++    /** Moving average over x / z (window 9, {@code passes} times); y follows the surface (the max of the neighbours, no sinking into ramps). */
++    private static List<double[]> smooth(List<double[]> in, int passes) {
++        List<double[]> cur = in;
++        for (int p = 0; p < passes; p++) {
++            List<double[]> out = new ArrayList<>(cur.size());
++            for (int i = 0; i < cur.size(); i++) {
++                if (i == 0 || i == cur.size() - 1) { out.add(cur.get(i)); continue; }
++                double sx = 0, sz = 0; int c = 0;
++                for (int k = Math.max(0, i - 4); k <= Math.min(cur.size() - 1, i + 4); k++) {
++                    if (Math.abs(cur.get(k)[1] - cur.get(i)[1]) > 1.5) continue;   // not across a drop
++                    sx += cur.get(k)[0]; sz += cur.get(k)[2]; c++;
++                }
++                out.add(new double[]{sx / c, cur.get(i)[1], sz / c});
++            }
++            cur = out;
++        }
++        return cur;
++    }
++
++    private static double[] flatten(List<double[]> in) {
++        double[] r = new double[in.size() * 3];
++        for (int i = 0; i < in.size(); i++) { r[i * 3] = in.get(i)[0]; r[i * 3 + 1] = in.get(i)[1]; r[i * 3 + 2] = in.get(i)[2]; }
++        return r;
++    }
++
++    // ------------------------------------------------------------------ debug picture
++
++    private void render(Result r, File png) throws Exception {
++        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
++        for (int i = 0; i < n; i++) { minX = Math.min(minX, nx[i]); maxX = Math.max(maxX, nx[i]); minZ = Math.min(minZ, nz[i]); maxZ = Math.max(maxZ, nz[i]); }
++        int W = maxX - minX + 1, H = maxZ - minZ + 1;
++        int sc = Math.max(1, Math.min(3, 1400 / Math.max(W, H)));
++        if ((long) W * H * sc * sc > 40_000_000L) return;
++        BufferedImage img = new BufferedImage(W * sc, H * sc, BufferedImage.TYPE_INT_RGB);
++        Graphics2D gr = img.createGraphics();
++        gr.setColor(new Color(20, 20, 24));
++        gr.fillRect(0, 0, W * sc, H * sc);
++        int[] topY = new int[W * H];
++        Arrays.fill(topY, Integer.MIN_VALUE);
++        for (int i = 0; i < n; i++) {
++            int c = (nx[i] - minX) + (nz[i] - minZ) * W;
++            if (ny[i] < topY[c]) continue;
++            topY[c] = ny[i];
++            float base = w[i];
++            Color col = !boat ? new Color(150, 150, 150) : base < 3 ? new Color(140, 190, 255) : base < 8 ? new Color(40, 70, 160) : new Color(90, 90, 90);
++            gr.setColor(col);
++            gr.fillRect((nx[i] - minX) * sc, (nz[i] - minZ) * sc, sc, sc);
++        }
++        gr.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
++        gr.setStroke(new BasicStroke(Math.max(2f, sc * 1.2f)));
++        gr.setColor(new Color(60, 255, 60));
++        double[] p = r.pts;
++        for (int i = 0; i + 5 < p.length; i += 3)
++            gr.drawLine((int) ((p[i] - minX) * sc), (int) ((p[i + 2] - minZ) * sc), (int) ((p[i + 3] - minX) * sc), (int) ((p[i + 5] - minZ) * sc));
++        gr.setColor(Color.RED);
++        for (MapFeatures.Checkpoint c : f.checkpoints) {
++            double[] q = cpPos(c);
++            if (q != null) gr.fillOval((int) ((q[0] - minX) * sc) - 4, (int) ((q[2] - minZ) * sc) - 4, 9, 9);
++        }
++        double[] s = start();
++        if (s != null) { gr.setColor(Color.YELLOW); gr.fillRect((int) ((s[0] - minX) * sc) - 5, (int) ((s[2] - minZ) * sc) - 5, 11, 11); }
++        gr.dispose();
++        png.getParentFile().mkdirs();
++        ImageIO.write(img, "png", png);
++    }
++}
 diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/RaceLines.java b/game-plugins/Race/src/main/java/com/mcm/games/race/RaceLines.java
 new file mode 100644
-index 00000000..444bb0a6
+index 00000000..0eac59d2
 --- /dev/null
 +++ b/game-plugins/Race/src/main/java/com/mcm/games/race/RaceLines.java
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,313 @@
 +package com.mcm.games.race;
 +
 +import org.bukkit.Bukkit;
@@ -4625,7 +5076,7 @@ index 00000000..444bb0a6
 +    boolean offer(String mapId, Recording r, long ms, String by) {
 +        if (r == null || r.dirty || r.pts.size() < 10) return false;
 +        Line cur = get(mapId);
-+        if (cur != null && (cur.locked || cur.ms <= ms)) return false;
++        if (cur != null && (cur.locked || (cur.ms <= ms && !AUTO.equals(cur.by)))) return false;
 +        double[] pts = simplify(r.pts, SIMPLIFY);
 +        Line l = new Line(pts, ms, by, LocalDate.now().toString(), false);
 +        lines.put(key(mapId), l);
@@ -4633,6 +5084,21 @@ index 00000000..444bb0a6
 +        plugin.getLogger().info("Race lines: new line for " + mapId + " from " + by + " (" + ms + " ms, " + l.size() + " points)");
 +        return true;
 +    }
++
++    /** An automatic guide line ({@link RaceLineGen}); locked, so it stays until an admin unlocks / clears it. */
++    void putGenerated(String mapId, double[] raw) {
++        List<double[]> in = new ArrayList<>();
++        for (int i = 0; i + 2 < raw.length; i += 3) in.add(new double[]{raw[i], raw[i + 1], raw[i + 2]});
++        double[] pts = in.size() > 2 ? simplify(in, SIMPLIFY) : raw;   // thousands of 1-block steps -> a few hundred pieces
++        Line l = new Line(pts, 0, AUTO, LocalDate.now().toString(), true);
++        lines.put(key(mapId), l);
++        loaded.add(key(mapId));
++        save(mapId, l);
++    }
++
++    static final String AUTO = "auto";
++
++    boolean has(String mapId) { return get(mapId) != null; }
 +
 +    String setLocked(String mapId, boolean locked) {
 +        Line l = get(mapId);
@@ -4652,6 +5118,7 @@ index 00000000..444bb0a6
 +    String info(String mapId) {
 +        Line l = get(mapId);
 +        if (l == null) return "§7" + mapId + ": §8no racing line yet (the first clean finish records one)";
++        if (AUTO.equals(l.by)) return "§7" + mapId + ": §fauto guide line §7(" + l.date + ", " + l.size() + " points)" + (l.locked ? " §6locked" : " §7- the next clean finish replaces it");
 +        return "§7" + mapId + ": §f" + RaceGame.time(l.ms) + " §7by §e" + l.by + " §7(" + l.date + ", " + l.size() + " points)" + (l.locked ? " §6locked" : "");
 +    }
 +
@@ -4781,7 +5248,7 @@ index 00000000..444bb0a6
 +    }
 +}
 diff --git a/game-plugins/Race/src/main/java/com/mcm/games/race/RacePlugin.java b/game-plugins/Race/src/main/java/com/mcm/games/race/RacePlugin.java
-index cb6a8ec3..1beb5e10 100644
+index cb6a8ec3..ba2989f6 100644
 --- a/game-plugins/Race/src/main/java/com/mcm/games/race/RacePlugin.java
 +++ b/game-plugins/Race/src/main/java/com/mcm/games/race/RacePlugin.java
 @@ -65,12 +65,51 @@ public final class RacePlugin extends JavaPlugin {
@@ -4836,7 +5303,7 @@ index cb6a8ec3..1beb5e10 100644
              TsfView.shutdown();
              if (paster != null) { paster.cancelAll(); paster.releaseAll(); }
              if (worker != null) worker.shutdownNow();
-@@ -247,8 +286,45 @@ public final class RacePlugin extends JavaPlugin {
+@@ -247,8 +286,79 @@ public final class RacePlugin extends JavaPlugin {
                  sender.sendMessage(ChatColor.GRAY + "Reloading config and rebuilding maps off-thread...");
                  loadMaps(() -> sender.sendMessage(ChatColor.GREEN + "Reloaded config; " + registry.playable().size() + " playable maps."));
              }
@@ -4847,6 +5314,40 @@ index cb6a8ec3..1beb5e10 100644
 +                if (op.equals("list")) {
 +                    for (MapRegistry.Entry m : registry.playable())
 +                        if (m.map.kit() != com.mcm.games.race.model.Kit.ELYTRA_FIREWORKS) sender.sendMessage(lines.info(m.map.id()));
++                    return true;
++                }
++                if (op.equals("generate") && args.length > 2) {
++                    // automatic guide lines (RaceLineGen) on the worker thread; "all" skips maps that already have a line unless "force"
++                    boolean all = args[2].equalsIgnoreCase("all"), force = args.length > 3 && args[3].equalsIgnoreCase("force");
++                    List<MapRegistry.Entry> todo = new ArrayList<>();
++                    if (all) { for (MapRegistry.Entry m : registry.playable()) if (m.map.kit() != com.mcm.games.race.model.Kit.ELYTRA_FIREWORKS && m.cached != null && (force || !lines.has(m.map.id()))) todo.add(m); }
++                    else if (e != null && e.cached != null && e.map.kit() != com.mcm.games.race.model.Kit.ELYTRA_FIREWORKS) todo.add(e);
++                    if (todo.isEmpty()) { sender.sendMessage(ChatColor.YELLOW + "Nothing to generate (elytra maps have no line; existing lines need: /race line generate all force)."); return true; }
++                    sender.sendMessage(ChatColor.GRAY + "Generating guide lines for " + todo.size() + " map(s) off-thread...");
++                    File picDir = new File(getDataFolder(), "racing-lines");
++                    worker.execute(() -> {
++                        for (MapRegistry.Entry m : todo) {
++                            long t0 = System.nanoTime();
++                            RaceLineGen.Result r;
++                            try {
++                                com.mcm.games.race.model.MapFeatures mf = m.map.features() == null ? new com.mcm.games.race.model.MapFeatures() : m.map.features();
++                                r = RaceLineGen.generate(m.cached, mf, m.map.kit() == com.mcm.games.race.model.Kit.BOAT, new File(picDir, m.map.id() + ".png"));
++                            } catch (Throwable t) {
++                                getLogger().warning("Race lines: generating " + m.map.id() + " failed: " + t);
++                                r = null;
++                            }
++                            RaceLineGen.Result rr = r;
++                            long ms = (System.nanoTime() - t0) / 1_000_000;
++                            Bukkit.getScheduler().runTask(this, () -> {
++                                if (rr == null || rr.pts == null || rr.pts.length < 6) { sender.sendMessage(ChatColor.RED + m.map.id() + ": no line could be generated."); return; }
++                                lines.putGenerated(m.map.id(), rr.pts);
++                                if (freePlay != null) freePlay.redrawLine(m.map.id());
++                                String msg = m.map.id() + ": " + rr.how + ", " + rr.pts.length / 3 + " points, " + ms + " ms";
++                                getLogger().info("Race lines: generated " + msg);
++                                sender.sendMessage((rr.straightLegs > 0 ? ChatColor.YELLOW : ChatColor.GREEN) + msg);
++                            });
++                        }
++                    });
 +                    return true;
 +                }
 +                if (op.equals("preview") && e != null) {
@@ -4864,7 +5365,7 @@ index cb6a8ec3..1beb5e10 100644
 +                    return true;
 +                }
 +                if (e == null || !List.of("info", "clear", "lock", "unlock").contains(op)) {
-+                    sender.sendMessage(ChatColor.GOLD + "Racing lines: " + ChatColor.YELLOW + "/race line list | info <map> | preview <map> | clear <map> | lock <map> | unlock <map>");
++                    sender.sendMessage(ChatColor.GOLD + "Racing lines: " + ChatColor.YELLOW + "/race line list | generate <map|all> [force] | info <map> | preview <map> | clear <map> | lock <map> | unlock <map>");
 +                    sender.sendMessage(ChatColor.GRAY + "Each map's line is its fastest clean free-play run; lock keeps the current one, clear starts over.");
 +                    return true;
 +                }
@@ -4883,14 +5384,14 @@ index cb6a8ec3..1beb5e10 100644
          }
          return true;
      }
-@@ -261,7 +337,11 @@ public final class RacePlugin extends JavaPlugin {
+@@ -261,7 +371,11 @@ public final class RacePlugin extends JavaPlugin {
      public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
          List<String> out = new ArrayList<>();
          if (args.length == 1) {
 -            for (String s : List.of("list", "map", "info", "chickens", "tp", "build", "reload")) if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
 +            for (String s : List.of("list", "map", "info", "chickens", "tp", "build", "reload", "line")) if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
 +        } else if (args.length == 2 && args[0].equalsIgnoreCase("line")) {
-+            for (String s : List.of("list", "info", "preview", "clear", "lock", "unlock")) if (s.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(s);
++            for (String s : List.of("list", "info", "generate", "preview", "clear", "lock", "unlock")) if (s.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(s);
 +        } else if (args.length == 3 && args[0].equalsIgnoreCase("line")) {
 +            for (String s : registry.ids()) if (s.startsWith(args[2].toLowerCase(Locale.ROOT))) out.add(s);
          } else if (args.length == 2) {
