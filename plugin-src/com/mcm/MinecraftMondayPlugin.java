@@ -5177,6 +5177,11 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             pay(player, coins, reason, true);
         }
 
+        @Override public void addTeamOnlyCoins(UUID player, double coins, String reason) {
+            if (done || player == null || coins == 0) return;
+            scoring.addCoins(player, coins * coinMultiplier, reason, true, false);
+        }
+
         private void pay(UUID player, double coins, String reason, boolean teamBonus) {
             if (done || player == null || coins == 0) return;
             scoring.addCoins(player, coins * coinMultiplier, reason, teamBonus);

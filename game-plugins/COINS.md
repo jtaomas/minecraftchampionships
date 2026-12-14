@@ -88,11 +88,13 @@ The old balance factors (x0.6, x0.8, x0.867, x1.1, x1.25, x1.4-1.5) are gone. Wh
 | Parkour Warrior | 300 (MCC 3) | ~237 at any N (x0.8) | | | |
 | Parkour Tag | 259 (MCC 2) | ~243 at any N | | | |
 
-**Head-to-head games and short teams (core, `TeamScoring`):** while a head-to-head game has pairings (Battle Box, Parkour Tag)
-there is **no automatic short-team boost** for anyone. Those games make an uneven match even (the bigger side benches players,
-`bench-uneven-teams`) and pay every player who played the per-member share (round win 160 = 40 each), so a trio's players earn
-what a full team's players earn for the same result. A manual `/mcm boost` still applies. (Before: both teams of a match got the
-larger automatic factor, x4/3 for a trio or x2 for a duo, every match.) Other games keep the automatic short-team boost.
+**Head-to-head games and short teams (core, `TeamScoring`, owner 2026-12-15):** a short team gets its **own** automatic boost
+in every game, head-to-head included (duo x2, trio x4/3); its opponent never gets it (before: both teams of a match got the larger
+factor). Battle Box plays uneven matches even (the bigger side benches players, `bench-uneven-teams`) and pays every player who
+played the per-member share (round win 160 = 40 each); each benched player gets the **bench share**: the average base coins of
+the teammates who played that match, counted for the team total but not their individual coin count. So both sides of a match earn
+the same team coins for the same result: a duo winning 2v2 with both kills = (40 + 15) x 2 players x 2 = 220; a full team winning
+it = 55 x 2 played + 55 x 2 benched = 220; a full team winning 4v4 = 55 x 4 = 220. A manual `/mcm boost` still applies.
 
 ## Per game (base x1.0 coins)
 
@@ -112,7 +114,7 @@ larger automatic factor, x4/3 for a trio or x2 for a duo, every match.) Other ga
 | Round win (capture, or most centre blocks at time-out) | 160 team pool = 40 to each member who played | W; R |
 | Draw | 60 team pool to both teams (15 each) | W; R |
 | Bye round | **OURS** 80 team pool (half a round win; odd team count only) | OURS |
-| Uneven teams | The bigger side benches players so the match is even; benched players earn nothing that match. No automatic short-team boost (see Scaling). | owner 2026-12-15 |
+| Uneven teams | The bigger side benches players so the match is even; benched players get the bench share (their playing teammates' average, team total only). The short team gets its own boost (duo x2, trio x4/3). | owner 2026-12-15 |
 
 Our round robin plays teams - 1 rounds (7 with 8 teams, at most 9); MCC plays 9. So every value is x 9 / rounds (x1.29 at 7).
 

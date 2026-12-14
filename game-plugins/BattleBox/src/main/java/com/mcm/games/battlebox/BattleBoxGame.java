@@ -120,6 +120,8 @@ public final class BattleBoxGame implements McmGame {
     private final Map<UUID, Long> lastAttackTime = new HashMap<>();
     /** How many matches each player has sat out so far (fair bench rotation). */
     private final Map<UUID, Integer> benchCount = new HashMap<>();
+    /** owner 2026-12-15: base coins each player earned in this round's match (kills + pool), for the bench share. */
+    private final Map<UUID, Double> matchBase = new HashMap<>();
     private boolean benchUneven = true;
 
     private int round;
@@ -779,6 +781,7 @@ public final class BattleBoxGame implements McmGame {
      * smaller side's size. Players who have sat out the fewest times go first, random among them.
      */
     private void assignBench() {
+        matchBase.clear();
         for (Match m : matches) {
             m.benched.clear();
             m.bigSize = m.smallSize = 0;
@@ -1130,6 +1133,7 @@ public final class BattleBoxGame implements McmGame {
         } else {
             for (Side s : new Side[]{m.a, m.b}) awardTeam(s, active, perRound(drawCoins), "draw");
         }
+        if (!m.b.dummy) payBenchShare(m, online);
         unpair(m);   // after the pool is paid
         for (Side s : new Side[]{m.a, m.b}) {
             for (UUID u : s.members) {
@@ -1149,7 +1153,7 @@ public final class BattleBoxGame implements McmGame {
                     p.sendMessage("§e[▶] §cYou lost the round to " + winner.label + "§c.");
                     McmFx.sound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
                 }
-                if (m.benched.contains(u)) p.sendMessage(ChatColor.GRAY + "You sat out this match, so it earns you no coins.");
+                if (m.benched.contains(u)) p.sendMessage(ChatColor.GRAY + "You sat out this match: you get your team's average coins from it (team total only).");
                 if (m.alive.contains(u) && p.getGameMode() == GameMode.SURVIVAL) p.setGameMode(GameMode.ADVENTURE);
             }
         }
@@ -1211,15 +1215,44 @@ public final class BattleBoxGame implements McmGame {
     /**
      * MCC team pool ("160 coins, 40 for each member"): every member who played the match gets the MCC per-member share
      * (pool / 4). owner 2026-12-15 (uneven teams): this is per player, so a trio's players earn exactly what a full team's
-     * players earn for the same result; the core gives no automatic short-team boost in head-to-head games (TeamScoring),
-     * and an uneven match is played even (the bigger side benches players, who earn nothing that match).
+     * players earn for the same result; the core gives a short team its own boost (a duo x2, a trio x4/3) so its team total
+     * matches a full team's, and the bigger side's benched players get a bench share ({@link #payBenchShare}).
      */
     private void awardTeam(Side s, Set<UUID> online, double pool, String reason) {
         if (ctx == null || pool <= 0 || s == null || s.dummy) return;
         List<UUID> on = new ArrayList<>();
         for (UUID u : s.members) if (online.contains(u)) on.add(u);
         double each = ctx.teamShare(pool, on.size());
-        for (UUID u : on) ctx.addCoins(u, each, "Battle Box " + reason);
+        for (UUID u : on) {
+            ctx.addCoins(u, each, "Battle Box " + reason);
+            matchBase.merge(u, each, Double::sum);
+        }
+    }
+
+    /**
+     * owner 2026-12-15 (bench share): a player benched so an uneven match is played even gets the average base coins of the
+     * teammates who played that match (kills + round win/draw). It counts for the team total but not for their individual
+     * coin count. With the short team's own boost (core) both sides of the match then earn the same for the same result:
+     * a duo that wins 2v2 = 2 x (40 + 15) x 2 = 220; a full team that wins it = 2 x 55 played + 2 x 55 bench share = 220.
+     */
+    private void payBenchShare(Match m, Set<UUID> online) {
+        if (ctx == null || m.benched.isEmpty() || m.a.dummy || m.b.dummy) return;
+        for (Side s : new Side[]{m.a, m.b}) {
+            List<UUID> bench = new ArrayList<>();
+            double sum = 0;
+            int played = 0;
+            for (UUID u : s.members) {
+                if (!online.contains(u)) continue;
+                if (m.benched.contains(u)) bench.add(u);
+                else { sum += matchBase.getOrDefault(u, 0.0); played++; }
+            }
+            if (bench.isEmpty() || played == 0 || sum <= 0) continue;
+            double avg = sum / played;
+            for (UUID u : bench) {
+                try { ctx.addTeamOnlyCoins(u, avg, "Battle Box bench share"); }
+                catch (NoSuchMethodError | AbstractMethodError e) { ctx.addCoins(u, avg, "Battle Box bench share"); }
+            }
+        }
     }
 
     void markAttack(Player victim, Player attacker) {
@@ -1248,6 +1281,7 @@ public final class BattleBoxGame implements McmGame {
             if (!McmFx.packSound(killer, "mcc.kill", 1f, 1f)) killer.playSound(killer.getLocation(), org.bukkit.Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1f);
             if (ctx != null && killCoins > 0) {
                 ctx.addKillCoins(killer.getUniqueId(), perRound(killCoins), vu, victim.getName(), "You eliminated " + victim.getName());
+                matchBase.merge(killer.getUniqueId(), perRound(killCoins), Double::sum);
             }
         }
         if (!dead) toSpectator(victim, m);

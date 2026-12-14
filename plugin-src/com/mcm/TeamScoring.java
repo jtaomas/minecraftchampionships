@@ -430,7 +430,9 @@ public class TeamScoring {
      */
     private double autoCoinFactor(String t) {
         if (!shortTeamBonus || t == null) return 1.0;
-        if (!opponents.isEmpty()) return 1.0;   // head-to-head game: per-player pay, no automatic boost
+        // owner 2026-12-15: head-to-head games too, but only the short team's own factor (a duo x2, a trio x4/3) - never the
+        // opponent's. Battle Box pays every player who played, so this puts back the missing members' shares; the bigger side's
+        // benched players get a bench share instead (BattleBoxGame), so both sides of an even match earn the same.
         return autoTeamFactor(t);
     }
 
@@ -640,8 +642,16 @@ public class TeamScoring {
      * that are already split per member (a team pool paid as pool / online members, side points).
      */
     public int addCoins(UUID id, double coins, String reason, boolean teamBonus) {
+        return addCoins(id, coins, reason, teamBonus, true);
+    }
+
+    /**
+     * {@code countRaw} false: team-only coins (Battle Box bench share, owner 2026-12-15) that count for the team total but not
+     * for the player's individual coin count.
+     */
+    public int addCoins(UUID id, double coins, String reason, boolean teamBonus, boolean countRaw) {
         if (coins == 0 || Double.isNaN(coins) || Double.isInfinite(coins)) return 0;
-        int rawWhole = addRaw(id, coins);                     // owner 2026-12-09: individual skill, before boost and nerf
+        int rawWhole = countRaw ? addRaw(id, coins) : 0;                     // owner 2026-12-09: individual skill, before boost and nerf
         double boost = coins > 0 ? (teamBonus ? teamCoinFactor(id) : splitCoinFactor(id)) : 1.0;
         double nerf = teamNerfFactor(id);   // owner 2026-12-07 ELO-cap nerf; 2026-12-15: losses shrink by the same % (a freeze + thaw cancel out)
         coins *= boost * nerf;

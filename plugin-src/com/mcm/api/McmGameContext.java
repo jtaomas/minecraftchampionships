@@ -65,6 +65,14 @@ public interface McmGameContext {
     }
 
     /**
+     * Team-only coins: paid like {@link #addCoins} (multiplier, team boost, ELO nerf) and counted in the team total, but not
+     * in the player's individual coin count (e.g. Battle Box bench share). Older cores: same as addCoins. @since 3.9.0
+     */
+    default void addTeamOnlyCoins(UUID player, double coins, String reason) {
+        addCoins(player, coins, reason);
+    }
+
+    /**
      * MCC "shared amongst the team": a team pool of base coins (e.g. Battle Box round win = 160). Each online
      * member of the side receives {@code pool / 4} (MCC's team size, config {@code coins.mcc-team-size}), so a
      * player earns exactly the MCC per-member share whatever our team size is. Config
