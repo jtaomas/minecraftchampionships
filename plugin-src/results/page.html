@@ -354,16 +354,19 @@ function diff(host,n){var d=el("span","diff","+"+fmt(n));host.appendChild(d);set
 /* owner 2026-12-11: events from 2026-12-09 on record each player's RAW coins (no team boost - short-team or manual - and no
    ELO-cap nerf). Every individual leaderboard uses them, like in game; team totals stay boosted. */
 function PC(d,g){return (d.rawRecorded&&g.playerRawCoins)||g.playerCoins||{}}
+/* owner 2026-12-15: one payment's raw coins (no short-team boost, no ELO-cap nerf). Every player figure on the page uses it;
+   team totals stay what the team really scored. */
+function rawPay(d,p){
+  if(p.raw!=null)return p.raw;if(d.rawRecorded)return p.coins;
+  if(d.boostRecorded)return p.coins/((p.boost||1)*(p.nerf||1));
+  if(!d._fac){var fac={};d.games.forEach(function(g){var c={},pt=g.playerTeams||{};for(var u in pt){c[pt[u]]=(c[pt[u]]||0)+1}fac[g.index]=c});d._fac=fac}
+  var ts=d.teamSize||4,f=1;if(p.coins>0){var n=(d._fac[p.game]||{})[p.team]||ts;f=Math.max(1,ts/n)}if(p.nerf)f*=p.nerf;return p.coins/f}
 function baseCoins(d){
   if(d._b)return d._b;
   if(d.rawRecorded){var R={};d.games.forEach(function(g){R[g.index]=PC(d,g)});d._b=R;d._bExact=true;return R}
-  var exact=!!d.boostRecorded,ts=d.teamSize||4,fac={},B={};
-  if(!exact)d.games.forEach(function(g){var c={},pt=g.playerTeams||{};for(var u in pt){c[pt[u]]=(c[pt[u]]||0)+1}fac[g.index]=c});
-  (d.payments||[]).forEach(function(p){var f=1;
-    if(exact)f=(p.boost||1)*(p.nerf||1);else if(p.coins>0){var n=(fac[p.game]||{})[p.team]||ts;f=Math.max(1,ts/n)}
-    if(!exact&&p.nerf)f/=p.nerf;
-    var m=B[p.game]||(B[p.game]={});m[p.uuid]=(m[p.uuid]||0)+p.coins/f});
-  d._b=B;d._bExact=exact;return B}
+  var B={};(d.payments||[]).forEach(function(p){var m=B[p.game]||(B[p.game]={});m[p.uuid]=(m[p.uuid]||0)+rawPay(d,p)});
+  for(var gk in B)for(var u in B[gk])B[gk][u]=Math.round(B[gk][u]);
+  d._b=B;d._bExact=!!d.boostRecorded;return B}
 /* owner 2026-12-07: a team whose average ELO was over the cap earns fewer coins (5% per started 100 over); the core records it per team */
 function nerfOf(d,team){var t=(d.teams||[]).filter(function(x){return x.name===team})[0];return t&&t.eloNerfPercent?t:null}
 function baseOf(d,uuid,G,cum){var B=baseCoins(d),s=0;
@@ -372,15 +375,12 @@ function baseOf(d,uuid,G,cum){var B=baseCoins(d),s=0;
 function model(d){
   var G=game!=null?d.games[game]:null,cum=G&&lbmode==="event";
   function upTo(f,k){var s=0;for(var i=0;i<=game;i++){var m=d.games[i]&&d.games[i][f];if(m&&m[k])s+=m[k]}return s}
-  var RAW=!!d.rawRecorded,PF=RAW?"playerRawCoins":"playerCoins";
-  var pl=d.players.map(function(p){return {uuid:p.uuid,name:p.name,team:(G&&!cum&&G.playerTeams&&G.playerTeams[p.uuid])||p.team,v:cum?upTo(PF,p.uuid):G?((G[PF]&&G[PF][p.uuid])||0):(RAW&&p.rawTotal!=null?p.rawTotal:p.total)}});
+  var pl=d.players.map(function(p){return {uuid:p.uuid,name:p.name,team:(G&&!cum&&G.playerTeams&&G.playerTeams[p.uuid])||p.team,v:baseOf(d,p.uuid,G,cum)}});
   var tm=d.teams.map(function(t){return {name:t.name,v:cum?upTo("teamCoins",t.name):G?((G.teamCoins&&G.teamCoins[t.name])||0):t.total,
     mem:pl.filter(function(p){return p.team===t.name}).sort(function(a,b){return b.v-a.v||a.name.localeCompare(b.name)}).slice(0,4)}});
   pl.sort(function(a,b){return b.v-a.v||a.name.localeCompare(b.name)});
   tm.sort(function(a,b){return b.v-a.v});
-  var nb=pl.map(function(p){return {uuid:p.uuid,name:p.name,team:p.team,v:baseOf(d,p.uuid,G,cum)}});
-  nb.sort(function(a,b){return b.v-a.v||a.name.localeCompare(b.name)});
-  return {pl:pl,tm:tm,nb:nb};
+  return {pl:pl,tm:tm,nb:pl};
 }
 /* Dodgebolt finale: the matchup, the round-by-round log and per-player stats (games[i].detail from the server). */
 function bare(n){return String(n||"").replace(/ Team$/,"")}
@@ -448,7 +448,7 @@ function dodge(d,G){
 var view=null,rsel=0,btab=null,hsort="time",bteam=null;
 function T(s){return typeof s==="number"?s:(s?new Date(s).getTime():0)}
 function ord(n){var s=["th","st","nd","rd"],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])}
-function gpays(d,G){return (d.payments||[]).filter(function(p){return p.game===G.index}).sort(function(a,b){return T(a.t)-T(b.t)})}
+function gpays(d,G){return (d.payments||[]).filter(function(p){return p.game===G.index}).map(function(p){var q={};for(var k in p)q[k]=p[k];q.tcoins=p.coins;q.coins=rawPay(d,p);return q}).sort(function(a,b){return T(a.t)-T(b.t)})}
 function pmaps(d,G){var nm={},tm={},by={};d.players.forEach(function(p){nm[p.uuid]=p.name;by[p.name]=p.uuid;tm[p.uuid]=(G.playerTeams&&G.playerTeams[p.uuid])||p.team});return {nm:nm,tm:tm,by:by}}
 function splitRounds(ps,G){
   var DR=G.detail&&G.detail.rounds;
@@ -475,7 +475,7 @@ function splitRounds(ps,G){
   return R}
 var SG={hungergames:1,sg:1,survivalgames:1};
 var SURV={hungergames:1,sg:1,survivalgames:1,skyblockle:1,skybattle:1,rocketspleef:1,hitw:1};
-function sumBy(ps,f){var o={};ps.forEach(function(p){var k=f(p);if(k==null)return;o[k]=(o[k]||0)+p.coins});return o}
+function sumBy(ps,f){var o={};ps.forEach(function(p){var k=f(p);if(k==null)return;o[k]=(o[k]||0)+(p.tcoins!=null?p.tcoins:p.coins)});return o}
 function victim(r){var m=r.match(/^(?:You eliminated|You tagged) (\S+)/);return m?m[1]:null}
 function sec(title){var b=el("div","box bd");b.appendChild(el("h3","",title));return b}
 function tchip(t,txt){var s=el("span","tchip");var i=ticon(t);i.className="ticon sm";s.appendChild(i);s.appendChild(el("span","",txt==null?tname(t):txt));s.style.setProperty("--tc",tc(t));return s}
@@ -493,13 +493,13 @@ function tdrop(team,rows,key){var w=el("div","tdrop"+(openT[key]?" open":"")),in
 function toggler(row,drop,key){if(openT[key])row.classList.add("open");row.onclick=function(){openT[key]=!openT[key];row.classList.toggle("open",!!openT[key]);drop.classList.toggle("open",!!openT[key])}}
 /* a player's rank and coins in every game of the event (rank among everyone who played that game, ties share a rank) */
 function pdrop(d,p,key){var w=el("div","tdrop"+(openT[key]?" open":"")),inn=el("div"),l=el("div","pdl");l.style.setProperty("--tc",tc(p.team));
-  d.games.forEach(function(g,gi){if(g.id==="lobby")return;var pc=PC(d,g);var vals=Object.keys(pc).map(function(k){return pc[k]});
+  d.games.forEach(function(g,gi){if(g.id==="lobby")return;var pc=baseCoins(d)[g.index]||{};var vals=Object.keys(pc).map(function(k){return pc[k]});
     if(!(p.uuid in pc))return;var v=pc[p.uuid],tot=vals.reduce(function(a,b){return a+b},0);
     var r=el("div","pdr"+(game===gi?" cur":""));r.appendChild(icon(g));r.appendChild(el("span","gnm",g.name));
     var rk=1+vals.filter(function(x){return x>v}).length,k=el("span","grk"+(tot>0&&rk<=3?" g"+rk:""));
     if(tot>0){var b=el("b","","#"+rk);k.appendChild(b);k.appendChild(document.createTextNode("/"+vals.length))}else k.textContent="—";
     r.appendChild(k);var c=el("span","gpv",fmt(v));c.appendChild(coin());r.appendChild(c);l.appendChild(r)});
-  var all=d.players.map(function(x){return x.total}),me=(d.players.filter(function(x){return x.uuid===p.uuid})[0]||{}).total||0;
+  var all=d.players.map(function(x){return baseOf(d,x.uuid,null,false)}),me=baseOf(d,p.uuid,null,false);
   var t=el("div","pdr tot");t.appendChild(el("span","gnm","Event total"));var k2=el("span","grk");var rk2=1+all.filter(function(x){return x>me}).length;
   k2.className="grk"+(rk2<=3?" g"+rk2:"");var b2=el("b","","#"+rk2);k2.appendChild(b2);k2.appendChild(document.createTextNode("/"+all.length));t.appendChild(k2);
   var c2=el("span","gpv",fmt(me));c2.appendChild(coin());t.appendChild(c2);l.appendChild(t);
@@ -544,7 +544,7 @@ function avg(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:0
 function f1(x){return Math.round(x*10)/10}
 function members(M,t){return Object.keys(M.tm).filter(function(u){return M.tm[u]===t}).map(function(u){return M.nm[u]}).filter(function(n){return M.act[n]})}
 function teamsOf(M){var o={};Object.keys(M.act).forEach(function(n){var t=M.tm[M.by[n]];if(t)o[t]=1});return Object.keys(o)}
-function coinsBy(ps,M){var pc={},tcn={};ps.forEach(function(p){pc[M.nm[p.uuid]]=(pc[M.nm[p.uuid]]||0)+p.coins;if(p.team)tcn[p.team]=(tcn[p.team]||0)+p.coins});return {p:pc,t:tcn}}
+function coinsBy(ps,M){var pc={},tcn={};ps.forEach(function(p){pc[M.nm[p.uuid]]=(pc[M.nm[p.uuid]]||0)+p.coins;if(p.team)tcn[p.team]=(tcn[p.team]||0)+(p.tcoins!=null?p.tcoins:p.coins)});return {p:pc,t:tcn}}
 function rname(D,i,gid){var m=D.rounds&&D.rounds[i]&&D.rounds[i].map;return (gid!=="hitw"&&m)?m:("Round "+(i+1))}
 function rcard(i,R,D,gid){var c=el("div","rd2");c.setAttribute("data-round",i);var h=el("div","rh2");h.appendChild(el("span","rn",rname(D,i,gid)));if(gid!=="hitw"&&D.rounds&&D.rounds[i]&&D.rounds[i].map)h.appendChild(el("span","rt","Round "+(i+1)));c.appendChild(h);return c}
 /* per-player badge shown in brackets in the individual coin count */
@@ -617,7 +617,7 @@ function vRace(R,M,D,gid){
   var rounds=R.map(function(r,i){var c=rcard(i,R,D,gid);
     var fin=r.ps.filter(function(p){return /(\d+)(st|nd|rd|th) place/i.test(p.reason)}).map(function(p){return {p:p,n:+p.reason.match(/(\d+)(st|nd|rd|th) place/i)[1]}}).sort(function(a,b){return a.n-b.n});
     teamBars(c,sumBy(r.ps,function(p){return p.team}),r.ps,M,gid+":r"+i);
-    var pc={};r.ps.forEach(function(p){pc[p.uuid]=(pc[p.uuid]||0)+p.coins;var n=M.nm[p.uuid];pp(n).c+=p.coins;if(p.team){var o=Tm[p.team]=Tm[p.team]||{c:0,whole:0,w:0};o.c+=p.coins}});
+    var pc={};r.ps.forEach(function(p){pc[p.uuid]=(pc[p.uuid]||0)+p.coins;var n=M.nm[p.uuid];pp(n).c+=p.coins;if(p.team){var o=Tm[p.team]=Tm[p.team]||{c:0,whole:0,w:0};o.c+=(p.tcoins!=null?p.tcoins:p.coins)}});
     var whole=[];r.ps.forEach(function(p){if(/whole team/.test(p.reason)&&p.team&&whole.indexOf(p.team)<0)whole.push(p.team)});whole.forEach(function(t){(Tm[t]=Tm[t]||{c:0,whole:0,w:0}).whole++});
     fin.forEach(function(f){var n=M.nm[f.p.uuid],o=pp(n);o.pl.push(f.n);o.fin++;if(f.n===1){o.w++;var t=f.p.team;(Tm[t]=Tm[t]||{c:0,whole:0,w:0}).w++}if(f.n<=3)o.pod++});
     if(fin.length){var w0=T(fin[0].p.t),dr=D.rounds&&D.rounds[i]||{},TT=dr.times||{},st=dr.start;
@@ -675,7 +675,7 @@ function vTag(R,M,D){
   var P={},Tm={};function pp(n){return P[n]=P[n]||{tags:0,tagged:0,sec:0,surv:0,runs:0,hunts:0,clean:0}}function tt(t){return Tm[t]=Tm[t]||{tags:0,tagged:0,clean:0,outl:0,c:0}}
   var rounds=R.map(function(r,i){var c=rcard(i,R,D,"parkourtag"),tags=[],all={},out={},sv={},pair={};
     r.ps.forEach(function(p){var v=victim(p.reason);if(v&&/^You tagged/.test(p.reason)){var vt=M.tm[M.by[v]];tags.push({k:M.nm[p.uuid],kt:p.team,v:v,vt:vt,t:T(p.t)});if(p.team&&vt&&p.team!==vt){pair[p.team]=pair[p.team]||vt;pair[vt]=pair[vt]||p.team}}
-      if(/tagged all enemies first/.test(p.reason))all[p.team]=1;if(/outlasted the hunter/.test(p.reason))out[p.team]=1;if(p.team)tt(p.team).c+=p.coins;
+      if(/tagged all enemies first/.test(p.reason))all[p.team]=1;if(/outlasted the hunter/.test(p.reason))out[p.team]=1;if(p.team)tt(p.team).c+=(p.tcoins!=null?p.tcoins:p.coins);
       var m=p.reason.match(/survived for (\d+) seconds/);if(m)sv[M.nm[p.uuid]]=Math.max(sv[M.nm[p.uuid]]||0,+m[1])});
     var PM=D.rounds&&D.rounds[i]&&D.rounds[i].matches,seen={},matches=[];
     if(PM)PM.forEach(function(m){var a=m.teams[0],x=m.teams[1]||null;if(seen[a]&&(!x||seen[x]))return;seen[a]=1;if(x)seen[x]=1;matches.push([a,x]);if(m.winner&&m.roles&&m.roles[m.winner]==="hunter")all[m.winner]=1;else if(m.winner&&x&&m.winner===x)out[x]=1});
@@ -721,7 +721,7 @@ function vSurvival(R,M,D,gid){
     var alive=all.filter(function(u){return !seenV[M.nm[u]]});
     var order=alive.map(function(u){return M.nm[u]}).concat(elim.slice().reverse());
     var place={};order.forEach(function(n,i){place[n]=i+1;var o=pp(n);o.pl.push(i+1);o.k+=kills[M.by[n]]||0;o.walls+=walls[M.by[n]]||0;if(!seenV[n])o.wins++});
-    ps.forEach(function(p){pp(M.nm[p.uuid]).c+=p.coins;if(p.team){var o=Tm[p.team]=Tm[p.team]||{pl:[],k:0,c:0};o.c+=p.coins}});
+    ps.forEach(function(p){pp(M.nm[p.uuid]).c+=p.coins;if(p.team){var o=Tm[p.team]=Tm[p.team]||{pl:[],k:0,c:0};o.c+=(p.tcoins!=null?p.tcoins:p.coins)}});
     var stat=function(n){var u=M.by[n];return isW?(walls[u]||0):(kills[u]||0)};
     var rows=order.slice();
     var cols=["Place","Player","Out at",isW?"Walls survived":"Kills"];if(!isW)cols.push("How they went out");
@@ -974,7 +974,7 @@ function renderMain(){
     var o=pv["t:"+t.name];if(o!=null&&t.v>o)diff(nb,t.v-o);np["t:"+t.name]=t.v;
     r.appendChild(nb);
     var me=el("div","mem"),mw=el("div","memw"),nt=nerfOf(d,t.name);
-    if(nt){var nl=el("div","nerf","−"+nt.eloNerfPercent+"% coins (over the ELO cap)");nl.title="This team's average ELO was "+nt.eloOver+" over the cap, so every coin it earns is reduced by "+nt.eloNerfPercent+"%. The 'No boost' view shows coins without it.";mw.appendChild(nl)}
+    if(nt){var nl=el("div","nerf","−"+nt.eloNerfPercent+"% coins (over the ELO cap)");nl.title="This team's average ELO was "+nt.eloOver+" over the cap, so every coin it earns is reduced by "+nt.eloNerfPercent+"%. Player coins on this page are shown without it.";mw.appendChild(nl)}
     t.mem.forEach(function(p){var h=el("div","hd");h.appendChild(head(p.name,t.name,62));h.appendChild(el("span","tt",p.name));me.appendChild(h)});
     mw.appendChild(me);r.appendChild(mw);r.appendChild(chev());lst.appendChild(r);
     var key="m:"+d.number+":"+(G?game:"all")+":"+t.name,dr=tdrop(t.name,md.pl.filter(function(p){return p.team===t.name&&(G?p.v>0||t.mem.indexOf(p)>=0:true)}),key);lst.appendChild(dr);toggler(r,dr,key)});
@@ -994,9 +994,8 @@ function renderMain(){
   var sb=el("div","statsBox"),sh3=el("h3","","Individual coin count");sb.appendChild(sh3);
   var bsw=seg("boost","sgc bsw",[["on","With boost"],["off","No boost"]],boostMode,function(v){boostMode=v;render()});
   bsw.title="Short-team boost: a team with fewer players than the full team size gets its coins multiplied (3 of 4 = x1.33). ELO-cap nerf: a team over the ELO cap has its coins reduced. 'No boost' shows every player's raw coins without either.";
-  if(d.rawRecorded){boostMode="on";sb.appendChild(el("div","bnote","Each player’s own coins: no team boost and no ELO-cap nerf. Team totals include them."))}else sh3.appendChild(bsw);
-  var PL=boostMode==="off"?md.nb:md.pl;
-  if(boostMode==="off"){baseCoins(d);sb.appendChild(el("div","bnote",d._bExact?"Coins without the short-team boost and the ELO-cap nerf.":"Coins without the short-team boost and ELO-cap nerf (estimated from team sizes; this event did not record each boost)."))}
+  baseCoins(d);boostMode="off";sb.appendChild(el("div","bnote","Each player’s own coins: no short-team boost and no ELO-cap nerf"+(d._bExact?"":" (estimated from team sizes; this event did not record each boost)")+". Team totals include them."));
+  var PL=md.pl;
   var prank={};PL.forEach(function(p,i){prank[p.uuid]=i});
   msorted(PL,"p",function(p){return p.name}).forEach(function(p){var i=prank[p.uuid];
     var r=el("div","prow");r.style.setProperty("--tc",tc(p.team));r.dataset.k="p:"+p.uuid;r._v=p.v;
