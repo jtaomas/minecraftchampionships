@@ -16,6 +16,10 @@ commands:
     description: Go back to the MCC hub (between games; leaves Map Edit first, saving).
     usage: /hub
     aliases: [lobby, l, spawn]
+  teamchat:
+    description: Team chat. /tc <message> talks to your team only; /tc on its own toggles team chat (start a message with ! to talk to everyone).
+    usage: /tc [message]
+    aliases: [tc]
   pfb:
     description: Save point feedback (game, map, exact position, message) to feedback/feedback.jsonl.
     usage: /pfb <message>

@@ -282,7 +282,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .bc:hover .bimg{transform:scale(1.15) rotate(-4deg)}
 .bc.miss .bimg{opacity:.55;filter:grayscale(.5)}
 .iname{display:inline-flex;align-items:center;gap:8px}.iname .bimg{width:22px;height:22px}
-.ani{animation:fadeUp .5s cubic-bezier(.2,.75,.25,1) both}
+.ani{animation:fadeUp .32s cubic-bezier(.2,.75,.25,1) both}
 @keyframes fadeUp{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
 .fill{transform-origin:left;animation:grow .8s cubic-bezier(.2,.75,.25,1) both}
 @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -585,7 +585,7 @@ function breakdown(d,G){
   var tabs=[];if(V.board)tabs.push(["board",V.boardName||"Board"]);if(V.rounds&&V.rounds.length)tabs.push(["rounds",V.roundsName||(V.rounds.length>1?"Rounds":"Round")]);if(V.players)tabs.push(["players","Player stats"]);if(V.teams)tabs.push(["teams","Team stats"]);
   if(!tabs.some(function(t){return t[0]===btab}))btab=tabs.length?tabs[0][0]:null;
   var body=el("div","vbody");
-  if(tabs.length>1){box.appendChild(seg("tabs:"+d.number+":"+gid,"vtabs",tabs,btab,function(v){btab=v;fill();segsPlace(body);body.classList.remove("soft");void body.offsetWidth;body.classList.add("soft")},"vt"))}
+  if(tabs.length>1){box.appendChild(seg("tabs:"+d.number+":"+gid,"vtabs",tabs,btab,function(v){btab=v;fill();[].forEach.call(body.querySelectorAll(".ani"),function(x){x.classList.remove("ani");x.style.animationDelay=""});segsPlace(body);body.classList.remove("soft");void body.offsetWidth;body.classList.add("soft")},"vt"))}
   box.appendChild(body);
   function fill(){body.textContent="";
   if(btab==="board")body.appendChild(V.board);
@@ -599,6 +599,8 @@ function breakdown(d,G){
       else if(c._rs)c._rs._pill._set=0;
       /* every card keeps its own selector: bring its highlighted button in line with the card now shown (a stale one made clicks on it do nothing) */
       if(c._rs)[].forEach.call(c._rs.querySelectorAll("button"),function(x,k){x.classList.toggle("on",k===i)});
+      /* owner 2026-12-15: a card shown again kept its entrance-animation class, so its rows replayed the staggered fade (invisible for ~1 s): clicks looked dead */
+      if(anim)[].forEach.call(c.querySelectorAll(".ani"),function(x){x.classList.remove("ani");x.style.animationDelay=""});
       slot.appendChild(c);if(anim){if(c._rs)segPlace(c._rs);slideRows(slot,old)}};
     show(rsel);body.appendChild(slot)}
   }
@@ -613,13 +615,16 @@ function vGeneric(R,M,D,gid,ps){var rounds=R.map(function(r,i){var c=rcard(i,R,D
 function vRace(R,M,D,gid){
   var P={},Tm={};function pp(n){return P[n]=P[n]||{pl:[],c:0,w:0,pod:0,fin:0}}
   var rounds=R.map(function(r,i){var c=rcard(i,R,D,gid);
-    var fin=r.ps.filter(function(p){return /(\d+)(st|nd|rd|th) place/.test(p.reason)}).map(function(p){return {p:p,n:+p.reason.match(/(\d+)(st|nd|rd|th) place/)[1]}}).sort(function(a,b){return a.n-b.n});
+    var fin=r.ps.filter(function(p){return /(\d+)(st|nd|rd|th) place/i.test(p.reason)}).map(function(p){return {p:p,n:+p.reason.match(/(\d+)(st|nd|rd|th) place/i)[1]}}).sort(function(a,b){return a.n-b.n});
     teamBars(c,sumBy(r.ps,function(p){return p.team}),r.ps,M,gid+":r"+i);
     var pc={};r.ps.forEach(function(p){pc[p.uuid]=(pc[p.uuid]||0)+p.coins;var n=M.nm[p.uuid];pp(n).c+=p.coins;if(p.team){var o=Tm[p.team]=Tm[p.team]||{c:0,whole:0,w:0};o.c+=p.coins}});
     var whole=[];r.ps.forEach(function(p){if(/whole team/.test(p.reason)&&p.team&&whole.indexOf(p.team)<0)whole.push(p.team)});whole.forEach(function(t){(Tm[t]=Tm[t]||{c:0,whole:0,w:0}).whole++});
     fin.forEach(function(f){var n=M.nm[f.p.uuid],o=pp(n);o.pl.push(f.n);o.fin++;if(f.n===1){o.w++;var t=f.p.team;(Tm[t]=Tm[t]||{c:0,whole:0,w:0}).w++}if(f.n<=3)o.pod++});
-    if(fin.length){var w0=T(fin[0].p.t);c.appendChild(el("div","lab",fin.length+" finished"));
-      table(c,["Place","Player","Behind 1st","Coins"],fin.map(function(f){return [ord(f.n),pchip(M.nm[f.p.uuid],f.p.team),f.n===1?"–":"+"+mmss((T(f.p.t)-w0)/1000),fmt(pc[f.p.uuid]||0)]}));
+    if(fin.length){var w0=T(fin[0].p.t),dr=D.rounds&&D.rounds[i]||{},TT=dr.times||{},st=dr.start;
+      /* owner 2026-12-15: every finisher's own time, then how far behind 1st. Exact ms from the plugin (detail.rounds[i].times), else payment time - round start */
+      function ft(f){var n=M.nm[f.p.uuid];if(TT[n]!=null)return TT[n]/1000;return st?(T(f.p.t)-st)/1000:null}
+      var t1=ft(fin[0]);c.appendChild(el("div","lab",fin.length+" finished"));
+      table(c,["Place","Player","Time","Behind 1st","Coins"],fin.map(function(f){var t=ft(f),b=t!=null&&t1!=null?t-t1:(T(f.p.t)-w0)/1000;return [ord(f.n),pchip(M.nm[f.p.uuid],f.p.team),t!=null?tsec(t):"–",f.n===1?"–":"+"+tsec(Math.max(0,b)),fmt(pc[f.p.uuid]||0)]}));
       var dnf=Object.keys(M.act).filter(function(n){return M.by[n]&&!fin.some(function(f){return M.nm[f.p.uuid]===n})});if(dnf.length){c.appendChild(el("div","lab","Did not finish"));var dl=el("div","chips");dnf.forEach(function(n){dl.appendChild(pchip(n,M.tm[M.by[n]]))});c.appendChild(dl)}}
     if(whole.length){c.appendChild(el("div","lab","Whole team finished"));var wl=el("div","chips");whole.forEach(function(t){wl.appendChild(tchip(t))});c.appendChild(wl)}
     return c});
@@ -873,7 +878,7 @@ function vBuildMart(ps,M,D,G){var g0=T(G.start),ev={},fill={};
   tm.appendChild(per);return {teams:tm}}
 /* entrance animation: stagger the direct blocks */
 function animate(host){var els=host.querySelectorAll(".trow,.prow,.box,.gcard,.card,.statsBox,.rd2,.mc2,.bc,.bt tr,.bar,.rbar,.vtabs,.bh,.bstat");var n=0;
-  [].forEach.call(els,function(e){e.classList.remove("ani");void e.offsetWidth;e.style.animationDelay=Math.min(n++*18,420)+"ms";e.classList.add("ani")})}
+  [].forEach.call(els,function(e){e.classList.remove("ani");void e.offsetWidth;e.style.animationDelay=Math.min(n++*12,180)+"ms";e.classList.add("ani")})}
 
 var SEGX={};
 /* a switcher; name keys the pill's last position so a rebuilt switcher slides from where the old one was */

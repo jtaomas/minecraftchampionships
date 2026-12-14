@@ -1023,6 +1023,7 @@ final class TgttosGame implements McmGame {
         int place = finishOrder.size();
         long ms = System.currentTimeMillis() - goMillis;
         roundTimes.put(r.id, ms);
+        recordFinish(r.name, ms);   // owner 2026-12-15: exact finish time for the results page
         int pts = s.placementPoints(place, racers.size()) + s.top10Bonus(place, racers.size());   // owner 2026-12-15: MCC ladder stretched to the field, x 6 / rounds
         r.places[round - 1] = place;
         r.points += pts;
@@ -2058,6 +2059,15 @@ final class TgttosGame implements McmGame {
         resultRounds.add(r);
         publishResultDetail();
         return r;
+    }
+
+    /** owner 2026-12-15: the current round's exact finish times (player name -> ms since the round started), shown on the results page. */
+    @SuppressWarnings("unchecked")
+    private void recordFinish(String name, long ms) {
+        if (resultRounds.isEmpty() || name == null) return;
+        java.util.Map<String, Object> r = resultRounds.get(resultRounds.size() - 1);
+        ((java.util.Map<String, Object>) r.computeIfAbsent("times", k -> new java.util.LinkedHashMap<String, Object>())).put(name, ms);
+        publishResultDetail();
     }
 
     private void publishResultDetail() {

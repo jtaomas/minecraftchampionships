@@ -347,10 +347,17 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     public void onEnable() {
         Bukkit.getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(new CommandBlockGuard(), this);
+        final TeamChat teamChat = new TeamChat(scoring, hud);   // owner 2026-12-15: /tc team chat
+        getServer().getPluginManager().registerEvents(teamChat, this);
+        if (getCommand("teamchat") != null) getCommand("teamchat").setExecutor(teamChat);
         getServer().getPluginManager().registerEvents(new Listener() {
             @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
             public void onHudChat(io.papermc.paper.event.player.AsyncChatEvent e) {
-                e.renderer((source, name, message, viewer) -> hud.chat(source, message, viewer instanceof Player vp && McmFx.hasPack(vp)));
+                boolean team = teamChat.isTeamMessage(e);
+                e.renderer((source, name, message, viewer) -> {
+                    net.kyori.adventure.text.Component line = hud.chat(source, message, viewer instanceof Player vp && McmFx.hasPack(vp));
+                    return team ? teamChat.prefix(source).append(line) : line;
+                });
             }
             @EventHandler
             public void onHudQuit(PlayerQuitEvent e) { hud.forget(e.getPlayer()); CoinFeedback.forget(e.getPlayer().getUniqueId()); }
