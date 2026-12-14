@@ -161,6 +161,7 @@ public final class WorldRace implements McmGame {
             return;
         }
         last = chosen;
+        stripCommandBlocks(map);
         state = State.PRE;
         finishCalled = false;
         finishCount = 0;
@@ -220,6 +221,7 @@ public final class WorldRace implements McmGame {
             if (loc.getY() < map.voidY) { respawn(p, r); continue; }
             r.banks = banksNear(loc);   // every tick: a stale bank after a fast move could fire the wrong pad cluster's rule
             if (tick % 10 == 1) for (Action a : map.always) run(p, r, a);
+            if (tick % 20 == 3) giveTrident(p);   // owner 2026-12-15: exactly one trident at all times (a lost or duplicated one is fixed here)
 
             boolean killed = false;
             for (int ri = 0; ri < map.rules.size(); ri++) {
@@ -252,6 +254,7 @@ public final class WorldRace implements McmGame {
                 Integer lastIn = r.zoneHits.put(zi, tick);
                 if (lastIn != null && lastIn >= tick - 1) continue;   // only on entering the zone
                 Location to = new Location(world, cz.x(), cz.y(), cz.z(), cz.yaw(), 0f);
+                if (!acceptCheckpoint(r, to.getX(), to.getZ())) continue;   // owner 2026-12-15: never back before the highest checkpoint
                 if (r.checkpoint == null || !r.checkpoint.getWorld().equals(world) || r.checkpoint.distanceSquared(to) > 4) {
                     cue(p, r, "mcc.ar.checkpoint_pass");
                 }
@@ -328,12 +331,16 @@ public final class WorldRace implements McmGame {
                     continue;
                 }
                 if (inNext) {
+                    // owner 2026-12-15: what the section that ends at this checkpoint gave is taken away (or handed out) here, before the
+                    // respawn is recorded, so the respawn kit is the new section's
+                    if (r.nextWp < map.waypointKits.size()) for (Action ka : map.waypointKits.get(r.nextWp)) run(p, r, ka);
                     if (!map.respawns.isEmpty()) {
                         double[] sp = map.respawns.get(r.nextWp);
                         r.checkpoint = new Location(world, sp[0], sp[1], sp[2], (float) sp[3], 0f);
                         r.cpElytra = false;
                         r.cpTrident = hasTrident(p);
-                    } else if (((org.bukkit.entity.Entity) p).isOnGround()) setCheckpoint(p, r);
+                    } else if (((org.bukkit.entity.Entity) p).isOnGround() && acceptCheckpoint(r, loc.getX(), loc.getZ())) setCheckpoint(p, r);
+                    else acceptCheckpoint(r, loc.getX(), loc.getZ());   // owner 2026-12-15: in the air still raises the progress floor
                     r.nextWp++;
                     r.stageTicks.add(tick);   // owner 2026-12-04 (MCC standings): when this checkpoint was reached
                     // owner 2026-12-04: checkpoint coins every lap (coins.checkpoint), shown in chat by the core and
@@ -356,10 +363,13 @@ public final class WorldRace implements McmGame {
                     int paid = scoring.lap(ctx, r.id, r.lap, map.laps);
                     r.lap++;
                     r.nextWp = 0;
-                    if (!map.respawns.isEmpty()) { r.checkpoint = startLoc(); r.cpElytra = false; r.cpTrident = map.trident; }
+                    // owner 2026-12-15: every lap restarts the respawn at the start line (before: the last pad of the finish corridor,
+                    // behind the line, and with progress from the previous lap)
+                    r.checkpoint = startLoc(); r.cpElytra = false; r.cpTrident = map.trident; r.cpS = 0;
                     // owner 2026-12-04: a new lap starts with the start loadout (no elytra carried over the line;
                     // trident only where the map hands it out at the start)
                     applyLoadout(p, false, map.trident);
+                    clearPadEffects(p);
                     flash(p, r, paid, "Lap " + (r.lap - 1) + "/" + map.laps + " completed");
                     r.splitTick = tick;
                     McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "LAP " + r.lap + "/" + map.laps,
@@ -421,6 +431,7 @@ public final class WorldRace implements McmGame {
         // owner 2026-12-04: exactly the items the racer held at that checkpoint (elytra only if it was on, trident only
         // if it was held), instead of "add an elytra if the checkpoint had one" which left a stray elytra or trident on
         applyLoadout(p, r.cpElytra, r.cpTrident);
+        clearPadEffects(p);
         notice(p, r, ChatColor.RED + "Back to your last checkpoint");
         if (!McmFx.packSound(p, "mcc.death", 1f, 1f)) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.7f);
     }
@@ -454,11 +465,16 @@ public final class WorldRace implements McmGame {
                     default -> giveTrident(p);
                 }
             }
+            case "strip" -> {   // owner 2026-12-15: strip elytra | trident (every copy, any slot) - section kits
+                if (a.arg().equals("elytra")) { if (removeElytra(p)) { r.glided = false; cue(p, r, "mcc.ar.elytra_remove"); } }
+                // owner 2026-12-15: the trident is never taken away by any section rule
+            }
             case "clear" -> {
                 if (a.arg().equals("*")) {
                     if (!p.getInventory().isEmpty()) p.getInventory().clear();
                 } else {
                     Material m = Material.matchMaterial(a.arg());
+                    if (m == Material.TRIDENT) return;   // owner 2026-12-15: one Riptide trident for the whole race, never cleared
                     if (m != null && p.getInventory().contains(m)) p.getInventory().remove(m);
                 }
             }
@@ -470,6 +486,9 @@ public final class WorldRace implements McmGame {
                 }
             }
             case "checkpoint" -> {
+                // owner 2026-12-15: a yellow pad behind the highest checkpoint already reached (an earlier section of the course
+                // seen from the wrong side, a chevron on a return leg) must not pull the respawn backwards
+                if (!acceptCheckpoint(r, p.getLocation().getX(), p.getLocation().getZ())) return;
                 if (r.checkpoint == null || !r.checkpoint.getWorld().equals(p.getWorld()) || r.checkpoint.distanceSquared(p.getLocation()) > 64) {
                     cue(p, r, "mcc.ar.checkpoint_pass");
                 }
@@ -598,7 +617,10 @@ public final class WorldRace implements McmGame {
     /** Exactly one trident, in hotbar slot 0. */
     private void giveTrident(Player p) {
         org.bukkit.inventory.PlayerInventory inv = p.getInventory();
-        if (isType(inv.getItem(0), Material.TRIDENT)) return;
+        int n = 0;
+        for (ItemStack st : inv.getStorageContents()) if (isType(st, Material.TRIDENT)) n++;
+        if (isType(inv.getItemInOffHand(), Material.TRIDENT) || isType(p.getItemOnCursor(), Material.TRIDENT)) n++;
+        if (n == 1 && isType(inv.getItem(0), Material.TRIDENT)) return;   // owner 2026-12-15: exactly one, in slot 0
         removeTrident(p);
         inv.setItem(0, trident());
     }
@@ -607,8 +629,7 @@ public final class WorldRace implements McmGame {
     private void applyLoadout(Player p, boolean elytra, boolean trident) {
         if (elytra) setSlot(p, EquipmentSlot.CHEST, "elytra");
         else removeElytra(p);
-        if (trident) giveTrident(p);
-        else removeTrident(p);
+        giveTrident(p);   // owner 2026-12-15: every racer always has exactly one Riptide trident (the flag is ignored)
     }
 
     /** True if the move from {@code from} to {@code to} touches the box (sampled every half block; no from = just to). */
@@ -689,8 +710,67 @@ public final class WorldRace implements McmGame {
         return false;
     }
 
+    /** owner 2026-12-15: the timed pad effects (speed, jump boost, slowness) never survive a respawn or a new lap; the permanent ones are re-applied by "always". */
+    private static void clearPadEffects(Player p) {
+        p.removePotionEffect(PotionEffectType.SPEED);
+        p.removePotionEffect(PotionEffectType.JUMP_BOOST);
+        p.removePotionEffect(PotionEffectType.SLOWNESS);
+    }
+
+    /** Yaw (degrees) of the route direction at the point nearest to (x, z); NaN with no route. */
+    private float routeYaw(double x, double z) {
+        List<double[]> rt = map.route;
+        if (rt.size() < 2) return Float.NaN;
+        double best = Double.MAX_VALUE, yaw = Double.NaN;
+        for (int i = 0; i + 1 < rt.size(); i++) {
+            double[] a = rt.get(i), b = rt.get(i + 1);
+            double dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz;
+            if (len2 < 1e-9) continue;
+            double t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / len2));
+            double d = Math.hypot(x - (a[0] + t * dx), z - (a[1] + t * dz));
+            if (d < best) { best = d; yaw = Math.toDegrees(Math.atan2(-dx, dz)); }
+        }
+        return (float) yaw;
+    }
+
+    /** Arc length along map.route of the point nearest to (x, z); NaN with no route or when the point is over 60 blocks off it. */
+    private double routeS(double x, double z) {
+        List<double[]> rt = map.route;
+        if (rt.size() < 2) return Double.NaN;
+        double best = Double.MAX_VALUE, bestS = Double.NaN, acc = 0;
+        for (int i = 0; i + 1 < rt.size(); i++) {
+            double[] a = rt.get(i), b = rt.get(i + 1);
+            double dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz, len = Math.sqrt(len2);
+            double t = len2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / len2));
+            double d = Math.hypot(x - (a[0] + t * dx), z - (a[1] + t * dz));
+            if (d < best) { best = d; bestS = acc + t * len; }
+            acc += len;
+        }
+        return best > 60 ? Double.NaN : bestS;
+    }
+
+    /**
+     * owner 2026-12-15: respawn progress only moves forward. A pad / zone / waypoint at a point that lies more than 12 blocks
+     * behind the route progress of the current respawn is refused (returns false); otherwise the progress is raised to it.
+     * A point off the route (no progress known) is accepted without moving the progress.
+     */
+    private boolean acceptCheckpoint(Racer r, double x, double z) {
+        double s = routeS(x, z);
+        if (Double.isNaN(s)) return true;
+        if (s + 12 < r.cpS) return false;
+        r.cpS = Math.max(r.cpS, s);
+        return true;
+    }
+
     private void setCheckpoint(Player p, Racer r) {
         r.checkpoint = p.getLocation();
+        // owner 2026-12-15: respawn facing along the route, not wherever the racer happened to look (kept if it is roughly along it already)
+        float ry = routeYaw(r.checkpoint.getX(), r.checkpoint.getZ());
+        if (!Float.isNaN(ry)) {
+            float diff = Math.abs(((r.checkpoint.getYaw() - ry) % 360f + 540f) % 360f - 180f);
+            if (diff > 90f) r.checkpoint.setYaw(ry);
+        }
+        r.checkpoint.setPitch(0f);
         ItemStack chest = p.getInventory().getChestplate();
         r.cpElytra = chest != null && chest.getType() == Material.ELYTRA;
         r.cpTrident = hasTrident(p);   // owner 2026-12-04
@@ -707,7 +787,44 @@ public final class WorldRace implements McmGame {
     }
 
     /** Finds every map's arrow pads in the background (chunks load async, the block scan runs off-thread). */
-    public void prescan() { for (WorldMap m : maps.values()) if (m.arrowFrom != null && m.arrowArea != null) scan(m); }
+    public void prescan() {
+        for (WorldMap m : maps.values()) {
+            stripCommandBlocks(m);
+            if (m.arrowFrom != null && m.arrowArea != null) scan(m);
+        }
+    }
+
+    private final Set<String> stripped = new HashSet<>();
+
+    private static boolean isCommandBlock(Material t) {
+        return t == Material.COMMAND_BLOCK || t == Material.REPEATING_COMMAND_BLOCK || t == Material.CHAIN_COMMAND_BLOCK;
+    }
+
+    /**
+     * owner 2026-12-15: the downloaded map's command blocks are buggy and replaced by the plugin's own pad rules, so they are
+     * removed from the world (once per server run; the world saves the change). The ServerCommandEvent mute stays as a backstop.
+     */
+    private void stripCommandBlocks(WorldMap m) {
+        World w = Bukkit.getWorld(m.worldName);
+        if (w == null || m.stripChunks.isEmpty() || !stripped.add(m.worldName)) return;
+        int removed = 0;
+        for (int[] c : m.stripChunks) {
+            for (org.bukkit.block.BlockState st : w.getChunkAt(c[0], c[1]).getTileEntities()) {
+                if (!isCommandBlock(st.getType())) continue;
+                st.getBlock().setType(Material.AIR, false);
+                removed++;
+            }
+        }
+        for (org.bukkit.Chunk ch : w.getLoadedChunks()) {
+            for (org.bukkit.block.BlockState st : ch.getTileEntities()) {
+                if (!isCommandBlock(st.getType())) continue;
+                st.getBlock().setType(Material.AIR, false);
+                removed++;
+            }
+        }
+        for (org.bukkit.entity.minecart.CommandMinecart cm : w.getEntitiesByClass(org.bukkit.entity.minecart.CommandMinecart.class)) { cm.remove(); removed++; }
+        plugin.getLogger().info("Ace Race: removed " + removed + " command block(s) from " + m.worldName);
+    }
 
     private final Set<String> scanning = new HashSet<>();
 
@@ -847,7 +964,7 @@ public final class WorldRace implements McmGame {
         p.setHealth(Math.min(20.0, p.getMaxHealth()));
         p.setFallDistance(0f);
         p.setVelocity(new Vector());
-        if (map.trident) p.getInventory().setItem(0, trident());
+        giveTrident(p);   // owner 2026-12-15: the one Riptide trident, for the whole race
         p.getInventory().setHeldItemSlot(0);
         final WorldMap token = map;
         // Multiverse re-applies the world's own gamemode a tick after the world change.
@@ -1217,6 +1334,8 @@ public final class WorldRace implements McmGame {
         int flashUntil;
         String flashText;
         Location checkpoint, prev;
+        /** owner 2026-12-15: route progress (blocks along map.route) of the respawn point; only ever moves forward within a lap. */
+        double cpS;
         Set<String> banks;
         final Map<String, Integer> sounds = new HashMap<>();
         final Map<Integer, Integer> rings = new HashMap<>();

@@ -53,6 +53,10 @@ public final class WorldMap {
     /** Boxes that move the racer's respawn point on entry (a checkpoint with no pad): box, then x, y, z, yaw to respawn at. */
     public record CheckpointZone(Box box, double x, double y, double z, float yaw) { }
     public final List<CheckpointZone> checkpointZones = new ArrayList<>();
+    /** owner 2026-12-15: chunks (cx, cz) holding the map's own command blocks; every command block there is removed. */
+    public final List<int[]> stripChunks = new ArrayList<>();
+    /** owner 2026-12-15: per waypoint (same order), actions run when the racer clears that waypoint: items/effects the section that ends there must not keep. */
+    public final List<List<Action>> waypointKits = new ArrayList<>();
     /**
      * Arrow pads: every {@code arrowFrom} block in {@code arrowArea} is swapped for {@code arrowTo} (the pack draws it as
      * a green arrow) while a race runs, facing along {@link #route} ("route") or keeping its own facing ("keep").
@@ -123,6 +127,11 @@ public final class WorldMap {
                         ((Number) l.get(7)).doubleValue(), ((Number) l.get(8)).doubleValue(), ((Number) l.get(9)).floatValue()));
             } else problems.add("checkpoint-zones entries need minX minY minZ maxX maxY maxZ x y z yaw");
         }
+        for (Object o : c.getList("strip-command-chunks", List.of())) {
+            if (o instanceof List<?> l && l.size() == 2 && l.stream().allMatch(v -> v instanceof Number)) {
+                stripChunks.add(new int[]{((Number) l.get(0)).intValue(), ((Number) l.get(1)).intValue()});
+            } else problems.add("strip-command-chunks entries need cx, cz");
+        }
         ConfigurationSection ap = c.getConfigurationSection("arrow-pads");
         if (ap != null) {
             this.arrowFrom = Material.matchMaterial(ap.getString("from", "yellow_glazed_terracotta"));
@@ -161,6 +170,11 @@ public final class WorldMap {
             if (a != null) always.add(a);
         }
         for (String line : c.getStringList("rules")) rule(line);
+        for (Object o : c.getList("waypoint-kits", List.of())) {
+            List<Action> kit = new ArrayList<>();
+            if (o instanceof List<?> l) for (Object a : l) { Action act = action(String.valueOf(a)); if (act != null) kit.add(act); }
+            waypointKits.add(kit);
+        }
         if (worldName.isBlank()) problems.add("no world");
     }
 
@@ -218,7 +232,7 @@ public final class WorldMap {
                             : p[2].endsWith("t") ? Integer.parseInt(p[2].substring(0, p[2].length() - 1)) : Integer.parseInt(p[2]) * 20;
                     return new Action("effect", p[1], ticks, Integer.parseInt(p[3]));
                 }
-                case "uneffect": case "clear": case "sound": return new Action(p[0], p[1], 0, 0);
+                case "uneffect": case "clear": case "sound": case "strip": return new Action(p[0], p[1], 0, 0);
                 case "cue": return new Action("cue", String.join(" ", java.util.Arrays.copyOfRange(p, 1, p.length)), 0, 0);
                 case "item": return new Action("item", p[1] + " " + p[2], 0, 0);
                 case "checkpoint": case "kill": return new Action(p[0], "", 0, 0);

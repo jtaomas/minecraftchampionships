@@ -16,17 +16,36 @@ finish: [-3, 3, 19, 13, 10, 21]
 waypoints:
   - [-40, -64, -42, 60, 320, -32]        #  1 farm checkpoint band z -37 (x -8..18)
   - [-20, -64, -201, 80, 320, -191]      #  2 high-island checkpoint band (30, 16, -198), barrier corridor x 22..38
-  - [-245, -64, -270, -85, 320, -245]    #  3 water tunnel / ruin exit (was checkpoint 1)
+  - [-250, -64, -270, -218, 320, -245]   #  3 ruin pool = the water tunnel's EXIT (glass tunnel x -90..-208; owner 2026-12-15, was x -245..-85 = the entry)
   - [-210, -64, -214, -100, 320, -202]   #  4 crater rim checkpoint (-158, -29, -206)
   - [-220, -64, 98, -100, 320, 112]      #  5 village after the ring flight: checkpoints (-148, -57, 96), pad (-148, -57, 103)
   - [-220, -64, 157, -100, 320, 167]     #  6 rainbow gate z 161
   - [-112, -64, 225, -102, 320, 290]     #  7 bottom crossing, pads (-115, -29, 260) / (-100, -29, 260)
-  - [-20, -64, 195, 70, 320, 270]        #  8 castle (was checkpoint 2)
+  - [-30, -64, 195, 70, 320, 270]        #  8 castle (was checkpoint 2); x from -30 so the pad at (-21, -40, 265) is inside (owner 2026-12-15)
   - [-20, -64, 138, 70, 320, 150]        #  9 orange arch gate z 145
   - [-30, -64, 86, 60, 320, 98]          # 10 coral checkpoint (9, -13, 93)
 void-y: -59
-# No trident at the start: the yellow checkpoint pads hand it out before the water sections.
-trident: {give: false, riptide: 1, unbreaking: 3}
+# owner 2026-12-15: the map's own command blocks are buggy; every command block in these chunks (cx, cz; all 322 of the
+# research command_blocks.csv, 20 chunks) is removed from the world at start-up / race start. The plugin's pad rules replace them.
+strip-command-chunks: [[-11,-13], [-11,-12], [-10,11], [-10,12], [-4,1], [-3,1], [-2,1], [-1,-9], [-1,-8], [-1,-2], [-1,-1], [-1,1], [0,-10], [0,-2], [0,-1], [0,1], [1,14], [2,-18], [2,-17], [2,14]]
+# owner 2026-12-15: what the section ending at each checkpoint gave is taken away when the racer clears that checkpoint box
+# (wiki: items "given or taken away at specific checkpoints"). One list per waypoint, in order; "strip elytra" removes every elytra
+# (chest, inventory, off hand) and ends the glide. Waypoints 5 (village, mid-flight) and 9 (arches, mid-flight) keep the elytra of their
+# section; 6 = end of the village flight, 10 = coral landing.
+waypoint-kits:
+  - ["strip elytra"]                                  #  1 farm
+  - ["strip elytra"]                                  #  2 high island
+  - ["strip elytra"]                                  #  3 water tunnel exit
+  - ["strip elytra"]                                  #  4 crater rim (the crater flight elytra pad is after it)
+  - []                                                #  5 village (elytra pad at z 75 is before it: the village flight goes on)
+  - ["strip elytra"]                                  #  6 rainbow gate = end of the village flight
+  - ["strip elytra"]                                  #  7 bottom crossing
+  - ["strip elytra"]                                  #  8 castle (its elytra pads are after the entry)
+  - []                                                #  9 orange arch (castle flight in progress)
+  - ["strip elytra"]                                    # 10 coral landing: no elytra
+# owner 2026-12-15: every racer gets ONE Riptide III trident at the start and keeps it all race (no pad or checkpoint gives or takes it).
+# owner 2026-12-15: Riptide 1 was too weak, now 3 (real MCC level not published on the wiki pages that could be read; one number to change).
+trident: {give: true, riptide: 3, unbreaking: 3}
 # The five light-blue rings of the sky flight (leg L8) boost a gliding player forward.
 boost-strength: 2.2
 # The yellow chevron/checkpoint pads become green arrows (purple glazed in the pack). They keep the map makers'
@@ -84,6 +103,10 @@ banks:
 # Checkpoint without a pad: entering the box moves the respawn to x y z yaw. The last riptide pool (z 49-86) lands on the snow
 # platform at z 39-46; its pad is 5 blocks further on, so a fall from the landing used to send racers back before the pool.
 checkpoint-zones:
+  # owner 2026-12-15: a death inside the glass water tunnel respawns at its mouth (x -91.5, y -5 is mid-water, tunnel axis z -256), facing west into it.
+  - [-100, -10, -259, -90, -2, -253, -91.5, -5.0, -255.5, 90.0]
+  # owner 2026-12-15: bottom crossing (checkpoint 7, x -112..-102) had no pad near it: respawn on the bottom platform's pad (-124, -34, 260), facing east along the route.
+  - [-128, -40, 256, -120, -28, 264, -124.5, -33.0, 260.5, 270.0]
   - [1, 3, 43, 11, 16, 47, 6.5, 3.0, 45.5, 180.0]
   # owner 2026-12-13 (route audit): the elytra cut at z 72 stops a flyer dead; straight out of ring 5 (x -163..-156) there is void
   # below, so a fall there sent racers back to the takeoff pad. Crossing this box moves the respawn onto the village floor at z 70.
@@ -98,7 +121,7 @@ always:
 rules:
   # The map wiped every inventory on calcite (the terraces); that also took the trident before the pools, so it only drops the elytra.
   - "* | 0 -1 0 | calcite | item armor.chest air"
-  - "* | 0 -1 0 | yellow_glazed_terracotta | item hotbar.0 trident ; item armor.chest air ; checkpoint ; effect speed 3 2 ; sound block.chain.break"
+  - "* | 0 -1 0 | yellow_glazed_terracotta | item armor.chest air ; checkpoint ; effect speed 3 2 ; sound block.chain.break"
   - "* | 0 -1 0 | green_glazed_terracotta | uneffect jump_boost ; effect slowness 1 0 ; uneffect speed"
   - "* | 0 -1 0 | red_terracotta | item armor.feet depth_boots"
   - "* | 0 -2 0 | red_terracotta | item armor.feet depth_boots"
@@ -118,12 +141,12 @@ rules:
   # no trident (and no elytra) into the planet pool, waterfall and water tunnel; the next yellow pad hands the trident back.
   # owner 2026-12-13 (aFein pfb): the planet-rim mega jump (-38, 25, -252, banks B/F) lands in the water section, so it HANDS OUT the
   # trident instead of taking it; the start-garden jump (10, 1, 10, banks START/D) still clears it as before.
-  - "START,D | 0 -1 0 | orange_shulker_box | effect speed 1 35 ; effect jump_boost 1 14 ; sound block.candle.extinguish ; clear trident ; item armor.chest air"
-  - "B,F | 0 -1 0 | orange_shulker_box | effect speed 1 35 ; effect jump_boost 1 14 ; sound block.candle.extinguish ; item armor.chest air ; item hotbar.0 trident"
+  - "START,D | 0 -1 0 | orange_shulker_box | effect speed 1 35 ; effect jump_boost 1 14 ; sound block.candle.extinguish ; item armor.chest air"
+  - "B,F | 0 -1 0 | orange_shulker_box | effect speed 1 35 ; effect jump_boost 1 14 ; sound block.candle.extinguish ; item armor.chest air"
   # owner 2026-12-04: elytra pads work everywhere (was banks A,B,F / E only, so the castle and coral spruce pads never gave
   # one). All 293 spruce planks and 15 andesite slabs of the map are elytra pads (research pads.json).
   - "* | 0 -1 0 | spruce_planks | item armor.chest elytra"
-  - "* | 0 -1 0 | andesite_slab | clear trident ; item armor.chest elytra"
+  - "* | 0 -1 0 | andesite_slab | item armor.chest elytra"
   - "START | 0 0 0 | stone_stairs | uneffect jump_boost"
   - "START | 0 0 0 | stone_slab | uneffect jump_boost"
   - "START | 0 -1 0 | stone_stairs | uneffect jump_boost"
