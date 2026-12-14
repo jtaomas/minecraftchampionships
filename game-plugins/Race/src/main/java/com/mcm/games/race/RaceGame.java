@@ -641,7 +641,7 @@ final class RaceGame implements McmGame {
         }
         // owner 2026-12-12 (MCC): the round winner in one chat line
         if (!finishOrder.isEmpty() && racers.get(finishOrder.get(0)) != null)
-            ctx.broadcast("§f[▣] The winner of round " + round + " is §e" + racers.get(finishOrder.get(0)).name + "§f!");
+            ctx.broadcast("§bThe winner of this round is " + McmFx.sideColor(ctx, racers.get(finishOrder.get(0)).side) + racers.get(finishOrder.get(0)).name + "§b!");   // owner 2026-12-15 (MCC wording, cyan)
         for (Player p : online) {
             Racer r = racers.get(p.getUniqueId());
             if (r == null) continue;
@@ -669,6 +669,7 @@ final class RaceGame implements McmGame {
         for (String k : order) det.add(sidePts.get(k) + " pts");
         List<Racer> top = new ArrayList<>(racers.values());
         top.sort((a, b) -> Integer.compare(b.points, a.points));
+        // owner 2026-12-15: keep this top-5 list (owner likes it)
         StringBuilder sb = new StringBuilder("§6§lRace - final §7(points this game):");
         for (int i = 0; i < Math.min(5, top.size()); i++)
             sb.append("\n §e#").append(i + 1).append(" §f").append(top.get(i).name).append(" §7- §a").append(top.get(i).points);
@@ -1949,7 +1950,7 @@ final class RaceGame implements McmGame {
         int pts = s.placementPoints(place, racers.size()) + s.top10Bonus(place, racers.size());   // owner 2026-12-15: MCC ladder stretched to the field, x 6 / rounds
         r.places[round - 1] = place;
         r.points += pts;
-        ctx.addPoints(r.id, pts, "Finished in " + ordinal(place) + " place");
+        ctx.addPoints(r.id, pts, (chicken != null ? "You whacked a chicken, finishing in " : "You crossed the finish line, finishing in ") + ordinal(place) + " Place!");
         roundPts.merge(r.id, pts, Integer::sum);
         int bonus = fx == null ? 0 : bonusTotal(r);
         r.roundBonus = bonus;
@@ -1959,7 +1960,8 @@ final class RaceGame implements McmGame {
             roundPts.merge(r.id, bonus, Integer::sum);
         }
         String col = place == 1 ? "§6" : place == 2 ? "§f" : place == 3 ? "§c" : "§e";
-        McmFx.title(p, col + "§l" + ordinal(place), (chicken != null ? "§c§lWhack! §7" : "§a§lFinish! §7") + time(ms), 2, 40, 10);
+        // owner 2026-12-15 (MCC): no title at a finish, only the chat line, the coin burst and the hit; the time stays on the action bar
+        McmFx.actionBar(p, col + "§l" + ordinal(place) + " Place §7- " + time(ms));
         McmFx.sound(p, place <= 3 ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
         Location cl = chicken != null ? chicken.getLocation() : p.getLocation();
         if (chicken != null) McmFx.soundAt(cl, Sound.ENTITY_CHICKEN_HURT, 1.5f, 1.2f);
@@ -1967,8 +1969,8 @@ final class RaceGame implements McmGame {
         McmFx.burst(cl.clone().add(0, 0.5, 0), Color.WHITE, 24);
         McmFx.teamFirework(cl.clone().add(0, 1.5, 0), McmFx.sideColor(ctx, r.side), place <= 3);
         if (chicken != null) spawnWhackText(cl.clone().add(0, 1.3, 0));
-        ctx.broadcast("§a✔ " + McmFx.sideColor(ctx, r.side) + p.getName() + (chicken != null ? " §7whacked a chicken! §e" : " §7crossed the line! §e") + ordinal(place)
-                + " place §8(" + time(ms) + ", +" + pts + (bonus > 0 ? " §6+" + bonus + " line bonus§8" : "") + ")");
+        announceFinishToOthers(p, r, place, chicken != null);   // owner 2026-12-15 (MCC): everyone else reads "Name whacked ..., finishing in 2nd Place!"
+        if (bonus > 0) p.sendMessage("§6+" + bonus + " line bonus §7(" + bonusText(r) + ")");
         // to spectator, confined to the map
         if (p.isInsideVehicle()) p.leaveVehicle();
         removeBoat(r);
@@ -1982,6 +1984,34 @@ final class RaceGame implements McmGame {
         checkTeamBonus();
         ctx.setSidebarLines(sidebar());
         checkRoundEnd();
+    }
+
+    private static final net.kyori.adventure.key.Key MCC_ICON_FONT = net.kyori.adventure.key.Key.key("mcc", "icon");
+    private static final String[] MCC_TEAMS = {"Red", "Orange", "Yellow", "Lime", "Green", "Cyan", "Aqua", "Blue", "Purple", "Pink"};
+
+    /** owner 2026-12-15 (MCC): "[icon] <team icon> Name whacked a chicken, finishing in 2nd Place!" to everyone but the finisher (cyan, no coin prefix). */
+    private void announceFinishToOthers(Player finisher, Racer r, int place, boolean chicken) {
+        net.kyori.adventure.text.format.NamedTextColor aqua = net.kyori.adventure.text.format.NamedTextColor.AQUA;
+        String team = ctx == null ? null : ctx.teamOf(r.id);
+        int ti = team == null ? -1 : java.util.Arrays.asList(MCC_TEAMS).indexOf(team);
+        java.awt.Color ac = McmFx.sideColor(ctx, r.side).asBungee().getColor();
+        net.kyori.adventure.text.format.TextColor nc = ac == null ? net.kyori.adventure.text.format.NamedTextColor.WHITE
+                : net.kyori.adventure.text.format.TextColor.color(ac.getRGB() & 0xFFFFFF);
+        Set<Player> to = new java.util.LinkedHashSet<>(world.getPlayers());
+        to.addAll(participants());
+        to.remove(finisher);
+        for (Player v : to) {
+            net.kyori.adventure.text.Component icon;
+            if (McmFx.hasPack(v)) {
+                char glyph = ti < 0 ? '\uE00B' : (char) ('\uE010' + ti);
+                icon = net.kyori.adventure.text.Component.text(String.valueOf(glyph), net.kyori.adventure.text.format.NamedTextColor.WHITE).font(MCC_ICON_FONT);
+            } else icon = net.kyori.adventure.text.Component.text("\u25A0", nc);
+            v.sendMessage(net.kyori.adventure.text.Component.text("[\u25B6] ", aqua)
+                    .append(icon).append(net.kyori.adventure.text.Component.space())
+                    .append(net.kyori.adventure.text.Component.text(finisher.getName(), nc))
+                    .append(net.kyori.adventure.text.Component.text((chicken ? " whacked a chicken" : " crossed the finish line")
+                            + ", finishing in " + ordinal(place) + " Place!", aqua)));
+        }
     }
 
     private void spawnWhackText(Location l) {

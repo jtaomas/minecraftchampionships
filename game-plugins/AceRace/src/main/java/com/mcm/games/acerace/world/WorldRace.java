@@ -356,6 +356,7 @@ public final class WorldRace implements McmGame {
                 // owner 2026-12-04: MCC lap line, lap time and best lap (MCC 17 Ace Race chat)
                 r.stageTicks.add(tick);
                 int lapTicks = tick - r.lapStartTick;
+                final int prevBest = r.bestLapTicks;   // owner 2026-12-15: the reference for the MCC lap delta
                 if (r.bestLapTicks < 0 || lapTicks < r.bestLapTicks) r.bestLapTicks = lapTicks;
                 r.lapStartTick = tick;
                 r.lapTimes.add(lapTicks);
@@ -373,8 +374,8 @@ public final class WorldRace implements McmGame {
                     clearPadEffects(p);
                     flash(p, r, paid, "Lap " + (r.lap - 1) + "/" + map.laps + " completed");
                     r.splitTick = tick;
-                    McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "LAP " + r.lap + "/" + map.laps,
-                            ChatColor.GRAY + "Keep going", 3, 30, 5);
+                    // owner 2026-12-15 (MCC): green "Lap n/N" with the time delta under it (green up-arrow = ahead of your best lap)
+                    McmFx.title(p, ChatColor.GREEN + "Lap " + (r.lap - 1) + "/" + map.laps, lapDelta(lapTicks, prevBest), 3, 30, 8);
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1.2f);
                 } else {
                     finish(p, r);
@@ -404,7 +405,9 @@ public final class WorldRace implements McmGame {
                 + (bonus > 0 ? " You earned " + shownBonus + " extra coins as a bonus!" : "");
         if (scoring.placePoints(r.place) > 0) scoring.place(ctx, r.id, r.place, line);
         else p.sendMessage(Component.text(line, NamedTextColor.GREEN));
-        McmFx.title(p, " ", ChatColor.WHITE + "You finished in " + ChatColor.YELLOW + RaceTimes.ordinal(r.place) + " place", 5, 50, 10);
+        // owner 2026-12-15 (MCC): the green "Lap n/N" title with the delta, then "You finished in 1st place" on the action bar
+        McmFx.title(p, ChatColor.GREEN + "Lap " + map.laps + "/" + map.laps, lapDelta(r.lapTimes.isEmpty() ? 0 : r.lapTimes.get(r.lapTimes.size() - 1), prevBestBeforeFinish(r)), 5, 40, 10);
+        McmFx.actionBar(p, ChatColor.WHITE + "You finished in " + RaceTimes.ordinal(r.place) + " place");
         // owner 2026-12-12 (MCC 8 footage): "Your lap times:" with each lap under it, the best one in gold
         if (!r.lapTimes.isEmpty()) {
             p.sendMessage(Component.text("Your lap times:", NamedTextColor.AQUA));
@@ -418,6 +421,21 @@ public final class WorldRace implements McmGame {
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         strip(p);
         McmSpectator.makeSpectator(p, startLoc());
+    }
+
+    /** MCC lap delta under the lap title: "▲-00:00.05" (green, faster than the best earlier lap) / "▼+00:00.38" (red); blank on the first lap. */
+    private static String lapDelta(int lapTicks, int refTicks) {
+        if (refTicks < 0) return "";
+        long d = (lapTicks - refTicks) * 50L;
+        String t = RaceTimes.clock(Math.abs(d));
+        return d <= 0 ? ChatColor.GREEN + "\u25B2-" + t : ChatColor.RED + "\u25BC+" + t;
+    }
+
+    /** Best lap among the laps before the last one (the finish lap's reference), -1 when there is none. */
+    private static int prevBestBeforeFinish(Racer r) {
+        int best = -1;
+        for (int i = 0; i < r.lapTimes.size() - 1; i++) if (best < 0 || r.lapTimes.get(i) < best) best = r.lapTimes.get(i);
+        return best;
     }
 
     private void respawn(Player p, Racer r) {
@@ -1204,7 +1222,7 @@ public final class WorldRace implements McmGame {
         List<Racer> top = racers.values().stream().filter(r -> r.finished)
                 .sorted(Comparator.comparingInt(r -> r.place)).limit(10).toList();
         if (ctx != null) {
-            ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "ACE RACE - " + reason);
+            ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "ACE RACE " + ChatColor.GRAY + "- " + ("Time".equals(reason) ? "time is up!" : "All finished".equals(reason) ? "everyone has finished!" : reason));
             // owner 2026-12-04: the top-10 finish times go into the core's end-of-game recap (after "Top players")
             // instead of Ace Race's own top-5 chat list
             Map<UUID, Long> times = new LinkedHashMap<>();

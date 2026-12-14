@@ -1029,7 +1029,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         phaseTotalSeconds = grace;
         ctx.broadcast(ChatColor.GREEN + "GO! " + ChatColor.YELLOW + "Grace period active for " + grace + "s! Enchanting & anvils have infinite levels!");
         for (Player p : ctx.participants()) {
-            p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.2f);
+            if (!McmFx.packSound(p, "mcc.go", 0.8f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.2f);
         }
         if (mainTask == null) {
             startTickLoop();
@@ -1039,11 +1039,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private void startActivePhase() {
         phase = Phase.ACTIVE;
-        ctx.broadcast(ChatColor.RED + "Grace period has ended! PvP is now ENABLED!");
-        double killShown = scaleCoins(plugin.getConfig().getInt("coins.kill", 65));
-        ctx.broadcast(ChatColor.GOLD + "Coins this round: " + ChatColor.YELLOW + "Kill " + fmt(killShown)
-                + ChatColor.GRAY + " · " + ChatColor.YELLOW + "Coin Crate " + fmt(crateCoins()) + ChatColor.GRAY + " (worth "
-                + Math.max(1, Math.round(crateCoins() / Math.max(1.0, killShown))) + " kills)");
+        ctx.broadcast(ChatColor.RED + "[⚠] The grace period has ended. PvP enabled!");   // MCC FS frame 024355
         for (Player p : ctx.participants()) {
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.0f);
         }
@@ -1082,7 +1078,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             if (!stageWarned && stageSecondsLeft <= 30 && stageSecondsLeft > 0) {
                 stageWarned = true;
                 int secs = stageSecondsLeft;
-                ctx.broadcast(ChatColor.RED + "[!] " + ChatColor.GRAY + "The border will start shrinking in " + secs + " seconds.");
+                ctx.broadcast(ChatColor.RED + "[⚠] The border will start shrinking in " + secs + " seconds.");   // MCC: whole line red, [⚠] prefix
                 for (Player p : ctx.participants()) {
                     McmFx.title(p, "", ChatColor.GOLD + (isFinalStage() ? "Final shrink" : "Border shrinking")
                             + " in " + secs + "s", 0, 30, 10);
@@ -1100,7 +1096,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 // barely moved before the round ended), so it is on the ground when Last Stand starts.
                 if (fin && plugin.getConfig().getBoolean("border.height-limit.with-final-shrink", true))
                     startHeightLimit(Math.max(5, st.shrinkSeconds()));
-                ctx.broadcast(ChatColor.RED + "[!] " + ChatColor.GRAY + (fin ? "The border is making its final shrink!" : "The border is shrinking!"));
+                ctx.broadcast(ChatColor.RED + "[⚠] " + (fin ? "The border is making its final shrink!" : "The border is shrinking!"));   // MCC FS frame 024855
                 for (Player p : ctx.participants()) {
                     McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + (fin ? "FINAL SHRINK!" : "BORDER SHRINKING!"),
                             ChatColor.YELLOW + "Get inside the border", 0, 50, 15);
@@ -1296,7 +1292,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 && refillAt > 0 && !chestsRefilled && elapsed >= refillAt) {
             chestsRefilled = true;
             refillActiveChests();
-            ctx.broadcast(ChatColor.AQUA + "[!] " + ChatColor.GRAY + "The middle chests have been restocked! Fresh loot in the centre, go fight for it.");
+            ctx.broadcast(ChatColor.RED + "[⚠] The middle chests have been restocked!");
             for (Player p : ctx.participants()) {
                 McmFx.title(p, ChatColor.AQUA + "" + ChatColor.BOLD + "MIDDLE CHESTS REFILLED!", ChatColor.YELLOW + "New loot in the centre", 0, 50, 15);
                 p.playSound(p.getLocation(), Sound.BLOCK_CHEST_OPEN, 1.0f, 1.0f);
@@ -1415,10 +1411,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         CoinCrate crate = new CoinCrate(chosen, dropSeconds, breakSeconds * 20);
         activeCrates.add(crate);
 
-        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "★ COIN CRATE " + ChatColor.YELLOW + "worth " + fmt(crateCoins())
-                + " coins" + ChatColor.GOLD + " incoming in " + dropSeconds + "s at "
-                + ChatColor.AQUA + chosen.getBlockX() + ", " + chosen.getBlockY() + ", " + chosen.getBlockZ()
-                + ChatColor.GRAY + " (white beam, your compass points to the nearest crate)");
+        airdropChat("incoming", chosen, null);
         for (Player p : ctx.participants()) {
             McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "COIN CRATE INCOMING",
                     ChatColor.YELLOW + "" + fmt(crateCoins()) + " coins for your team " + ChatColor.GRAY + "· follow the beam", 5, 50, 10);
@@ -1452,9 +1445,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         meta.setPower(1);
         fw.setFireworkMeta(meta);
 
-        ctx.broadcast(ChatColor.GREEN + "" + ChatColor.BOLD + "★ COIN CRATE LANDED at "
-                + ChatColor.AQUA + crate.loc.getBlockX() + ", " + crate.loc.getBlockY() + ", " + crate.loc.getBlockZ()
-                + ChatColor.GRAY + " (green beam) " + ChatColor.YELLOW + "Break it for " + fmt(crateCoins()) + " team coins!");
+        airdropChat("landed", crate.loc, null);
         for (Player p : ctx.participants()) {
             McmFx.title(p, ChatColor.GREEN + "" + ChatColor.BOLD + "COIN CRATE LANDED",
                     ChatColor.YELLOW + "" + fmt(crateCoins()) + " coins " + ChatColor.GRAY + "· your compass points to it", 5, 50, 10);
@@ -1577,7 +1568,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         double pts = crateCoins();
         if (side != null) {
             if (pts > 0) ctx.addTeamCoins(side, pts, "Coin Crate");
-            ctx.broadcast(ctx.sideLabel(side) + ChatColor.LIGHT_PURPLE + " broke open a Coin Crate! (+" + fmt(pts) + " team coins)");
+            airdropChat("looted by " + McmFx.sideColor(ctx, side) + breaker.getName() + ChatColor.AQUA, crate.loc, breaker);
         }
         // MCC since MCC 18: coin crates hold coins only. No gear drops.
     }
@@ -2092,11 +2083,27 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (victimSide != null && !isSideAlive(victimSide) && !eliminationOrder.contains(victimSide)) {
             eliminationOrder.add(victimSide);
             int remainingSides = countLivingSides();
-            ctx.broadcast(ChatColor.RED + "☠ " + ctx.sideLabel(victimSide) + ChatColor.RED
-                    + " has been eliminated! (" + remainingSides + " teams remaining)");
+            ctx.broadcast(ChatColor.RED + "☠ " + ctx.sideLabel(victimSide) + ChatColor.RED + " was eliminated!");
+            // MCC: every member of the team is told their place (frame RSR/TCC: "Your team was eliminated, you achieved 3rd Place!")
+            String placeMsg = ChatColor.AQUA + "[⚠] Your team was eliminated, you achieved " + ordinal(remainingSides + 1) + " Place!";
+            for (Map.Entry<UUID, String> e : sideOfPlayer.entrySet()) {
+                Player tp = victimSide.equals(e.getValue()) ? Bukkit.getPlayer(e.getKey()) : null;
+                if (tp != null) tp.sendMessage(placeMsg);
+            }
         }
 
+        // MCC milestone line: "Only 5 players remain!" (5 down to 2)
+        if (alive.size() >= 2 && alive.size() <= 5 && startPlayers > 5) ctx.broadcast(ChatColor.AQUA + "[⚠] Only " + alive.size() + " players remain!");
         checkWinCondition();
+    }
+
+    /** MCC airdrop chat, per player with their own distance: "Airdrop incoming/landed N blocks from you!", "Airdrop looted by Team Name N blocks from you!". */
+    private void airdropChat(String what, Location at, Player excl) {
+        for (Player p : ctx.participants()) {
+            if (p.getWorld() != at.getWorld()) continue;
+            long d = Math.round(Math.hypot(p.getLocation().getX() - at.getX(), p.getLocation().getZ() - at.getZ()));
+            p.sendMessage(ChatColor.AQUA + "[✉] Airdrop " + what + " " + d + " blocks from you!");
+        }
     }
 
     private Player resolveRecentAttacker(UUID victimId) {
@@ -2186,7 +2193,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         roundRecap(order);
         if (!order.isEmpty()) {
             String head = roundMaps.size() > 1 ? "The winner of round " + (roundIndex + 1) + " is " : "The winner of this round is ";
-            ctx.broadcast("§f[▣] " + head + ctx.sideLabel(order.get(0)) + "§f!");
+            ctx.broadcast("§b[▣] " + head + ctx.sideLabel(order.get(0)) + "§b!");
         }
         for (Map.Entry<UUID, String> e : sideOfPlayer.entrySet()) {
             int place = order.indexOf(e.getValue());

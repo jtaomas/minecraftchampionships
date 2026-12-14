@@ -736,7 +736,7 @@ public final class BattleBoxGame implements McmGame {
                 if (secondsLeft > 0 && secondsLeft <= 3) {
                     McmFx.countdownTitle(inMatches(), "Starting in", secondsLeft);   // MCC countdown style
                     for (Player p : inMatches()) {
-                        McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.4f - 0.2f * (secondsLeft - 1));
+                        if (!McmFx.packSound(p, "mcc.countdown", 1f, 1f)) McmFx.sound(p, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.4f - 0.2f * (secondsLeft - 1));
                     }
                 }
                 if (secondsLeft <= 0) startFight();
@@ -916,9 +916,8 @@ public final class BattleBoxGame implements McmGame {
                     m.alive.add(u);
                     prep(p, GameMode.SURVIVAL);   // survival: the centre tool must be able to break blocks
                     giveKit(p, k, m.dyeOf(s));
-                    McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + "FIGHT!", ChatColor.YELLOW + "Fill the centre with "
-                            + Side.chatFor(m.dyeOf(s)) + Side.niceName(m.dyeOf(s)), 0, 30, 10);
-                    McmFx.sound(p, Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f, 1.5f);
+                    p.clearTitle();   // MCC shows no GO!/FIGHT! title: the countdown just ends with the go cue (ANIMATIONS C5)
+                    if (!McmFx.packSound(p, "mcc.go", 1f, 1f)) McmFx.sound(p, Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f, 1.5f);
                     McmFx.sound(p, Sound.BLOCK_PISTON_EXTEND, 1f, 0.7f);
                 }
             }
@@ -1147,7 +1146,7 @@ public final class BattleBoxGame implements McmGame {
                 } else if (winner == s) {
                     McmFx.title(p, ChatColor.GREEN + "" + ChatColor.BOLD + "ROUND WON!", ChatColor.GRAY + reason, 5, 50, 10);
                     p.sendMessage("§f[▣] §aYou won the round against " + (s == m.a ? m.b : m.a).label + "§a!");
-                    McmFx.sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
+                    if (!McmFx.packSound(p, "mcc.victory.big_success", 0.7f, 1f)) McmFx.sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
                 } else {
                     McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + "ROUND LOST", winner.label + ChatColor.GRAY + " " + reason, 5, 50, 10);
                     p.sendMessage("§e[▶] §cYou lost the round to " + winner.label + "§c.");

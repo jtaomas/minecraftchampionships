@@ -643,7 +643,7 @@ public final class ParkourWarriorGame implements McmGame {
     }
 
     private void onFall(Player p, Run r, double x, double z) {
-        onFall(p, r, x, z, linearCourse() ? ChatColor.RED + "You fell! Returning to last checkpoint..." : ChatColor.RED + "You fell! Back to your last checkpoint.");
+        onFall(p, r, x, z, linearCourse() ? ChatColor.RED + "You fell. Returning to last checkpoint." : ChatColor.RED + "You fell. Returning to last checkpoint.");
     }
 
     // =====================================================================================
@@ -708,7 +708,7 @@ public final class ParkourWarriorGame implements McmGame {
         if (fc > 0) ctx.addObjectiveCoins(r.id, fc, null, "Course completed");
         ctx.showObjectiveBanner(p.getUniqueId(), "COURSE COMPLETED!", "Entire course");
         McmFx.teamFirework(p.getLocation().add(0, 1, 0), McmFx.sideColor(ctx, r.sideKey), true);
-        McmFx.sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+        if (!McmFx.packSound(p, "mcc.victory.win", 1f, 1f)) McmFx.sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         makeSpectator(p);
         checkAllDone();
     }
@@ -817,7 +817,9 @@ public final class ParkourWarriorGame implements McmGame {
         r.coins += pts;
         String what = o.kind() == Kind.MAIN ? "Checkpoint " + mainDone(r) + " completed" : "Bonus: " + o.name();
         if (o.kind() == Kind.MAIN) r.stageTick = tick;
-        p.sendMessage(ChatColor.WHITE + "You completed " + ChatColor.YELLOW + o.name() + ChatColor.WHITE + "!");
+        // MCC chat: "You completed <challenge> and earned a <TIER> medal!" (main = stone, bonus tracks 1/2/3 = bronze/silver/gold)
+        String tier = o.kind() == Kind.MAIN ? "§7STONE" : o.index() == 1 ? "§6BRONZE" : o.index() == 2 ? "§fSILVER" : "§eGOLD";
+        p.sendMessage(ChatColor.WHITE + "You completed " + ChatColor.YELLOW + o.name() + ChatColor.WHITE + " and earned a " + tier + ChatColor.WHITE + " medal!");
         if (pts > 0) ctx.addObjectiveCoins(r.id, pts, null, what);
         giveItems(p, r);
     }
@@ -848,7 +850,7 @@ public final class ParkourWarriorGame implements McmGame {
         if (ec > 0) ctx.addObjectiveCoins(r.id, ec, null, "You finished the " + CourseWorld.cap(d.name()) + " ending");
         ctx.showObjectiveBanner(p.getUniqueId(), "COURSE COMPLETED!", d.name() + " ENDING");
         McmFx.teamFirework(p.getLocation().add(0, 1, 0), McmFx.sideColor(ctx, r.sideKey), true);
-        McmFx.sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+        if (!McmFx.packSound(p, "mcc.victory.win", 1f, 1f)) McmFx.sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         makeSpectator(p);
         checkAllDone();
     }

@@ -168,6 +168,9 @@ public final class DodgeboltGame implements McmGame, Listener {
         ctx.broadcast(ChatColor.GRAY + "Eliminate each other with 1-shot-kill arrows. There are only ever " + arrowsInPlay
                 + " arrows in play. The arena shrinks as more arrows are fired, so don't fall. First to " + roundsToWin
                 + " round wins takes the crown.");
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!McmFx.packSound(p, "mcc.crowd.cheer", 0.7f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 0.6f, 1f);
+        }
         if (testMode) ctx.broadcast(ChatColor.YELLOW + "Only one finalist group: running in test mode (rounds end on the timer).");
 
         repeat(this::secondTick, 20L, 20L);
@@ -592,6 +595,15 @@ public final class DodgeboltGame implements McmGame, Listener {
             ctx.broadcast(ChatColor.GOLD + "" + groups[winner].label() + ChatColor.WHITE + " win round " + round + "!"
                     + ChatColor.GRAY + "  (" + ChatColor.stripColor(scoreLine()) + ")" + (reason != null ? ChatColor.GRAY + " " + reason : ""));
             playAll("mcc.crowd.cheer", Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1f);
+            // Round sting (MCC plays its round-end music here): the winning side hears the big success cue.
+            for (Player wp : onlineMembers(winner)) {
+                if (!McmFx.packSound(wp, "mcc.victory.big_success", 0.7f, 1f)) wp.playSound(wp.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
+            }
+            // Match point: the crowd roars again a beat later and the title says so.
+            if (!testMode && matchWinner() < 0 && score[winner] == roundsToWin - 1 && score[winner] > score[1 - winner]) {
+                sub += ChatColor.RED + "" + ChatColor.BOLD + "  MATCH POINT";
+                later(() -> playAll("mcc.crowd.cheer", Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 0.8f), 30L);
+            }
         } else {
             sub = ChatColor.GRAY + "Draw. " + (reason == null ? "" : reason + " ") + scoreLine();
             ctx.broadcast(ChatColor.GOLD + "» " + ChatColor.GRAY + "Round " + round + " is a draw. " + (reason == null ? "" : reason));
@@ -779,6 +791,10 @@ public final class DodgeboltGame implements McmGame, Listener {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!McmFx.packSound(p, "mcc.victory.win", 1f, 1f)) p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             McmFx.packSound(p, "mcc.crowd.cheer", 0.8f, 1f);
+            McmFx.packSound(p, "mcc.victory.big_success", 0.6f, 1f);
+        }
+        for (int k = 1; k <= 3; k++) {
+            later(() -> { for (Player p : Bukkit.getOnlinePlayers()) McmFx.packSound(p, "mcc.crowd.cheer", 0.5f, 1f); }, 60L * k);
         }
         // The champions stand in the middle of their half for the fireworks; everyone else stays in the stands.
         List<Player> champs = onlineMembers(w);
@@ -890,6 +906,10 @@ public final class DodgeboltGame implements McmGame, Listener {
             ctx.broadcast(ChatColor.DARK_GRAY + "☠ " + vName + ChatColor.GRAY + (fell ? " fell into the lava" : " is out"));
         }
         if (!McmFx.packSound(victim, "mcc.death", 1f, 1f)) victim.playSound(victim.getLocation(), Sound.ENTITY_PLAYER_HURT, 1f, 0.8f);
+        // The stands react to every elimination (spectators and finalists hear it, quieter than the cheer for a round).
+        if (state == State.LIVE) for (Player sp : world.getPlayers()) {
+            if (!sp.equals(victim)) McmFx.packSound(sp, "mcc.crowd.cheer", 0.3f, 1.15f);
+        }
         // MCC has no victim title (HUD audit, Dodgebolt "Elimination title"): the chat line + sound are the feedback
         victim.setFireTicks(0);
         toCrowd(victim, arena.rimSpot(g, seatCounter++));

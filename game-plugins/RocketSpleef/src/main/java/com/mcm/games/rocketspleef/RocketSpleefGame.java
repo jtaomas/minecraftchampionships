@@ -435,7 +435,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
                     McmFx.title(p, Title.title(Component.text("Dropping in", NamedTextColor.AQUA),
                             Component.text("> " + sec + " <", sec <= 3 ? NamedTextColor.RED : NamedTextColor.WHITE),
                             Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ZERO)));
-                    p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, sec <= 3 ? 1.6f : 1.0f);
+                    if (!McmFx.packSound(p, "mcc.countdown", 1f, 1f)) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, sec <= 3 ? 1.6f : 1.0f);
                 }
             }
         }
@@ -477,6 +477,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
                     if (p == null) continue;
                     p.clearTitle();
                     p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_FLAP, 0.8f, 1.2f);
+                    McmFx.packSound(p, "mcc.go", 1f, 1f);   // MCC: the floor-open release cue
                 }
             }
             case ACTIVE -> startTntTime();
@@ -750,7 +751,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
         if (victim != null) {
             victim.getInventory().clear();
             SpectatorGuard.makeSpectator(victim, spectatorHome());
-            victim.playSound(victim.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.4f, 1.6f);
+            if (!McmFx.packSound(victim, "mcc.death", 1f, 1f)) victim.playSound(victim.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.4f, 1.6f);
         }
         // [MCC] Rush placement: the player out now takes place (players still alive + 1)
         if (phase == Phase.ACTIVE || phase == Phase.TNT_TIME) payPlacement(victimId, alive.size() + 1); // not after the round ended
@@ -770,11 +771,30 @@ public final class RocketSpleefGame implements McmGame, Listener {
             ctx.broadcast("§c" + vName + " §7fell off the map and eliminated themselves!");
         }
         String team = ctx.teamOf(victimId);
+        boolean teamWiped = false;
         if (team != null) {
             boolean left = false;
             for (UUID id : alive) if (team.equals(ctx.teamOf(id))) { left = true; break; }
-            if (!left) ctx.broadcast("§e" + team + " §7have all been eliminated!");
+            teamWiped = !left;
+            // MCC chat: "<Team> was eliminated." (team colour, no exclamation mark)
+            if (teamWiped) ctx.broadcast(McmFx.sideColor(ctx, "TEAM:" + team) + team + " §7was eliminated.");
         }
+        // MCC [VOD TCC]: the player out gets "<Name>, you achieved 36th Place!" (team wiped: "Your team was eliminated, ...")
+        if ((phase == Phase.ACTIVE || phase == Phase.TNT_TIME) && victim != null) {
+            int place = alive.size() + 1;
+            victim.sendMessage(teamWiped ? "§7Your team was eliminated, you achieved §f" + ordinal(place) + " Place§7!"
+                    : "§7" + vName + ", you achieved §f" + ordinal(place) + " Place§7!");
+        }
+        // MCC: "Only N players remain!" in the last few
+        if ((phase == Phase.ACTIVE || phase == Phase.TNT_TIME) && startCount > 3 && (alive.size() == 3 || alive.size() == 2)) {
+            ctx.broadcast("§7Only §f" + alive.size() + " §7players remain!");
+        }
+    }
+
+    private static String ordinal(int n) {
+        int m100 = n % 100;
+        if (m100 >= 11 && m100 <= 13) return n + "th";
+        return n + switch (n % 10) { case 1 -> "st"; case 2 -> "nd"; case 3 -> "rd"; default -> "th"; };
     }
 
     /** [MCC] Rocket Spleef Rush placement pay (150, 125, ... 65 for 1st-10th; nothing below 10th). */
@@ -819,10 +839,14 @@ public final class RocketSpleefGame implements McmGame, Listener {
         for (UUID id : alive) { Player p = Bukkit.getPlayer(id); if (p != null) names.add(p.getName()); }
         if (timeRanOut) ctx.broadcast("§eThe time ran out! Last players standing: §a" + String.join(", ", names));
         ctx.broadcast("§e§lRound Over!" + (names.isEmpty() ? "" : " §7Survivors: §a" + names.size()));
+        for (int i = 0; i < ranked.size(); i++) {
+            Player sp = Bukkit.getPlayer(ranked.get(i));
+            if (sp != null) sp.sendMessage("§7" + sp.getName() + ", you achieved §f" + ordinal(i + 1) + " Place§7!");
+        }
         // owner 2026-12-12 (MCC): the round winner (highest survivor) in one chat line
         if (!ranked.isEmpty()) {
             Player w = Bukkit.getPlayer(ranked.get(0));
-            if (w != null) ctx.broadcast("§f[▣] The winner of this round is §e" + w.getName() + "§f!");
+            if (w != null) ctx.broadcast("§b[▣] The winner of this round is " + w.getName() + "!");
         }
         // owner 2026-12-12: the round's top 5 (survivors by height, then last out first) with their knockouts
         List<UUID> order = new ArrayList<>(ranked);
@@ -831,6 +855,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
         for (int i = 0; i < Math.min(5, order.size()); i++) top.add("§f" + (i + 1) + ". " + koName(order.get(i)) + " §7- §f" + koText(roundKo.getOrDefault(order.get(i), 0)));
         if (!top.isEmpty()) try { ctx.recapBlock("Round " + round + " top 5 players:", top, true); } catch (Throwable ignored) { }
         for (Player p : ctx.participants()) {
+            if (alive.contains(p.getUniqueId()) && !McmFx.packSound(p, "mcc.victory.win", 1f, 1f)) p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
             McmFx.title(p, Title.title(Component.text("Round Over!", NamedTextColor.RED, TextDecoration.BOLD), Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(2500), Duration.ofMillis(400))));
         }

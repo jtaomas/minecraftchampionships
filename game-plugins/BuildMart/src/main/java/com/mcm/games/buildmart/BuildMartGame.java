@@ -645,7 +645,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             if (pregameLeft <= 5 && pregameLeft > 0) {
                 McmFx.countdownTitle(online(), "Starting in", pregameLeft);   // shared MCC countdown style
                 for (Player p : online()) {
-                    p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
+                    if (!McmFx.packSound(p, "mcc.countdown", 1f, 1f)) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                 }
             }
             if (pregameLeft <= 0) {
@@ -657,7 +657,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
                 for (Player p : online()) {
                     p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
                     McmFx.actionBar(p, "§7Head through the portal into Build Mart");
-                    p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
+                    if (!McmFx.packSound(p, "mcc.go", 1f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
                 }
             }
             return;
@@ -907,7 +907,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         }
         for (Player p : members) {
             p.sendMessage(lc(gold ? "§6Your team memorised the Golden Build §e" + d.name + " §7(§6" + "★".repeat(goldStars) + "§7)"
-                    : "§fYour team completed §e" + d.name + " §7(" + d.starString() + ")"));
+                    : "§fYour team was §e" + ordinalOf(completions.get(d.id)) + " §fto complete §e" + d.name));   // MCC chat: "Your team was 6th to complete <build>"
             // MCC [BM05]: "BUILD COMPLETED!" is the dark objective box (green over the white build name), not a title
             if (gold) McmFx.title(p, Title.title(lc("§6§lGOLDEN BUILD!"), lc("§f" + d.name),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(300))));
@@ -915,7 +915,12 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, gold ? 1.5f : 1.2f);
         }
         if (gold) broadcast("§6§lGOLDEN BUILD! §r" + (ctx == null ? "" : ctx.sideLabel(t.side)) + " §fmemorised §e" + d.name + "§f!");
-        else broadcast(ctx == null ? "" : ctx.sideLabel(t.side) + " §fcompleted §e" + d.name + "§f! §7(" + completions.get(d.id) + "x)");
+        else {
+            // MCC chat for everyone else: "<team> were 5th to complete <build>"
+            String line = (ctx == null ? "" : ctx.sideLabel(t.side)) + " §fwere §e" + ordinalOf(completions.get(d.id)) + " §fto complete §e" + d.name;
+            if (ctx == null) broadcast(line);
+            else for (Player o : ctx.participants()) if (!members.contains(o)) o.sendMessage(lc(line));
+        }
         plugin.getLogger().info("[bm] " + t.side + " completed " + d.id + (gold ? " (GOLD)" : "") + " slot " + (s + 1)
                 + " for " + coins + " coins (" + coins * members.size() + " team coins)");
         int px = MallMap.plotX(t.room, s), pz = MallMap.copyZ();

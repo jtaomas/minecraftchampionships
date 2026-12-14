@@ -2270,6 +2270,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         if (roundNumber < maxRounds) {
             roundNumber++;
             long gapTicks = Waits.ticks(80L); // fast-test: <= 1 s
+            McmFx.roundOver(Bukkit.getOnlinePlayers(), ChatColor.GRAY + "Round " + (roundNumber - 1) + " of " + maxRounds + " complete");
             broadcast(ChatColor.YELLOW + "Round over (" + reason + ")! Next round (" + roundNumber + "/" + maxRounds + ") in " + secondsLabel(gapTicks) + "...");
             GameType active = currentGame;
             Runnable next = () -> {
@@ -2340,7 +2341,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         final boolean[] ranAfter = {false};
         final Runnable afterOnce = () -> { if (ranAfter[0]) return; ranAfter[0] = true; after.run(); };
         final int shownTeams = Math.min(placeKeys.size(), 3);
-        final long revealTicks = shownTeams == 0 ? 0L : (shownTeams - 1) * 50L + 60L;
+        final long revealTicks = shownTeams == 0 ? 0L : 60L;
         final long holdTicks = (wasChampionship && !championshipOver && !McmApi.isFastTest()) ? Math.max(0L, 400L - revealTicks) : 0L;
         final List<net.kyori.adventure.text.Component> topLines = (wasChampionship && !recappedFinal) ? topPlayersLines() : List.of();
         final Runnable afterReveal = () -> {

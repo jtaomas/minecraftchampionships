@@ -737,7 +737,7 @@ public final class BingoGame implements McmGame, Listener {
             if (countdown > 0) {
                 McmFx.countdownTitle(ctx.participants(), "Starting in", countdown);   // shared MCC countdown style
                 for (Player p : ctx.participants()) {
-                    p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
+                    if (!McmFx.packSound(p, "mcc.countdown", 1f, 1f)) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                 }
                 countdown--;
             } else {
@@ -747,7 +747,7 @@ public final class BingoGame implements McmGame, Listener {
                 for (Player p : ctx.participants()) {
                     p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
                     McmFx.actionBar(p, txt("§7Click your card to see it"));
-                    p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
+                    if (!McmFx.packSound(p, "mcc.go", 1f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
                 }
             }
             if (phase == Phase.COUNTDOWN) ctx.setTimer(Math.max(0, countdown), FastTest.secs(COUNTDOWN_SECONDS), McmGameContext.GAME_STARTING_IN);
@@ -852,7 +852,7 @@ public final class BingoGame implements McmGame, Listener {
             for (Player m : members(side)) {
                 McmFx.title(m, Title.title(txt("§6§lFULL CARD!"), txt("§f+" + cfg.bingoFullCard + " team coins"),
                         Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2500), Duration.ofMillis(500))));
-                m.playSound(m.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+                if (!McmFx.packSound(m, "mcc.victory.big_success", 1f, 1f)) m.playSound(m.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             }
             finishedSideSpectates(side);
         }

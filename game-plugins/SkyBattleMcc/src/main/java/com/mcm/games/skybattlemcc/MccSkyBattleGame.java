@@ -946,7 +946,7 @@ public final class MccSkyBattleGame implements McmGame {
         }
         if (p != null && p.isOnline()) {
             McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + "ELIMINATED", kp != null && enemyKill ? ChatColor.GRAY + "by " + coloured(killer) : "", 0, 40, 15);
-            McmFx.sound(p, Sound.ENTITY_ITEM_BREAK, 1f, 0.6f);
+            if (!McmFx.packSound(p, "mcc.death", 1f, 1f)) McmFx.sound(p, Sound.ENTITY_ITEM_BREAK, 1f, 0.6f);
             McmFx.burst(p.getLocation().add(0, 1, 0), McmFx.colorOf(side == null ? ChatColor.WHITE : sideColour.getOrDefault(side, ChatColor.WHITE)), 40);
         }
         if (settings.announceRemaining.contains(alive.size()) && alive.size() > 0 && aliveSides().size() > 1) {
@@ -980,6 +980,11 @@ public final class MccSkyBattleGame implements McmGame {
                 eliminatedSides.add(side);
                 sidePlace.put(side, aliveSides().size() + 1);
                 McmFx.teamEliminated(side, ctx);
+                // MCC: "Your team was eliminated, you achieved 3rd Place!" to every member (endgame_chat frames)
+                for (UUID u : sideMembers.getOrDefault(side, List.of())) {
+                    Player tp = Bukkit.getPlayer(u);
+                    if (tp != null) tp.sendMessage(ChatColor.AQUA + "[⚠] Your team was eliminated, you achieved " + ordinal(aliveSides().size() + 1) + " Place!");
+                }
             }
         }
         updateSidebar();
@@ -1041,7 +1046,9 @@ public final class MccSkyBattleGame implements McmGame {
         plugin.getLogger().info("[SBM] round " + round + " END (" + reason + ") winner=" + winner + " places=" + sidePlace + " scored=" + roundScored);
         String head = winner == null ? ChatColor.GRAY + "No winner" : ctx.sideLabel(winner) + ChatColor.GOLD + " wins the round!";
         boolean last = round >= settings.rounds;
-        ctx.broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "Round " + round + " over! " + ChatColor.RESET + head + ChatColor.GRAY + " (" + reason + ")");
+        // MCC: cyan "The winner of this round is <team>!" (endgame_chat frames); the reason stays in the server log
+        if (winner != null) ctx.broadcast(ChatColor.AQUA + "[▣] The winner of this round is " + ctx.sideLabel(winner) + ChatColor.AQUA + "!");
+        else ctx.broadcast(ChatColor.GRAY + "[▣] Round " + round + " ended with no winner (" + reason + ").");
         // owner 2026-12-12: the round's top 5 team placements
         List<Map.Entry<String, Integer>> placed = new ArrayList<>(sidePlace.entrySet());
         placed.sort(Map.Entry.comparingByValue());
@@ -1050,7 +1057,7 @@ public final class MccSkyBattleGame implements McmGame {
         if (!pl.isEmpty()) try { ctx.recapBlock("Round " + round + " team placements:", pl, true); } catch (Throwable ignored) { }
         List<Player> everyone = new ArrayList<>(ctx.participants());
         McmFx.title(everyone, ChatColor.GOLD + "" + ChatColor.BOLD + (last ? "Game Over!" : "Round Over!"), head, 5, 60, 15);
-        McmFx.sound(everyone, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+        for (Player p : McmFx.packSound(everyone, "mcc.victory.big_success", 0.5f, 1f)) McmFx.sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1f);
         for (Player p : onlineOf(alive)) p.setInvulnerable(true);
         List<Player> winnerPlayers = new ArrayList<>();
         if (winner != null) for (UUID u : sideMembers.get(winner)) { Player p = Bukkit.getPlayer(u); if (p != null && alive.contains(u)) winnerPlayers.add(p); }
@@ -1061,7 +1068,7 @@ public final class MccSkyBattleGame implements McmGame {
             Player p = Bukkit.getPlayer(e.getKey());
             if (p == null) continue;
             Integer place = sidePlace.get(e.getValue());
-            if (place != null) p.sendMessage("§e[▶] " + ChatColor.YELLOW + "Your team finished " + ordinal(place) + " in round " + round + ".");
+            if (place != null && place == 1) p.sendMessage(ChatColor.AQUA + "[⚠] " + p.getName() + ", you achieved 1st Place!");
             if (last) p.sendMessage("§e[▶] " + ChatColor.YELLOW + "You eliminated " + totalKills.getOrDefault(e.getKey(), 0) + " opponents in total.");
         }
         updateSidebar();

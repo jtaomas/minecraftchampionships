@@ -681,7 +681,9 @@ public final class Md15Game implements McmGame {
         if (preLeft <= 5 && preLeft > 0) {
             List<Player> ps = onlineAlive();
             McmFx.countdownTitle(ps, "Starting in", preLeft);
-            for (Player p : ps) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f);
+            // FX audit 2026-12-15: MCC's countdown tick (mcc.countdown) for the last three numbers, like McmFx.countdown
+            List<Player> plainTick = preLeft <= 3 ? McmFx.packSound(ps, "mcc.countdown", 1f, 1f) : ps;
+            for (Player p : plainTick) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f);
         }
     }
 
@@ -762,8 +764,9 @@ public final class Md15Game implements McmGame {
             roundsSurvived.merge(id, 1, Integer::sum);
         }
         ctx.broadcast(" ");
-        if (survivors.isEmpty()) ctx.broadcast("§e[▶] §fNobody survived this round.");
-        else ctx.broadcast("§e[▶] §fThe survivors of this round are " + joinNames(survivors) + "§f!");
+        // FX audit 2026-12-15: MCC prints "[Meltdown]: The survivors of this round are ..." (VOD frame 015935), gold tag
+        if (survivors.isEmpty()) ctx.broadcast("§6[Meltdown]§f: Nobody survived this round.");
+        else ctx.broadcast("§6[Meltdown]§f: The survivors of this round are " + joinNames(survivors) + "§f!");
         ctx.broadcast("§f§lTeam placements:");
         List<Md15Teams.Side> placed = new ArrayList<>();
         for (Md15Teams.Side s : teams.sides.values()) if (s.playing) placed.add(s);
@@ -773,8 +776,10 @@ public final class Md15Game implements McmGame {
         for (UUID id : teams.sideOf.keySet()) {
             Player p = Bukkit.getPlayer(id);
             if (p == null) continue;
-            McmFx.title(p, "§6§lROUND OVER", "§f" + reason, 5, 50, 15);
-            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
+            // FX audit 2026-12-15: MCC's big red "Round Over!" (no subtitle); survivors get the pack's room-clear sting
+            McmFx.title(p, "§c§lRound Over!", "", 5, 50, 15);
+            if (!(teams.alive.contains(id) && packSound(p, "md.room_clear")))
+                p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
         }
         fillResultRound();
         combat.resetRound();
@@ -981,6 +986,8 @@ public final class Md15Game implements McmGame {
             if (phase == Phase.RUNNING && roundClock >= roundSeconds) {
                 phase = Phase.OVERTIME;
                 ctx.broadcast("§e[▶] §c§lOVERTIME! §fThe central core is melting down.");
+                // FX audit 2026-12-15: the alarm sting marks overtime (pack: meltdown alarm, PACK_ASSETS.md suggests it)
+                if (world != null) for (Player op : world.getPlayers()) alarm(op, true);
             }
             meltdown.second(roundClock);
             if (phase != Phase.RUNNING && phase != Phase.OVERTIME) return;
@@ -1203,6 +1210,18 @@ public final class Md15Game implements McmGame {
     /** Plays mcc15.&lt;key&gt; (minecraft-namespace mirror of mcc15:md.*, see PACK_ASSETS.md) when pack-sounds is on; callers keep a vanilla fallback. */
     boolean packSound(Player p, String key) {
         return packSounds && p != null && McmFx.packSound(p, "mcc15." + key, 1f, 1f);
+    }
+
+    /** FX audit 2026-12-15: a positional sound at {@code at} for the facility's players within {@code range}: the pack sound
+     *  {@code md.<key>} for players who have it, the vanilla fallback for the rest. */
+    void worldSound(Location at, String packKey, Sound fallback, float vol, float pitch, double range) {
+        if (world == null || at == null || at.getWorld() != world) return;
+        double r2 = range * range;
+        for (Player p : world.getPlayers()) {
+            if (p.getLocation().distanceSquared(at) > r2) continue;
+            if (packSounds && McmFx.hasPack(p)) p.playSound(at, "minecraft:mcc15." + packKey, org.bukkit.SoundCategory.MASTER, vol, pitch);
+            else if (fallback != null) p.playSound(at, fallback, vol, pitch);
+        }
     }
 
     boolean isParticipantNow(UUID id) {

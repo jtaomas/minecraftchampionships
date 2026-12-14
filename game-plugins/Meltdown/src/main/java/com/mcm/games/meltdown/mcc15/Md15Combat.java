@@ -132,6 +132,8 @@ final class Md15Combat {
         fz.ice = spawnIce(v.getLocation());
         frozenTitle(v);
         if (!g.packSound(v, "md.meltdown_frozen")) v.playSound(v.getLocation(), Sound.BLOCK_GLASS_BREAK, 1f, 1.5f);
+        // FX audit 2026-12-15: everyone nearby hears the arrow freeze land (pack: positional mono hit; others: glass)
+        g.worldSound(v.getLocation(), "md.freeze_hit_3d", Sound.BLOCK_GLASS_PLACE, 0.8f, 1.4f, 24);
         g.world.spawnParticle(Particle.SNOWFLAKE, v.getLocation().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.05);
         freezes.merge(sid, 1, Integer::sum);
         frozenCount.merge(vid, 1, Integer::sum);
@@ -420,6 +422,8 @@ final class Md15Combat {
             Player p = Bukkit.getPlayer(m);
             if (p == null) continue;
             McmFx.title(p, "§b§lTEAM FROZEN", "", 5, 50, 15);
+            // FX audit 2026-12-15: the team lockout sting is the pack's md.meltdown_frozen (PACK_ASSETS.md); vanilla bass otherwise
+            if (g.packSound(p, "md.meltdown_frozen")) continue;
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1.0f);
             Bukkit.getScheduler().runTaskLater(g.plugin(), () -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.8f), 4L);
             Bukkit.getScheduler().runTaskLater(g.plugin(), () -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f), 8L);
@@ -470,7 +474,7 @@ final class Md15Combat {
         Player p = Bukkit.getPlayer(id);
         if (g.world != null && p != null && p.getWorld() == g.world && why == Why.SHATTER) {
             g.world.spawnParticle(Particle.BLOCK, p.getLocation().add(0, 1, 0), 40, 0.3, 0.6, 0.3, Material.ICE.createBlockData());
-            g.world.playSound(p.getLocation(), Sound.BLOCK_GLASS_BREAK, 1f, 0.8f);
+            g.worldSound(p.getLocation(), "md.shatter_3d", Sound.BLOCK_GLASS_BREAK, 1f, 1f, 32);   // FX audit: pack shatter, glass otherwise
         }
         if (p != null && p.isOnline()) {
             p.setFireTicks(0);
@@ -479,7 +483,8 @@ final class Md15Combat {
                 McmSpectator.makeSpectator(p, g.overview());
                 if (why != Why.SHATTER) {
                     McmFx.title(p, "§c§lELIMINATED", "", 0, 40, 15);
-                    p.playSound(p.getLocation(), Sound.ENTITY_GENERIC_BURN, 1f, 0.6f);
+                    // FX audit 2026-12-15: MCC's shared elimination sound (mcc.death); the burn sizzle stays as the fallback
+                    if (!McmFx.packSound(p, "mcc.death", 1f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_GENERIC_BURN, 1f, 0.6f);
                 }
             }
         }

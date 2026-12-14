@@ -415,7 +415,9 @@ public final class HoleInTheWallGame implements McmGame, Listener {
                     ctx.setTimer(sec, FastTest.secs(countdownSeconds) + (round <= 1 ? 0 : FastTest.secs(breakSeconds)),
                             round <= 1 ? McmGameContext.GAME_STARTING_IN : McmGameContext.NEXT_ROUND_IN);
                     McmFx.countdownTitle(audience(), "Starting in", sec);   // MCC: "Starting in 10"
-                    soundAll(Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f);
+                    // FX audit 2026-12-15: MCC's own countdown tick (mcc.countdown) for the last three numbers, like McmFx.countdown
+                    List<Player> plainTick = sec <= 3 ? McmFx.packSound(audience(), "mcc.countdown", 1f, 1f) : audience();
+                    for (Player tp : plainTick) tp.playSound(tp.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f);
                 }
             }
             if (alive.isEmpty()) { endRound("Everyone left"); return; }
@@ -492,7 +494,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         warnedDouble = false;
         warnedTriple = false;
         for (Player p : audience()) p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5)
-        soundAll(Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.4f);
+        // FX audit 2026-12-15: MCC's release cue (mcc.go) instead of the vanilla level-up
+        for (Player gp : McmFx.packSound(audience(), "mcc.go", 1f, 1f)) gp.playSound(gp.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.4f);
         checkMultiWallUnlock();
         showRoundTimer(0);
         updateSidebar();
@@ -947,7 +950,11 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             "%s §7got beaten by a wall - sad!",
             "%s §7didn't quite fit through the hole in the wall.",
             "%s §7bounced too much.",
-            "%s §7tried to bounce back... and missed."};
+            "%s §7tried to bounce back... and missed.",
+            // FX audit 2026-12-15: more real MCC kill-feed lines (VOD frames 020525, 011252)
+            "%s §7was too swole for the wall.",
+            "%s §7is still falling to this day.",
+            "%s §7didn't quite stick the landing."};
 
     private void eliminate(Player p, boolean award) {
         UUID id = p.getUniqueId();
@@ -960,7 +967,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         SpectatorGuard.makeSpectator(p, spec.getWorld() != null ? spec : null);
         int remaining = alive.size();
         String name = names.getOrDefault(id, p.getName());
-        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 1f, 0.7f);
+        // FX audit 2026-12-15: MCC's shared elimination sound (mcc.death) for the player who fell
+        if (!McmFx.packSound(p, "mcc.death", 1f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 1f, 0.7f);
         ctx.broadcast("§7[☠] " + String.format(DEATH_LINES[rnd.nextInt(DEATH_LINES.length)], name));
         if (award && perElimPoints > 0) {
             double outlive = outliveCoins();   // owner 2026-12-15: MCC 2 x 39 / (players - 1)
@@ -978,6 +986,16 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             if (!teamLeft) {
                 ChatColor tc = ctx.teamColor(team);
                 ctx.broadcast("§7[☠] " + (tc == null ? "§f" : tc.toString()) + team + " §7was eliminated.");
+                // FX audit 2026-12-15: MCC tells the team itself "Your team was eliminated, you achieved Nth Place!" (frame 011316)
+                Set<String> teamsLeft = new HashSet<>();
+                for (UUID o : alive) { String ot = ctx.teamOf(o); teamsLeft.add(ot != null ? "T:" + ot : "P:" + o); }
+                String teamPlace = ordinalOf(teamsLeft.size() + 1);
+                for (UUID o : names.keySet()) {
+                    if (o.equals(id) || !team.equals(ctx.teamOf(o))) continue;
+                    Player mate = Bukkit.getPlayer(o);
+                    if (mate != null) mate.sendMessage("§7[☠] §fYour team was eliminated, you achieved " + teamPlace + " Place!");
+                }
+                p.sendMessage("§7[☠] §fYour team was eliminated, you achieved " + teamPlace + " Place!");
             }
         }
         if (remaining >= 2 && remaining <= 5) ctx.broadcast("§e[☠] Only " + remaining + " players remain!");
@@ -1333,7 +1351,11 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         boolean last = round >= rounds || audience().isEmpty();
         // MCC: big red "Round Over!", then "NEXT ROUND IN" on the top bar (AZ frame 011316)
         titleAll("§c§lRound Over!", "", 5, 50, 15);
-        soundAll(Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+        // FX audit 2026-12-15: those still standing get MCC's win sting (mcc.victory.win, quiet), everyone else the toast
+        for (Player rp : audience()) {
+            boolean won = alive.contains(rp.getUniqueId()) && wasPlaying;
+            if (!(won && McmFx.packSound(rp, "mcc.victory.win", 0.6f, 1f))) rp.playSound(rp.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+        }
         ctx.broadcast("§7Round " + round + "/" + rounds + " over (" + reason.toLowerCase(Locale.ROOT) + ")" + (last ? " - game over." : "."));
         for (UUID id : alive) { Player p = Bukkit.getPlayer(id); if (p != null) p.setGlowing(false); }
         if (loopTask != null) { loopTask.cancel(); loopTask = null; }

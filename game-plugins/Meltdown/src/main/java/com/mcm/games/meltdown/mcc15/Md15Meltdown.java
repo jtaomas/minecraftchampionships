@@ -164,7 +164,7 @@ final class Md15Meltdown {
         if (!captureOpen && clock >= g.captureAt) {
             captureOpen = true;
             g.crates.unlockCapturePoints();
-            g.announce("§a§lCapture crates are now accessible!", Sound.BLOCK_NOTE_BLOCK_PLING);
+            g.announce("§b§lCapture crates are now accessible!", Sound.BLOCK_NOTE_BLOCK_PLING);   // MCC: aqua bold (frame 015605)
         }
         if (!coreDoorsOpen && clock >= g.coreDoorsAt) {
             coreDoorsOpen = true;
@@ -176,11 +176,11 @@ final class Md15Meltdown {
         if (!coreCratesOpen && clock >= g.coreCratesAt) {
             coreCratesOpen = true;
             g.crates.unlockCore();
-            g.announce("§a§lCapture crates are now accessible!", Sound.BLOCK_NOTE_BLOCK_PLING);
+            g.announce("§b§lCapture crates are now accessible!", Sound.BLOCK_NOTE_BLOCK_PLING);
         }
         if (!fullMeltdown && clock >= g.fullMeltdownAt) {
             fullMeltdown = true;
-            g.announce("§4§lFULL MELTDOWN IMMINENT! §6Protective doors are lowering.", Sound.ENTITY_WITHER_SPAWN);
+            g.announce("§c§lFULL MELTDOWN IMMINENT! §fProtective doors are lowering.", Sound.ENTITY_WITHER_SPAWN);
             for (Door d : doors) if (d.state == DoorState.OPEN) startLowering(d, clock);
         }
         tickZones(clock);

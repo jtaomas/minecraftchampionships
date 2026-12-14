@@ -226,6 +226,15 @@ public final class McmFx {
         return plain.toLowerCase(java.util.Locale.ROOT).endsWith(" in") ? plain : "Starting in";
     }
 
+    /**
+     * MCC "Round Over!" banner (red title, seen in Rocket Spleef Rush, Dodgebolt, HITW: ANIMATIONS.md G2/G4/G8) for
+     * everyone in {@code players}; MCC puts "NEXT ROUND IN" on the HUD, so the optional subtitle stays small.
+     * @since 2026-12-15
+     */
+    public static void roundOver(Collection<? extends Player> players, String subtitleOrNull) {
+        title(players, ChatColor.RED + "" + ChatColor.BOLD + "Round Over!", subtitleOrNull == null ? "" : subtitleOrNull, 2, 40, 10);
+    }
+
     /** Sends an action-bar message to one player. */
     public static void actionBar(Player p, String message) {
         if (p == null || !p.isOnline()) return;
@@ -697,7 +706,7 @@ public final class McmFx {
     public static void teamEliminated(String sideKey, McmGameContext ctx) {
         if (sideKey == null) return;
         String label = sideLabel(ctx, sideKey);
-        String msg = ChatColor.DARK_RED + "✖ " + label + ChatColor.GRAY + " has been eliminated!";
+        String msg = ChatColor.DARK_RED + "✖ " + label + ChatColor.GRAY + " was eliminated!";
         if (ctx != null) ctx.broadcast(msg); else Bukkit.broadcastMessage(msg);
         List<Player> own = playersOfSide(ctx, sideKey);
         List<Player> others = new ArrayList<>(Bukkit.getOnlinePlayers());
@@ -718,41 +727,29 @@ public final class McmFx {
     }
 
     /**
-     * Dramatic placement reveal shown to every online player: 3rd, then 2nd, then 1st, 2.5 s apart (whole reveal ~1 s in admin fast-test mode), each with
-     * a title, chat line and sound; 1st also gets fireworks + {@link #celebrate} around its online members.
-     * Only the first three keys are used; with fewer sides the missing places are skipped.
-     * {@code after} runs ~3 s after 1st is revealed (main thread; exceptions logged). It is never run
-     * synchronously inside this call (with no keys it runs on the next tick), and never if the returned task
-     * is cancelled first.
+     * End-of-game / end-of-race banner shown to every online player. MCC has no 3rd/2nd/1st title reveal: it shows a
+     * red "Game Over!" title with the results sting while the recap prints in chat, so that is all this does now
+     * (2026-12-15, owner: the old reveal "looks like shit"). The winning side (first key) still gets fireworks and
+     * {@link #celebrate}. The signature is kept so the Race/TGTTOS plugins keep compiling.
+     * {@code after} runs ~3 s later (main thread; exceptions logged). It is never run synchronously inside this
+     * call (with no keys it runs on the next tick), and never if the returned task is cancelled first.
      *
-     * @param sideKeysInOrder side keys, best first ("TEAM:Red", "SOLO:&lt;uuid&gt;")
-     * @param details         optional text per place (same order, may be shorter or null), shown after the
-     *                        label, e.g. "+85 coins"
+     * @param sideKeysInOrder side keys, best first ("TEAM:Red", "SOLO:&lt;uuid&gt;"); only the first is used (celebration)
+     * @param details         unused (kept for API compatibility)
      */
     public static BukkitTask placementReveal(Plugin plugin, McmGameContext ctx, List<String> sideKeysInOrder, List<String> details, Runnable after) {
         return placementReveal(plugin, ctx, sideKeysInOrder, details, true, after);
     }
 
-    /**
-     * {@link #placementReveal(Plugin, McmGameContext, List, List, Runnable)} with a switch for the "#1 Team" chat line
-     * ({@code chat = false}: titles and sounds only, used by the core because its MCC chat recap already lists the places).
-     * owner 2026-12-04
-     */
+    /** Same as above; the {@code chat} switch is ignored (MCC prints no "#1 Team" chat line). */
     public static BukkitTask placementReveal(Plugin plugin, McmGameContext ctx, List<String> sideKeysInOrder, List<String> details, boolean chat, Runnable after) {
-        final List<String> keys = new ArrayList<>();
-        if (sideKeysInOrder != null) for (String k : sideKeysInOrder) { if (k != null && keys.size() < 3) keys.add(k); }
-        final List<String> det = details == null ? List.of() : new ArrayList<>(details);
-        final int n = keys.size();
+        final String winner = (sideKeysInOrder != null && !sideKeysInOrder.isEmpty()) ? sideKeysInOrder.get(0) : null;
         final boolean fast = Waits.fast();
-        final int step = fast ? 6 : 50;          // fast-test mode: whole reveal in ~1 s
-        final int endTick = n == 0 ? 0 : (n - 1) * step + (fast ? 8 : 60);
+        final int endTick = winner == null ? 0 : (fast ? 8 : 60);
         return new BukkitRunnable() {
             int t = 0;
             @Override public void run() {
-                if (n > 0 && t % step == 0 && t / step < n) {
-                    int place = n - 1 - t / step; // index into keys: last place first
-                    reveal(plugin, ctx, keys.get(place), place, place < det.size() ? det.get(place) : null, chat);
-                }
+                if (winner != null && t == 0) gameOver(plugin, ctx, winner, fast);
                 if (t >= endTick) {
                     cancel();
                     safeRun(plugin, after, "placementReveal after");
@@ -763,29 +760,15 @@ public final class McmFx {
         }.runTaskTimer(plugin, 1L, 1L);
     }
 
-    private static void reveal(Plugin plugin, McmGameContext ctx, String key, int place, String detail, boolean chatLine) {
-        String label = sideLabel(ctx, key);
-        String[] names = {"1ST PLACE", "2ND PLACE", "3RD PLACE"};
-        ChatColor[] cols = {ChatColor.YELLOW, ChatColor.WHITE, ChatColor.GOLD};
-        String d = detail == null || detail.isEmpty() ? "" : ChatColor.GRAY + " (" + detail + ChatColor.GRAY + ")";
+    private static void gameOver(Plugin plugin, McmGameContext ctx, String winnerKey, boolean fast) {
         Collection<? extends Player> all = Bukkit.getOnlinePlayers();
-        String head = cols[place] + "" + ChatColor.BOLD + names[place];
-        String chat = cols[place] + "" + ChatColor.BOLD + "#" + (place + 1) + " " + ChatColor.RESET + label + d;
-        if (chatLine) { if (ctx != null) ctx.broadcast(chat); else Bukkit.broadcastMessage(chat); }
-        if (Waits.fast()) title(all, head, label + d, 2, place == 0 ? 16 : 8, 2);
-        else title(all, head, label + d, 5, place == 0 ? 70 : 40, 10);
-        if (place == 0) {
-            List<Player> plainAll = packSound(all, "mcc.victory.big_success", 0.5f, 1f);   // owner: end sound too loud
-            sound(plainAll, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.4f, 1f);
-            sound(plainAll, Sound.ENTITY_PLAYER_LEVELUP, 0.4f, 1f);
-            List<Player> winners = playersOfSide(ctx, key);
-            Color c = colorOf(sideColor(ctx, key));
-            for (Player w : winners) teamFirework(w.getLocation().add(0, 2.5, 0), c, true);
-            if (!winners.isEmpty()) celebrate(plugin, winners, c);
-        } else {
-            sound(all, Sound.BLOCK_NOTE_BLOCK_BELL, 1f, place == 1 ? 1.0f : 0.8f);
-            sound(all, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, place == 1 ? 1.2f : 0.9f);
-        }
+        title(all, ChatColor.RED + "" + ChatColor.BOLD + "Game Over!", "", fast ? 2 : 5, fast ? 12 : 50, fast ? 2 : 10);
+        List<Player> plainAll = packSound(all, "mcc.victory.big_success", 0.5f, 1f);   // owner: end sound too loud
+        sound(plainAll, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.4f, 1f);
+        List<Player> winners = playersOfSide(ctx, winnerKey);
+        Color c = colorOf(sideColor(ctx, winnerKey));
+        for (Player w : winners) teamFirework(w.getLocation().add(0, 2.5, 0), c, true);
+        if (!winners.isEmpty()) celebrate(plugin, winners, c);
     }
 
     private static void safeRun(Plugin plugin, Runnable r, String what) {

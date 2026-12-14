@@ -818,7 +818,7 @@ public final class ParkourTagGame implements McmGame, Listener {
                         if (left > 0) {
                             McmFx.title(p, Title.title(text("§fStarting in"), text("§f§l" + left),
                                     Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ZERO)));
-                            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
+                            if (!McmFx.packSound(p, "mcc.countdown", 1f, 1f)) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                         }
                     }
                 }
@@ -1137,7 +1137,7 @@ public final class ParkourTagGame implements McmGame, Listener {
                     if (p == null) continue;
                     McmFx.title(p, Title.title(text("§a§lRUN!"), text(m.hunted[i] ? "§7The hunter is released in " + HUNTER_DELAY_SECONDS + "s" : "§7Free run"),
                             Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(300))));
-                    p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+                    if (!McmFx.packSound(p, "mcc.go", 1f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
                 }
                 UUID h = m.hunter[i];
                 Player hp = h == null ? null : Bukkit.getPlayer(h);
@@ -1158,7 +1158,7 @@ public final class ParkourTagGame implements McmGame, Listener {
                 p.removePotionEffect(PotionEffectType.BLINDNESS);
                 McmFx.title(p, Title.title(text("§c§lHUNT!"), text("§7Tag every " + stripColor(m.side[1 - i].label) + " runner"),
                         Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(300))));
-                p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.4f);
+                if (!McmFx.packSound(p, "mcc.go", 1f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.4f);
             }
         }
     }
@@ -1230,7 +1230,7 @@ public final class ParkourTagGame implements McmGame, Listener {
                     if (PTS_SURVIVE_FULL > 0) ctx.addPoints(u, PTS_SURVIVE_FULL, "You survived the round");
                     survivals.merge(u, 1, Integer::sum);
                     Player p = Bukkit.getPlayer(u);
-                    if (p != null) { title(p, "§a§lSurvivor!", "§aWell played!"); p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.2f); }
+                    if (p != null) { title(p, "§a§lSurvivor!", "§aWell played!"); if (!McmFx.packSound(p, "mcc.victory.win", 1f, 1f)) p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.2f); }
                 }
                 if (!survivors.isEmpty()) {
                     List<UUID> share = new ArrayList<>();
@@ -1251,6 +1251,28 @@ public final class ParkourTagGame implements McmGame, Listener {
                 for (UUID u : m.side[i].members) { Player p = Bukkit.getPlayer(u); if (p != null) p.sendMessage(text); }
             }
         }
+        // MCC chat after the overlays: "Here are the winners of the round!" + team names, "Here are the survivors of the round."
+        List<String> winners = new ArrayList<>();
+        List<String> survNames = new ArrayList<>();
+        for (Match m : matches) {
+            if (m.side[0] == null || m.side[1] == null) continue;
+            int w = -1;
+            if (m.clearedAt[0] >= 0 && m.clearedAt[1] < 0) w = 0;
+            else if (m.clearedAt[1] >= 0 && m.clearedAt[0] < 0) w = 1;
+            else if (m.clearedAt[0] >= 0 && m.clearedAt[1] >= 0) w = m.clearedAt[0] <= m.clearedAt[1] ? 0 : 1;
+            else if (m.alive.get(0).size() != m.alive.get(1).size()) w = m.alive.get(0).size() > m.alive.get(1).size() ? 0 : 1;
+            if (w >= 0) winners.add(m.side[w].label);
+            for (int i = 0; i < 2; i++) {
+                if (!m.hunted[i]) continue;
+                for (UUID u : m.alive.get(i)) if (Bukkit.getPlayer(u) != null) survNames.add(m.side[i].color + nameOf(u));
+            }
+        }
+        if (!winners.isEmpty()) {
+            ctx.broadcast("§fHere are the winners of the round!");
+            for (String wn : winners) ctx.broadcast(wn);
+        }
+        if (survNames.isEmpty()) ctx.broadcast("§7No one survived the round.");
+        else { ctx.broadcast("§fHere are the survivors of the round."); ctx.broadcast(String.join("§7, ", survNames)); }
         for (Player p : online()) {
             p.removePotionEffect(PotionEffectType.BLINDNESS);
             if (roles.get(p.getUniqueId()) != Role.BYE && roles.get(p.getUniqueId()) != Role.BENCH && !survivorsShown.contains(p.getUniqueId()) && !huntedShown.contains(p.getUniqueId()))
@@ -1362,10 +1384,10 @@ public final class ParkourTagGame implements McmGame, Listener {
         victim.teleport(spectatorSpot(m.arena));
         title(victim, "§e§lTagged!", "§7by " + hunter.getName());
         victim.sendMessage("§cYou got tagged! You survived for " + liveElapsed + " seconds.");
-        victim.playSound(victim.getLocation(), Sound.ENTITY_VILLAGER_HURT, 1f, 1f);
+        if (!McmFx.packSound(victim, "mcc.death", 1f, 1f)) victim.playSound(victim.getLocation(), Sound.ENTITY_VILLAGER_HURT, 1f, 1f);
 
         int left = m.alive.get(vs).size();
-        String msg = m.side[vs].color + victim.getName() + " §7was tagged by " + m.side[hs].color + hunter.getName() + " §7(" + left + " left)";
+        String msg = m.side[vs].color + victim.getName() + " §7was tagged by " + m.side[hs].color + hunter.getName();
         messageMatch(m, msg);
 
         if (left == 0) {
@@ -1375,7 +1397,7 @@ public final class ParkourTagGame implements McmGame, Listener {
             title(hunter, "§e§lHunted!", "§eWell played!");
             huntedShown.add(h);
             for (UUID u : m.side[vs].members) { Player vp = Bukkit.getPlayer(u); if (vp != null) vp.sendMessage("§e[▶] §cYou've all been tagged!"); }
-            hunter.playSound(hunter.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+            if (!McmFx.packSound(hunter, "mcc.victory.win", 1f, 1f)) hunter.playSound(hunter.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             if (!m.firstClearGiven && m.hunted[0] && m.hunted[1] && m.clearedAt[vs] < 0) {
                 m.firstClearGiven = true;
                 List<UUID> share = new ArrayList<>();
