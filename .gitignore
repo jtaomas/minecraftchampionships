@@ -60,3 +60,6 @@ mcc15_*/
 !mcc15_acerace/
 mcc_pw28/
 resourcepack/staged/mcc15*/
+
+# yearbook pages (other students): local only, never in the public repo
+tools/mcc_results/yearbook/
