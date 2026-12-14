@@ -169,6 +169,6 @@ final class Md15Mobs {
         g.world.spawnParticle(Particle.BLOCK, l, 40, 0.3, 0.5, 0.3, Material.ICE.createBlockData());
         g.world.playSound(l, Sound.BLOCK_GLASS_BREAK, 1f, 1.2f);
         shattered.merge(p.getUniqueId(), 1, Integer::sum);
-        if (g.coinsShatter > 0) g.ctx.addCoins(p.getUniqueId(), g.coinsShatter, "Shattered a frozen " + e.getType().name().toLowerCase().replace('_', ' '));
+        if (g.coinsShatter > 0) g.ctx.addCoins(p.getUniqueId(), g.shatterCoins(), "Shattered a frozen " + e.getType().name().toLowerCase().replace('_', ' '));
     }
 }

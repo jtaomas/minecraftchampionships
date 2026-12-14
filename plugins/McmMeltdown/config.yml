@@ -98,8 +98,12 @@ mcc15:
     crate: 10                   # MCC: team pool per coin crate
     freeze: 25                  # MCC: per freeze, taken back if the player is thawed
     placement: [210, 190, 170, 150, 125, 100, 80, 60, 45, 30]   # MCC team pool per round
-    room: 10                    # per player, for every meltdown escaped (7 doors)
-    escape: 30                  # per player, walking out of the facility exit
+    # owner 2026-12-15 (one coin system at every player count, game-plugins/COINS.md "Scaling"): the placement table is stretched over
+    # the real team count, and the crate pool is x teams / 10 (the same crates shared by more or fewer teams).
+    teams-reference: 10
+    # owner 2026-12-15: Meltdown's one documented weight on every award (crates, freezes and their takeback, placement, shatter).
+    # Our Laboratory has far more crates than MCC's map; at 1.0 Meltdown paid ~342 per player (MCC 4) against a ~250 target.
+    game-weight: 0.8
     shatter: 3                  # per frozen monster punched (the original's +3)
 
 # Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never

@@ -17,9 +17,9 @@ card:
 # Every value is a TEAM pool shared amongst the team: each member gets the MCC per-member share (pool / 4).
 coins:
   # Bingo: coins per square by tier [easy, medium, hard, very hard]. MCC pays the same for every square: 50.
-  bingo-tier: [45, 45, 45, 45]   # owner 2026-12-11 balance: Bingo still paid the most (MCC 2: 316/player vs ~240 typical) - was 60
-  # % of that for the 1st team to get the square, 2nd, 3rd, ...; the last value also covers every later team
-  bingo-placement-percent: [125, 100]   # owner 2026-12-07 (player idea): a square never loses value; the 1st team gets a +25% bonus, every later team 100% (was MCC 100/80/60/40/20/10)
+  bingo-tier: [68, 68, 68, 68]   # owner 2026-12-15: set so Bingo averages the ~250 target with the claim-order decay below (was 45 at 125/100%)
+  # % of that for the 1st team to get the square, 2nd, 3rd, ...; the last value also covers every later team (fractions allowed)
+  bingo-placement-percent: [100, 87.5, 75, 62.5, 50]   # owner 2026-12-15: gentle claim-order decay, -12.5% per earlier team, never below 50% (MCC 100/80/60/40/20/10; was 125/100)
   bingo-line-first-4: 55     # owner 2026-12-11 balance: was 75 (250 before 12-07)
   bingo-line-later: 30       # owner 2026-12-11 balance: was 40
   bingo-line-max-paid: 12    # [MCC] all 12 lines pay (was OURS cap 6)

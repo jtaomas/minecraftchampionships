@@ -188,6 +188,7 @@ public final class WorldRace implements McmGame {
             prepare(p);
         }
         if (racers.isEmpty()) { context.finish("No Ace Race participants"); return; }
+        scoring.setField(racers.size());   // owner 2026-12-15: MCC's 40-racer tables stretched over this field
         board();
         List<Player> online = online();
         countdownTask = McmFx.countdown(plugin, online, McmApi.isFastTest() ? 1 : map.countdown,

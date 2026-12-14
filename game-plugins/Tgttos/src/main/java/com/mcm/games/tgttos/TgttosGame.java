@@ -1022,7 +1022,7 @@ final class TgttosGame implements McmGame {
         int place = finishOrder.size();
         long ms = System.currentTimeMillis() - goMillis;
         roundTimes.put(r.id, ms);
-        int pts = s.placementPoints(place, racers.size()) + s.top10Bonus(place);   // owner 2026-12-15: 1st = field size
+        int pts = s.placementPoints(place, racers.size()) + s.top10Bonus(place, racers.size());   // owner 2026-12-15: MCC ladder stretched to the field, x 6 / rounds
         r.places[round - 1] = place;
         r.points += pts;
         ctx.addPoints(r.id, pts, "You whacked a chicken, finishing in " + ordinal(place) + " place!");
@@ -1079,7 +1079,7 @@ final class TgttosGame implements McmGame {
     }
 
     private void checkTeamBonus() {
-        if (bonusSides.size() >= s.teamBonus.size()) return;
+        if (bonusSides.size() >= s.teamBonusPlaces(sideMembers.size())) return;
         Set<UUID> online = new HashSet<>();
         for (Player p : participants()) online.add(p.getUniqueId());
         for (Map.Entry<String, List<UUID>> e : sideMembers.entrySet()) {
@@ -1092,17 +1092,18 @@ final class TgttosGame implements McmGame {
                 if (r == null || !r.finished) { all = false; break; }
             }
             if (!all || on < 2) continue;
-            int bonus = s.teamBonus.get(bonusSides.size());
+            double pool = s.teamBonusPool(bonusSides.size(), sideMembers.size());   // owner 2026-12-15: first 4 of 10 teams stretched to the team count, x 6 / rounds
+            int bonus = (int) Math.round(pool);
             bonusSides.add(e.getKey());
             if (bonus <= 0) continue;
             // MCC team pool "shared amongst team members": each online member gets the MCC share (pool / 4)
-            int share = (int) Math.round(ctx.teamShare(bonus, on));
+            int share = (int) Math.round(ctx.teamShare(pool, on));
             int total = share * on;
             ctx.addSidePoints(e.getKey(), total, "Your whole team made it to the chicken!");
             roundSidePts.merge(e.getKey(), total, Integer::sum);
             for (UUID u : e.getValue()) { Racer r = racers.get(u); if (r != null && online.contains(u)) { r.points += share; sideShare.merge(u, share, Integer::sum); } }
             ctx.broadcast("§b★ " + McmFx.sideLabel(ctx, e.getKey()) + " §7all made it! §bTeam bonus +" + bonus + " §8(split)");
-            if (bonusSides.size() >= s.teamBonus.size()) return;
+            if (bonusSides.size() >= s.teamBonusPlaces(sideMembers.size())) return;
         }
     }
 

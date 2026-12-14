@@ -9,14 +9,19 @@ debug: false
 # MCC coins (base x1.0 values; the core applies the event multiplier). Source: MCC wiki, Ace Race "Coin Rewards"
 # (https://mcchampionship.fandom.com/wiki/Ace_Race, current values since MCC 16). Full table: game-plugins/COINS.md.
 coins:
+  # owner 2026-12-15 (one coin system at every player count, game-plugins/COINS.md "Scaling"): MCC's ladder and placement table
+  # are made for 40 racers and are stretched over the real field: place p of N gets MCC place 1 + floor((p - 1) x 40 / N)
+  # (20 racers: 400, 380, 360 ...; the placement bonus goes to the top 19 of 40 = the top 47% of the field).
+  field-reference: 40
   finish-first: 400       # [MCC] 1st finisher (was OURS 150)
   finish-step: 10         # [MCC] 10 less for every later finisher (390, 380, ...) (was 4). No finish coins if you don't finish.
   # [MCC] Final placement bonus: 1st 300, 2nd 240, 3rd 180, 4th-9th 120, 10th-14th 60, 15th-19th 15 (was 100/80/60/40/20/10)
   placement: [300, 240, 180, 120, 120, 120, 120, 120, 120, 60, 60, 60, 60, 60, 15, 15, 15, 15, 15]
   # OURS (owner 2026-12-04: coins for reaching checkpoints, every lap; MCC itself pays only the finish).
-  # Clouds 2 has 10 checkpoints a lap x 2 laps = 200, plus 10 for completing lap 1: at most 210 on top of finish + placement.
-  checkpoint: 10
-  lap: 10                  # completing a lap that is not the last (the last lap pays the finish coins above)
+  # owner 2026-12-15: cut from 10 / 10 (checkpoints were 38% of the game and made Ace Race pay ~1.8x every other game).
+  # Clouds 2 has 10 checkpoints a lap x 2 laps = 40, plus 5 for lap 1: at most 45 on top of finish + placement, so a DNF still earns a little.
+  checkpoint: 2
+  lap: 5                   # completing a lap that is not the last (the last lap pays the finish coins above)
 
 # owner 2026-12-04: maps the race picks on its own (in this order). Every worlds/*.yml map stays loaded and can still be
 # forced by an admin; an empty list rotates through all of them.

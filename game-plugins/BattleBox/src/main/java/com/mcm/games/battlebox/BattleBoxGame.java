@@ -62,6 +62,12 @@ public final class BattleBoxGame implements McmGame {
     int winCoins = 160;      // MCC: team pool for capturing / holding the most centre (40 each in a team of 4)
     int drawCoins = 60;      // MCC: team pool to both teams on a draw (15 each)
     int byeCoins = 80;       // OURS: MCC has no byes (10 teams, round robin); with an odd team count a bye pays half a round win
+    /**
+     * owner 2026-12-15 (one coin system at every player count, game-plugins/COINS.md "Scaling"): MCC plays 9 rounds (10 teams,
+     * round robin). Our round robin has teams - 1 rounds (7 with 8 teams), so every per-round value is x 9 / rounds played and
+     * the game pays MCC's total at any team count. 0 = off.
+     */
+    int roundsRef = 0;
     private static final long ASSIST_WINDOW_MS = 10_000;
 
     enum Phase { IDLE, INTRO, BUILDING, KIT, FIGHT, END }
@@ -170,6 +176,7 @@ public final class BattleBoxGame implements McmGame {
         winCoins = Math.max(0, c.getInt("coins.round-win", 160));
         drawCoins = Math.max(0, c.getInt("coins.draw", 60));
         byeCoins = Math.max(0, c.getInt("coins.bye", winCoins / 2));   // default: half a round win (the expected win of an even match)
+        roundsRef = Math.max(0, c.getInt("coins.rounds-reference", 0));
         benchUneven = c.getBoolean("bench-uneven-teams", true);
         geo = new ArenaGeo();
     }
@@ -696,8 +703,9 @@ public final class BattleBoxGame implements McmGame {
         ctx.broadcast(ChatColor.YELLOW + " Fill the " + ChatColor.WHITE + "centre pad" + ChatColor.YELLOW
                 + " with your " + (woolMode ? "wool" : "concrete") + " to win"
                 + (fightSeconds > 0 ? " instantly; at time-out the most centre blocks wins." : " - the round lasts until a side does."));
-        ctx.broadcast(ChatColor.GRAY + " Coins: " + killCoins + " per elimination, " + winCoins + " shared by the team for a round win, "
-                + drawCoins + " shared for a draw, " + byeCoins + " shared for a bye.");
+        ctx.broadcast(ChatColor.GRAY + " Coins: " + fmt(perRound(killCoins)) + " per elimination, " + fmt(perRound(winCoins))
+                + " shared by the team for a round win, " + fmt(perRound(drawCoins)) + " shared for a draw, " + fmt(perRound(byeCoins))
+                + " shared for a bye" + (perRound(1) != 1 ? " (MCC values x " + roundsRef + "/" + totalRounds + " rounds)" : "") + ".");
         if (benchUneven) ctx.broadcast(ChatColor.GRAY + " Uneven teams: the bigger team sits random players out, so every match is even"
                 + " (everyone sits out in turn; sitting out earns no coins).");
         if (sides.size() == 1) ctx.broadcast(ChatColor.GRAY + " Only one side: practice rounds against an empty arena.");
@@ -868,9 +876,9 @@ public final class BattleBoxGame implements McmGame {
             } else {
                 prep(p, GameMode.SPECTATOR);
                 p.teleport(overview(0, false, 0));
-                McmFx.title(p, ChatColor.GRAY + "Bye round", ChatColor.WHITE + "Your side sits this one out (+" + byeCoins + " team coins)", 5, 50, 10);
+                McmFx.title(p, ChatColor.GRAY + "Bye round", ChatColor.WHITE + "Your side sits this one out (+" + fmt(perRound(byeCoins)) + " team coins)", 5, 50, 10);
                 p.sendMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "BYE ROUND! " + ChatColor.GRAY + "There is an odd number of teams, so your team sits out round "
-                        + (round + 1) + " and spectates a live match. It still earns " + byeCoins + " shared team coins. Every team gets one bye.");
+                        + (round + 1) + " and spectates a live match. It still earns " + fmt(perRound(byeCoins)) + " shared team coins. Every team gets one bye.");
             }
         }
         secondsLeft = phaseTotal = FastTest.secs((round == 0) ? firstKitSeconds : kitSeconds);
@@ -912,7 +920,7 @@ public final class BattleBoxGame implements McmGame {
                 }
             }
         }
-        for (Side s : byes) awardTeam(s, online, byeCoins, "bye");
+        for (Side s : byes) awardTeam(s, online, perRound(byeCoins), "bye");
         for (Match m : new ArrayList<>(matches)) checkAlive(m);
         updateHud();
     }
@@ -1118,9 +1126,9 @@ public final class BattleBoxGame implements McmGame {
         if (m.b.dummy) {
             // practice round: no tournament points
         } else if (winner != null) {
-            awardTeam(winner, active, winCoins, "round win");
+            awardTeam(winner, active, perRound(winCoins), "round win");
         } else {
-            for (Side s : new Side[]{m.a, m.b}) awardTeam(s, active, drawCoins, "draw");
+            for (Side s : new Side[]{m.a, m.b}) awardTeam(s, active, perRound(drawCoins), "draw");
         }
         unpair(m);   // after the pool is paid
         for (Side s : new Side[]{m.a, m.b}) {
@@ -1190,8 +1198,23 @@ public final class BattleBoxGame implements McmGame {
         ctx.addCoins(u, coins, "Battle Box " + reason);
     }
 
-    /** MCC team pool ("160 coins, 40 for each member"): the core pays each online member the MCC per-member share. */
-    private void awardTeam(Side s, Set<UUID> online, int pool, String reason) {
+    /** owner 2026-12-15: an MCC per-round value x 9 / rounds played (coins.rounds-reference; unchanged when off). */
+    double perRound(int base) {
+        if (roundsRef <= 0 || totalRounds <= 0 || sides.size() < 2) return base;
+        return base * roundsRef / (double) totalRounds;
+    }
+
+    private static String fmt(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.format(java.util.Locale.ROOT, "%.1f", v);
+    }
+
+    /**
+     * MCC team pool ("160 coins, 40 for each member"): every member who played the match gets the MCC per-member share
+     * (pool / 4). owner 2026-12-15 (uneven teams): this is per player, so a trio's players earn exactly what a full team's
+     * players earn for the same result; the core gives no automatic short-team boost in head-to-head games (TeamScoring),
+     * and an uneven match is played even (the bigger side benches players, who earn nothing that match).
+     */
+    private void awardTeam(Side s, Set<UUID> online, double pool, String reason) {
         if (ctx == null || pool <= 0 || s == null || s.dummy) return;
         List<UUID> on = new ArrayList<>();
         for (UUID u : s.members) if (online.contains(u)) on.add(u);
@@ -1224,7 +1247,7 @@ public final class BattleBoxGame implements McmGame {
             // MCC kill confirm for the killer (pack sound mcc.kill, vanilla ding without the pack)
             if (!McmFx.packSound(killer, "mcc.kill", 1f, 1f)) killer.playSound(killer.getLocation(), org.bukkit.Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1f);
             if (ctx != null && killCoins > 0) {
-                ctx.addKillCoins(killer.getUniqueId(), killCoins, vu, victim.getName(), "You eliminated " + victim.getName());
+                ctx.addKillCoins(killer.getUniqueId(), perRound(killCoins), vu, victim.getName(), "You eliminated " + victim.getName());
             }
         }
         if (!dead) toSpectator(victim, m);

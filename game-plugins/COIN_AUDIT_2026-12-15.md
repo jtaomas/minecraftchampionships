@@ -425,3 +425,32 @@ The balance passes (x0.6, x0.8, x1.1, x1.25, x1.4-1.5, x0.75) each treated one o
    - Race, Rocket Spleef, Sky Battle and TGTTOS are winner-take-most: the bottom half gets 17-27%.
    - SG, Bingo and Parkour Warrior are flat: 35-39%.
    - This is MCC-like and fine. But fixes should go on rules that reward everyone (walls, outlive, finishing), not on kills or top placements, or the bottom players drop further. Sky Battle x1.25 is the example: the bottom player got 4.
+
+---
+
+## Applied 2026-12-15
+
+Owner: "every game that applies MCC coins should dynamically scale with the amount of players ... at every player count, 20-50,
+the average coins per player without multipliers is roughly the same ... a system that makes the magic-number multipliers
+unnecessary." Target **250 base coins per player per game, ±20%, at 20 / 30 / 40 / 50 players**. The rules are in `COINS.md`
+"Scaling (2026-12-15)"; check with `python tools/mcc_coins/simulate.py`; spread per game in `COIN_DISTRIBUTION_2026-12-15.md`.
+
+| Game | Change (config `coins:` unless noted) | Simulated avg N=20/30/40/50 |
+|---|---|---|
+| TGTTOS | Back to MCC values (40 −1, top-10 80..35, team 100/75/50/25) with `rounds-reference: 6` (x 6/9), `field-reference: 40` (ladder and top-10 stretched over the field; replaces this morning's "1st = number of racers", whose average grew with N), `teams-reference: 10` (team bonus stretched). x0.6 removed. Code: `Settings.java` (`placementPoints`, `top10Bonus`, `teamBonusPlaces/Pool`, `stretched`), `TgttosGame.java`. | 256 / 260 / 244 / 254 |
+| Race | Exactly the TGTTOS system and values (x 6/8). x0.8 removed. Code: `Race/.../Settings.java`, `RaceGame.java`. | 254 / 258 / 242 / 253 |
+| Ace Race | `field-reference: 40`: 400 −10 ladder and the top-19 placement stretched over the field. Checkpoint 10 → 2, lap 10 → 5. Dolphin's Grace and the checkpoint / elytra / trident code untouched (only `scoring.setField(...)` added at race start). Code: `RaceScoring.java`, `WorldRace.java`, `RaceGame.java`. | 279 / 272 / 267 / 271 |
+| Survival Games | `field-reference: 40` (outlive x 39/(N−1)), `teams-reference: 10` (placement stretched, crate pool x teams/10). Code: `SurvivalGamesGame.java`. | 253 / 255 / 251 / 255 |
+| Battle Box | MCC 15 / 160 / 60 (+ bye 80) with `rounds-reference: 9` (x 9 / rounds). x1.1 removed. Pools paid per member who played (unchanged), no automatic short-team boost in head-to-head games (core). Code: `BattleBoxGame.java`. | 245 / 247 / 262 / 248 |
+| Sky Battle | MCC 40 / 2 / 50 / 65..5 with `field-reference: 40` (outlive x 39/(N−1)) and `teams-reference: 10`. x1.25 removed. Code: `Settings.java`, `MccSkyBattleGame.java`. | 228 / 227 / 225 / 226 |
+| Hole in the Wall | MCC outlive 2 (x 39/(N−1)) and placement 100/70/30; wall **3** (MCC 2; the one lever left, it rewards every survivor). x1.4-1.5 removed. Code: `HoleInTheWallGame.java` (outlive now paid with `addCoins`, fractions kept). | 270 / 258 / 252 / 248 |
+| Rocket Spleef | `field-reference: 40` (outlive x 39/(N−1), top-10 placement stretched to the top quarter). Code: `RocketConfig.java`, `RocketSpleefGame.java`. | 273 / 278 / 270 / 276 |
+| Bingo | Claim-order decay 100 / 87.5 / 75 / 62.5 / 50% (floor 50%), square 68 (was 45 at 125/100%); lines unchanged 55/30. `bingo-placement-percent` now accepts fractions. Code: `Settings.java`, `BingoGame.java`. | 273 / 244 / 233 / 220 |
+| Meltdown | `mcc15.coins`: `teams-reference: 10` (placement stretched, crate pool x teams/10) and `game-weight: 0.8` on every award. Dead `room` / `escape` keys deleted. Code: `Md15Game.java`, `Md15Crates.java`, `Md15Combat.java`, `Md15Mobs.java`. | 238 / 238 / 233 / 236 |
+| Parkour Warrior, Parkour Tag | No change: per-challenge coins / always 9 rounds with per-member pools, so they do not depend on the player count (~237 / ~243). | |
+| Build Mart | No change (owner). | |
+| Core `TeamScoring` | Head-to-head games (any pairing active): **no automatic short-team factor** for anyone (was: both sides got the larger factor). Manual `/mcm boost` unchanged. The 12-15 ELO-nerf-on-negatives line is kept. Comments updated in `MinecraftMondayPlugin.java` and `McmGameContext.java`. **Core not rebuilt.** | |
+
+Not changed: Sky Blockle (outlive 10, the most N-sensitive game; not simulated), Grid Runners (owner: redo later), Sands of
+Time, Find the Button, Dodgebolt. Audit global issue 5 (TGTTOS/Race team pools rounded per share) is unchanged: shares are still
+rounded to whole coins per member.

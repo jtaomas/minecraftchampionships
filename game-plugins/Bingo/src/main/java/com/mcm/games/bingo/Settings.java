@@ -11,7 +11,7 @@ final class Settings {
     int woodCap = 2;
     // MCC coins (base x1.0, team pools shared amongst the team). See game-plugins/COINS.md.
     int[] bingoTierPoints = {0, 40, 55, 70, 85};          // OURS (owner): harder squares pay more; MCC pays 50 for any square
-    int[] placementPercent = {100, 90, 80, 70, 60};       // OURS (owner): never below 60%; MCC goes down to 10%
+    double[] placementPercent = {100, 87.5, 75, 62.5, 50};   // owner 2026-12-15: -12.5% per earlier claim, never below 50% (MCC goes down to 10%)
     int[] lockoutTierPoints = {0, 100, 100, 100, 100};    // OURS (lockout is not in current MCC)
     int bingoLineFirst4 = 120, bingoLineLater = 50, bingoLineMaxPaid = 6, bingoFullCard = 0;   // MCC lines; full card is ours (0 = off)
     int lockoutLine = 200;                                 // OURS
@@ -50,7 +50,7 @@ final class Settings {
         s.lockoutMix = mix(c.getIntegerList("card.lockout-mix"), s.lockoutMix);
         s.woodCap = c.getInt("card.max-wood-only-items", s.woodCap);
         s.bingoTierPoints = mix(c.getIntegerList("coins.bingo-tier"), s.bingoTierPoints);
-        s.placementPercent = arr(c.getIntegerList("coins.bingo-placement-percent"), s.placementPercent);
+        s.placementPercent = darr(c.getDoubleList("coins.bingo-placement-percent"), s.placementPercent);
         s.lockoutTierPoints = mix(c.getIntegerList("coins.lockout-tier"), s.lockoutTierPoints);
         s.bingoLineFirst4 = c.getInt("coins.bingo-line-first-4", s.bingoLineFirst4);
         s.bingoLineLater = c.getInt("coins.bingo-line-later", s.bingoLineLater);
@@ -92,6 +92,13 @@ final class Settings {
     private static int[] mix(List<Integer> l, int[] def) {
         if (l == null || l.size() != 4) return def;
         return new int[]{0, l.get(0), l.get(1), l.get(2), l.get(3)};
+    }
+
+    private static double[] darr(List<Double> l, double[] def) {
+        if (l == null || l.isEmpty()) return def;
+        double[] a = new double[l.size()];
+        for (int i = 0; i < a.length; i++) a[i] = l.get(i);
+        return a;
     }
 
     private static int[] arr(List<Integer> l, int[] def) {

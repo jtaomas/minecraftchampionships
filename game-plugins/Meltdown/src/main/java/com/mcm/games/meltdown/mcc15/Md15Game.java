@@ -94,6 +94,14 @@ public final class Md15Game implements McmGame {
     double mobDamage = 3.0;
     private boolean packSounds = false;
     double coinsCrate = 10, coinsFreeze = 25, coinsShatter = 3;
+    /**
+     * owner 2026-12-15 (one coin system at every player count, game-plugins/COINS.md "Scaling"): MCC's tables are made for
+     * 10 teams. teams-reference stretches the placement table over the real team count, and the crate pool scales with the
+     * teams competing for the map's fixed number of crates (x teams / 10). game-weight is Meltdown's one documented weight on
+     * every award (crates, freezes and their takeback, placement, shatter): our Laboratory has far more crates than MCC's map.
+     */
+    int teamsRef = 0;
+    double gameWeight = 1.0;
     int[] placement = {210, 190, 170, 150, 125, 100, 80, 60, 45, 30};
 
     // ---- state
@@ -354,6 +362,8 @@ public final class Md15Game implements McmGame {
             coinsCrate = c.getDouble("coins.crate", 10);
             coinsFreeze = c.getDouble("coins.freeze", 25);
             coinsShatter = Math.max(0, c.getDouble("coins.shatter", 3));
+            teamsRef = Math.max(0, c.getInt("coins.teams-reference", 0));
+            gameWeight = Math.max(0, c.getDouble("coins.game-weight", 1.0));
             List<Integer> pl = c.getIntegerList("coins.placement");
             if (!pl.isEmpty()) placement = McmCoins.toIntArray(pl, placement);
         }
@@ -741,7 +751,7 @@ public final class Md15Game implements McmGame {
         if (phase != Phase.RUNNING && phase != Phase.OVERTIME) return;
         phase = Phase.ROUND_END;
         List<Md15Teams.Side> aliveSides = teams.aliveSides();
-        double pool = McmCoins.tiedShare(placement, 1, aliveSides.size());
+        double pool = placementShare(1, aliveSides.size());
         for (Md15Teams.Side s : aliveSides) {
             s.place = 1;
             awardPlacement(s, pool, 1);
@@ -891,6 +901,33 @@ public final class Md15Game implements McmGame {
             p.sendMessage("§6§lMeltdown §7» §fCrates: §e" + crates.mined.getOrDefault(id, 0) + " §8| §fFreezes: §b"
                     + combat.freezes.getOrDefault(id, 0) + " §8| §fRounds survived: §a" + roundsSurvived.getOrDefault(id, 0) + "/" + rounds);
         }
+    }
+
+    /** owner 2026-12-15: one coin crate's team pool: MCC 10 x teams / teams-reference x game-weight. */
+    double crateCoins() {
+        double scale = teamsRef > 0 && initialSides > 0 ? initialSides / (double) teamsRef : 1.0;
+        return coinsCrate * scale * gameWeight;
+    }
+
+    /** owner 2026-12-15: a freeze (and its takeback when thawed): MCC 25 x game-weight. */
+    double freezeCoins() { return coinsFreeze * gameWeight; }
+
+    /** owner 2026-12-15: shatter (OURS, monsters) x game-weight. */
+    double shatterCoins() { return coinsShatter * gameWeight; }
+
+    /**
+     * owner 2026-12-15: the placement pool of {@code count} sides tied at {@code place}. MCC's table (10 places for 10 teams) is
+     * stretched over the teams at the start (place p of T reads entry floor((p - 1) x 10 / T)), then x game-weight.
+     */
+    double placementShare(int place, int count) {
+        int[] table = placement;
+        int teams = initialSides;
+        if (teamsRef > 0 && teams > 0 && table.length > 0) {
+            int[] t = new int[teams];
+            for (int i = 0; i < teams; i++) t[i] = table[Math.min(table.length - 1, (int) Math.floor(i * (double) table.length / teams))];
+            table = t;
+        }
+        return McmCoins.tiedShare(table, place, count) * gameWeight;
     }
 
     /** Pays a placement pool to a side: each online member gets the core's per-member share. */

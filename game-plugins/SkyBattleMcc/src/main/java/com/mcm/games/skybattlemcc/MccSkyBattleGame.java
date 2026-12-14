@@ -84,6 +84,8 @@ public final class MccSkyBattleGame implements McmGame {
 
     // state of the current round
     final Set<UUID> alive = new LinkedHashSet<>();
+    /** owner 2026-12-15: players alive at the start of this round (the field the outlive coin is scaled to). */
+    private int roundPlayers;
     final Set<String> eliminatedSides = new LinkedHashSet<>();
     final Map<String, Integer> sidePlace = new HashMap<>();
     final Map<UUID, Integer> kills = new HashMap<>();
@@ -323,6 +325,7 @@ public final class MccSkyBattleGame implements McmGame {
         for (Player p : ctx.participants()) {
             if (!alive.contains(p.getUniqueId())) makeSpectator(p, map.overview());
         }
+        roundPlayers = alive.size();
         // owner 2026-12-09: MCC's border is particles, not a vanilla world border (which blocks building outside it and is
         // buggy 1 block from the edge). The walls are tracked here: centre + BorderSchedule radius; the vanilla border stays off.
         Location c = map.castleCentre();
@@ -935,7 +938,8 @@ public final class MccSkyBattleGame implements McmGame {
                 + (killer != null && enemyKill ? (cause.startsWith("was ") ? " by " : " whilst fighting ") + coloured(killer) : "");
         boolean survivePays = scoring && settings.surviveDeathCoins != 0;
         List<UUID> survivors = new ArrayList<>(alive);
-        if (scoring) for (UUID u : survivors) award(u, settings.surviveDeathCoins, ChatColor.stripColor(death));
+        double outlive = settings.surviveDeath(roundPlayers);   // owner 2026-12-15: MCC 2 x 39 / (players - 1)
+        if (scoring) for (UUID u : survivors) award(u, outlive, ChatColor.stripColor(death));
         for (Player o : Bukkit.getOnlinePlayers()) {
             if (survivePays && survivors.contains(o.getUniqueId())) continue;
             o.sendMessage("§7[☠] " + death);
@@ -1028,7 +1032,7 @@ public final class MccSkyBattleGame implements McmGame {
             for (String side : sideMembers.keySet()) {
                 Integer place = sidePlace.get(side);
                 if (place == null || settings.teamBonus.isEmpty()) continue;
-                double pool = settings.teamBonus.get(Math.min(place, settings.teamBonus.size()) - 1);
+                double pool = settings.teamBonusFor(place, sideMembers.size());   // owner 2026-12-15: MCC table stretched over the teams
                 ctx.addTeamCoins(side, pool, "Sky Battle team placement (" + ordinal(place) + ")");
             }
         }

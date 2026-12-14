@@ -408,7 +408,8 @@ public class TeamScoring {
      * Team boost of a player's coins. owner 2026-12-09: an admin boost (/mcm boost) applies to ANY team, short or full, and may
      * be below x1 (a cut for a team that is too strong); it replaces the automatic short-team factor. Without one: the
      * automatic factor {@code teams.size / registered team size} (a trio on a team size of 4 = x4/3, a duo x2), 1.0 for a full
-     * team, a solo player or when {@code coins.short-team-bonus} is off. Head-to-head pairs share the larger automatic factor.
+     * team, a solo player or when {@code coins.short-team-bonus} is off. owner 2026-12-15: no automatic factor at all while a
+     * head-to-head game has pairings (Battle Box, Parkour Tag): those games pay per player and play uneven matches even.
      */
     public double teamCoinFactor(UUID id) {
         if (id == null) return 1.0;
@@ -419,13 +420,18 @@ public class TeamScoring {
         return autoCoinFactor(t);
     }
 
-    /** The automatic factor of a team including the head-to-head rule (what applies without an admin boost). */
+    /**
+     * The automatic factor of a team including the head-to-head rule (what applies without an admin boost).
+     * owner 2026-12-15: in a head-to-head game (any pairing active, see {@link #setOpponents}) there is no automatic short-team
+     * factor for anyone: those games already make an uneven match even (the bigger side benches players) and pay every
+     * player the per-member share, so a trio's players earn what a full team's players earn for the same result. The old
+     * rule (both sides get the larger factor, x4/3 or x2 every match) paid a short team far more per player. A manual
+     * /mcm boost still applies (it is read before this).
+     */
     private double autoCoinFactor(String t) {
         if (!shortTeamBonus || t == null) return 1.0;
-        double f = autoTeamFactor(t);
-        String opp = opponents.get(t);
-        if (opp != null) f = Math.max(f, autoTeamFactor(opp));   // head-to-head: both sides get the larger automatic bonus
-        return f;
+        if (!opponents.isEmpty()) return 1.0;   // head-to-head game: per-player pay, no automatic boost
+        return autoTeamFactor(t);
     }
 
     /**
@@ -482,8 +488,8 @@ public class TeamScoring {
     public void markJoined(UUID id) { if (id != null) leaving.remove(id); }
 
     /**
-     * Head-to-head pairing: while active, the players of both teams use the larger of the two teams' factors, so a
-     * short-handed side gives its opponent the same bonus. Accepts "TEAM:Red" or "Red"; anything that is not a registered
+     * Head-to-head pairing. owner 2026-12-15: while any pairing is active, no team gets the automatic short-team factor
+     * (see {@link #autoCoinFactor}); manual boosts still apply. Was: both teams used the larger of the two factors. Accepts "TEAM:Red" or "Red"; anything that is not a registered
      * team (solo squads) or two identical teams is ignored.
      */
     public void setOpponents(String a, String b) {
@@ -637,7 +643,7 @@ public class TeamScoring {
         if (coins == 0 || Double.isNaN(coins) || Double.isInfinite(coins)) return 0;
         int rawWhole = addRaw(id, coins);                     // owner 2026-12-09: individual skill, before boost and nerf
         double boost = coins > 0 ? (teamBonus ? teamCoinFactor(id) : splitCoinFactor(id)) : 1.0;
-        double nerf = coins > 0 ? teamNerfFactor(id) : 1.0;   // owner 2026-12-07: ELO-cap nerf, on every positive credit (also split pools)
+        double nerf = teamNerfFactor(id);   // owner 2026-12-07 ELO-cap nerf; 2026-12-15: losses shrink by the same % (a freeze + thaw cancel out)
         coins *= boost * nerf;
         double exact = coinCarry.getOrDefault(id, 0.0) + coins;
         int whole = com.mcm.api.McmCoins.whole(exact);

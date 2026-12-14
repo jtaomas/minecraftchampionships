@@ -459,7 +459,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 "Short-team bonus: every coin a player earns is multiplied by teams.size / team size (a team of 3 = x1.33, a duo = x2).",
                 "Live: the team size is the smaller of its registered size (snapshot at game start) and its members ONLINE now (staff/spectators excluded),",
                 "so a team of 4 that loses a player mid-event gets x1.33 in every game until he rejoins (HUD 'Team Bonus' follows). 0 online = x1.",
-                "Head-to-head games (Battle Box, Parkour Tag) pair the two teams of a match: both use the larger factor, so it is fair both ways.",
+                "Head-to-head games (Battle Box, Parkour Tag) get no automatic factor (owner 2026-12-15): they bench the bigger side and pay per player.",
                 "Team pools and split side points are not scaled twice."));
         getConfig().setInlineComments("coins.elo-cap-nerf.enabled", List.of(
                 "ELO-cap coin nerf (owner 2026-12-07): a team whose average ELO is over the website's cap earns fewer coins.",

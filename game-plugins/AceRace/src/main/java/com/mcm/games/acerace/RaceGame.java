@@ -175,6 +175,7 @@ public final class RaceGame implements McmGame {
             ctx.finish("No Ace Race participants");
             return;
         }
+        scoring.setField(racers.size());   // owner 2026-12-15: MCC's 40-racer tables stretched over this field
         hud.board(ctx, data, 1, data.laps(), 0, checkpoints(), racers.size(), racers.size(),
                 timeLeft, data.timeLimitSeconds());
         startCountdown();

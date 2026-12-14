@@ -122,9 +122,9 @@ public interface McmGameContext {
     default double teamCoinFactor(UUID player) { return 1.0; }
 
     /**
-     * Head-to-head fairness for games where two teams face each other (a match, a hunter-vs-runner pairing): while paired,
-     * both teams use the LARGER of their two short-team factors, so when one side is short-handed (a player left) the
-     * opposing team gets the same multiplier. Keys are side keys ("TEAM:Red"); solo/squad keys and a team paired with
+     * Head-to-head games where two teams face each other (a match, a hunter-vs-runner pairing). owner 2026-12-15: while any
+     * pairing is active, no team gets the automatic short-team factor (the game benches the bigger side and pays per player);
+     * a manual /mcm boost still applies. (Before 2026-12-15 both teams used the LARGER of their two factors.) Keys are side keys ("TEAM:Red"); solo/squad keys and a team paired with
      * itself are ignored. Call again for each new pairing and {@link #clearOpponents(String, String)} (or
      * {@link #clearOpponents()}) when the match ends; the core also clears everything when the game ends.
      * Older cores lack this method: call it inside try/catch for NoSuchMethodError/AbstractMethodError. @since 3.8.0

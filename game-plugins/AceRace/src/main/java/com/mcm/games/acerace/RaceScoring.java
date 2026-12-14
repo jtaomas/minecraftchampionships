@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Ace Race coins ([MCC] official values: 400 - 10 per place, placement 300/240/180..., no checkpoint/lap pay) (base x1.0; the core applies the event multiplier). See game-plugins/COINS.md.
+ * Ace Race coins ([MCC] official values: 400 - 10 per place, placement 300/240/180..., stretched over the field; OURS small checkpoint/lap pay) (base x1.0; the core applies the event multiplier). See game-plugins/COINS.md.
  * Finishing pays {@code finish-first} to the 1st finisher and {@code finish-step} less to each later finisher;
  * on top, the final placement pays the {@code placement} bonus. Checkpoint/lap coins are OURS: 0 when the config has no value,
  * switched on in config.yml by the owner (2026-12-04: coins for every checkpoint reached, every lap). Not finishing pays no finish coins.
@@ -19,6 +19,15 @@ public final class RaceScoring {
     int lapCoins = 0;         // [MCC] none (was OURS 40)
     /** [MCC] 1st 300, 2nd 240, 3rd 180, 4th-9th 120, 10th-14th 60, 15th-19th 15, then nothing. */
     int[] placement = {300, 240, 180, 120, 120, 120, 120, 120, 120, 60, 60, 60, 60, 60, 15, 15, 15, 15, 15};
+    /**
+     * owner 2026-12-15 (one coin system at every player count, game-plugins/COINS.md "Scaling"): MCC's ladder (400 - 10 per
+     * place) and placement table (top 19) are made for 40 racers. With {@code field-reference: 40} they are stretched over the
+     * real field: place p of N reads MCC place 1 + floor((p - 1) x 40 / N), and the placement table pays the same share of the
+     * field (19 of 40). 0 = off (fixed MCC values).
+     */
+    int fieldRef = 0;
+    /** Racers in this race (set at the start); the field the tables are stretched over. */
+    int field = 0;
 
     /** Reads the {@code coins:} section of config.yml (missing keys keep the MCC defaults). */
     public void load(ConfigurationSection c) {
@@ -27,6 +36,7 @@ public final class RaceScoring {
         finishStep = c.getInt("coins.finish-step", finishStep);
         checkpointCoins = c.getInt("coins.checkpoint", checkpointCoins);
         lapCoins = c.getInt("coins.lap", lapCoins);
+        fieldRef = Math.max(0, c.getInt("coins.field-reference", fieldRef));
         List<Integer> l = c.getIntegerList("coins.placement");
         if (!l.isEmpty()) placement = l.stream().mapToInt(Integer::intValue).toArray();
     }
@@ -50,17 +60,34 @@ public final class RaceScoring {
         return lapCoins;
     }
 
+    /** owner 2026-12-15: the number of racers at the start of the race (the field the MCC tables are stretched over). */
+    public void setField(int racers) { field = Math.max(0, racers); }
+
+    /** MCC place (1-based) that place {@code place} of this field reads from the 40-racer tables. */
+    int mccPlace(int place) {
+        if (fieldRef <= 0 || field <= 0) return place;
+        return 1 + (int) Math.floor((place - 1) * (double) fieldRef / field);
+    }
+
     /** Kept for callers; the finish coins depend on the place and are paid by {@link #place}. */
     public void finish(McmGameContext ctx, UUID player) { }
 
     /** Finish coins for the {@code place}-th finisher (1-based): 400, 390, 380, ... never below 0. */
     public int finishCoins(int place) {
-        return place < 1 ? 0 : Math.max(0, finishFirst - finishStep * (place - 1));
+        return place < 1 ? 0 : Math.max(0, finishFirst - finishStep * (mccPlace(place) - 1));
     }
 
     /** Placement bonus for {@code place} (1-based), 0 past the table. */
     public int placementCoins(int place) {
-        return (place >= 1 && place <= placement.length) ? placement[place - 1] : 0;
+        if (place < 1) return 0;
+        if (fieldRef > 0 && field > 0) {
+            // the top 19 of 40 = the same share of this field, reading the table evenly
+            int paid = Math.max(1, (int) Math.round(placement.length * (double) field / fieldRef));
+            if (paid >= field && placement.length >= fieldRef) paid = field;
+            if (place > paid) return 0;
+            return placement[Math.min(placement.length - 1, (int) Math.floor((place - 1) * (double) placement.length / paid))];
+        }
+        return place <= placement.length ? placement[place - 1] : 0;
     }
 
     public void place(McmGameContext ctx, UUID player, int place) {

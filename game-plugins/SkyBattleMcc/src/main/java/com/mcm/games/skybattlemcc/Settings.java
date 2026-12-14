@@ -12,6 +12,8 @@ import java.util.logging.Logger;
 final class Settings {
     int rounds, roundSeconds, countdownSeconds, roundEndSeconds, endDelaySeconds, overtimeCapSeconds;
     double killCoins, surviveDeathCoins, aliveAtEndCoins;
+    /** owner 2026-12-15 coin scaling (game-plugins/COINS.md "Scaling"): MCC's field (40 players) and team count (10); 0 = off. */
+    int fieldRef, teamsRef;
     List<Double> teamBonus = new ArrayList<>();
     int killCreditSeconds, voidDepth;
     boolean borderEnabled;
@@ -51,6 +53,8 @@ final class Settings {
         s.killCoins = c.getDouble("coins.kill", 40);
         s.surviveDeathCoins = c.getDouble("coins.survive-death", 2);
         s.aliveAtEndCoins = c.getDouble("coins.alive-at-end", 50);
+        s.fieldRef = Math.max(0, c.getInt("coins.field-reference", 0));
+        s.teamsRef = Math.max(0, c.getInt("coins.teams-reference", 0));
         List<?> tb = c.getList("coins.team-bonus", List.of(65, 55, 46, 37, 29, 22, 16, 12, 8, 5));
         if (tb != null) for (Object o : tb) {
             try { s.teamBonus.add(Double.parseDouble(String.valueOf(o))); } catch (NumberFormatException e) { log.warning("Sky Battle: bad team-bonus " + o); }
@@ -132,5 +136,26 @@ final class Settings {
         pts.add(new double[]{wallFinalStart, rMid});
         pts.add(new double[]{finalEnd, 0.5});   // 1 block wide
         return new BorderSchedule(pts, List.of(new double[]{0, 1}));
+    }
+
+    /**
+     * owner 2026-12-15: MCC's outlive coin (2 per death you outlive) is made for 40 players; each player sees N - 1 deaths, so
+     * at N players it pays (N - 1) / 39 of MCC. Scaled back: survive-death x (field-reference - 1) / (players at round start - 1).
+     */
+    double surviveDeath(int roundPlayers) {
+        if (fieldRef <= 1 || roundPlayers <= 1) return surviveDeathCoins;
+        return surviveDeathCoins * (fieldRef - 1) / (double) (roundPlayers - 1);
+    }
+
+    /**
+     * owner 2026-12-15: MCC's team placement (10 places for 10 teams) stretched over the real team count: place p of T teams
+     * reads entry floor((p - 1) x 10 / T). Without teams-reference the table as written (later places get the last value).
+     */
+    double teamBonusFor(int place, int teams) {
+        if (teamBonus.isEmpty() || place < 1) return 0;
+        int n = teamBonus.size();
+        if (teamsRef <= 0 || teams <= 0) return teamBonus.get(Math.min(place, n) - 1);
+        int idx = (int) Math.floor((place - 1) * (double) n / teams);
+        return teamBonus.get(Math.max(0, Math.min(n - 1, idx)));
     }
 }

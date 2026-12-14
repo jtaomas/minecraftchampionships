@@ -60,6 +60,7 @@ kill-credit-ms: 10000         # L  how long a hit counts as "last hit" for elimi
 # the last person to hit a player before their death, +100 for lasting until the end of the round";
 # research/mcc_archive/rocket_spleef_old/notes.md section 3). See game-plugins/COINS.md.
 coins:
+  field-reference: 40
   outlive: 3                  # [MCC] Rush: 3 per player out-survived (was 3.8)
   elimination: 10             # [MCC] Rush: 10 per elimination, last hit (was 20)
   placement: [150, 125, 110, 100, 90, 85, 80, 75, 70, 65]  # [MCC] Rush: per place 1st-10th; out-order, survivors at round end ranked by height

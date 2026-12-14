@@ -11,10 +11,12 @@ announce-remaining: [10, 5, 3, 2]
 
 # MCC 30 coins (base x1.0, the core applies the event multiplier). Per round.
 coins:
-  kill: 40
-  survive-death: 2            # every other player who dies while you are alive
-  alive-at-end: 50            # round pot, split among the surviving members of the winning team
-  team-bonus: [65, 55, 46, 37, 29, 22, 16, 12, 8, 5]   # by order the team was knocked out (1st = last standing); pool, core divides by 4 per member
+  field-reference: 40
+  teams-reference: 10
+  kill: 40                    # [MCC]
+  survive-death: 2            # [MCC] every other player who dies while you are alive (x 39 / (players - 1): 2.8 at 29 players)
+  alive-at-end: 50            # [MCC] round pot, split among the surviving members of the winning team
+  team-bonus: [65, 55, 46, 37, 29, 22, 16, 12, 8, 5]   # [MCC] by order knocked out; pool, core divides by 4 per member
 
 death:
   void-depth: 12

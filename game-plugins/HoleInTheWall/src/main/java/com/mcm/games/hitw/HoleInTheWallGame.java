@@ -85,6 +85,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private int[] placementBonus = {100, 70, 30};   // MCC: top 3 per round (tied players split the sum of the tied places)
     private int wallCoins = 2;                       // MCC: per wall survived
     private int perElimPoints = 2;                   // MCC: each time a player falls while you stand
+    /** owner 2026-12-15 (game-plugins/COINS.md "Scaling"): MCC's field, 40 players; outlive x 39 / (players - 1). 0 = off. */
+    private int fieldRef = 0;
 
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
 
@@ -211,6 +213,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
 
         perElimPoints = Math.max(0, c.getInt("coins.outlive", 2));
         wallCoins = Math.max(0, c.getInt("coins.wall", 2));
+        fieldRef = Math.max(0, c.getInt("coins.field-reference", 0));
         List<Integer> pb = c.getIntegerList("coins.placement");
         placementBonus = pb.isEmpty() ? new int[]{100, 70, 30} : pb.stream().mapToInt(Integer::intValue).toArray();
     }
@@ -960,9 +963,10 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 1f, 0.7f);
         ctx.broadcast("§7[☠] " + String.format(DEATH_LINES[rnd.nextInt(DEATH_LINES.length)], name));
         if (award && perElimPoints > 0) {
+            double outlive = outliveCoins();   // owner 2026-12-15: MCC 2 x 39 / (players - 1)
             for (UUID other : new ArrayList<>(alive)) {
                 if (Bukkit.getPlayer(other) == null) continue;
-                ctx.addPoints(other, perElimPoints, "Outlived " + p.getName());
+                ctx.addCoins(other, outlive, "Outlived " + p.getName());
             }
         }
         // MCC: "<Name>, you achieved 2nd Place!", "<Team> was eliminated.", "Only 3 players remain!"
@@ -977,6 +981,15 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             }
         }
         if (remaining >= 2 && remaining <= 5) ctx.broadcast("§e[☠] Only " + remaining + " players remain!");
+    }
+
+    /**
+     * owner 2026-12-15: MCC's outlive coin is made for 40 players; each player sees N - 1 falls, so at N players it pays
+     * (N - 1) / 39 of MCC. Scaled back: outlive x (field-reference - 1) / (players at the round start - 1).
+     */
+    private double outliveCoins() {
+        if (fieldRef <= 1 || initialCount <= 1) return perElimPoints;
+        return perElimPoints * (fieldRef - 1) / (double) (initialCount - 1);
     }
 
     /** Pays the walls dodged this round when you fall or the round ends. */

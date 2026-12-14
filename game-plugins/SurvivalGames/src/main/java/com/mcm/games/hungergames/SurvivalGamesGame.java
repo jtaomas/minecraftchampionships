@@ -1463,7 +1463,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     /** [MCC] Coins in one crate: 180 team pool, split across rounds like every other SG award (a whole game = MCC's one game). */
     private double crateCoins() {
-        return scaleCoins(Math.max(0, plugin.getConfig().getInt("coins.airdrop", 180)));
+        return scaleCoins(Math.max(0, plugin.getConfig().getInt("coins.airdrop", 180))) * teamScale();
     }
 
     /** Coin amount for chat: whole numbers without ".0", halves as "32.5". */
@@ -2021,6 +2021,38 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         return (double) raw / roundMaps.size();
     }
 
+    /**
+     * owner 2026-12-15 (one coin system at every player count, game-plugins/COINS.md "Scaling"): MCC's outlive coins are made
+     * for 40 players. Each player sees N - 1 eliminations, so at N players outlive pays x (N - 1) / 39 of MCC; this puts it back:
+     * outlive x (field-reference - 1) / (players at the round start - 1). 1 without coins.field-reference.
+     */
+    private double outliveScale() {
+        int ref = plugin.getConfig().getInt("coins.field-reference", 0);
+        if (ref <= 1 || startPlayers <= 1) return 1.0;
+        return (ref - 1) / (double) (startPlayers - 1);
+    }
+
+    /** owner 2026-12-15: team pools that are not split by place (coin crates) x teams / teams-reference (MCC 10). */
+    private double teamScale() {
+        int ref = plugin.getConfig().getInt("coins.teams-reference", 0);
+        int teams = countStartSides();
+        if (ref <= 0 || teams <= 0) return 1.0;
+        return teams / (double) ref;
+    }
+
+    /**
+     * owner 2026-12-15: MCC's placement table (10 places for 10 teams) stretched over the real team count: place p of T teams
+     * reads entry floor((p - 1) x 10 / T), so 8 teams pay 650, 600, 560, 520, 450, 420, 390, 360 (the same average as MCC's 10).
+     * Without coins.teams-reference the table is used as written (teams past its end get the last value).
+     */
+    private int placementFor(int[] table, int rank) {
+        int ref = plugin.getConfig().getInt("coins.teams-reference", 0);
+        int teams = countStartSides();
+        if (ref <= 0 || teams <= 0 || table.length == 0) return McmCoins.placementOrLast(table, rank);
+        int idx = (int) Math.floor((rank - 1) * (double) table.length / Math.max(teams, 1));
+        return table[Math.max(0, Math.min(table.length - 1, idx))];
+    }
+
     private int countStartSides() {
         return new HashSet<>(sideOfPlayer.values()).size();
     }
@@ -2035,7 +2067,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
 
         double killPts = scaleCoins(plugin.getConfig().getInt("coins.kill", 65));
-        double survPts = scaleCoins(plugin.getConfig().getInt("coins.outlive", 3));
+        double survPts = scaleCoins(plugin.getConfig().getInt("coins.outlive", 3)) * outliveScale();   // owner 2026-12-15: x 39 / (players - 1)
 
         Player victimPlayer = Bukkit.getPlayer(victimId);
         String victimName = victimPlayer != null ? victimPlayer.getName() : "a player";
@@ -2134,7 +2166,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         // If an admin stops the game with several teams alive they are all ranked equal by elimination order: the
         // survivors take the top places in the order of their side key. No averaging.
         for (int i = 0; i < living.size(); i++) {
-            double pool = scaleCoins(McmCoins.placementOrLast(bonuses, i + 1));
+            double pool = scaleCoins(placementFor(bonuses, i + 1));
             if (pool > 0) {
                 ctx.addTeamCoins(living.get(i), pool, "Team Placement #" + (i + 1));
             }
@@ -2143,7 +2175,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         int rankOffset = living.size();
         for (int i = 0; i < eliminatedRanked.size(); i++) {
             int rank = rankOffset + i + 1;
-            double pool = scaleCoins(McmCoins.placementOrLast(bonuses, rank));
+            double pool = scaleCoins(placementFor(bonuses, rank));
             if (pool > 0) {
                 ctx.addTeamCoins(eliminatedRanked.get(i), pool, "Team Placement #" + rank);
             }

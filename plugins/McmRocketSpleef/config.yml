@@ -59,7 +59,10 @@ kill-credit-ms: 10000         # L  how long a hit counts as "last hit" for elimi
 # MCC 12-13 (H: W-RS History; MCC 13 tutorial "+3 every time another player dies and you're still alive, +10 if you were
 # the last person to hit a player before their death, +100 for lasting until the end of the round";
 # research/mcc_archive/rocket_spleef_old/notes.md section 3). See game-plugins/COINS.md.
+# owner 2026-12-15 (one coin system at every player count, game-plugins/COINS.md "Scaling"): MCC Rush values are made for 40 players:
+# outlive x 39 / (players - 1), and the top-10 placement goes to the same share of the field (top quarter, stretched).
 coins:
+  field-reference: 40
   outlive: 3                  # [MCC] Rush: 3 per player out-survived (was 3.8)
   elimination: 10             # [MCC] Rush: 10 per elimination, last hit (was 20)
   placement: [150, 125, 110, 100, 90, 85, 80, 75, 70, 65]  # [MCC] Rush: per place 1st-10th; out-order, survivors at round end ranked by height

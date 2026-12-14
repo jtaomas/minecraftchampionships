@@ -90,6 +90,10 @@ mcc15:
     crate: 10                     # MCC: team pool per coin crate
     freeze: 25                    # MCC: per freeze, taken back if the player is thawed
     placement: [210, 190, 170, 150, 125, 100, 80, 60, 45, 30]   # MCC team pool per round by survival order
+    # owner 2026-12-15 (game-plugins/COINS.md "Scaling"): placement stretched over the real team count, crate pool x teams / 10
+    teams-reference: 10
+    # owner 2026-12-15: Meltdown's one documented weight on every award (our Laboratory has far more crates than MCC's map)
+    game-weight: 0.8
     shatter: 3                    # only used with mobs.enabled
 
 # Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never

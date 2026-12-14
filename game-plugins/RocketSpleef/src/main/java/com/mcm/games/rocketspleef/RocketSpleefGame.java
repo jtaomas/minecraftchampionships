@@ -755,7 +755,8 @@ public final class RocketSpleefGame implements McmGame, Listener {
         // [MCC] Rush placement: the player out now takes place (players still alive + 1)
         if (phase == Phase.ACTIVE || phase == Phase.TNT_TIME) payPlacement(victimId, alive.size() + 1); // not after the round ended
         // MCC coins: every survivor outlives this player (the core keeps fractions exact)
-        for (UUID s : alive) if (cfg.ptsOutlive > 0) coins(s, cfg.ptsOutlive, "Outlived a player");
+        double outlive = cfg.outlive(startCount);   // owner 2026-12-15: MCC 3 x 39 / (players - 1)
+        for (UUID s : alive) if (outlive > 0) coins(s, outlive, "Outlived a player");
         // chat wording from the MCC 13 VOD
         Hit h = lastHit.get(victimId);
         Player killer = h != null && System.currentTimeMillis() - h.timeMs() <= cfg.killCreditMs ? Bukkit.getPlayer(h.by()) : null;
@@ -778,8 +779,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
 
     /** [MCC] Rocket Spleef Rush placement pay (150, 125, ... 65 for 1st-10th; nothing below 10th). */
     private void payPlacement(UUID id, int place) {
-        if (place < 1 || place > cfg.ptsPlacement.length) return;
-        int c = cfg.ptsPlacement[place - 1];
+        int c = cfg.placement(place, startCount);   // owner 2026-12-15: MCC's top 10 of 40 stretched to the top quarter
         if (c > 0) coins(id, c, "Placed #" + place);
     }
 

@@ -822,8 +822,8 @@ public final class BingoGame implements McmGame, Listener {
     /** Bingo points for a square of {@code tier} completed {@code place}-th. */
     private int bingoPoints(int tier, int place) {
         int base = cfg.bingoTierPoints[BingoItem.clampTier(tier)];
-        int[] pct = cfg.placementPercent;
-        int p = pct.length == 0 ? 100 : pct[Math.min(place, pct.length) - 1];
+        double[] pct = cfg.placementPercent;
+        double p = pct.length == 0 ? 100 : pct[Math.min(place, pct.length) - 1];
         return Math.max(1, (int) Math.round(base * p / 100.0));
     }
 
@@ -1277,7 +1277,7 @@ public final class BingoGame implements McmGame, Listener {
             scoring.add("§6★ Own a full line: §f+" + cfg.lockoutLine);
             scoring.add("§7Final placement: §f+" + join(cfg.lockoutPlacement, " / +"));
         } else {
-            scoring.add("§7Later finders get " + join(cfg.placementPercent, "% / ") + "%");
+            scoring.add("§7Later finders get " + joinPct(cfg.placementPercent) + "%");
             scoring.add("§6★ Line §7(row, column, diagonal): first 4 §f+" + cfg.bingoLineFirst4 + "§7, then §f+" + cfg.bingoLineLater + "§7 (max " + cfg.bingoLineMaxPaid + " paid lines)");
             scoring.add("  §8team pool, each member gets a quarter");
             if (cfg.bingoFullCard > 0) scoring.add("§7Full card: §f+" + cfg.bingoFullCard);
@@ -1418,6 +1418,12 @@ public final class BingoGame implements McmGame, Listener {
         List<String> n = new ArrayList<>();
         for (Material mat : item.accepted) n.add(BingoItem.pretty(mat.name()));
         return String.join(", ", n);
+    }
+
+    private static String joinPct(double[] a) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < a.length; i++) b.append(i == 0 ? "" : "% / ").append(coins(a[i]));
+        return b.toString();
     }
 
     private static String join(int[] a, String sep) {

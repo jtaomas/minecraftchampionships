@@ -33,6 +33,8 @@ public final class RocketConfig {
     public final int ptsElimination, ptsSoleTeamSurvival;
     /** [MCC] Rocket Spleef Rush placement per place (1st first); survivors at round end are ranked by height. */
     public final int[] ptsPlacement;
+    /** owner 2026-12-15 (game-plugins/COINS.md "Scaling"): MCC's field, 40 players. Outlive x 39 / (N - 1), placement stretched. 0 = off. */
+    public final int fieldRef;
 
     /** Launch speed (blocks/tick) that peaks at {@link #rocketJumpHeight} blocks under vanilla player gravity. */
     public final double rocketJumpVelocity;
@@ -96,6 +98,7 @@ public final class RocketConfig {
         java.util.List<Integer> pl = c.getIntegerList("coins.placement");
         if (pl.isEmpty()) pl = java.util.List.of(150, 125, 110, 100, 90, 85, 80, 75, 70, 65); // [MCC] Rush placement
         ptsPlacement = pl.stream().mapToInt(Integer::intValue).toArray();
+        fieldRef = Math.max(0, c.getInt("coins.field-reference", 0));
 
         rocketJumpVelocity = velocityForHeight(rocketJumpHeight);
     }
@@ -118,5 +121,27 @@ public final class RocketConfig {
             best = Math.max(best, y);
         }
         return best;
+    }
+
+    /**
+     * owner 2026-12-15: MCC's outlive coin is made for 40 players; each player sees N - 1 falls, so at N players it pays
+     * (N - 1) / 39 of MCC. Scaled back: outlive x (field-reference - 1) / (players at the round start - 1).
+     */
+    public double outlive(int roundPlayers) {
+        if (fieldRef <= 1 || roundPlayers <= 1) return ptsOutlive;
+        return ptsOutlive * (fieldRef - 1) / (double) (roundPlayers - 1);
+    }
+
+    /**
+     * owner 2026-12-15: MCC pays the top 10 of 40 (a quarter of the field). Stretched over N players: round(10 x N / 40) places
+     * are paid, place p reads entry floor((p - 1) x 10 / paid places). 0 past the paid places.
+     */
+    public int placement(int place, int roundPlayers) {
+        int n = ptsPlacement.length;
+        if (place < 1 || n == 0) return 0;
+        if (fieldRef <= 0 || roundPlayers <= 0) return place <= n ? ptsPlacement[place - 1] : 0;
+        int paid = Math.max(1, (int) Math.round(n * (double) roundPlayers / fieldRef));
+        if (place > paid) return 0;
+        return ptsPlacement[Math.min(n - 1, (int) Math.floor((place - 1) * (double) n / paid))];
     }
 }

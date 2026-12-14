@@ -85,9 +85,10 @@ players:
 # MCC coins (base x1.0; the core applies the event multiplier). Source: MCC wiki, Hole in the Wall "Coin Rewards",
 # current scoring since MCC FS (https://mcchampionship.fandom.com/wiki/Hole_in_the_Wall). See game-plugins/COINS.md.
 coins:
-  outlive: 2               # MCC: every time another player falls while you are still standing
-  wall: 2                  # MCC: per wall survived (paid in one line when you fall or the round ends)
-  placement: [100, 70, 30] # MCC: 1st / 2nd / 3rd of each round; players tied for places split the sum of those places
+  field-reference: 40
+  outlive: 2               # [MCC] (x 39 / (players - 1): 2.8 at 29 players)
+  wall: 3                  # OURS (MCC 2): the one lever left for the target - walls reward everyone who survives, not the top 3 (sim: ~215 at MCC 2, ~250 at 3)
+  placement: [100, 70, 30] # [MCC] top 3 per round
 
 # owner 2026-12-07: never two walls at once - the next wall launches once the last one is gone (double/triple and
 # Sandwich walls are off). The schedule's double/triple chances are ignored while this is on.

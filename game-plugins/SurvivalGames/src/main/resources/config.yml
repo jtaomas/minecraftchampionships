@@ -49,10 +49,15 @@ combat:
 # MCC coins (base x1.0; core applies event multiplier). Source: MCC Wiki Survival Games (MCC 19+).
 coins:
   scale-for-multi-round: true          # [MCC] every value below is MCC's one-game value, divided by the rounds played (3 rounds = a third each)
-  kill: 65                   # [MCC] per elimination
-  outlive: 3                 # [MCC] each time another player is eliminated while you are alive
-  airdrop: 180               # [MCC] team pool per crate, split by rounds
-  placement: [650, 600, 560, 520, 480, 450, 420, 390, 360, 330]   # [MCC] team placement, shared
+  # owner 2026-12-15 (one coin system at every player count, game-plugins/COINS.md "Scaling"): MCC's values are made for 40 players
+  # in 10 teams. Outlive x 39 / (players - 1) (each player sees N - 1 eliminations); the placement table is stretched over the real
+  # team count (place p of T reads entry floor((p - 1) x 10 / T)); the crate pool x teams / 10 (more teams share the same crates).
+  field-reference: 40
+  teams-reference: 10
+  kill: 65                   # [MCC] per elimination (3 rounds -> 21.67 per kill)
+  outlive: 3                 # [MCC] each time another player is eliminated while you are alive (3 rounds -> 1.0)
+  airdrop: 180               # [MCC] team pool per crate, split by rounds (3 rounds -> 60 per crate)
+  placement: [650, 600, 560, 520, 480, 450, 420, 390, 360, 330]   # [MCC] team placement, shared (3 rounds -> 216.67..110 each)
 
 # Chest loot extras: each line is its own flat chance per chest on top of the normal 5-10 weighted items (never
 # overflows the 27 slots). Read at every round start.

@@ -24,11 +24,16 @@ max-rounds: 9
 # MCC coins (base x1.0; the core applies the event multiplier). Source: MCC wiki, Battle Box "Coin Rewards"
 # (https://mcchampionship.fandom.com/wiki/Battle_Box; research/mcc_archive/battle_box/bb-2/notes.md). See game-plugins/COINS.md.
 # Team pools are shared: each member gets the MCC per-member share (pool / 4), e.g. 40 for a round win.
+# owner 2026-12-15 (one coin system at every player count, game-plugins/COINS.md "Scaling"): MCC plays 9 rounds; our round robin
+# has teams - 1 (7 with 8 teams), so every value below is x 9 / rounds played (x1.29 at 7 rounds). Replaces the 12-11 x1.1.
+# Uneven teams: the bigger side benches players (bench-uneven-teams) and every player who played gets the per-member share;
+# the core gives no automatic short-team boost in head-to-head games (a manual /mcm boost still applies).
 coins:
-  elimination: 17         # owner 2026-12-11 balance (MCC 3 re-check): MCC 3 237/player vs ~260 typical -> x1.1 (was 15, MCC)
-  round-win: 175           # team pool, was 160 (MCC)
-  draw: 66                 # was 60 (MCC)
-  bye: 88                  # half a round win
+  rounds-reference: 9
+  elimination: 15         # [MCC]
+  round-win: 160           # [MCC] team pool (40 to each member who played)
+  draw: 60                 # [MCC]
+  bye: 80                  # OURS: half a round win (odd team count only)
 
 # Uneven teams: the bigger side benches (bigger - smaller) random players each match (fair rotation); they spectate their
 # own arena and earn no coins. false = play uneven.

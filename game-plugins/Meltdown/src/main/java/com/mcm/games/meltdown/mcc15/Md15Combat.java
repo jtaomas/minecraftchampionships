@@ -136,7 +136,7 @@ final class Md15Combat {
         freezes.merge(sid, 1, Integer::sum);
         frozenCount.merge(vid, 1, Integer::sum);
         String vn = t.names.getOrDefault(vid, v.getName());
-        if (g.coinsFreeze != 0) g.ctx.addKillCoins(sid, g.coinsFreeze, vid, vn, "You froze " + vn + "!");
+        if (g.freezeCoins() != 0) g.ctx.addKillCoins(sid, g.freezeCoins(), vid, vn, "You froze " + vn + "!");
         else s.playSound(s.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.6f);
         g.ctx.broadcast("§e[▶] " + t.coloredName(vid) + " §fwas frozen by " + t.coloredName(sid));
         for (UUID mate : side.members) {
@@ -209,8 +209,8 @@ final class Md15Combat {
         McmFx.title(p, "§6§lTHAWED", "", 0, 30, 10);
         p.playSound(p.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 1f, 1.2f);
         g.world.spawnParticle(Particle.CLOUD, p.getLocation().add(0, 1, 0), 20, 0.3, 0.6, 0.3, 0.02);
-        if (fz.shooter != null && g.coinsFreeze != 0 && g.isParticipantNow(fz.shooter)) {
-            g.ctx.addCoins(fz.shooter, -g.coinsFreeze, g.teams.names.getOrDefault(id, p.getName()) + " was unfrozen by their team");
+        if (fz.shooter != null && g.freezeCoins() != 0 && g.isParticipantNow(fz.shooter)) {
+            g.ctx.addCoins(fz.shooter, -g.freezeCoins(), g.teams.names.getOrDefault(id, p.getName()) + " was unfrozen by their team");
         }
     }
 
@@ -439,7 +439,7 @@ final class Md15Combat {
         int place = stillAlive + 1;
         // solo testing (one side): placement is only paid for surviving (or for going down with the core)
         boolean pay = g.initialSides >= 2 || g.meltdown.byId.get("CORE").gone();
-        double each = McmCoins.tiedShare(g.placement, place, wiped.size());
+        double each = g.placementShare(place, wiped.size());
         for (Md15Teams.Side s : wiped) {
             s.place = place;
             if (pay) g.awardPlacement(s, each, place);

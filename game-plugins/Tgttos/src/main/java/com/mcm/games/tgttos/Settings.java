@@ -18,7 +18,9 @@ final class Settings {
     double kPerPunch, kSameBonus, kDecay, kMoreFrom, kPerKarma, kMaxMult, kGlowFrom, kLockFrom;
     int kSameSeconds, kLockSeconds; boolean kSlowness, kEnabled;
     double protPerHit, protMax, protDecay;
-    boolean ptsField; int ptsFirst, ptsMin; double ptsStepEvery; List<Integer> top10 = new ArrayList<>(), teamBonus = new ArrayList<>();
+    boolean ptsField; int ptsFirst, ptsMin; double ptsStepEvery;
+    /** owner 2026-12-15 coin scaling: MCC's field (40 racers), MCC's team count (10) and MCC's round count (6); 0 = off. */
+    int fieldRef, teamsRef, roundsRef; List<Integer> top10 = new ArrayList<>(), teamBonus = new ArrayList<>();
     int chickenCount; boolean chickenWander;
     String chickenName; double decoyPenaltySeconds; boolean logPunches;
     boolean infiniteBlocks; int refillDelayTicks;
@@ -82,6 +84,12 @@ final class Settings {
         s.ptsFirst = s.ptsField ? 40 : c.getInt("coins.finish-first", 40);       // MCC: the 1st finisher
         s.ptsStepEvery = Math.max(0, c.getDouble("coins.finish-step", 1));     // MCC: 1 less per lower placement (fractions allowed, owner 2026-12-15)
         s.ptsMin = Math.max(0, c.getInt("coins.finish-minimum", 0));
+        // owner 2026-12-15 (one coin system at every player count, game-plugins/COINS.md "Scaling"): MCC's tables are written for
+        // 40 racers in 10 teams over 6 rounds. field-reference / teams-reference stretch them over the real field, rounds-reference
+        // scales every per-round value by MCC rounds / rounds played (9 rounds -> x0.667). 0 = off (fixed MCC tables).
+        s.fieldRef = Math.max(0, c.getInt("coins.field-reference", 0));
+        s.teamsRef = Math.max(0, c.getInt("coins.teams-reference", 0));
+        s.roundsRef = Math.max(0, c.getInt("coins.rounds-reference", 0));
         s.top10 = c.getIntegerList("coins.top10-bonus");
         if (s.top10.isEmpty()) s.top10 = List.of(80, 75, 70, 65, 60, 55, 50, 45, 40, 35);   // MCC: first ten finishers
         s.teamBonus = c.getIntegerList("coins.team-bonus");
@@ -124,17 +132,58 @@ final class Settings {
         return bonusTier.get(Math.min(tier, bonusTier.size()) - 1);
     }
 
-    /** Placement points for a 1-based place (without the top-10 bonus). */
-    /** MCC: 40 coins for the 1st finisher, 1 less per lower placement (ptsStepEvery = coins less per place). */
-    int placementPoints(int place) { return placementPoints(place, ptsFirst); }
+    /** Every per-round value x (MCC rounds / rounds played); 1 without coins.rounds-reference. */
+    double roundScale() { return roundsRef > 0 ? roundsRef / (double) rounds : 1.0; }
 
-    /** Coins for a 1-based place in a field of {@code field} racers ("finish-first: field" uses the field size as 1st). */
+    /** Finish coins at MCC's reference field (the unscaled MCC ladder, for tests). */
+    int placementPoints(int place) { return placementPoints(place, fieldRef > 0 ? fieldRef : 40); }
+
+    /**
+     * Finish coins for a 1-based place in a field of {@code field} racers, already x {@link #roundScale()}.
+     * owner 2026-12-15: MCC's ladder (1st 40, 1 less per place, made for 40 racers) is stretched over the field: place p of N
+     * gets the coins of MCC place 1 + floor((p - 1) x 40 / N), so 20 racers pay 40, 38, 36 ... 2 and 50 racers 40, 39, 39 ... 1.
+     * The average finisher earns the same at every player count. "finish-first: field" (1st = number of racers) still works.
+     */
     int placementPoints(int place, int field) {
-        int first = ptsField ? Math.max(1, field) : ptsFirst;
-        return Math.max(ptsMin, (int) Math.round(first - (place - 1) * ptsStepEvery));
+        double first = ptsField ? Math.max(1, field) : ptsFirst;
+        double idx = (!ptsField && fieldRef > 0 && field > 0) ? Math.floor((place - 1) * (double) fieldRef / field) : place - 1;
+        return (int) Math.round(Math.max(ptsMin, first - idx * ptsStepEvery) * roundScale());
     }
 
-    int top10Bonus(int place) {
-        return place >= 1 && place <= top10.size() ? top10.get(place - 1) : 0;
+    /** Top-10 bonus at MCC's reference field (unscaled table entry, for tests). */
+    int top10Bonus(int place) { return place >= 1 && place <= top10.size() ? top10.get(place - 1) : 0; }
+
+    /** Top-10 bonus in a field of {@code field} racers: MCC's top 10 of 40 = the top quarter of the field; x roundScale. */
+    int top10Bonus(int place, int field) {
+        return (int) Math.round(stretched(top10, fieldRef, field, place) * roundScale());
+    }
+
+    /** How many whole teams get a team bonus with {@code teams} teams (MCC: the first 4 of 10). */
+    int teamBonusPlaces(int teams) { return stretchedPlaces(teamBonus.size(), teamsRef, teams); }
+
+    /** Team-bonus pool of the {@code index}-th (0-based) whole team with {@code teams} teams; x roundScale. */
+    double teamBonusPool(int index, int teams) {
+        return stretched(teamBonus, teamsRef, teams, index + 1) * roundScale();
+    }
+
+    /**
+     * owner 2026-12-15: an MCC table written for {@code ref} places (players or teams), used in a field of {@code actual}.
+     * A top-K table (fewer entries than ref, e.g. the top 10 of 40) pays the same share of the field (K x actual / ref places);
+     * a full table (one entry per place) pays every place. Place p reads entry floor((p - 1) x entries / paid places).
+     * ref 0 = off: the table as written.
+     */
+    static double stretched(List<Integer> table, int ref, int actual, int place) {
+        if (table.isEmpty() || place < 1) return 0;
+        int n = table.size();
+        int paid = stretchedPlaces(n, ref, actual);
+        if (place > paid) return ref > 0 && n >= ref ? table.get(n - 1) : 0;
+        int idx = ref > 0 && actual > 0 ? (int) Math.floor((place - 1) * (double) n / paid) : place - 1;
+        return table.get(Math.min(n - 1, idx));
+    }
+
+    static int stretchedPlaces(int entries, int ref, int actual) {
+        if (ref <= 0 || actual <= 0) return entries;
+        if (entries >= ref) return actual;
+        return Math.max(1, (int) Math.round(entries * (double) actual / ref));
     }
 }
