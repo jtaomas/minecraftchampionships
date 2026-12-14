@@ -6,7 +6,8 @@ Usage:
     python tools/mcc_elo/elo.py --teams FILE    # check a team list (json {"Team": ["name", ...]}) against the cap
 
 Model (see README.md next to this file):
-  * One overall rating per player, hard range MIN..MAX (1000..3000).
+  * One overall rating per player, floor MIN (1000). MCC 1 seeded the field on 1000..3000; owner 2026-12-15: no ceiling
+    after that, so the top player can keep gaining.
   * Per game, a player is judged on percentile results, never raw coins, so a 2.5x game and a 1x game weigh the same
     and our coin values can change without breaking ratings.
   * Each game has a team weight w (0 = pure individual, 1 = pure team). A player's game score is
@@ -225,7 +226,7 @@ def event_deltas(ev, R, k_of, cap_of):
 def zero_sum(R, deltas, cap_of):
     """Owner 2026-12-04: rating points gained in an event = rating points lost. Dropping worst games, the softer
     inside-team penalty and different K per player all push the raw changes upward, so every player's change is shifted
-    by the same amount s until the changes (after the per-event cap and the MIN..MAX range) add up to 0."""
+    by the same amount s until the changes (after the per-event cap and the MIN floor) add up to 0."""
     if not deltas:
         return deltas
 
@@ -233,7 +234,7 @@ def zero_sum(R, deltas, cap_of):
         out = {}
         for u, d in deltas.items():
             c = cap_of(u)
-            out[u] = max(MIN, min(MAX, R[u] + max(-c, min(c, d + s)))) - R[u]
+            out[u] = max(MIN, R[u] + max(-c, min(c, d + s))) - R[u]   # owner 2026-12-15: no 3000 ceiling (floor 1000 stays)
         return out
 
     span = 2 * max(cap_of(u) for u in deltas) + 1
@@ -315,14 +316,15 @@ def build():
             u = by_name.get(n.lower())
             if u in R:
                 adjust[u] = max(-300, min(300, float(v)))
-                R[u] = max(MIN, min(MAX, R[u] + adjust[u]))
+                R[u] = max(MIN, R[u] + adjust[u])
     players = []
     for u, r in sorted(R.items(), key=lambda x: -x[1]):
         players.append({'uuid': u, 'name': names.get(u, u[:8]), 'rating': round(r),
                         'games': games_played.get(u, 0), 'events': events_played.get(u, 0),
                         'provisional': games_played.get(u, 0) < MIN_GAMES_SOLID, 'history': history.get(u, []),
                         'adjusted': round(adjust[u]) if u in adjust else None})
-    return {'model': {'min': MIN, 'max': MAX, 'new_player': NEW_PLAYER, 'D': D, 'K': K, 'K_new': K_NEW, 'K_fast': K_FAST, 'cap': CAP, 'cap_fast': CAP_FAST,
+    # 'max' only scales the ratings page's bars now (no ceiling since 2026-12-15): the top rating or 3000
+    return {'model': {'min': MIN, 'max': max(MAX, round(max(R.values()))), 'new_player': NEW_PLAYER, 'D': D, 'K': K, 'K_new': K_NEW, 'K_fast': K_FAST, 'cap': CAP, 'cap_fast': CAP_FAST,
                       'fast_events': FAST_EVENTS,
                       'team_weight': TEAM_WEIGHT, 'inside_weight': L_INSIDE, 'seed_stretch': stretch},
             'events': [e['number'] for e in events], 'players': players,

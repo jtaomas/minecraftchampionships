@@ -89,6 +89,14 @@ public final class MccSkyBattleGame implements McmGame {
     final Map<UUID, Integer> kills = new HashMap<>();
     final Map<UUID, UUID> lastDamager = new HashMap<>();
     final Map<UUID, Long> lastDamageAt = new HashMap<>();
+    // championship results: per-round stats (cleared every round)
+    final Map<UUID, Double> rDamage = new HashMap<>();
+    final Map<UUID, Integer> rDeaths = new HashMap<>(), rVoidDeaths = new HashMap<>(), rVoidKills = new HashMap<>(), rElimOrder = new HashMap<>();
+    final Map<UUID, Long> rDiedAt = new HashMap<>();
+    private long roundStartMs;
+    private int elimCounter;
+    private final List<Map<String, Object>> resultRounds = new ArrayList<>();
+    private Map<String, Object> curResultRound;
 
     void award(UUID u, double coins, String reason) {
         if (coins == 0 || ctx == null) return;
@@ -284,6 +292,7 @@ public final class MccSkyBattleGame implements McmGame {
         roundScored = true;
         lastSegment = Integer.MIN_VALUE;
         alive.clear(); eliminatedSides.clear(); sidePlace.clear(); kills.clear(); lastDamager.clear(); lastDamageAt.clear();
+        rDamage.clear(); rDeaths.clear(); rVoidDeaths.clear(); rVoidKills.clear(); rElimOrder.clear(); rDiedAt.clear(); elimCounter = 0; curResultRound = null;
         skymart.resetRound();
         MapModel m = map.model();
         border = settings.border(map.mapRadius(), map.model().castleRadius);
@@ -357,6 +366,8 @@ public final class MccSkyBattleGame implements McmGame {
         if (introTask != null) { introTask.cancel(); introTask = null; }
         state = State.LIVE;
         elapsed = 0;
+        roundStartMs = System.currentTimeMillis();
+        curResultRound = recordRound();
         plugin.getLogger().info("[SBM] round " + round + "/" + settings.rounds + " GO, " + alive.size() + " players, " + aliveSides().size() + " teams");
         McmFx.title(ctx.participants(), "", "", 0, 5, 5);
         if (!McmFx.packSound(ctx.participants(), "mcc.go", 1f, 1f).isEmpty())
@@ -408,9 +419,72 @@ public final class MccSkyBattleGame implements McmGame {
         sideOf.clear(); sideMembers.clear(); sideWedge.clear(); sideColour.clear(); names.clear();
         alive.clear(); eliminatedSides.clear(); sidePlace.clear(); kills.clear(); totalKills.clear(); earned.clear();
         lastDamager.clear(); lastDamageAt.clear();
+        rDamage.clear(); rDeaths.clear(); rVoidDeaths.clear(); rVoidKills.clear(); rElimOrder.clear(); rDiedAt.clear(); elimCounter = 0;
+        resultRounds.clear(); curResultRound = null;
         totalSides = 0; totalPlayers = 0; round = 0; elapsed = 0; overtime = false; overtimeElapsed = 0;
         lastSegment = Integer.MIN_VALUE;
         skymart.resetAll();
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private String resultTeamName(String side) {
+        if (side == null) return "?";
+        if (side.startsWith("TEAM:")) return side.substring(5);
+        List<UUID> m = sideMembers.get(side);
+        String n = m == null || m.isEmpty() ? null : names.get(m.get(0));
+        return n != null ? n : ChatColor.stripColor(ctx.sideLabel(side));
+    }
+
+    private Map<String, Object> recordRound() {
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        try { r.put("map", currentMapTitle()); } catch (RuntimeException ignored) { }
+        resultRounds.add(r);
+        publishResultDetail();
+        return r;
+    }
+
+    private void fillResultRound(String winner, List<UUID> survivors) {
+        Map<String, Object> r = curResultRound;
+        if (r == null) return;
+        Map<String, Object> places = new LinkedHashMap<>();
+        List<Map.Entry<String, Integer>> placed = new ArrayList<>(sidePlace.entrySet());
+        placed.sort(Map.Entry.comparingByValue());
+        for (Map.Entry<String, Integer> e : placed) places.put(resultTeamName(e.getKey()), e.getValue());
+        r.put("places", places);
+        if (winner != null) r.put("winner", resultTeamName(winner));
+        List<String> surv = new ArrayList<>();
+        for (UUID u : survivors) surv.add(names.getOrDefault(u, "?"));
+        r.put("survivors", surv);
+        long now = System.currentTimeMillis();
+        Map<String, Object> players = new LinkedHashMap<>();
+        for (Map.Entry<UUID, String> e : sideOf.entrySet()) {
+            UUID u = e.getKey();
+            Map<String, Object> pm = new LinkedHashMap<>();
+            pm.put("team", resultTeamName(e.getValue()));
+            pm.put("kills", kills.getOrDefault(u, 0));
+            pm.put("deaths", rDeaths.getOrDefault(u, 0));
+            pm.put("voidDeaths", rVoidDeaths.getOrDefault(u, 0));
+            pm.put("voidKills", rVoidKills.getOrDefault(u, 0));
+            pm.put("damage", (int) Math.round(rDamage.getOrDefault(u, 0.0)));
+            boolean sv = alive.contains(u);
+            pm.put("survived", sv);
+            long end = sv ? now : rDiedAt.getOrDefault(u, now);
+            pm.put("aliveSeconds", (int) Math.max(0, (end - roundStartMs) / 1000));
+            Integer eo = rElimOrder.get(u);
+            if (eo != null) pm.put("elimOrder", eo);
+            players.put(names.getOrDefault(u, u.toString()), pm);
+        }
+        r.put("players", players);
+        publishResultDetail();
+    }
+
+    private void publishResultDetail() {
+        try {
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("rounds", new ArrayList<>(resultRounds));
+            com.mcm.api.McmApi.putResultDetail(id(), d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
     }
 
     void resetBorder() {
@@ -828,10 +902,21 @@ public final class MccSkyBattleGame implements McmGame {
 
     void eliminate(UUID victim, Player p, String cause, boolean voidDeath) { eliminate(victim, p, cause, voidDeath, true); }
 
+    void recordDamage(UUID attacker, double hp) {
+        if (hp > 0) rDamage.merge(attacker, hp, Double::sum);
+    }
+
     void eliminate(UUID victim, Player p, String cause, boolean voidDeath, boolean spectate) {
         if (ctx == null || !alive.remove(victim)) return;
         String side = sideOf.get(victim);
         UUID killer = creditFor(victim);
+        if (state == State.LIVE) {
+            rDeaths.merge(victim, 1, Integer::sum);
+            if (voidDeath) rVoidDeaths.merge(victim, 1, Integer::sum);
+            if (voidDeath && killer != null && !sameSide(killer, victim)) rVoidKills.merge(killer, 1, Integer::sum);
+            rElimOrder.put(victim, ++elimCounter);
+            rDiedAt.put(victim, System.currentTimeMillis());
+        }
         boolean scoring = state == State.LIVE && roundScored;
         boolean enemyKill = killer != null && !sameSide(killer, victim);
         if (enemyKill) {
@@ -948,6 +1033,7 @@ public final class MccSkyBattleGame implements McmGame {
             }
         }
 
+        try { fillResultRound(winner, survivors); } catch (RuntimeException ex) { plugin.getLogger().warning("Sky Battle: result detail failed: " + ex); }
         plugin.getLogger().info("[SBM] round " + round + " END (" + reason + ") winner=" + winner + " places=" + sidePlace + " scored=" + roundScored);
         String head = winner == null ? ChatColor.GRAY + "No winner" : ctx.sideLabel(winner) + ChatColor.GOLD + " wins the round!";
         boolean last = round >= settings.rounds;

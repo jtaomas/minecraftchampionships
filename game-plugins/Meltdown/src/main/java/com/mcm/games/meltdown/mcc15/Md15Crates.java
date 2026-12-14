@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -227,7 +228,45 @@ final class Md15Crates {
         return s != null && id.equals(s.pickHolder) ? pickItem() : callItem();
     }
 
-    void fixPickSlot(Player p) { p.getInventory().setItem(2, slotItem(p.getUniqueId())); }
+    void fixPickSlot(Player p) {
+        stripPicks(p, false);
+        p.getInventory().setItem(2, slotItem(p.getUniqueId()));
+    }
+
+    /** Removes every real telepickaxe from a player (inventory, offhand, armor, cursor). With keepOne the first one stays. */
+    int stripPicks(Player p, boolean keepOne) {
+        int removed = 0;
+        boolean kept = !keepOne;
+        PlayerInventory inv = p.getInventory();
+        ItemStack[] all = inv.getContents();
+        for (int i = 0; i < all.length; i++) {
+            if (!"pick".equals(g.itemId(all[i]))) continue;
+            if (!kept) { kept = true; continue; }
+            inv.setItem(i, null);
+            removed++;
+        }
+        if ("pick".equals(g.itemId(p.getItemOnCursor()))) { p.setItemOnCursor(null); removed++; }
+        return removed;
+    }
+
+    /** Removes telepickaxes from a frozen player's saved inventory. */
+    private void stripPicks(ItemStack[] saved) {
+        for (int i = 0; i < saved.length; i++) if ("pick".equals(g.itemId(saved[i]))) saved[i] = null;
+    }
+
+    /** Once a second: only the team's holder may carry a telepickaxe, and only one of them. */
+    void enforceSingle() {
+        for (UUID id : new ArrayList<>(g.teams.alive)) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || !p.isOnline() || g.combat.isFrozen(id)) continue;
+            Md15Teams.Side s = g.teams.side(id);
+            stripPicks(p, s != null && id.equals(s.pickHolder));
+        }
+        for (Map.Entry<UUID, Md15Combat.Frozen> e : g.combat.frozen.entrySet()) {
+            Md15Teams.Side s = g.teams.side(e.getKey());
+            if (s == null || !e.getKey().equals(s.pickHolder)) stripPicks(e.getValue().saved);
+        }
+    }
 
     void releasePick(UUID id) {
         Md15Teams.Side s = g.teams.side(id);
@@ -254,12 +293,13 @@ final class Md15Crates {
         if (old != null) {
             Player op = Bukkit.getPlayer(old);
             Md15Combat.Frozen fz = g.combat.frozen.get(old);
-            if (fz != null) fz.saved[2] = callItem();
-            else if (op != null) op.getInventory().setItem(2, callItem());
+            if (fz != null) { stripPicks(fz.saved); fz.saved[2] = callItem(); }
+            else if (op != null) { stripPicks(op, false); op.getInventory().setItem(2, callItem()); }
             if (op != null) op.playSound(op.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.6f, 1.4f);
         }
         s.pickHolder = id;
         s.pickCooldownUntil = now + g.pickCooldownSeconds * 1000L;
+        stripPicks(p, false);
         p.getInventory().setItem(2, pickItem());
         p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 1.2f);
         String msg = old == null ? "§e[▶] " + g.teams.coloredName(id) + " §fhas claimed your team's telepickaxe."

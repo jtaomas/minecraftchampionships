@@ -33,6 +33,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.UUID;
 
 /** Freezing, heaters, thawing, eliminations and team wipes (PLAN 6.4 - 6.6). */
@@ -61,7 +63,7 @@ final class Md15Combat {
     /** Hitbox block under the heater model. */
     static final Material HEATER_BLOCK = Material.BARRIER;
 
-    enum Why { LAVA, QUIT, SHATTER, GONE }
+    enum Why { LAVA, QUIT, SHATTER, GONE, DOOR }
 
     private final Md15Game g;
     final Map<UUID, Frozen> frozen = new HashMap<>();
@@ -70,6 +72,12 @@ final class Md15Combat {
     /** Player -> round clock when the heater item comes back. */
     final Map<UUID, Integer> heaterReturnAt = new HashMap<>();
     final Map<UUID, Integer> freezes = new HashMap<>();
+    // results-page stats (cumulative over the game; Md15Game snapshots them per round)
+    final Map<UUID, Integer> frozenCount = new HashMap<>();
+    final Map<UUID, Integer> thawsDone = new HashMap<>();
+    final Map<UUID, Integer> heatersPlaced = new HashMap<>();
+    /** Round clock at which a player went out this round (absent = still alive). */
+    final Map<UUID, Integer> diedAt = new HashMap<>();
 
     /** Side wipes collected during a batch so sides wiped in the same tick tie. */
     private final List<Md15Teams.Side> pendingWipes = new ArrayList<>();
@@ -84,6 +92,7 @@ final class Md15Combat {
         heaters.clear();
         heaterOf.clear();
         heaterReturnAt.clear();
+        diedAt.clear();
         pendingWipes.clear();
         batchDepth = 0;
     }
@@ -91,6 +100,9 @@ final class Md15Combat {
     void resetGame() {
         resetRound();
         freezes.clear();
+        frozenCount.clear();
+        thawsDone.clear();
+        heatersPlaced.clear();
     }
 
     boolean isFrozen(UUID id) { return frozen.containsKey(id); }
@@ -122,6 +134,7 @@ final class Md15Combat {
         if (!g.packSound(v, "md.meltdown_frozen")) v.playSound(v.getLocation(), Sound.BLOCK_GLASS_BREAK, 1f, 1.5f);
         g.world.spawnParticle(Particle.SNOWFLAKE, v.getLocation().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.05);
         freezes.merge(sid, 1, Integer::sum);
+        frozenCount.merge(vid, 1, Integer::sum);
         String vn = t.names.getOrDefault(vid, v.getName());
         if (g.coinsFreeze != 0) g.ctx.addKillCoins(sid, g.coinsFreeze, vid, vn, "You froze " + vn + "!");
         else s.playSound(s.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.6f);
@@ -181,6 +194,14 @@ final class Md15Combat {
         if (fz == null) return;
         clearFrozenVisual(id);
         frozen.remove(id);
+        // credit the owners of the own-side heaters that warmed this player
+        String thawSide = g.teams.sideOf.get(id);
+        double r2 = g.heaterRadius * g.heaterRadius;
+        Set<UUID> credited = new HashSet<>();
+        for (Heater h : heaters.values()) {
+            if (!h.side.equals(thawSide) || h.owner.equals(id)) continue;
+            if (h.block.getLocation().add(0.5, 0.5, 0.5).distanceSquared(p.getLocation()) <= r2 && credited.add(h.owner)) thawsDone.merge(h.owner, 1, Integer::sum);
+        }
         PlayerInventory inv = p.getInventory();
         inv.setStorageContents(fz.saved);
         g.crates.fixPickSlot(p);
@@ -204,13 +225,13 @@ final class Md15Combat {
         }
         if (heaterOf.containsKey(id)) { McmFx.actionBar(p, "§cYou already have a heater down."); return; }
         int x = target.getX(), y = target.getY(), z = target.getZ();
-        if (!target.getType().isAir() || g.layout.inAnyDoor(x, y, z) || g.teams.inCage(x, y, z)) {
+        if (!target.getType().isAir() || g.teams.inCage(x, y, z)) {
             McmFx.actionBar(p, "§cYou can't place a heater there.");
             return;
         }
         Md15Zone zone = g.meltdown.zoneAt(x, y, z);
         if (zone != null && zone.gone()) { McmFx.actionBar(p, "§cThis room has melted."); return; }
-        if (!target.getRelative(0, -1, 0).getType().isSolid()) { McmFx.actionBar(p, "§cPlace the heater on the floor."); return; }
+        // owner 2026-12-15: a heater goes wherever a normal block could go (walls, ledges, connectors) - no floor needed
         // owner 2026-12-04: the placed heater is the pack's 3D heater (ItemDisplay of the heater item) over an invisible
         // barrier that gives it a hitbox for punching; it used to be a vanilla campfire
         g.journal.set(target, HEATER_BLOCK);
@@ -234,6 +255,7 @@ final class Md15Combat {
         });
         heaters.put(Md15Journal.key(x, y, z), h);
         heaterOf.put(id, h);
+        heatersPlaced.merge(id, 1, Integer::sum);
         p.playSound(target.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1f, 1f);
     }
 
@@ -247,9 +269,10 @@ final class Md15Combat {
         UUID id = p.getUniqueId();
         if (!g.live() || !g.teams.alive.contains(id) || frozen.containsKey(id)) return;
         if (h.owner.equals(id)) {
-            removeHeater(h, false);
-            if (!g.hasItem(p, "heater")) p.getInventory().addItem(g.heaterItem());
-            p.sendMessage("§7You picked up your heater.");
+            // real MCC (wiki.gg Meltdown): you may break your own heater to move it, but any destroyed heater goes on the
+            // 10 s cooldown - owner 2026-12-15 (was: straight back into the inventory)
+            removeHeater(h, true);
+            p.sendMessage("§7You picked up your heater. §8(back in " + g.heaterCooldown + "s)");
             return;
         }
         if (h.side.equals(g.teams.sideOf.get(id))) { McmFx.actionBar(p, "§7That's a teammate's heater."); return; }
@@ -428,6 +451,7 @@ final class Md15Combat {
     void eliminate(UUID id, Why why) {
         Md15Teams t = g.teams;
         if (!t.alive.remove(id)) return;
+        diedAt.put(id, g.roundClock);
         boolean wasFrozen = frozen.containsKey(id);
         clearFrozenVisual(id);
         frozen.remove(id);                                    // the shooter keeps the 25
@@ -439,6 +463,7 @@ final class Md15Combat {
         String msg = switch (why) {
             case QUIT -> name + " §fleft the game";
             case SHATTER -> name + " §fshattered into a thousand pieces";
+            case DOOR -> wasFrozen ? name + "§f's ice block was crushed by the closing door" : name + " §fwas crushed by the closing door";
             case LAVA, GONE -> wasFrozen ? name + "§f's ice block crushed them in a fall" : name + " §ffell into molten lava";
         };
         g.ctx.broadcast(msg);

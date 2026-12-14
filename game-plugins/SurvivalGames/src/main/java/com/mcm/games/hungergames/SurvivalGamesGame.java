@@ -3137,7 +3137,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     @EventHandler
     public void onPlace(BlockPlaceEvent e) {
         if (!isInGameWorld(e.getPlayer())) return;
-        if (phase != Phase.ACTIVE && phase != Phase.LAST_STAND) {
+        // GRACE (first 25 s after GO) used to cancel every placement silently, so tables handed out at the start could
+        // not be placed right away (owner report, Winter Wonderland tournament). Crafting tables/cakes are fine in GRACE.
+        boolean live = phase == Phase.ACTIVE || phase == Phase.LAST_STAND;
+        if (!live && !(phase == Phase.GRACE && PLACEABLE_BLOCKS.contains(e.getBlock().getType()))) {
             e.setCancelled(true);
             return;
         }

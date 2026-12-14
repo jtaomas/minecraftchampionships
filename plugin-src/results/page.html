@@ -574,13 +574,15 @@ function breakdown(d,G){
   if(gid==="battlebox")V=vBattleBox(R,M,D);
   else if(gid==="race"||gid==="tgttos")V=vRace(R,M,D,gid);
   else if(gid==="parkourtag")V=vTag(R,M,D);
+  else if(gid==="mccskybattle"||gid==="meltdown15")V=vDetail(gid,R,M,D,ps);
+  else if(gid==="acerace")V=vAce(ps,M,D,G);
   else if(SURV[gid])V=vSurvival(R,M,D,gid);
   else if(gid==="parkourwarrior")V=vPkw(ps,M);
   else if(gid==="bingo")V=vBingo(ps,M,D,G);
   else if(gid==="buildmart")V=vBuildMart(ps,M,D,G);
   else V=vGeneric(R,M,D,gid,ps);
   if(V.rounds&&V.rounds.length>1)stat("Rounds",String(V.rounds.length));if(np)stat("Players",String(np));
-  var tabs=[];if(V.board)tabs.push(["board",V.boardName||"Board"]);if(V.rounds&&V.rounds.length)tabs.push(["rounds",V.rounds.length>1?"Rounds":"Round"]);if(V.players)tabs.push(["players","Player stats"]);if(V.teams)tabs.push(["teams","Team stats"]);
+  var tabs=[];if(V.board)tabs.push(["board",V.boardName||"Board"]);if(V.rounds&&V.rounds.length)tabs.push(["rounds",V.roundsName||(V.rounds.length>1?"Rounds":"Round")]);if(V.players)tabs.push(["players","Player stats"]);if(V.teams)tabs.push(["teams","Team stats"]);
   if(!tabs.some(function(t){return t[0]===btab}))btab=tabs.length?tabs[0][0]:null;
   var body=el("div","vbody");
   if(tabs.length>1){box.appendChild(seg("tabs:"+d.number+":"+gid,"vtabs",tabs,btab,function(v){btab=v;fill();segsPlace(body);body.classList.remove("soft");void body.offsetWidth;body.classList.add("soft")},"vt"))}
@@ -590,11 +592,13 @@ function breakdown(d,G){
   if(btab==="players")body.appendChild(V.players);
   if(btab==="teams")body.appendChild(V.teams);
   if(btab==="rounds"){var cards=V.rounds;if(rsel==null||rsel>=cards.length)rsel=0;var slot=el("div","rslot");
-    var show=function(i,anim){var old=anim?rowPos(slot):null;rsel=i;slot.textContent="";var c=cards[i];
+    var show=function(i,anim){if(!cards[i])i=0;var old=anim?rowPos(slot):null;rsel=i;slot.textContent="";var c=cards[i];
       if(cards.length>1&&!c._rs){var sg=seg("rd:"+d.number+":"+gid,"sgc rseg",cards.map(function(_,j){return [j,rname(D,j,gid)]}),i,function(j){show(j,true)});
         var h=c.querySelector(".rh2");if(h)h.appendChild(sg);else c.insertBefore(sg,c.firstChild);c._rs=sg;
         setTimeout(function(){var a=sg.querySelector("button.on");if(a&&sg.scrollWidth>sg.clientWidth)sg.scrollLeft=a.offsetLeft-sg.clientWidth/2+a.offsetWidth/2},0)}
       else if(c._rs)c._rs._pill._set=0;
+      /* every card keeps its own selector: bring its highlighted button in line with the card now shown (a stale one made clicks on it do nothing) */
+      if(c._rs)[].forEach.call(c._rs.querySelectorAll("button"),function(x,k){x.classList.toggle("on",k===i)});
       slot.appendChild(c);if(anim){if(c._rs)segPlace(c._rs);slideRows(slot,old)}};
     show(rsel);body.appendChild(slot)}
   }
@@ -730,6 +734,92 @@ function vSurvival(R,M,D,gid){
   table(tm,cols,ts.map(function(t,i){var o=Tm[t],row=[i+1,tchip(t),fmt(o.c),o.k];if(hasTP){R.forEach(function(r,j){row.push(o.pl[j]?ord(o.pl[j]):"–")});row.push(o.pl.length?f1(avg(o.pl)):"–")}return row}));
   return {rounds:rounds,players:pl,teams:tm}}
 
+/* ---------- Sky Battle / Meltdown: per-round detail reported by the plugin (McmApi.putResultDetail) ---------- */
+var DET={
+  mccskybattle:{stats:[["kills","Kills"],["deaths","Deaths"],["voidKills","Void kills"],["damage","Damage"]],
+    tstats:[["kills","Kills"],["deaths","Deaths"],["voidKills","Void kills"],["damage","Damage dealt"]],
+    rstats:[["kills","Kills"],["damage","Damage"]],top:[["kills","kills"]],
+    pay:function(p){return /^You eliminated /.test(p.reason)?"kills":null},payCols:[["kills","Kills"]]},
+  meltdown15:{stats:[["freezes","Freezes"],["frozen","Times frozen"],["thaws","Thaws"],["crates","Crates"],["heaters","Heaters"],["shatters","Shatters"]],
+    tstats:[["freezes","Freezes"],["frozen","Times frozen"],["thaws","Thaws"],["crates","Crates"],["heaters","Heaters"]],
+    rstats:[["freezes","Freezes"],["crates","Crates"]],top:[["freezes","freezes"],["crates","crates"]],
+    pay:function(p){return /^You froze /.test(p.reason)?"freezes":(p.reason==="Coin crate"?"crates":null)},payCols:[["freezes","Freezes"],["crates","Crates"]]}
+};
+function vDetail(gid,R,M,D,ps){
+  var C=DET[gid],cb=coinsBy(ps,M),P={},Tm={};
+  function pp(n){return P[n]=P[n]||{t:null,s:{},surv:0,c:0}}
+  function tt(t){return Tm[t]=Tm[t]||{c:0,s:{},pl:[],w:0,surv:0}}
+  function add(o,k,v){o.s[k]=(o.s[k]||0)+(+v||0)}
+  Object.keys(cb.p).forEach(function(n){pp(n).c=cb.p[n]});Object.keys(cb.t).forEach(function(t){tt(t).c=cb.t[t]});
+  var DR=D.rounds||[],has=DR.some(function(r){return r&&r.players});
+  if(!has){
+    var c0=rcard(0,R,D,gid);c0.querySelector(".rn").textContent="Rounds";c0.appendChild(el("div","lab2","Round data was not recorded for this event."));
+    ps.forEach(function(p){var k=C.pay(p);if(k)add(pp(M.nm[p.uuid]),k,1)});
+    var pl0=sec("Player stats"),nm0=Object.keys(P).filter(function(n){return M.by[n]}).sort(function(a,b){return P[b].c-P[a].c});
+    table(pl0,["#","Player","Coins"].concat(C.payCols.map(function(x){return x[1]})),nm0.map(function(n,i){return [i+1,pchip(n,M.tm[M.by[n]]),fmt(P[n].c)].concat(C.payCols.map(function(x){return P[n].s[x[0]]||0}))}));
+    var tm0=sec("Team stats");teamBars(tm0,cb.t,ps,M,gid+":all");
+    return {rounds:[c0],players:pl0,teams:tm0}}
+  var nr=0;
+  var rounds=DR.map(function(r,i){var c=rcard(i,R,D,gid),pl=(r&&r.players)||{};
+    if(!r||!r.players){c.appendChild(el("div","lab2","Round in progress or not finished."));return c}
+    nr++;var places=r.places||{},surv=r.survivors||[],tn=Object.keys(places).sort(function(a,b){return places[a]-places[b]}),rt={};
+    Object.keys(pl).forEach(function(n){var o=pl[n],t=o.team;pp(n).t=t;if(surv.indexOf(n)>=0)P[n].surv++;
+      C.stats.forEach(function(s){add(P[n],s[0],o[s[0]])});
+      var x=rt[t]=rt[t]||{s:{},al:0};C.tstats.forEach(function(s){add(x,s[0],o[s[0]]);add(tt(t),s[0],o[s[0]])});if(surv.indexOf(n)>=0){x.al++;tt(t).surv++}});
+    /* team-only numbers (e.g. MCC 4 Meltdown crates, recovered from the coin log: a crate pays the whole team, so who mined it is unknown) */
+    var TS=r.teamStats||{};Object.keys(TS).forEach(function(t){var x=rt[t]=rt[t]||{s:{},al:0};Object.keys(TS[t]).forEach(function(k){add(x,k,TS[t][k]);add(tt(t),k,TS[t][k])})});
+    tn.forEach(function(t){tt(t).pl.push(places[t]);if(places[t]===1)tt(t).w++});
+    var wn=r.winner?[r.winner]:tn.filter(function(t){return places[t]===1});
+    if(wn.length){c.appendChild(el("div","lab",wn.length>1?"Winners":"Winner"));var wl=el("div","chips");wn.forEach(function(t){wl.appendChild(tchip(t))});c.appendChild(wl)}
+    if(tn.length){c.appendChild(el("div","lab","Team placements"));
+      table(c,["Place","Team"].concat(C.rstats.map(function(s){return s[1]}),["Alive at end"]),tn.map(function(t){var x=rt[t]||{s:{},al:0};return [ord(places[t]),tchip(t)].concat(C.rstats.map(function(s){return fmt(x.s[s[0]]||0)}),[x.al])}))}
+    C.top.forEach(function(tp){var top=Object.keys(pl).filter(function(n){return (pl[n][tp[0]]||0)>0}).sort(function(a,b){return pl[b][tp[0]]-pl[a][tp[0]]}).slice(0,3);
+      if(top.length){c.appendChild(el("div","lab","Most "+tp[1]));table(c,["#","Player",tp[1].charAt(0).toUpperCase()+tp[1].slice(1)],top.map(function(n,j){return [j+1,pchip(n,pl[n].team),pl[n][tp[0]]]}))}});
+    if(surv.length){c.appendChild(el("div","lab","Survivors"));var sl=el("div","chips");surv.forEach(function(n){sl.appendChild(pchip(n,pl[n]&&pl[n].team))});c.appendChild(sl)}
+    if(R[i]&&R[i].ps.length){c.appendChild(el("div","lab","Coins this round"));teamBars(c,sumBy(R[i].ps,function(p){return p.team}),R[i].ps,M,gid+":r"+i)}
+    return c});
+  var names=Object.keys(P).filter(function(n){return M.by[n]||P[n].t}).sort(function(a,b){return P[b].c-P[a].c});
+  var pl=sec("Player stats");table(pl,["#","Player","Coins"].concat(C.stats.map(function(s){return s[1]}),["Rounds survived"]),names.map(function(n,i){var o=P[n];return [i+1,pchip(n,o.t||M.tm[M.by[n]]),fmt(o.c)].concat(C.stats.map(function(s){return fmt(o.s[s[0]]||0)}),[o.surv+"/"+nr])}));
+  var ts=Object.keys(Tm).sort(function(a,b){return Tm[b].c-Tm[a].c}),tm=sec("Team stats");
+  table(tm,["#","Team","Coins","Average place","Round wins"].concat(C.tstats.map(function(s){return s[1]}),["Players alive at end"]),ts.map(function(t,i){var o=Tm[t];return [i+1,tchip(t),fmt(o.c),o.pl.length?f1(avg(o.pl)):"–",o.w+"/"+nr].concat(C.tstats.map(function(s){return fmt(o.s[s[0]]||0)}),[o.surv])}));
+  return {rounds:rounds,players:pl,teams:tm}}
+
+/* ---------- Ace Race: one course, run in laps. detail = {laps, players:{name:{team,finishPlace,finishSeconds,lapTimes[],bestLap,checkpoints,respawns}}}; without it: derived from the coin log ---------- */
+function tsec(s){if(s==null||isNaN(s))return "–";var m=Math.floor(s/60),r=s-m*60;return m+":"+(r<10?"0":"")+r.toFixed(1)}
+function vAce(ps,M,D,G){
+  var DP=D.players||{},L=D.laps||0,R={};
+  function rr(n){return R[n]=R[n]||{t:null,c:0,cp:0,done:{},fin:null,secs:null,tfin:0,laps:0,lt:null,best:null,resp:null}}
+  ps.forEach(function(p){var n=M.nm[p.uuid];if(!n)return;var o=rr(n);o.t=p.team||M.tm[p.uuid];o.c+=p.coins;var m;
+    if((m=p.reason.match(/^Lap (\d+)\/(\d+) - checkpoint/))){o.cp++;L=Math.max(L,+m[2])}
+    else if((m=p.reason.match(/^Lap (\d+)\/(\d+) completed/))){o.done[+m[1]]=T(p.t);L=Math.max(L,+m[2])}
+    else if((m=p.reason.match(/finished the race in (\d+):(\d+(?:\.\d+)?) and made (\d+)/))){o.fin=+m[3];o.secs=+m[1]*60+ +m[2];o.tfin=T(p.t)}});
+  Object.keys(DP).forEach(function(n){var d=DP[n],o=rr(n);if(d.team)o.t=d.team;if(d.finishPlace!=null)o.fin=d.finishPlace;if(d.finishSeconds!=null)o.secs=d.finishSeconds;
+    if(d.lapTimes&&d.lapTimes.length)o.lt=d.lapTimes;if(d.bestLap!=null)o.best=d.bestLap;if(d.checkpoints!=null)o.cp=d.checkpoints;if(d.respawns!=null)o.resp=d.respawns});
+  var hasResp=Object.keys(DP).some(function(n){return DP[n].respawns!=null});
+  Object.keys(R).forEach(function(n){var o=R[n],ks=Object.keys(o.done).map(Number);o.laps=o.fin!=null&&L?L:(ks.length?Math.max.apply(null,ks):0);
+    if(!o.lt&&o.fin!=null&&o.secs!=null&&L){var prev=o.tfin-o.secs*1000,ok=true,a=[];
+      for(var k=1;k<L;k++){if(o.done[k]==null){ok=false;break}a.push((o.done[k]-prev)/1000);prev=o.done[k]}
+      if(ok){a.push((o.tfin-prev)/1000);if(a.every(function(x){return x>0}))o.lt=a}}
+    if(o.best==null&&o.lt&&o.lt.length)o.best=Math.min.apply(null,o.lt)});
+  var names=Object.keys(R).filter(function(n){return M.by[n]||DP[n]});
+  var fin=names.filter(function(n){return R[n].fin!=null}).sort(function(a,b){return R[a].fin-R[b].fin}),
+      dnf=names.filter(function(n){return R[n].fin==null}).sort(function(a,b){return R[b].laps-R[a].laps||R[b].cp-R[a].cp});
+  var haveLT=fin.some(function(n){return R[n].lt});
+  var c=rcard(0,[],D,"acerace");c.querySelector(".rn").textContent="Race";c.appendChild(el("span","rt",(L?L+" laps · ":"")+fin.length+" finished"));
+  if(fin.length){var t0=R[fin[0]].secs,cols=["Place","Player","Time","Behind 1st"],ln=0;
+    if(haveLT){ln=Math.max.apply(null,fin.map(function(n){return R[n].lt?R[n].lt.length:0}));for(var k=1;k<=ln;k++)cols.push("Lap "+k)}
+    cols.push("Coins");
+    table(c,cols,fin.map(function(n){var o=R[n],row=[ord(o.fin),pchip(n,o.t),tsec(o.secs),o.fin===R[fin[0]].fin||o.secs==null||t0==null?"–":"+"+tsec(o.secs-t0)];
+      if(haveLT)for(var k=0;k<ln;k++)row.push(o.lt&&o.lt[k]!=null?tsec(o.lt[k]):"–");row.push(fmt(o.c));return row}))}
+  if(dnf.length){c.appendChild(el("div","lab","Did not finish"));var dl=el("div","chips");dnf.forEach(function(n){var o=R[n];dl.appendChild(pchip(n,o.t,(o.laps?"lap "+o.laps+" done · ":"")+o.cp+" checkpoints"))});c.appendChild(dl)}
+  var pl=sec("Player stats"),order=fin.concat(dnf).sort(function(a,b){return R[b].c-R[a].c});
+  var pc=["#","Player","Coins","Finish","Time","Best lap","Laps completed","Checkpoints"];if(hasResp)pc.push("Respawns");
+  table(pl,pc,order.map(function(n,i){var o=R[n],row=[i+1,pchip(n,o.t),fmt(o.c),o.fin!=null?ord(o.fin):"DNF",tsec(o.secs),tsec(o.best),L?o.laps+"/"+L:o.laps,o.cp];if(hasResp)row.push(o.resp==null?"–":o.resp);return row}));
+  var Tm={};names.forEach(function(n){var o=R[n],t=o.t;if(!t)return;var x=Tm[t]=Tm[t]||{c:0,n:0,fin:[],secs:[],cp:0,best:null};x.c+=o.c;x.n++;x.cp+=o.cp;if(o.fin!=null){x.fin.push(o.fin);if(o.secs!=null)x.secs.push(o.secs)}if(o.best!=null)x.best=x.best==null?o.best:Math.min(x.best,o.best)});
+  var tm=sec("Team stats"),ts=Object.keys(Tm).sort(function(a,b){return Tm[b].c-Tm[a].c});
+  table(tm,["#","Team","Coins","Finished","Average finish","Best finish","Average time","Fastest lap","Checkpoints"],ts.map(function(t,i){var x=Tm[t];return [i+1,tchip(t),fmt(x.c),x.fin.length+"/"+x.n,x.fin.length?f1(avg(x.fin)):"–",x.fin.length?ord(Math.min.apply(null,x.fin)):"–",x.secs.length?tsec(avg(x.secs)):"–",tsec(x.best),x.cp]}));
+  return {rounds:[c],roundsName:"Race",players:pl,teams:tm}}
+
 /* ---------- Parkour Warrior ---------- */
 function vPkw(ps,M){var st={},tm={},pc={};ps.forEach(function(p){pc[p.uuid]=(pc[p.uuid]||0)+p.coins;var m=p.reason.match(/Checkpoint (\d+) completed/);if(m){var n=+m[1];if(!st[p.uuid]||n>st[p.uuid]){st[p.uuid]=n;tm[p.uuid]=T(p.t)}}});
   var t0=Math.min.apply(null,ps.map(function(p){return T(p.t)}));
@@ -823,7 +913,11 @@ function reorder(host,old){
   requestAnimationFrame(function(){rows.forEach(function(r){if(!r.style.transform)return;r.style.transition="transform .6s cubic-bezier(.2,.8,.2,1),background .2s";r.style.transform=""})});
   setTimeout(function(){rows.forEach(function(r){r.style.transition="";r.style.transform="";r.style.position="";r.style.zIndex=""})},700)}
 function countUp(host){[].forEach.call(host.querySelectorAll(".sc>span:first-child,.pv>span:first-child"),function(e){var to=+e.textContent.replace(/,/g,"");if(!(to>0))return;var t0=null,D=700;function f(ts){if(t0==null)t0=ts;var k=Math.min(1,(ts-t0)/D),v=to*(1-Math.pow(1-k,3));e.textContent=fmt(v);if(k<1)requestAnimationFrame(f)}requestAnimationFrame(f)})}
+/* a thrown exception in the middle of a render used to leave the page empty: show a way back instead */
 function render(){
+  try{renderMain()}catch(e){if(window.console)console.error(e);var app=document.getElementById("app");app.textContent="";
+    var b=el("div","box bd");b.appendChild(el("h3","","This view could not be shown"));var bt=el("button","bback","‹ Back to overview");bt.onclick=function(){view=null;game=null;rsel=0;render();window.scrollTo(0,0)};b.appendChild(bt);app.appendChild(b)}}
+function renderMain(){
   var d=cur(),app=document.getElementById("app");
   document.getElementById("demo").hidden=!DATA.some(function(x){return x.demo});
   var old={};[].forEach.call(app.querySelectorAll(".trow[data-k],.prow[data-k]"),function(r){old[r.dataset.k]={y:r.getBoundingClientRect().top,v:r._v}});

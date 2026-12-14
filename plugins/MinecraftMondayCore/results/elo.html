@@ -214,7 +214,7 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
   <div class="bench" id="bench" data-team=""></div>
   <form class="addp" id="addForm">
     <input id="newName" placeholder="Add a player who isn't on the list (Minecraft name)" autocomplete="off" required maxlength="16">
-    <input id="newRating" type="number" min="1000" max="3000" step="10" placeholder="2000" aria-label="Rating" hidden>
+    <input id="newRating" type="number" min="1000" step="10" placeholder="2000" aria-label="Rating" hidden>
     <button class="btn" type="submit">Add player</button>
   </form>
 
@@ -425,7 +425,7 @@ function openTeam(t){
   var search=el("input");search.placeholder="Search players";search.setAttribute("aria-label","Search players");search.autocomplete="off";db.appendChild(search);
   var res=el("div","res");db.appendChild(res);
   var np=el("form","newp"),ni=el("input");ni.placeholder="Not on the list? Type their Minecraft name";ni.maxLength=16;ni.autocomplete="off";np.appendChild(ni);
-  var nr=el("input","r");nr.type="number";nr.min=1000;nr.max=3000;nr.step=10;nr.placeholder="2000";nr.setAttribute("aria-label","Rating");if(isAdm)np.appendChild(nr);
+  var nr=el("input","r");nr.type="number";nr.min=1000;nr.step=10;nr.placeholder="2000";nr.setAttribute("aria-label","Rating");if(isAdm)np.appendChild(nr);
   var nb=el("button","btn","Add new");nb.type="submit";np.appendChild(nb);db.appendChild(np);
   var df=el("div","df");df.appendChild(el("span","sub",isAdm?"Admin: this replaces the team. You can lock in 3 or 4 players.":"3 or 4 players. Once you lock it in, only the admin can change this team."));
   var cancel=el("button","btn","Cancel");cancel.type="button";df.appendChild(cancel);
@@ -477,7 +477,7 @@ function openTeam(t){
     var known=allNames().filter(function(x){return key(x)===key(n)})[0];
     if(known){if(teamOf(known)&&teamOf(known)!==t){toast(known+" is already on "+teamOf(known));return}if(!has(known)){if(chosen.length>=SIZE){toast("A team has at most 4 players. Remove one first.");return}chosen.push(known)}}
     else{if(chosen.length>=SIZE){toast("A team has at most 4 players. Remove one first.");return}
-      var r=parseInt(nr.value,10);pending[key(n)]=isAdm&&!isNaN(r)?Math.max(model.min,Math.min(model.max,r)):null;chosen.push(n)}
+      var r=parseInt(nr.value,10);pending[key(n)]=isAdm&&!isNaN(r)?Math.max(model.min,r):null;chosen.push(n)}
     ni.value="";nr.value="";draw();
   };
   function close(){scrim.remove();dlg=null;document.removeEventListener("keydown",esc)}
@@ -509,8 +509,8 @@ function openTeam(t){
 // ---------------------------------------------------------------- admin
 function adminDo(p,msg){busy=true;return p.then(function(){busy=false;if(msg)toast(msg);return refresh()}).catch(function(e){busy=false;toast(nice(e));if(/Wrong admin password/.test(String(e.message)))logout();return refresh()})}
 function clearTeam(t){if(!confirm("Clear "+t+" "+ANIMAL[t]+"? The team opens again for anyone to fill."))return;adminDo(rpc("admin_set_team",{p_team:t,p_members:[]}),t+" is open again")}
-function setRating(n){var v=prompt("Rating for "+n+" ("+model.min+"-"+model.max+")",String(Math.round(R(n))));if(v==null)return;var r=parseInt(v,10);
-  if(isNaN(r)||r<model.min||r>model.max){toast("Ratings go from "+model.min+" to "+model.max);return}
+function setRating(n){var v=prompt("Rating for "+n+" ("+model.min+" or more)",String(Math.round(R(n))));if(v==null)return;var r=parseInt(v,10);
+  if(isNaN(r)||r<model.min){toast("Ratings start at "+model.min);return}
   adminDo(rpc("admin_set_rating",{p_name:n,p_rating:r}),n+" is now "+fmt(r))}
 function removePlayer(n){if(teamOf(n)){toast(n+" is on "+teamOf(n)+". Clear or edit that team first.");return}
   if(!confirm("Remove "+n+" from the list?"))return;adminDo(rpc("admin_remove_player",{p_name:n}),n+" removed")}
@@ -580,7 +580,7 @@ $("addForm").addEventListener("submit",function(ev){ev.preventDefault();
   if(!NAME_RE.test(n)){toast("Minecraft names are 3-16 letters, numbers or _");return}
   if(allNames().some(function(x){return key(x)===key(n)})){toast(n+" is already on the list");return}
   var p=api("extra_players",{method:"POST",body:{name:n},prefer:"return=minimal"});
-  if(pass&&!isNaN(r))p=p.then(function(){return rpc("admin_set_rating",{p_name:n,p_rating:Math.max(model.min,Math.min(model.max,r))})});
+  if(pass&&!isNaN(r))p=p.then(function(){return rpc("admin_set_rating",{p_name:n,p_rating:Math.max(model.min,r)})});
   p.then(function(){$("newName").value="";$("newRating").value="";toast("Added "+n);return refresh()}).catch(function(e){toast(nice(e))});
 });
 

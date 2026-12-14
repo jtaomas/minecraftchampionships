@@ -411,6 +411,12 @@ final class Md15Meltdown {
             int fx = l.getBlockX(), fy = l.getBlockY(), fz = l.getBlockZ();
             if (!box.containsXZ(fx, fz) || row < fy || row > fy + 1) continue;
             if (fy + 1 < box.y1() || fy > box.y2()) continue;
+            // real MCC: a player caught in a closing doorway is eliminated; a frozen body cannot move, so it is never pushed out
+            if (g.combat.isFrozen(p.getUniqueId())) {
+                g.combat.beginBatch();
+                try { g.combat.eliminate(p.getUniqueId(), Md15Combat.Why.DOOR); } finally { g.combat.endBatch(); }
+                continue;
+            }
             Md15Zone target = za.stage.ordinal() <= zb.stage.ordinal() ? za : zb;
             if (za.stage == zb.stage) target = nearer(l, za, zb);
             p.teleport(sideOf(d.def, target, l));

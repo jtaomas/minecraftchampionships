@@ -105,6 +105,7 @@ final class GameListener implements Listener {
                     return;
                 }
                 game.recordHit(v.getUniqueId(), au);
+                game.recordDamage(au, Math.min(e.getFinalDamage(), v.getHealth()));
             }
         }
     }

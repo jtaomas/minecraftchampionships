@@ -291,6 +291,7 @@ Battle Box 222, Hole in the Wall 174. Live configs (plugins/<plugin>/config.yml)
 | Bingo | squares 60 -> 45, lines 75/40 -> 55/30 (x0.75, on top of the 12-07 nerf) |
 | Parkour Warrior | x0.8: main 12 -> 10, bonus 8/12/16, endings 25/50/80, replica course checkpoints 10..20, finish 80 |
 | TGTTOS | x0.6: finish 21, top 10 41..18, team 52/39/26/13 |
+| TGTTOS + Race (2026-12-15) | finish coins dynamic like MCC: `finish-first: field` = 1st gets the number of racers, 1 less per place, minimum 1 (MCC: 40 players, 40 -> 1). Was TGTTOS 21 / Race 28 -1 per place, min 0: nobody past 21st / 28th earned anything. Top-10 bonus and team pools unchanged (still the x0.6 / x0.8 balance values) |
 | Hole in the Wall | x1.4-1.5: outlive 3, wall 3, placement 140/100/45 |
 | Battle Box | x1.1 (after the MCC 3 check): elimination 17, round win 175, draw 66, bye 88 |
 | Sky Battle | x1.25 (after the MCC 3 check): kill 50, survive-death 2.5, alive-at-end 62, team bonus 81..6 |

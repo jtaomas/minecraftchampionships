@@ -1946,7 +1946,7 @@ final class RaceGame implements McmGame {
         int place = finishOrder.size();
         long ms = System.currentTimeMillis() - goMillis;
         roundTimes.put(r.id, ms); // owner 2026-12-04
-        int pts = s.placementPoints(place) + s.top10Bonus(place);
+        int pts = s.placementPoints(place, racers.size()) + s.top10Bonus(place);   // owner 2026-12-15: 1st = field size
         r.places[round - 1] = place;
         r.points += pts;
         ctx.addPoints(r.id, pts, "Finished in " + ordinal(place) + " place");

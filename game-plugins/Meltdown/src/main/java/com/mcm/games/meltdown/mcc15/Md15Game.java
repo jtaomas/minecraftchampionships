@@ -212,6 +212,8 @@ public final class Md15Game implements McmGame {
         crates.resetGame();
         mobs.shattered.clear();
         roundsSurvived.clear();
+        resultRounds.clear();
+        curResultRound = null;
         rejoined.clear();
 
         for (Map.Entry<String, List<Player>> e : ctx.sides().entrySet()) {
@@ -684,6 +686,7 @@ public final class Md15Game implements McmGame {
             if (s.playing) initialSides++;
         }
         lastAliveTotal = teams.alive.size();
+        recordRound();
         for (Player p : onlineAlive()) {
             p.clearTitle();
             p.setGameMode(GameMode.SURVIVAL);           // survival: punching heaters and mining crates (all other breaks are cancelled)
@@ -763,6 +766,7 @@ public final class Md15Game implements McmGame {
             McmFx.title(p, "§6§lROUND OVER", "§f" + reason, 5, 50, 15);
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
         }
+        fillResultRound();
         combat.resetRound();
         mobs.resetRound();
         for (UUID id : new ArrayList<>(teams.alive)) {
@@ -777,6 +781,82 @@ public final class Md15Game implements McmGame {
         if (last) finalSummary();
         else startRestore();
         updateHud();
+    }
+
+    // ---- championship results: exact per-round record (McmApi.putResultDetail, results page)
+    private final List<Map<String, Object>> resultRounds = new ArrayList<>();
+    private Map<String, Object> curResultRound;
+    private Map<UUID, Integer> baseFreezes = new HashMap<>(), baseFrozen = new HashMap<>(), baseThaws = new HashMap<>(),
+            baseCrates = new HashMap<>(), baseHeaters = new HashMap<>(), baseShatters = new HashMap<>();
+
+    private String resultTeamName(String side) {
+        if (side == null) return "?";
+        if (side.startsWith("TEAM:")) return side.substring(5);
+        for (Map.Entry<UUID, String> e : teams.sideOf.entrySet())
+            if (side.equals(e.getValue())) { String n = teams.names.get(e.getKey()); if (n != null) return n; }
+        return org.bukkit.ChatColor.stripColor(ctx.sideLabel(side));
+    }
+
+    /** Records the round that just started and snapshots the cumulative counters. */
+    private void recordRound() {
+        baseFreezes = new HashMap<>(combat.freezes);
+        baseFrozen = new HashMap<>(combat.frozenCount);
+        baseThaws = new HashMap<>(combat.thawsDone);
+        baseCrates = new HashMap<>(crates.mined);
+        baseHeaters = new HashMap<>(combat.heatersPlaced);
+        baseShatters = new HashMap<>(mobs.shattered);
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("start", System.currentTimeMillis());
+        r.put("map", "Round " + round);
+        resultRounds.add(r);
+        curResultRound = r;
+        publishResultDetail();
+    }
+
+    private static int delta(Map<UUID, Integer> now, Map<UUID, Integer> base, UUID id) {
+        return Math.max(0, now.getOrDefault(id, 0) - base.getOrDefault(id, 0));
+    }
+
+    /** Fills places, survivors and per-player stats of the round that is ending (call before the combat reset). */
+    private void fillResultRound() {
+        Map<String, Object> r = curResultRound;
+        if (r == null) return;
+        List<Md15Teams.Side> placed = new ArrayList<>();
+        for (Md15Teams.Side s : teams.sides.values()) if (s.playing) placed.add(s);
+        placed.sort(Comparator.comparingInt(s -> s.place <= 0 ? Integer.MAX_VALUE : s.place));
+        Map<String, Object> places = new LinkedHashMap<>();
+        for (Md15Teams.Side s : placed) places.put(resultTeamName(s.key), s.place <= 0 ? placed.size() : s.place);
+        r.put("places", places);
+        List<String> surv = new ArrayList<>();
+        for (UUID id : teams.alive) surv.add(teams.names.getOrDefault(id, "?"));
+        r.put("survivors", surv);
+        Map<String, Object> players = new LinkedHashMap<>();
+        for (Map.Entry<UUID, String> e : teams.sideOf.entrySet()) {
+            UUID id = e.getKey();
+            Md15Teams.Side s = teams.sides.get(e.getValue());
+            if (s == null || !s.playing) continue;
+            Map<String, Object> pm = new LinkedHashMap<>();
+            pm.put("freezes", delta(combat.freezes, baseFreezes, id));
+            pm.put("frozen", delta(combat.frozenCount, baseFrozen, id));
+            pm.put("thaws", delta(combat.thawsDone, baseThaws, id));
+            pm.put("crates", delta(crates.mined, baseCrates, id));
+            pm.put("heaters", delta(combat.heatersPlaced, baseHeaters, id));
+            pm.put("shatters", delta(mobs.shattered, baseShatters, id));
+            pm.put("aliveSeconds", Math.max(0, combat.diedAt.getOrDefault(id, roundClock)));
+            pm.put("team", resultTeamName(e.getValue()));
+            players.put(teams.names.getOrDefault(id, id.toString()), pm);
+        }
+        r.put("players", players);
+        publishResultDetail();
+    }
+
+    private void publishResultDetail() {
+        try {
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("rounds", new ArrayList<>(resultRounds));
+            d.put("badge", resultRounds.size() + (resultRounds.size() == 1 ? " round" : " rounds"));
+            com.mcm.api.McmApi.putResultDetail("meltdown15", d);
+        } catch (NoSuchMethodError | NoClassDefFoundError | RuntimeException ignored) { }
     }
 
     private static String joinNames(List<String> names) {
@@ -868,6 +948,7 @@ public final class Md15Game implements McmGame {
             meltdown.second(roundClock);
             if (phase != Phase.RUNNING && phase != Phase.OVERTIME) return;
             combat.second();
+            crates.enforceSingle();
             mobs.second(roundClock);
         } finally {
             combat.endBatch();

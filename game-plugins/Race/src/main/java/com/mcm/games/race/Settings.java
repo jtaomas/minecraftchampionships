@@ -20,7 +20,7 @@ final class Settings {
     double kPerPunch, kSameBonus, kDecay, kMoreFrom, kPerKarma, kMaxMult, kGlowFrom, kLockFrom;
     int kSameSeconds, kLockSeconds; boolean kSlowness, kEnabled;
     double protPerHit, protMax, protDecay;
-    int ptsFirst, ptsStepEvery, ptsMin; List<Integer> top10 = new ArrayList<>(), teamBonus = new ArrayList<>();
+    boolean ptsField; int ptsFirst, ptsMin; double ptsStepEvery; List<Integer> top10 = new ArrayList<>(), teamBonus = new ArrayList<>();
     int chickenCount; boolean chickenWander;
     String chickenName; double decoyPenaltySeconds; boolean logPunches;
     boolean infiniteBlocks; int refillDelayTicks;
@@ -84,8 +84,11 @@ final class Settings {
         s.protMax = c.getDouble("karma.hit-protection-max", 0.45);
         s.protDecay = c.getDouble("karma.hit-protection-decay", 0.5);
         // MCC coins (TGTTOSAWAF; base x1.0, the core applies the event multiplier). See game-plugins/COINS.md.
-        s.ptsFirst = c.getInt("coins.finish-first", 40);                       // MCC: the 1st finisher
-        s.ptsStepEvery = Math.max(0, c.getInt("coins.finish-step", 1));        // MCC: 1 less per lower placement
+        // owner 2026-12-15: "finish-first: field" = 1st gets as many coins as there are racers (MCC: 40 players -> 40), 1 less
+        // per place, so the last finisher always gets 1 whatever the player count. A number keeps a fixed ladder.
+        s.ptsField = "field".equalsIgnoreCase(String.valueOf(c.get("coins.finish-first", 40)).trim());
+        s.ptsFirst = s.ptsField ? 40 : c.getInt("coins.finish-first", 40);       // MCC: the 1st finisher
+        s.ptsStepEvery = Math.max(0, c.getDouble("coins.finish-step", 1));     // MCC: 1 less per lower placement
         s.ptsMin = Math.max(0, c.getInt("coins.finish-minimum", 0));
         s.top10 = c.getIntegerList("coins.top10-bonus");
         if (s.top10.isEmpty()) s.top10 = List.of(80, 75, 70, 65, 60, 55, 50, 45, 40, 35);   // MCC: first ten finishers
@@ -131,8 +134,12 @@ final class Settings {
 
     /** Placement points for a 1-based place (without the top-10 bonus). */
     /** MCC: 40 coins for the 1st finisher, 1 less per lower placement (ptsStepEvery = coins less per place). */
-    int placementPoints(int place) {
-        return Math.max(ptsMin, ptsFirst - (place - 1) * ptsStepEvery);
+    int placementPoints(int place) { return placementPoints(place, ptsFirst); }
+
+    /** Coins for a 1-based place in a field of {@code field} racers ("finish-first: field" uses the field size as 1st). */
+    int placementPoints(int place, int field) {
+        int first = ptsField ? Math.max(1, field) : ptsFirst;
+        return Math.max(ptsMin, (int) Math.round(first - (place - 1) * ptsStepEvery));
     }
 
     int top10Bonus(int place) {
