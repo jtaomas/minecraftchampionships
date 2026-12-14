@@ -233,6 +233,7 @@ public final class McmFx {
      */
     public static void roundOver(Collection<? extends Player> players, String subtitleOrNull) {
         title(players, ChatColor.RED + "" + ChatColor.BOLD + "Round Over!", subtitleOrNull == null ? "" : subtitleOrNull, 2, 40, 10);
+        if (players != null) packSound(players, "mcc.music.round_end", 0.6f, 1f);   // owner 2026-12-15: MCC round end music (pack only)
     }
 
     /** Sends an action-bar message to one player. */
@@ -713,8 +714,10 @@ public final class McmFx {
         others.removeAll(own);
         title(others, "", label + ChatColor.GRAY + " eliminated!", 5, 40, 10);
         title(own, ChatColor.RED + "" + ChatColor.BOLD + "TEAM ELIMINATED", label, 5, 50, 15);
-        sound(Bukkit.getOnlinePlayers(), Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.5f, 1.3f);
-        sound(Bukkit.getOnlinePlayers(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
+        // owner 2026-12-15: MCC's team eliminated sound; the thunder and bass only for players without the pack
+        List<Player> plain = packSound(Bukkit.getOnlinePlayers(), "mcc.team_eliminated", 0.8f, 1f);
+        sound(plain, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.5f, 1.3f);
+        sound(plain, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
     }
 
     // =====================================================================================
@@ -763,7 +766,7 @@ public final class McmFx {
     private static void gameOver(Plugin plugin, McmGameContext ctx, String winnerKey, boolean fast) {
         Collection<? extends Player> all = Bukkit.getOnlinePlayers();
         title(all, ChatColor.RED + "" + ChatColor.BOLD + "Game Over!", "", fast ? 2 : 5, fast ? 12 : 50, fast ? 2 : 10);
-        List<Player> plainAll = packSound(all, "mcc.victory.big_success", 0.5f, 1f);   // owner: end sound too loud
+        List<Player> plainAll = packSound(all, "mcc.victory.end", 0.5f, 1f);   // owner 2026-12-15: MCC's game over sting (was big_success); owner: end sound too loud
         sound(plainAll, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.4f, 1f);
         List<Player> winners = playersOfSide(ctx, winnerKey);
         Color c = colorOf(sideColor(ctx, winnerKey));
