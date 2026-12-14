@@ -506,7 +506,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
             McmFx.title(p, Title.title(Component.text("TNT Time!", NamedTextColor.RED, TextDecoration.BOLD),
                     Component.text("Elytras broke · fireworks removed", NamedTextColor.YELLOW),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(400))));
-            p.playSound(p.getLocation(), Sound.ENTITY_TNT_PRIMED, 1f, 0.8f);
+            if (!McmFx.packSound(p, "mcc.rocket_spleef.tnt_time", 0.9f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_TNT_PRIMED, 1f, 0.8f);
         }
         ctx.broadcast("§c§lTNT TIME! §eElytras broke, fireworks are gone and TNT is falling!");
     }
@@ -579,7 +579,17 @@ public final class RocketSpleefGame implements McmGame, Listener {
         sb.setVelocity(vel);
         rockets.add(new Rocket(id, sb, vel, tickCounter));
         rocketsFired++;
-        world.playSound(p.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 0.8f, 1.2f);
+        gameSoundAt(p.getLocation(), "rocket_launch", 0.8f, 0.95f + (float) Math.random() * 0.1f, Sound.ENTITY_BLAZE_SHOOT, 0.8f, 1.2f);
+    }
+
+    /** owner 2026-12-15: MCC-style game sound (pack event mcc.rocket_spleef.<moment>) at a spot for everyone in the arena world;
+     *  players without the pack hear the vanilla fallback. */
+    private void gameSoundAt(Location at, String moment, float vol, float pitch, Sound fallback, float fvol, float fpitch) {
+        if (world == null || at == null) return;
+        for (Player p : world.getPlayers()) {
+            if (McmFx.hasPack(p)) p.playSound(at, "minecraft:mcc.rocket_spleef." + moment, org.bukkit.SoundCategory.MASTER, vol, pitch);
+            else p.playSound(at, fallback, fvol, fpitch);
+        }
     }
 
     private void tickRockets() {
@@ -626,7 +636,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
      */
     void blast(UUID shooter, Location c, double blockR, double kbR, boolean rocket) {
         world.spawnParticle(Particle.EXPLOSION, c, 1);
-        world.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, rocket ? 1.3f : 0.9f);
+        gameSoundAt(c, "rocket_explode", rocket ? 1.0f : 1.3f, rocket ? 1.05f : 0.8f, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, rocket ? 1.3f : 0.9f);
         int rc = (int) Math.ceil(blockR);
         double r2 = blockR * blockR;
         int cx = c.getBlockX(), cy = c.getBlockY(), cz = c.getBlockZ();

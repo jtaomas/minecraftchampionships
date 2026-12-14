@@ -767,6 +767,11 @@ public final class HoleInTheWallGame implements McmGame, Listener {
 
     /** Called by a wall after each single-cell step: push anyone it runs into. */
     void onWallStep(Wall wall, int moveDir) {
+        if (!wall.whooshed && moveDir == wall.dir && wall.progress == Wall.ENTRY) {
+            // owner 2026-12-15: MCC-style wall-pass whoosh (pack event mcc.hole_in_the_wall.wall_pass; players without the pack hear nothing new)
+            wall.whooshed = true;
+            McmFx.packSound(audience(), "mcc.hole_in_the_wall.wall_pass", 0.55f, 0.92f + rnd.nextFloat() * 0.16f);
+        }
         if (moveDir == wall.dir && wall.progress == Wall.EXIT) wall.wave.crossed = true;
         if (wall.progress < Wall.ENTRY - 2 || wall.progress > Wall.EXIT + 1) return;
         int pos = wall.pos();

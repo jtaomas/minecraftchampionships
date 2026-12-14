@@ -258,7 +258,8 @@ final class Md15Combat {
         heaters.put(Md15Journal.key(x, y, z), h);
         heaterOf.put(id, h);
         heatersPlaced.merge(id, 1, Integer::sum);
-        p.playSound(target.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1f, 1f);
+        if (!McmFx.hasPack(p)) p.playSound(target.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1f, 1f);
+        g.gameSoundAt(target.getLocation(), "heater_place", 1f, 32);   // pack: heard by everyone nearby
     }
 
     Heater heaterAt(Block b) {
@@ -274,15 +275,17 @@ final class Md15Combat {
             // real MCC (wiki.gg Meltdown): you may break your own heater to move it, but any destroyed heater goes on the
             // 10 s cooldown - owner 2026-12-15 (was: straight back into the inventory)
             removeHeater(h, true);
+            g.gameSoundAt(h.block.getLocation(), "heater_break", 0.8f, 32);
             p.sendMessage("§7You picked up your heater. §8(back in " + g.heaterCooldown + "s)");
             return;
         }
         if (h.side.equals(g.teams.sideOf.get(id))) { McmFx.actionBar(p, "§7That's a teammate's heater."); return; }
         removeHeater(h, true);
+        g.gameSoundAt(h.block.getLocation(), "heater_break", 1f, 32);
         Player owner = Bukkit.getPlayer(h.owner);
         if (owner != null) owner.sendMessage("§cYour heater was smashed by " + p.getName() + "! §8(back in " + g.heaterCooldown + "s)");
         p.sendMessage("§aYou smashed an enemy heater!");
-        p.playSound(h.block.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.6f, 1.6f);
+        if (!McmFx.hasPack(p)) p.playSound(h.block.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.6f, 1.6f);
     }
 
     /** Removes a heater; with {@code returnLater} the item comes back after the cooldown. */

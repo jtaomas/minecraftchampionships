@@ -38,6 +38,8 @@ final class Wall {
     final byte[][] cells = new byte[LANES][Arena.WALL_H];
     final EnumSet<WallType> types;
     final int baseInterval;
+    /** The pack's wall-pass whoosh has been played for this wall (once, when it first reaches the platform). */
+    boolean whooshed;
     final boolean waltz;
     final Wave wave;
     final int tier;

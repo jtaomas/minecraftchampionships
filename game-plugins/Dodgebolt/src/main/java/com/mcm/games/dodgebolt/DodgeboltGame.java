@@ -484,6 +484,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         }
         for (Player p : world.getPlayers()) p.clearTitle();   // MCC shows no GO! title (ANIMATIONS C5/G8)
         playAll("mcc.go", Sound.ENTITY_ENDER_DRAGON_GROWL, 0.8f, 1.6f);
+        gameSound(world.getPlayers(), "round_start", 0.65f, 1f, null, 0f, 1f);
     }
 
     private void secondTick() {
@@ -563,6 +564,7 @@ public final class DodgeboltGame implements McmGame, Listener {
             Player p = Bukkit.getPlayer(u);
             if (p != null && groupOf.get(u) == g) McmFx.title(p, "", ChatColor.GOLD + "Last one standing! 1v" + vs, 0, 30, 10);
         }
+        gameSound(world.getPlayers(), "last_standing", 0.7f, 1f, null, 0f, 1f);
     }
 
     private void clearRoundObjects() {
@@ -597,12 +599,19 @@ public final class DodgeboltGame implements McmGame, Listener {
             playAll("mcc.crowd.cheer", Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1f);
             // Round sting (MCC plays its round-end music here): the winning side hears the big success cue.
             for (Player wp : onlineMembers(winner)) {
-                if (!McmFx.packSound(wp, "mcc.victory.big_success", 0.7f, 1f)) wp.playSound(wp.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
+                if (!McmFx.packSound(wp, "mcc.victory.big_success", 0.45f, 1f)) wp.playSound(wp.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
+                McmFx.packSound(wp, GS + "round_win", 0.85f, 1f);
             }
+            gameSound(onlineMembers(1 - winner), "round_lose", 0.8f, 1f, null, 0f, 1f);
+            List<Player> stands = new ArrayList<>(world.getPlayers());
+            stands.removeAll(onlineMembers(winner));
+            stands.removeAll(onlineMembers(1 - winner));
+            gameSound(stands, "round_win", 0.5f, 1f, null, 0f, 1f);
             // Match point: the crowd roars again a beat later and the title says so.
             if (!testMode && matchWinner() < 0 && score[winner] == roundsToWin - 1 && score[winner] > score[1 - winner]) {
                 sub += ChatColor.RED + "" + ChatColor.BOLD + "  MATCH POINT";
                 later(() -> playAll("mcc.crowd.cheer", Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 0.8f), 30L);
+                later(() -> gameSound(world.getPlayers(), "match_point", 0.9f, 1f, null, 0f, 1f), 40L);
             }
         } else {
             sub = ChatColor.GRAY + "Draw. " + (reason == null ? "" : reason + " ") + scoreLine();
@@ -789,9 +798,10 @@ public final class DodgeboltGame implements McmGame, Listener {
         McmFx.title(Bukkit.getOnlinePlayers(), ChatColor.GOLD + "♛ " + g.label() + ChatColor.GOLD + " ♛",
                 ChatColor.GOLD + "" + ChatColor.BOLD + "TAKE THE CROWN", 10, 120, 20);
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (!McmFx.packSound(p, "mcc.victory.win", 1f, 1f)) p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
-            McmFx.packSound(p, "mcc.crowd.cheer", 0.8f, 1f);
-            McmFx.packSound(p, "mcc.victory.big_success", 0.6f, 1f);
+            McmFx.packSound(p, GS + "champion", 1f, 1f);   // fanfare + confetti cannons + roar; the MCC win music, crowd and success cue sit under it
+            if (!McmFx.packSound(p, "mcc.victory.win", 0.8f, 1f)) p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+            McmFx.packSound(p, "mcc.crowd.cheer", 0.6f, 1f);
+            McmFx.packSound(p, "mcc.victory.big_success", 0.4f, 1f);
         }
         for (int k = 1; k <= 3; k++) {
             later(() -> { for (Player p : Bukkit.getOnlinePlayers()) McmFx.packSound(p, "mcc.crowd.cheer", 0.5f, 1f); }, 60L * k);
@@ -870,7 +880,9 @@ public final class DodgeboltGame implements McmGame, Listener {
 
         world.spawnParticle(Particle.FIREWORK, at.clone().add(0, 1, 0), 40, 0.3, 0.6, 0.3, 0.05);
         world.spawnParticle(Particle.WAX_OFF, at.clone().add(0, 1, 0), 20, 0.4, 0.6, 0.4, 0.5);
-        world.playSound(at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1.5f, 1f);
+        if (fell) gameSoundAt(at, "lava_fall", 0.9f, 1f, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1.5f, 1f);
+        else gameSoundAt(at, "arrow_hit", 1f, jitter(1f), Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1.5f, 1f);
+        gameSoundAt(at, "player_out", 0.7f, 1f, null, 0f, 1f);   // everyone in the arena hears the knock-out
         String vName = groups[g].color + victim.getName();
         try {
             nameOf.put(v, victim.getName());
@@ -906,6 +918,7 @@ public final class DodgeboltGame implements McmGame, Listener {
             ctx.broadcast(ChatColor.DARK_GRAY + "☠ " + vName + ChatColor.GRAY + (fell ? " fell into the lava" : " is out"));
         }
         if (!McmFx.packSound(victim, "mcc.death", 1f, 1f)) victim.playSound(victim.getLocation(), Sound.ENTITY_PLAYER_HURT, 1f, 0.8f);
+        McmFx.packSound(victim, GS + "player_out_self", 0.6f, 1f);   // the victim also gets a low "you're out" drop
         // The stands react to every elimination (spectators and finalists hear it, quieter than the cheer for a round).
         if (state == State.LIVE) for (Player sp : world.getPlayers()) {
             if (!sp.equals(victim)) McmFx.packSound(sp, "mcc.crowd.cheer", 0.3f, 1.15f);
@@ -987,14 +1000,14 @@ public final class DodgeboltGame implements McmGame, Listener {
                 if (blinkTicks > 0 && el % blinkTicks == 0) {
                     boolean red = (el / blinkTicks) % 2 == 0;
                     arena.flashRing(red);
-                    if (red) playSounds(shrinkWarnSounds);       // one beep per red pulse
+                    if (red) playShrinkSounds(shrinkWarnSounds, "shrink_warning", 0.7f);       // one beep per red pulse
                 }
                 return;
             }
             arena.dropRing(plugin);
             ringMarked = false;
             shrinkGapTicks = gapTicks;
-            playSounds(shrinkDropSounds);
+            playShrinkSounds(shrinkDropSounds, "shrink", 0.9f);
             updateSidebar();
             return;
         }
@@ -1007,7 +1020,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         // MCC chat line, sent once per one-block shrink (so twice in a row for a two-block shrink).
         for (Player p : world.getPlayers()) p.sendMessage(ChatColor.RED + "⚠ " + ChatColor.RED + "The arena is about to shrink!");
         // (the first red pulse beeps here, with the chat line; the second at tick 2 x blink-ticks)
-        playSounds(shrinkWarnSounds);
+        playShrinkSounds(shrinkWarnSounds, "shrink_warning", 0.7f);
     }
 
     private static List<String> soundList(FileConfiguration c, String path, List<String> def) {
@@ -1018,8 +1031,16 @@ public final class DodgeboltGame implements McmGame, Listener {
         return out;
     }
 
-    /** Plays each "key volume pitch" entry to every player in the arena world (heard the same everywhere). */
-    private void playSounds(List<String> entries) {
+    /** Shrink cue: the pack sound for players who have it, the configured vanilla entries (sounds.shrink-*) for everyone else. */
+    private void playShrinkSounds(List<String> vanillaEntries, String moment, float vol) {
+        if (world == null) return;
+        List<Player> plain = McmFx.packSound(world.getPlayers(), GS + moment, vol, 1f);
+        if (!plain.isEmpty()) playSounds(vanillaEntries, plain);
+    }
+
+
+    /** Plays each "key volume pitch" entry to the given players (heard the same everywhere). */
+    private void playSounds(List<String> entries, Collection<? extends Player> to) {
         if (world == null) return;
         for (String e : entries) {
             String[] parts = e.split("\\s+");
@@ -1028,7 +1049,7 @@ public final class DodgeboltGame implements McmGame, Listener {
                 if (parts.length > 1) vol = Float.parseFloat(parts[1]);
                 if (parts.length > 2) pitch = Float.parseFloat(parts[2]);
             } catch (NumberFormatException ignored) { }
-            for (Player p : world.getPlayers()) p.playSound(p.getLocation(), parts[0], SoundCategory.MASTER, vol, pitch);
+            for (Player p : to) p.playSound(p.getLocation(), parts[0], SoundCategory.MASTER, vol, pitch);
         }
     }
 
@@ -1052,7 +1073,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         arrowItems.add(it.getUniqueId());
         if (effect) {
             world.spawnParticle(Particle.END_ROD, l, 15, 0.2, 0.4, 0.2, 0.02);
-            world.playSound(l, Sound.ENTITY_ITEM_PICKUP, 1f, 0.5f);
+            gameSoundAt(l, "arrow_spawn", 0.75f, 1f, Sound.ENTITY_ITEM_PICKUP, 1f, 0.5f);
         }
         return it;
     }
@@ -1336,6 +1357,28 @@ public final class DodgeboltGame implements McmGame, Listener {
         }
     }
 
+    // owner 2026-12-15: MCC-style game sounds from the pack (events mcc.dodgebolt.<moment>, see resourcepack/src/add_game_sounds.py)
+    private static final String GS = "mcc.dodgebolt.";
+
+    /** Pack game sound at a spot for everyone in the arena world who has the pack; the rest hear the vanilla fallback (may be null). */
+    private void gameSoundAt(Location at, String moment, float vol, float pitch, Sound fallback, float fvol, float fpitch) {
+        if (world == null || at == null) return;
+        for (Player p : world.getPlayers()) {
+            if (McmFx.hasPack(p)) p.playSound(at, "minecraft:" + GS + moment, SoundCategory.MASTER, vol, pitch);
+            else if (fallback != null) p.playSound(at, fallback, fvol, fpitch);
+        }
+    }
+
+    /** Pack game sound for these players (heard at their own position); players without the pack get the vanilla fallback (may be null). */
+    private void gameSound(Collection<? extends Player> to, String moment, float vol, float pitch, Sound fallback, float fvol, float fpitch) {
+        if (to == null) return;
+        for (Player p : McmFx.packSound(to, GS + moment, vol, pitch)) {
+            if (fallback != null) p.playSound(p.getLocation(), fallback, fvol, fpitch);
+        }
+    }
+
+    private float jitter(float base) { return base * (0.96f + random.nextFloat() * 0.08f); }
+
     // =================================================================== scheduling
 
     private void repeat(Runnable r, long delay, long period) {
@@ -1441,7 +1484,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         if (e.getEntity() instanceof Player p && state == State.LIVE && isAlive(p) && arrowItems.contains(e.getItem().getUniqueId())) {
             e.setCancelled(false);
             arrowItems.remove(e.getItem().getUniqueId());
-            p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 1.4f);
+            gameSound(List.of(p), "arrow_pickup", 0.85f, jitter(1f), Sound.ENTITY_ITEM_PICKUP, 1f, 1.4f);
             return;
         }
         e.setCancelled(true);
@@ -1474,7 +1517,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         arrow.addScoreboardTag(TAG);
         arrow.getPersistentDataContainer().set(arrowKey, PersistentDataType.INTEGER, g);
         arrowEntities.add(arrow.getUniqueId());
-        world.playSound(p.getLocation(), Sound.ENTITY_ARROW_SHOOT, 1f, 0.8f);
+        gameSoundAt(p.getLocation(), "arrow_shot", 0.9f, jitter(1f), Sound.ENTITY_ARROW_SHOOT, 1f, 0.8f);
         // MCC 6+: the arena shrinks one block for every 6 shots fired.
         roundShots++;
         if (g == 0) roundShotsA++; else roundShotsB++;
@@ -1522,6 +1565,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         if (v.lengthSquared() > 1.0E-4) l.subtract(v.clone().normalize().multiply(0.3));
         arrow.remove();
         world.spawnParticle(Particle.FIREWORK, l, 8, 0.1, 0.1, 0.1, 0.03);
+        for (Player sp : world.getPlayers()) if (McmFx.hasPack(sp)) sp.playSound(l, "minecraft:" + GS + "arrow_stick", SoundCategory.MASTER, 0.5f, jitter(1f));
         if (state == State.LIVE) {
             Item it = dropBolt(l, side, false);
             it.setVelocity(new Vector(0, 0, 0));

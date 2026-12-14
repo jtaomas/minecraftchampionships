@@ -927,6 +927,36 @@ public final class BattleBoxGame implements McmGame {
         updateHud();
     }
 
+    // owner 2026-12-15: MCC-style game sounds from the pack (mcc.battle_box.*, see resourcepack/src/add_game_sounds.py)
+    private static final String GS = "mcc.battle_box.";
+
+    /** Gate drop at a spot: the pack's gate sound for players with the pack, the old glass/piston/bell sting (and horn) for the rest. */
+    private void gateSound(Location at, float glassVol, boolean horn) {
+        if (world == null) return;
+        for (Player p : world.getPlayers()) {
+            if (McmFx.hasPack(p)) { p.playSound(at, "minecraft:" + GS + "gate_open", org.bukkit.SoundCategory.MASTER, 1.2f, 1f); continue; }
+            p.playSound(at, Sound.BLOCK_GLASS_BREAK, glassVol, glassVol > 1.6f ? 0.7f : 0.8f);
+            p.playSound(at, Sound.BLOCK_PISTON_CONTRACT, 1.5f, 0.6f);
+            p.playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 1.5f, 1.4f);
+            if (horn) p.playSound(at, Sound.ITEM_GOAT_HORN_SOUND_0, 2f, 1.2f);
+        }
+    }
+
+    /** A team block went into the centre (GameListener): soft pack "wool" cue for players within earshot who have the pack. */
+    void woolPlaced(Player p, Block placed) {
+        if (world == null || placed == null) return;
+        Location at = placed.getLocation().add(0.5, 0.5, 0.5);
+        for (Player o : world.getPlayers()) {
+            if (!McmFx.hasPack(o) || o.getLocation().distanceSquared(at) > 40 * 40) continue;
+            o.playSound(at, "minecraft:" + GS + "wool_place", org.bukkit.SoundCategory.MASTER, o.equals(p) ? 0.7f : 0.45f, 0.95f + (float) Math.random() * 0.1f);
+        }
+    }
+
+    /** One side filled all the centre cells: bright "fill" chime for everyone in that match who has the pack. */
+    private void fillSound(Match m) {
+        for (Player p : players()) if (m.contains(p.getUniqueId())) McmFx.packSound(p, GS + "wool_fill", 0.9f, 1f);
+    }
+
     /**
      * Drop both gates of a match: every gate cell (team stained glass) vanishes with block particles, then a
      * glass-break + piston + bell sting. A gate cell that is not stained glass is logged (and cleared anyway, so
@@ -951,12 +981,10 @@ public final class BattleBoxGame implements McmGame {
                 double[] sp = theme.spawn(geo, b, 0);
                 Location g = o.clone().add(sp[0], sp[1] + 1.0, sp[2]);
                 world.spawnParticle(Particle.CLOUD, g, 12, 0.6, 0.6, 0.6, 0.04);
-                world.playSound(g, Sound.BLOCK_GLASS_BREAK, 1.5f, 0.8f);
-                world.playSound(g, Sound.BLOCK_PISTON_CONTRACT, 1.5f, 0.6f);
-                world.playSound(g, Sound.BLOCK_NOTE_BLOCK_BELL, 1.5f, 1.4f);
+                gateSound(g, 1.5f, false);
             }
-            world.playSound(o.clone().add(theme.centreX() + 0.5, theme.centreY(geo) + 3, theme.centreZ() + 0.5),
-                    Sound.ITEM_GOAT_HORN_SOUND_0, 2f, 1.2f);
+            Location horn = o.clone().add(theme.centreX() + 0.5, theme.centreY(geo) + 3, theme.centreZ() + 0.5);
+            for (Player hp : world.getPlayers()) if (!McmFx.hasPack(hp)) hp.playSound(horn, Sound.ITEM_GOAT_HORN_SOUND_0, 2f, 1.2f);
             return;
         }
         int missing = 0;
@@ -977,12 +1005,11 @@ public final class BattleBoxGame implements McmGame {
                     b.setType(Material.AIR, false);
                 }
             Location g = o.clone().add(0.5, 2, sg * geo.W + 0.5);
-            world.playSound(g, Sound.BLOCK_GLASS_BREAK, 2f, 0.7f);
-            world.playSound(g, Sound.BLOCK_PISTON_CONTRACT, 1.5f, 0.6f);
-            world.playSound(g, Sound.BLOCK_NOTE_BLOCK_BELL, 1.5f, 1.4f);
+            gateSound(g, 2f, false);
         }
         if (missing > 0) plugin.getLogger().warning("Battle Box: " + missing + " gate block(s) in arena " + m.arena + " were not glass.");
-        world.playSound(o.clone().add(0.5, 4, 0.5), Sound.ITEM_GOAT_HORN_SOUND_0, 2f, 1.2f);
+        Location horn = o.clone().add(0.5, 4, 0.5);
+        for (Player hp : world.getPlayers()) if (!McmFx.hasPack(hp)) hp.playSound(horn, Sound.ITEM_GOAT_HORN_SOUND_0, 2f, 1.2f);
     }
 
     private Kit randomFreeKit(Side s, Set<UUID> online) {
@@ -1106,8 +1133,8 @@ public final class BattleBoxGame implements McmGame {
     void checkCentre(Match m) {
         if (!running || m.done || phase != Phase.FIGHT || world == null) return;
         int[] c = centreCounts(m);
-        if (c[0] == centreCells()) endMatch(m, m.a, "filled the centre");
-        else if (c[1] == centreCells() && !m.b.dummy) endMatch(m, m.b, "filled the centre");
+        if (c[0] == centreCells()) { fillSound(m); endMatch(m, m.a, "filled the centre"); }
+        else if (c[1] == centreCells() && !m.b.dummy) { fillSound(m); endMatch(m, m.b, "filled the centre"); }
     }
 
     private void endMatch(Match m, Side winner, String reason) {

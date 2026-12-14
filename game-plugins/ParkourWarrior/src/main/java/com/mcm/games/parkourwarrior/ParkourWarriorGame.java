@@ -821,6 +821,8 @@ public final class ParkourWarriorGame implements McmGame {
         String tier = o.kind() == Kind.MAIN ? "§7STONE" : o.index() == 1 ? "§6BRONZE" : o.index() == 2 ? "§fSILVER" : "§eGOLD";
         p.sendMessage(ChatColor.WHITE + "You completed " + ChatColor.YELLOW + o.name() + ChatColor.WHITE + " and earned a " + tier + ChatColor.WHITE + " medal!");
         if (pts > 0) ctx.addObjectiveCoins(r.id, pts, null, what);
+        // owner 2026-12-15: MCC-style medal ring (pack event mcc.parkour_warrior.medal), pitched up per tier: stone < bronze < silver < gold
+        McmFx.packSound(p, "mcc.parkour_warrior.medal", 0.85f, o.kind() == Kind.MAIN ? 0.86f : o.index() == 1 ? 1.0f : o.index() == 2 ? 1.14f : 1.3f);
         giveItems(p, r);
     }
 

@@ -140,6 +140,7 @@ final class GameListener implements Listener {
             return;
         }
         e.setCancelled(false);   // our rule decides: valid centre placement
+        game.woolPlaced(p, e.getBlockPlaced());
         game.afterCentreChange(p);
     }
 

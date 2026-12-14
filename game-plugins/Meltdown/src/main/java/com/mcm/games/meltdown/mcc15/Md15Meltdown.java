@@ -393,7 +393,10 @@ final class Md15Meltdown {
                 d.rows++;
                 g.world.playSound(new Location(g.world, box.cx(), y, box.cz()), Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 1.2f, 0.6f);
             }
-            if (d.rows >= h) d.state = DoorState.SHUT;
+            if (d.rows >= h) {
+                d.state = DoorState.SHUT;
+                g.gameSoundAt(new Location(g.world, box.cx(), box.y1() + 1, box.cz()), "door_close", 1.2f, 64);   // pack: the shutter slams home
+            }
         }
     }
 

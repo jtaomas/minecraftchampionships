@@ -1224,6 +1224,17 @@ public final class Md15Game implements McmGame {
         }
     }
 
+    /** owner 2026-12-15: MCC-style game sound {@code mcc.meltdown.<moment>} (resourcepack/src/add_game_sounds.py) at a spot for the
+     *  facility's players within {@code range} who have the pack; callers keep their vanilla sound for everyone else. */
+    void gameSoundAt(Location at, String moment, float vol, double range) {
+        if (world == null || at == null || at.getWorld() != world) return;
+        double r2 = range * range;
+        for (Player p : world.getPlayers()) {
+            if (!McmFx.hasPack(p) || p.getLocation().distanceSquared(at) > r2) continue;
+            p.playSound(at, "minecraft:mcc.meltdown." + moment, org.bukkit.SoundCategory.MASTER, vol, 1f);
+        }
+    }
+
     boolean isParticipantNow(UUID id) {
         if (ctx == null) return false;
         for (Player p : ctx.participants()) if (p.getUniqueId().equals(id)) return true;

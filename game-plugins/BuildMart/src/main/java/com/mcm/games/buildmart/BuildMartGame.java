@@ -912,7 +912,9 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
             if (gold) McmFx.title(p, Title.title(lc("§6§lGOLDEN BUILD!"), lc("§f" + d.name),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(300))));
             else if (ctx != null) ctx.showObjectiveBanner(p.getUniqueId(), "BUILD COMPLETED!", d.name);
-            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, gold ? 1.5f : 1.2f);
+            // owner 2026-12-15: MCC-style build-complete chime from the pack (mcc.build_mart.build_complete, a little higher for a golden build)
+            if (!McmFx.packSound(p, "mcc.build_mart.build_complete", 0.85f, gold ? 1.12f : 1f))
+                p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, gold ? 1.5f : 1.2f);
         }
         if (gold) broadcast("§6§lGOLDEN BUILD! §r" + (ctx == null ? "" : ctx.sideLabel(t.side)) + " §fmemorised §e" + d.name + "§f!");
         else {
@@ -1425,7 +1427,7 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         broadcast("§6§lGolden Build! §e" + d.name + " §7(" + "★".repeat(goldStars) + "§7) is on the gold pad in the "
                 + "Blueprint Gallery — " + mmss(goldWindow()) + " to copy it from memory!");
         for (Player p : online()) {
-            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
+            if (!McmFx.packSound(p, "mcc.build_mart.golden_build", 0.8f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
             McmFx.title(p, Title.title(lc("§6§lGOLDEN BUILD!"), lc("§e" + d.name + " §7— " + mmss(goldWindow())),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2000), Duration.ofMillis(400))));
         }

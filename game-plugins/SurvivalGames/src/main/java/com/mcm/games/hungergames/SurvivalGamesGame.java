@@ -1070,6 +1070,24 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         return stageIdx >= stages.size() - 1;
     }
 
+    // owner 2026-12-15: MCC-style game sounds from the pack (mcc.survival_games.*, see resourcepack/src/add_game_sounds.py)
+    private static final String GS = "mcc.survival_games.";
+
+    /** Pack game sound for one player (own position); players without the pack hear the vanilla fallback (may be null). */
+    private void gameSound(Player p, String moment, float vol, Sound fallback, float fvol, float fpitch) {
+        if (McmFx.packSound(p, GS + moment, vol, 1f)) return;
+        if (fallback != null) p.playSound(p.getLocation(), fallback, fvol, fpitch);
+    }
+
+    /** Pack game sound at a spot for everyone in the arena world (positional); players without the pack hear the fallback (may be null). */
+    private void gameSoundAt(Location at, String moment, float vol, Sound fallback, float fvol, float fpitch) {
+        if (world == null || at == null) return;
+        for (Player p : world.getPlayers()) {
+            if (McmFx.hasPack(p)) p.playSound(at, "minecraft:" + GS + moment, org.bukkit.SoundCategory.MASTER, vol, 1f);
+            else if (fallback != null) p.playSound(at, fallback, fvol, fpitch);
+        }
+    }
+
     private void tickBorderStages() {
         if (stageIdx >= stages.size()) return;
         BorderStage st = stages.get(stageIdx);
@@ -1082,7 +1100,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 for (Player p : ctx.participants()) {
                     McmFx.title(p, "", ChatColor.GOLD + (isFinalStage() ? "Final shrink" : "Border shrinking")
                             + " in " + secs + "s", 0, 30, 10);
-                    p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 0.8f, 1.0f);
+                    gameSound(p, "border_siren", 0.8f, Sound.BLOCK_BELL_USE, 0.8f, 1.0f);
                 }
             }
             if (stageSecondsLeft <= 0) {
@@ -1100,7 +1118,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 for (Player p : ctx.participants()) {
                     McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + (fin ? "FINAL SHRINK!" : "BORDER SHRINKING!"),
                             ChatColor.YELLOW + "Get inside the border", 0, 50, 15);
-                    p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, 0.8f, 1.0f);
+                    gameSound(p, "border_shrink", 0.9f, Sound.EVENT_RAID_HORN, 0.8f, 1.0f);
                 }
             }
         } else if (stageSecondsLeft <= 0) {
@@ -1415,7 +1433,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         for (Player p : ctx.participants()) {
             McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "COIN CRATE INCOMING",
                     ChatColor.YELLOW + "" + fmt(crateCoins()) + " coins for your team " + ChatColor.GRAY + "· follow the beam", 5, 50, 10);
-            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 0.8f);
+            gameSound(p, "airdrop_incoming", 0.8f, Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 0.8f);
         }
     }
 
@@ -1446,6 +1464,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         fw.setFireworkMeta(meta);
 
         airdropChat("landed", crate.loc, null);
+        gameSoundAt(crate.center(), "airdrop_land", 1.2f, null, 0f, 1f);   // heavy thud everyone near the drop hears
         for (Player p : ctx.participants()) {
             McmFx.title(p, ChatColor.GREEN + "" + ChatColor.BOLD + "COIN CRATE LANDED",
                     ChatColor.YELLOW + "" + fmt(crateCoins()) + " coins " + ChatColor.GRAY + "· your compass points to it", 5, 50, 10);
@@ -1561,7 +1580,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void completeCoinCrateBreak(CoinCrate crate, Player breaker) {
         removeBigCrate(crate);
         restoreCrateBase(crate);
-        world.playSound(crate.center(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
+        gameSoundAt(crate.center(), "crate_open", 1.0f, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
         world.spawnParticle(Particle.TOTEM_OF_UNDYING, crate.center(), 24, 0.4, 0.5, 0.4, 0.1);
 
         String side = sideOfPlayer.get(breaker.getUniqueId());

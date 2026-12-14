@@ -351,7 +351,7 @@ final class Md15Crates {
         if (online.isEmpty()) online.add(p.getUniqueId());
         double each = g.ctx.teamShare(g.crateCoins(), online.size());
         if (each > 0) for (UUID m : online) g.ctx.addCoins(m, each, "Coin crate");
-        p.playSound(b.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+        if (!McmFx.packSound(p, "mcc.meltdown.coin_crate", 1f, 1f)) p.playSound(b.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
         g.world.spawnParticle(Particle.WAX_OFF, b.getLocation().add(0.5, 0.5, 0.5), 15, 0.4, 0.4, 0.4, 0.1);
         g.checkRoundEnd();
     }
