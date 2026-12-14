@@ -604,9 +604,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void placeMapExtras(ImportedSgWorld imp, World w) {
         int a = placeMapBlocks(w, imp.anvils(), Material.ANVIL);
         int t = placeMapBlocks(w, imp.enchantingTables(), Material.ENCHANTING_TABLE);
-        if (!imp.anvils().isEmpty() || !imp.enchantingTables().isEmpty()) {
+        int c = placeMapBlocks(w, imp.craftingTables(), Material.CRAFTING_TABLE);   // owner 2026-12-15: found, not handed out
+        if (!imp.anvils().isEmpty() || !imp.enchantingTables().isEmpty() || !imp.craftingTables().isEmpty()) {
             plugin.getLogger().info("Map extras on '" + imp.id() + "': " + a + "/" + imp.anvils().size() + " anvils, "
-                    + t + "/" + imp.enchantingTables().size() + " enchanting tables placed.");
+                    + t + "/" + imp.enchantingTables().size() + " enchanting tables, " + c + "/" + imp.craftingTables().size() + " crafting tables placed.");
         }
     }
 
@@ -848,7 +849,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 Location spawn = pad.slots().get(j % pad.slots().size()).clone();
                 p.leaveVehicle();
                 p.teleport(spawn);
-                p.setGameMode(GameMode.SURVIVAL);
+                p.setGameMode(GameMode.ADVENTURE);   // owner 2026-12-15: nobody places or breaks blocks; crafting tables are found on the map
                 resetMaxHealth(p);
                 p.setHealth(DEFAULT_MAX_HEALTH);
                 p.setAbsorptionAmount(0.0);
@@ -975,8 +976,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             compass.setItemMeta(meta);
         }
         p.getInventory().addItem(compass);
-        // owner 2026-12-01: everyone starts with 10 crafting tables so they can always craft
-        p.getInventory().addItem(new ItemStack(Material.CRAFTING_TABLE, 10));
+        // owner 2026-12-15: no starting crafting tables any more; 30 per map are placed by map.yml crafting_tables
         if (activeBoatRecommended()) {
             p.getInventory().addItem(new ItemStack(Material.OAK_BOAT, 1));
         }
@@ -3004,6 +3004,17 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
 
         CoinCrate crate = findCrateAt(e.getClickedBlock().getLocation());
+        if (crate == null && e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getItem() != null && e.getItem().getType() == Material.TNT) {
+            // adventure mode cannot place blocks: right-click a block with tactical TNT to drop it, already lit, on that face
+            e.setCancelled(true);
+            if (phase == Phase.ACTIVE || phase == Phase.LAST_STAND) {
+                Location at = e.getClickedBlock().getRelative(e.getBlockFace()).getLocation();
+                if (heightLimitOn() && at.getBlockY() > buildCapY()) return;
+                e.getItem().setAmount(e.getItem().getAmount() - 1);
+                lightTnt(at, p);
+            }
+            return;
+        }
         if (crate == null || crate.state == CrateState.INCOMING) return;
 
         e.setCancelled(true); // Never open barrel/chest GUI; tools do not speed up breaking
@@ -3134,6 +3145,14 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         e.setCancelled(true);
     }
 
+    private void lightTnt(Location loc, Player source) {
+        int fuse = Math.max(10, plugin.getConfig().getInt("combat.tnt-fuse-ticks", 45));
+        TNTPrimed primed = (TNTPrimed) world.spawnEntity(loc.clone().add(0.5, 0.0, 0.5), EntityType.TNT);
+        primed.setFuseTicks(fuse);
+        primed.setSource(source);
+        world.playSound(loc, Sound.ENTITY_TNT_PRIMED, 1.0f, 1.0f);
+    }
+
     @EventHandler
     public void onPlace(BlockPlaceEvent e) {
         if (!isInGameWorld(e.getPlayer())) return;
@@ -3159,11 +3178,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (mat == Material.TNT) {
             // Auto-igniting tactical TNT: explodes for player damage/knockback only, zero terrain grief
             e.getBlock().setType(Material.AIR, false);
-            int fuse = Math.max(10, plugin.getConfig().getInt("combat.tnt-fuse-ticks", 45));
-            TNTPrimed primed = (TNTPrimed) world.spawnEntity(loc.clone().add(0.5, 0.0, 0.5), EntityType.TNT);
-            primed.setFuseTicks(fuse);
-            primed.setSource(e.getPlayer());
-            world.playSound(loc, Sound.ENTITY_TNT_PRIMED, 1.0f, 1.0f);
+            lightTnt(loc, e.getPlayer());
             return;
         }
         if (PLACEABLE_BLOCKS.contains(mat)) {
@@ -3173,13 +3188,13 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
     }
 
-    /** The 2x2 inventory grid can only make a crafting table; everything else needs a placed crafting table. */
+    /** The 2x2 inventory grid makes nothing (adventure mode: a crafted table could not be placed); use the map's crafting tables. */
     @EventHandler
     public void onPrepareCraft(org.bukkit.event.inventory.PrepareItemCraftEvent e) {
         if (e.getInventory().getType() != InventoryType.CRAFTING) return;
         if (!(e.getView().getPlayer() instanceof Player p) || !isInGameWorld(p)) return;
         ItemStack r = e.getInventory().getResult();
-        if (r != null && r.getType() != Material.CRAFTING_TABLE) e.getInventory().setResult(null);
+        if (r != null) e.getInventory().setResult(null);
     }
 
     @EventHandler

@@ -26,7 +26,8 @@ public record ImportedSgWorld(
         List<CartSpec> carts,
         List<int[]> borderSchedule,
         List<BlockSpec> anvils,
-        List<BlockSpec> enchantingTables
+        List<BlockSpec> enchantingTables,
+        List<BlockSpec> craftingTables
 ) {
     /** A block the plugin adds to the round's world copy at round start (map.yml {@code anvils:} / {@code enchanting_tables:}). */
     public record BlockSpec(int x, int y, int z, String facing) {}

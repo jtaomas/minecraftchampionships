@@ -178,7 +178,7 @@ public final class LootTable {
         add("porkchop", 3, 3, 2, r -> new ItemStack(Material.COOKED_PORKCHOP, between(r, 2, 5)));
         add("bread", 2, 1, 1, r -> new ItemStack(Material.BREAD, between(r, 3, 5)));
         add("golden_carrot", 1, 3, 3, r -> new ItemStack(Material.GOLDEN_CARROT, between(r, 2, 4)));
-        add("cake", 1, 1, 1, Material.CAKE);
+        // cake removed 2026-12-15: players are in adventure mode and cannot place it
         add("golden_apple", 1, 2, 3, r -> new ItemStack(Material.GOLDEN_APPLE, between(r, 1, 2))); 
 
         // ---- potions (balanced 1.21 variety; no splash-harming flood)

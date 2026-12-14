@@ -401,26 +401,17 @@ final class Md15Meltdown {
         return z != null && (z.gone() || z.melting() && clock - z.meltStartedClock >= g.meltSeconds - g.doorCloseSeconds);
     }
 
-    /** Players whose body is in the row about to be filled are pushed out to the side that is not melting. */
+    /** real MCC: anyone (frozen or not) still in a doorway when its shutter reaches them is crushed (owner 2026-12-15). */
     private void pushOut(Door d, int row) {
         Md15Map.Box box = d.def.box();
-        Md15Zone za = byId.get(d.def.zoneA()), zb = byId.get(d.def.zoneB());
         for (Player p : g.world.getPlayers()) {
             if (p.getGameMode() == GameMode.SPECTATOR) continue;
             Location l = p.getLocation();
             int fx = l.getBlockX(), fy = l.getBlockY(), fz = l.getBlockZ();
             if (!box.containsXZ(fx, fz) || row < fy || row > fy + 1) continue;
             if (fy + 1 < box.y1() || fy > box.y2()) continue;
-            // real MCC: a player caught in a closing doorway is eliminated; a frozen body cannot move, so it is never pushed out
-            if (g.combat.isFrozen(p.getUniqueId())) {
-                g.combat.beginBatch();
-                try { g.combat.eliminate(p.getUniqueId(), Md15Combat.Why.DOOR); } finally { g.combat.endBatch(); }
-                continue;
-            }
-            Md15Zone target = za.stage.ordinal() <= zb.stage.ordinal() ? za : zb;
-            if (za.stage == zb.stage) target = nearer(l, za, zb);
-            p.teleport(sideOf(d.def, target, l));
-            McmFx.actionBar(p, "§c§lThe protective door is lowering!");
+            g.combat.beginBatch();
+            try { g.combat.eliminate(p.getUniqueId(), Md15Combat.Why.DOOR); } finally { g.combat.endBatch(); }
         }
     }
 

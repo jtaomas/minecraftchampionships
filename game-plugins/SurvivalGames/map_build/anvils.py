@@ -27,6 +27,7 @@ import render
 
 N_ANVILS = 20
 N_TABLES = 5
+N_CRAFT = round(N_ANVILS * 1.5)   # owner 2026-12-15: crafting tables on the map, 1.5x as common as anvils
 MARGIN = 10          # blocks inside the starting border
 Y0, Y1 = -8, 160
 PASSABLE_CELL = {"air", "cave_air", "short_grass", "grass", "snow", "fern", "dead_bush", "light"}
@@ -77,7 +78,19 @@ def kmeans(pts, k, seed=7, iters=40):
     return cent
 
 
-def run(worlds_dir, previews_dir, mid, extra_seeds=None):
+def existing(txt, key):
+    m = re.search(r"^" + key + r":\n((?:\s+- \{.*\}\n?)+)", txt, re.M)
+    if not m:
+        return []
+    out = []
+    for line in m.group(1).splitlines():
+        v = re.search(r"pos: \[(-?\d+), (-?\d+), (-?\d+)\]", line)
+        f = re.search(r"facing: (\w+)", line)
+        out.append(dict(x=int(v[1]), y=int(v[2]), z=int(v[3]), facing=f[1] if f else "north", roof=False, shelf=False))
+    return out
+
+
+def run(worlds_dir, previews_dir, mid, extra_seeds=None, keep_existing=False):
     """extra_seeds: walkable (x, y, z) cells to start the reach from as well (pixar: its spawn spots are on the dropper
     platform above the nav box, players land in the centre pool)."""
     folder = os.path.join(worlds_dir, mid)
@@ -93,6 +106,9 @@ def run(worlds_dir, previews_dir, mid, extra_seeds=None):
             for dz in range(-h, h + 1):
                 seeds.append((px + dx, py + 1, pz + dz))
     seeds += list(extra_seeds or [])
+    old_anvils, old_tables = existing(txt, "anvils"), existing(txt, "enchanting_tables")
+    if keep_existing:   # the placed anvils/tables are reachable by definition: also seed the reach from them (pixar drop spawn)
+        seeds += [(c["x"], c["y"], c["z"]) for c in old_anvils + old_tables]
     seeds = [s for s in seeds if Y0 <= s[1] <= Y1 and x0 <= s[0] <= x1 and z0 <= s[2] <= z1 and nav.S[nav.idx(*s)]]
     reach = nav.reach(seeds)
     names = w.pal.names
@@ -197,9 +213,13 @@ def run(worlds_dir, previews_dir, mid, extra_seeds=None):
         return chosen
 
     all_mask = np.ones(len(out), bool)
-    anvils = pick(N_ANVILS, all_mask, [], 16, seed=11)
-    no_shelf = np.array([not c["shelf"] for c in out], bool)
-    tables = pick(N_TABLES, no_shelf, anvils, 10, seed=23)
+    if keep_existing and old_anvils:
+        anvils, tables = old_anvils, old_tables
+    else:
+        anvils = pick(N_ANVILS, all_mask, [], 16, seed=11)
+        no_shelf = np.array([not c["shelf"] for c in out], bool)
+        tables = pick(N_TABLES, no_shelf, anvils, 10, seed=23)
+    crafting = pick(N_CRAFT, all_mask, anvils + tables, 10, seed=37)
     for c in tables:
         assert not c["shelf"]
     # recheck the vanilla bookshelf ring for every table straight from the world
@@ -208,6 +228,7 @@ def run(worlds_dir, previews_dir, mid, extra_seeds=None):
             for dz in range(-3, 4):
                 for dy in range(-1, 3):
                     assert base(w.name(c["x"] + dx, c["y"] + dy, c["z"] + dz)) != "bookshelf", c
+    print(mid, "crafting tables", len(crafting))
     print(mid, "anvils", len(anvils), "indoor", sum(c["roof"] for c in anvils),
           "| tables", len(tables), "indoor", sum(c["roof"] for c in tables))
 
@@ -219,6 +240,9 @@ def run(worlds_dir, previews_dir, mid, extra_seeds=None):
         lines.append(f"  - {{ pos: [{c['x']}, {c['y']}, {c['z']}], facing: {c['facing']} }}")
     lines.append("enchanting_tables:")
     for c in tables:
+        lines.append(f"  - {{ pos: [{c['x']}, {c['y']}, {c['z']}] }}")
+    lines.append("crafting_tables:   # owner 2026-12-15: found on the map instead of handed out")
+    for c in crafting:
         lines.append(f"  - {{ pos: [{c['x']}, {c['y']}, {c['z']}] }}")
     open(yml_path, "w", encoding="utf-8", newline="\n").write(txt2 + "\n".join(lines) + "\n")
 
@@ -236,15 +260,19 @@ def run(worlds_dir, previews_dir, mid, extra_seeds=None):
         ov.dot(c["x"], c["z"], (40, 40, 40), r=7)
         ov.dot(c["x"], c["z"], (230, 230, 230) if c["roof"] else (150, 150, 150), r=4)
         ov.text(c["x"] + 3, c["z"] - 4, f"A{c['y']}", (255, 255, 255))
+    for c in crafting:
+        ov.dot(c["x"], c["z"], (40, 20, 0), r=7)
+        ov.dot(c["x"], c["z"], (230, 150, 60), r=4)
     for c in tables:
         ov.dot(c["x"], c["z"], (20, 0, 40), r=8)
         ov.dot(c["x"], c["z"], (200, 60, 255), r=5)
         ov.text(c["x"] + 3, c["z"] - 4, f"E{c['y']}", (230, 170, 255))
     d = ov.d
-    d.rectangle([4, 4, 330, 78], fill=(0, 0, 0))
-    d.text((10, 8), f"{mid}: {len(anvils)} anvils, {len(tables)} enchanting tables", fill=(255, 255, 255))
+    d.rectangle([4, 4, 380, 92], fill=(0, 0, 0))
+    d.text((10, 8), f"{mid}: {len(anvils)} anvils, {len(tables)} ench. tables, {len(crafting)} crafting tables", fill=(255, 255, 255))
     d.text((10, 24), "grey dot = anvil (light = indoors), label A<y>", fill=(220, 220, 220))
     d.text((10, 38), "purple dot = enchanting table, label E<y>", fill=(230, 170, 255))
+    d.text((10, 66), "orange dot = crafting table", fill=(230, 150, 60))
     d.text((10, 52), "red = start border, orange = Last Stand area, white = pads", fill=(255, 200, 120))
     os.makedirs(previews_dir, exist_ok=True)
     im.save(os.path.join(previews_dir, f"anvils_{mid}.png"))
@@ -255,7 +283,7 @@ if __name__ == "__main__":
     wd, pd = sys.argv[1], sys.argv[2]
     ids = sys.argv[3:] or ["balrog", "imaginaerum", "winter_wonderland"]
     for mid in ids:
-        a, t = run(wd, pd, mid)
+        a, t = run(wd, pd, mid, keep_existing=True)
         for c in a:
             print("  A", c)
         for c in t:

@@ -204,9 +204,10 @@ public final class ImportedSgLoader {
         // anvils / enchanting_tables (owner 2026-12-07): [{ pos: [x, y, z], facing: north }], placed at round start
         List<ImportedSgWorld.BlockSpec> anvils = parseBlockSpecs(map.get("anvils"));
         List<ImportedSgWorld.BlockSpec> tables = parseBlockSpecs(map.get("enchanting_tables"));
+        List<ImportedSgWorld.BlockSpec> crafting = parseBlockSpecs(map.get("crafting_tables"));   // owner 2026-12-15
         return new ImportedSgWorld(id, name, cx, cy, cz, radius, boat, minY, maxY, templateDir,
                 List.copyOf(pads), List.copyOf(chests), List.copyOf(crateSites), List.copyOf(carts), List.copyOf(schedule),
-                List.copyOf(anvils), List.copyOf(tables));
+                List.copyOf(anvils), List.copyOf(tables), List.copyOf(crafting));
     }
 
     private static List<ImportedSgWorld.BlockSpec> parseBlockSpecs(Object raw) {
