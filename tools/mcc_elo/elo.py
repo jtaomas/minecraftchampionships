@@ -280,6 +280,8 @@ def build():
             games_played[u] = games_played.get(u, 0) + 1
     for u in R:
         events_played[u] = 1
+    split_file = os.path.join(HERE, 'zero_sum_split.json')
+    split = json.load(open(split_file, encoding='utf-8')) if os.path.isfile(split_file) else {}
     for ev in events[1:]:
         for g in ev['games']:
             for u in g['coins']:
@@ -288,7 +290,16 @@ def build():
                           else K_FAST if events_played.get(u, 0) < FAST_EVENTS else K)
         cap_of = lambda u: CAP_FAST if events_played.get(u, 0) < FAST_EVENTS else CAP
         deltas, counts = event_deltas(ev, R, k_of, cap_of)
-        deltas = zero_sum(R, deltas, cap_of)
+        raw = deltas
+        deltas = zero_sum(R, raw, cap_of)
+        # owner 2026-12-14: tools/mcc_elo/zero_sum_split.json {"<event>": ["Team", ...]}. Those teams keep the change the
+        # whole field gave them; everyone else is re-balanced among themselves to net zero, so one team's huge loss is
+        # not handed out as gains to the rest (MCC 4: Pink lost ~500 each).
+        keep_teams = set(split.get(str(ev['number']), []))
+        if keep_teams:
+            kept = {u for u in deltas if ev['start_teams'].get(u) in keep_teams}
+            rest = zero_sum(R, {u: d for u, d in raw.items() if u not in kept}, cap_of)
+            deltas = {u: (deltas[u] if u in kept else rest[u]) for u in deltas}
         for u, d in deltas.items():
             R[u] = R[u] + d
             events_played[u] = events_played.get(u, 0) + 1
