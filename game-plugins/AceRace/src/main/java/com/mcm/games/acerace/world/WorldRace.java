@@ -220,6 +220,12 @@ public final class WorldRace implements McmGame {
             if (!world.equals(p.getWorld())) continue;
             Location loc = p.getLocation();
             if (loc.getY() < map.voidY) { respawn(p, r); continue; }
+            // owner 2026-12-15: falling off the course took ~4 s to reach void-y. Back to the checkpoint as soon as the
+            // racer is falling with nothing solid (or water) under him all the way down - not while gliding or riptiding
+            Vector motion = r.lastPos == null ? null : loc.toVector().subtract(r.lastPos);
+            r.lastPos = loc.toVector();
+            if (((org.bukkit.entity.Entity) p).isOnGround() || loc.getBlock().isLiquid()) r.groundY = loc.getY();
+            else if (offCourse(p, r, loc, motion)) { respawn(p, r); continue; }
             r.banks = banksNear(loc);   // every tick: a stale bank after a fast move could fire the wrong pad cluster's rule
             if (tick % 10 == 1) for (Action a : map.always) run(p, r, a);
             if (tick % 20 == 3) giveTrident(p);   // owner 2026-12-15: exactly one trident at all times (a lost or duplicated one is fixed here)
@@ -438,8 +444,34 @@ public final class WorldRace implements McmGame {
         return best;
     }
 
+    /**
+     * owner 2026-12-15: a racer who dropped off the course: falling, at least 3 blocks under the last ground he stood on
+     * (12 with an elytra on, so there is time to open it over a gap), not gliding or riptiding, and his flight path
+     * (this tick's motion, carried on with gravity and air drag) meets no solid or liquid block before void-y.
+     */
+    private boolean offCourse(Player p, Racer r, Location loc, Vector motion) {
+        if (motion == null || p.isGliding() || p.isRiptiding() || Double.isNaN(r.groundY) || motion.getY() > -0.2) return false;
+        org.bukkit.inventory.ItemStack chest = p.getInventory().getChestplate();
+        double drop = chest != null && chest.getType() == Material.ELYTRA ? 12 : 3;
+        if (loc.getY() > r.groundY - drop) return false;
+        int bottom = Math.max(map.voidY, world.getMinHeight());
+        double x = loc.getX(), y = loc.getY(), z = loc.getZ();
+        double vx = motion.getX(), vy = motion.getY(), vz = motion.getZ();
+        for (int t = 0; t < 400 && y > bottom; t++) {
+            for (double dx : new double[]{-0.3, 0.3}) for (double dz : new double[]{-0.3, 0.3}) {
+                Block b = world.getBlockAt((int) Math.floor(x + dx), (int) Math.floor(y - 0.05), (int) Math.floor(z + dz));
+                if (!b.isPassable() || b.isLiquid()) return false;
+            }
+            x += vx; y += vy; z += vz;
+            vx *= 0.91; vz *= 0.91; vy = (vy - 0.08) * 0.98;
+        }
+        return true;
+    }
+
     private void respawn(Player p, Racer r) {
         Location to = r.checkpoint == null ? startLoc() : r.checkpoint;
+        r.groundY = to.getY();
+        r.lastPos = null;
         p.setGliding(false);
         p.teleport(to);
         p.setVelocity(new Vector());
@@ -1353,6 +1385,9 @@ public final class WorldRace implements McmGame {
         int flashUntil;
         String flashText;
         Location checkpoint, prev;
+        /** owner 2026-12-15: Y of the last ground (or water) the racer touched, for the fell-off-the-course check. */
+        double groundY = Double.NaN;
+        org.bukkit.util.Vector lastPos;
         /** owner 2026-12-15: route progress (blocks along map.route) of the respawn point; only ever moves forward within a lap. */
         double cpS;
         Set<String> banks;
