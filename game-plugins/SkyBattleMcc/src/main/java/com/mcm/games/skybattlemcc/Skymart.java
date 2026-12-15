@@ -3,6 +3,7 @@ package com.mcm.games.skybattlemcc;
 import com.mcm.api.McmFx;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -17,6 +18,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
@@ -44,12 +46,13 @@ final class Skymart {
             {60, 120, 240},           // chainmail, iron, diamond leggings
             {30, 60, 120},            // chainmail FF I, iron FF II, diamond FF III
             {50, 100}};               // diamond Eff III, golden Eff X
+    // owner 2026-12-15: MCC's item names (refs 06/07, chat "purchased Leather Tunic for 30 Gold!"); enchantments show on the item
     private static final String[][] TIER_NAME = {
             {"Wooden Sword", "Golden Sword", "Stone Sword", "Iron Sword", "Diamond Sword"},
-            {"No Chestplate", "Leather Chestplate", "Chainmail Chestplate", "Iron Chestplate", "Diamond Chestplate"},
-            {"Leather Leggings", "Chainmail Leggings", "Iron Leggings", "Diamond Leggings"},
-            {"Leather Boots", "Chainmail Boots (Feather Falling I)", "Iron Boots (Feather Falling II)", "Diamond Boots (Feather Falling III)"},
-            {"Iron Pickaxe (Efficiency III)", "Diamond Pickaxe (Efficiency III)", "Golden Pickaxe (Efficiency X)"}};
+            {"No Chestplate", "Leather Tunic", "Chainmail Chestplate", "Iron Chestplate", "Diamond Chestplate"},
+            {"Leather Pants", "Chainmail Leggings", "Iron Leggings", "Diamond Leggings"},
+            {"Leather Boots", "Chainmail Boots", "Iron Boots", "Diamond Boots"},
+            {"Iron Pickaxe", "Diamond Pickaxe", "Golden Pickaxe"}};
     private static final String[] HATS = {"Archer's Hood", "Foam Helmet", "Sharp Helmet"};
     private static final String[] HAT_DESC = {"+1 arrow every 6 s (max 5)", "+2 hearts while worn", "Sharpness I on your sword"};
 
@@ -64,10 +67,14 @@ final class Skymart {
     private final Map<UUID, Integer> arrowClock = new HashMap<>();
     private int tickCount;
 
+    /** owner 2026-12-15: the Item Shop button in the inventory's crafting area. */
+    final ShopButton button;
+
     Skymart(MccSkyBattleGame game) {
         this.game = game;
         this.toolKey = new NamespacedKey(game.plugin, "skymart_item");
         this.hatKey = new NamespacedKey(game.plugin, "skymart_hat");
+        this.button = new ShopButton(game.plugin);
     }
 
     void resetRound() { tiers.clear(); hat.clear(); arrowClock.clear(); teamGold.clear(); diamonds.clear(); }
@@ -182,7 +189,8 @@ final class Skymart {
         inv.setItem(1, pickItem(p));
         inv.setItem(2, new ItemStack(game.blockMaterial(p.getUniqueId()), 64));
         inv.setItem(3, new ItemStack(Material.COOKED_BEEF, 16));   // MCC start kit: 16 steak
-        if (game.settings.skymart) inv.setItem(8, menuItem());
+        // owner 2026-12-15: no shop item in the hotbar any more: the Item Shop button sits in the inventory's crafting area
+        if (game.settings.skymart) button.place(p);
         inv.setChestplate(chestItem(p));
         inv.setLeggings(legsItem(p));
         inv.setBoots(bootsItem(p));
@@ -230,7 +238,9 @@ final class Skymart {
         e.setExpToDrop(0);
         add(p.getUniqueId(), gold, dia);
         McmFx.sound(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, gold > 0 ? 1.4f : 1.8f);
-        McmFx.actionBar(p, ChatColor.GOLD + (gold > 0 ? "+" + gold + " Team Gold" : ChatColor.AQUA + "+" + dia + " Diamond" + (dia == 1 ? "" : "s")) + wallet(p));
+        // owner 2026-12-15: MCC's "[+25 gold]" popup in the centre (ref 02) instead of the action bar; counters update
+        SkyHud.popup(p, gold > 0 ? gold : dia, gold <= 0);
+        pushHud(p.getUniqueId());
         return true;
     }
 
@@ -238,7 +248,32 @@ final class Skymart {
         if (game.settings.diamondPerKill <= 0) return;
         add(killer, 0, game.settings.diamondPerKill);
         Player p = Bukkit.getPlayer(killer);
-        if (p != null) McmFx.actionBar(p, ChatColor.AQUA + "+" + game.settings.diamondPerKill + " Diamond" + wallet(p));
+        if (p != null) SkyHud.popup(p, game.settings.diamondPerKill, true);
+        pushHud(killer);
+    }
+
+    // ------------------------------------------------------------------ HUD counters (ref 01)
+
+    /** Gold is per team: refresh the counters of everyone on this player's side. */
+    void pushHud(UUID u) {
+        String side = game.sideOf.get(u);
+        List<UUID> members = side == null ? List.of(u) : game.sideMembers.getOrDefault(side, List.of(u));
+        for (UUID m : members) {
+            Player mp = Bukkit.getPlayer(m);
+            if (mp == null) continue;
+            int[] w = walletOf(m);
+            SkyHud.pushStatus(game.ctx, mp, w[0], w[1]);
+        }
+    }
+
+    /** Every participant's counters (round start and once a second; the core only resends a changed bar). */
+    void pushHudAll() {
+        if (game.ctx == null) return;
+        for (Player p : game.ctx.participants()) {
+            if (game.sideOf.get(p.getUniqueId()) == null) continue;
+            int[] w = walletOf(p.getUniqueId());
+            SkyHud.pushStatus(game.ctx, p, w[0], w[1]);
+        }
     }
 
     void onDeath(Player p) {
@@ -254,9 +289,12 @@ final class Skymart {
     /** Once a second: Archer's Hood arrows and the wallet read-out above the hotbar. */
     void tick() {
         tickCount++;
+        pushHudAll();
         for (UUID u : new ArrayList<>(game.alive)) {
             Player p = Bukkit.getPlayer(u);
             if (p == null) continue;
+            // owner 2026-12-15: keep the Item Shop button in the grid; strip any copy that escaped it
+            if (game.settings.skymart) { button.sweep(p); button.place(p); }
             if (hat.getOrDefault(u, -1) == 0) {
                 int c = arrowClock.merge(u, 1, Integer::sum);
                 if (c >= 6) {
@@ -270,6 +308,16 @@ final class Skymart {
     }
 
     // ------------------------------------------------------------------ shop GUI
+    // owner 2026-12-15: MCC's SKYMART menu (refs 05-07): a 9x5 menu whose background is one pack glyph (the title,
+    // resourcepack/src/skybattle_hud.py): red upgrade column (the next tier of each item), HATS box, ITEMS box. Slots
+    // must match the generator (SK_UPGRADES / SK_HATS / SK_ITEMS). Tooltips: name, "Cost: have/price <icon>" and
+    // "Left-Click to Buy" only; hats keep a short description.
+
+    private static final int[] UPGRADE_SLOTS = {2, 11, 20, 29, 38};   // sword, chestplate, leggings, boots, pickaxe
+    private static final int[] HAT_SLOTS = {14, 15, 16};
+    private static final int BOW_SLOT = 31, ROD_SLOT = 32, CROSSBOW_SLOT = 33, ARROW_SLOT = 34;
+    private static final int BOW_PRICE = 30, ROD_PRICE = 40, CROSSBOW_PRICE = 60, HAT_PRICE = 2;
+    private static final int ARROW_BUNDLE = 8, ARROW_PRICE = 15;
 
     private static final class Holder implements InventoryHolder {
         @Override public Inventory getInventory() { return null; }
@@ -279,48 +327,91 @@ final class Skymart {
 
     void open(Player p) {
         if (!game.settings.skymart || !game.active()) return;
-        Inventory inv = Bukkit.createInventory(new Holder(), 27, Component.text("Skymart - team upgrades"));
+        Inventory inv = Bukkit.createInventory(new Holder(), 45, SkyHud.skymartTitle(p));
         render(p, inv);
         p.openInventory(inv);
+        McmFx.sound(p, Sound.UI_BUTTON_CLICK, 0.6f, 1.4f);
     }
 
-    private ItemStack icon(Material m, String name, String... lore) {
-        ItemStack it = new ItemStack(m);
-        ItemMeta im = it.getItemMeta();
-        im.displayName(Component.text(name, NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false));
-        List<Component> l = new ArrayList<>();
-        for (String s : lore) l.add(Component.text(ChatColor.stripColor(s), s.contains(ChatColor.GREEN.toString()) ? NamedTextColor.GREEN : s.contains(ChatColor.RED.toString()) ? NamedTextColor.RED : NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
-        im.lore(l);
-        it.setItemMeta(im);
-        return it;
+    private static final TextColor YELLOW = TextColor.color(0xFFE24A), COST_GREY = TextColor.color(0xAAAAAA);
+
+    /** "Cost: 240/60 <gold>" (have in green when enough, red when not; ref 06/07). */
+    private static Component costLine(Player p, int have, int price, boolean diamonds) {
+        return SkyHud.plain("Cost: ", COST_GREY)
+                .append(Component.text(String.valueOf(have), have >= price ? NamedTextColor.GREEN : NamedTextColor.RED))
+                .append(Component.text("/" + price + " ", NamedTextColor.WHITE))
+                .append(diamonds ? SkyHud.diamondIcon(p) : SkyHud.goldIcon(p));
     }
 
-    private static final int ARROW_BUNDLE = 8, ARROW_PRICE = 15;
+    private static Component buyLine() {
+        return SkyHud.plain("> ", NamedTextColor.GRAY).append(Component.text("Left-Click to Buy", YELLOW));
+    }
+
+    /** A shop entry: the real item look, our name, no attribute lines. */
+    private ItemStack entry(ItemStack base, String name, List<Component> lore) {
+        ItemMeta im = base.getItemMeta();
+        im.displayName(SkyHud.plain(name, NamedTextColor.WHITE));
+        im.lore(lore);
+        im.setAttributeModifiers(com.google.common.collect.ArrayListMultimap.create());
+        im.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_UNBREAKABLE, ItemFlag.HIDE_ADDITIONAL_TOOLTIP, ItemFlag.HIDE_DYE);
+        base.setItemMeta(im);
+        return base;
+    }
+
+    /** The item of one upgrade slot at one tier (as the team would get it). */
+    private ItemStack tierItem(Player p, int s, int tier) {
+        Material m = switch (s) {
+            case SWORD -> new Material[]{Material.WOODEN_SWORD, Material.GOLDEN_SWORD, Material.STONE_SWORD, Material.IRON_SWORD, Material.DIAMOND_SWORD}[tier];
+            case CHEST -> new Material[]{Material.LEATHER_CHESTPLATE, Material.LEATHER_CHESTPLATE, Material.CHAINMAIL_CHESTPLATE, Material.IRON_CHESTPLATE, Material.DIAMOND_CHESTPLATE}[tier];
+            case LEGS -> new Material[]{Material.LEATHER_LEGGINGS, Material.CHAINMAIL_LEGGINGS, Material.IRON_LEGGINGS, Material.DIAMOND_LEGGINGS}[tier];
+            case BOOTS -> new Material[]{Material.LEATHER_BOOTS, Material.CHAINMAIL_BOOTS, Material.IRON_BOOTS, Material.DIAMOND_BOOTS}[tier];
+            default -> new Material[]{Material.IRON_PICKAXE, Material.DIAMOND_PICKAXE, Material.GOLDEN_PICKAXE}[tier];
+        };
+        Enchantment en = null;
+        int lvl = 0;
+        if (s == BOOTS && tier > 0) { en = Enchantment.FEATHER_FALLING; lvl = tier; }
+        if (s == PICK) { en = Enchantment.EFFICIENCY; lvl = tier == 2 ? 10 : 3; }
+        return s == SWORD || s == PICK ? tool(m, p, en, lvl) : armour(m, p, en, lvl);
+    }
 
     private void render(Player p, Inventory inv) {
         inv.clear();
         int[] t = tiersOf(p.getUniqueId());
         int[] w = walletOf(p.getUniqueId());
-        Material[] shown = {Material.IRON_SWORD, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS, Material.IRON_PICKAXE};
         for (int s = 0; s < 5; s++) {
             int cur = t[s];
             boolean max = cur >= PRICE[s].length;
-            if (max) inv.setItem(s * 2, icon(shown[s], SLOT_NAME[s] + ": MAX", ChatColor.GREEN + "Your team has the best " + SLOT_NAME[s].toLowerCase()));
-            else inv.setItem(s * 2, icon(shown[s], SLOT_NAME[s] + " -> " + TIER_NAME[s][cur + 1], ChatColor.GRAY + "Now: " + TIER_NAME[s][cur],
-                    (w[0] >= PRICE[s][cur] ? ChatColor.GREEN : ChatColor.RED) + "Price: " + PRICE[s][cur] + " Gold", ChatColor.GRAY + "Applies to the whole team"));
+            if (max) {
+                inv.setItem(UPGRADE_SLOTS[s], entry(tierItem(p, s, cur), TIER_NAME[s][cur],
+                        List.of(SkyHud.plain("Fully upgraded!", NamedTextColor.GREEN))));
+            } else {
+                inv.setItem(UPGRADE_SLOTS[s], entry(tierItem(p, s, cur + 1), TIER_NAME[s][cur + 1],
+                        List.of(costLine(p, w[0], PRICE[s][cur], false), Component.empty(), buyLine())));
+            }
         }
-        inv.setItem(18, icon(Material.FISHING_ROD, "Fishing Rod", (w[0] >= 40 ? ChatColor.GREEN : ChatColor.RED) + "Price: 40 Gold"));
-        inv.setItem(19, icon(Material.BOW, "Bow", (w[0] >= 30 ? ChatColor.GREEN : ChatColor.RED) + "Price: 30 Gold"));
-        inv.setItem(20, icon(Material.CROSSBOW, "Crossbow (Quick Charge I)", (w[0] >= 60 ? ChatColor.GREEN : ChatColor.RED) + "Price: 60 Gold"));
+        inv.setItem(ROD_SLOT, entry(new ItemStack(Material.FISHING_ROD), "Fishing Rod",
+                List.of(costLine(p, w[0], ROD_PRICE, false), Component.empty(), buyLine())));
+        inv.setItem(BOW_SLOT, entry(new ItemStack(Material.BOW), "Bow",
+                List.of(costLine(p, w[0], BOW_PRICE, false), Component.empty(), buyLine())));
+        ItemStack xb = new ItemStack(Material.CROSSBOW);
+        { ItemMeta im = xb.getItemMeta(); im.addEnchant(Enchantment.QUICK_CHARGE, 1, true); xb.setItemMeta(im); }
+        inv.setItem(CROSSBOW_SLOT, entry(xb, "Crossbow",
+                List.of(costLine(p, w[0], CROSSBOW_PRICE, false), Component.empty(), buyLine())));
         // owner 2026-12-11: arrows were only obtainable from the Archer's Hood - now a bundle in the shop (half a bow)
-        inv.setItem(21, icon(Material.ARROW, ARROW_BUNDLE + " Arrows", (w[0] >= ARROW_PRICE ? ChatColor.GREEN : ChatColor.RED) + "Price: " + ARROW_PRICE + " Gold", ChatColor.GRAY + "Just for you, not the team"));
+        inv.setItem(ARROW_SLOT, entry(new ItemStack(Material.ARROW, ARROW_BUNDLE), ARROW_BUNDLE + " Arrows",
+                List.of(costLine(p, w[0], ARROW_PRICE, false), Component.empty(), buyLine())));
         Material[] hm = {Material.LEATHER_HELMET, Material.GOLDEN_HELMET, Material.IRON_HELMET};
         int bought = hat.getOrDefault(p.getUniqueId(), -1);
         for (int h = 0; h < 3; h++) {
-            inv.setItem(22 + h, icon(hm[h], HATS[h], ChatColor.GRAY + HAT_DESC[h],
-                    bought >= 0 ? ChatColor.RED + "One hat per round" : (w[1] >= 2 ? ChatColor.GREEN : ChatColor.RED) + "Price: 2 Diamonds"));
+            ItemStack it = new ItemStack(hm[h]);
+            if (it.getItemMeta() instanceof LeatherArmorMeta lm) { lm.setColor(McmFx.colorOf(game.colourOfPlayer(p.getUniqueId()))); it.setItemMeta(lm); }
+            List<Component> lore = new ArrayList<>();
+            lore.add(SkyHud.plain(HAT_DESC[h], NamedTextColor.GRAY));
+            lore.add(Component.empty());
+            if (bought >= 0) lore.add(SkyHud.plain(bought == h ? "You are wearing this hat." : "One hat per round.", bought == h ? NamedTextColor.GREEN : NamedTextColor.RED));
+            else { lore.add(costLine(p, w[1], HAT_PRICE, true)); lore.add(Component.empty()); lore.add(buyLine()); }
+            inv.setItem(HAT_SLOTS[h], entry(it, HATS[h], lore));
         }
-        inv.setItem(26, icon(Material.EMERALD, "Wallet", ChatColor.GOLD + "Team Gold: " + w[0] + " (shared)", ChatColor.AQUA + "Your Diamonds: " + w[1]));
     }
 
     void click(Player p, int slot, Inventory inv) {
@@ -328,8 +419,12 @@ final class Skymart {
         UUID u = p.getUniqueId();
         int[] g = goldOf(u), d = diamondsOf(u);
         int[] w = {g[0], d[0]};
-        if (slot >= 0 && slot <= 8 && slot % 2 == 0 && slot / 2 < 5) {
-            int s = slot / 2;
+        int up = -1;
+        for (int i = 0; i < UPGRADE_SLOTS.length; i++) if (UPGRADE_SLOTS[i] == slot) up = i;
+        int hatIdx = -1;
+        for (int i = 0; i < HAT_SLOTS.length; i++) if (HAT_SLOTS[i] == slot) hatIdx = i;
+        if (up >= 0) {
+            int s = up;
             int[] t = tiersOf(u);
             int cur = t[s];
             if (cur >= PRICE[s].length) { deny(p, "Already maxed."); return; }
@@ -338,40 +433,53 @@ final class Skymart {
             g[0] -= price;
             t[s] = cur + 1;
             String side = game.sideOf.get(u);
-            for (UUID m : game.sideMembers.getOrDefault(side, List.of())) {
+            for (UUID m : game.sideMembers.getOrDefault(side, List.of(u))) {
                 Player mp = Bukkit.getPlayer(m);
                 if (mp != null && game.alive.contains(m)) refresh(mp, s);
-                if (mp != null) mp.sendMessage("§e[▶] " + ChatColor.GREEN + (m.equals(u) ? "You" : p.getName()) + (m.equals(u) ? " purchased " : " purchased for the team: ")
-                        + TIER_NAME[s][cur + 1] + " for " + price + " Gold!");
             }
-            McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
-        } else if (slot == 21) {
+            purchased(p, TIER_NAME[s][cur + 1], price, false);
+        } else if (slot == ARROW_SLOT) {
             if (w[0] < ARROW_PRICE) { deny(p, "Not enough team gold (" + ARROW_PRICE + " needed)."); return; }
             g[0] -= ARROW_PRICE;
             giveOrDrop(p, new ItemStack(Material.ARROW, ARROW_BUNDLE));
-            p.sendMessage("§e[▶] " + ChatColor.GREEN + "You purchased " + ARROW_BUNDLE + " Arrows for " + ARROW_PRICE + " Gold!");
-            McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
-        } else if (slot >= 18 && slot <= 20) {
-            int price = slot == 18 ? 40 : slot == 19 ? 30 : 60;
+            purchased(p, ARROW_BUNDLE + " Arrows", ARROW_PRICE, false);
+        } else if (slot == ROD_SLOT || slot == BOW_SLOT || slot == CROSSBOW_SLOT) {
+            int price = slot == ROD_SLOT ? ROD_PRICE : slot == BOW_SLOT ? BOW_PRICE : CROSSBOW_PRICE;
             if (w[0] < price) { deny(p, "Not enough team gold (" + price + " needed)."); return; }
             g[0] -= price;
-            ItemStack it = slot == 18 ? new ItemStack(Material.FISHING_ROD) : slot == 19 ? new ItemStack(Material.BOW) : new ItemStack(Material.CROSSBOW);
-            if (slot == 20) { ItemMeta im = it.getItemMeta(); im.addEnchant(Enchantment.QUICK_CHARGE, 1, true); it.setItemMeta(im); }
+            ItemStack it = slot == ROD_SLOT ? new ItemStack(Material.FISHING_ROD) : slot == BOW_SLOT ? new ItemStack(Material.BOW) : new ItemStack(Material.CROSSBOW);
+            if (slot == CROSSBOW_SLOT) { ItemMeta im = it.getItemMeta(); im.addEnchant(Enchantment.QUICK_CHARGE, 1, true); it.setItemMeta(im); }
             giveOrDrop(p, it);
-            p.sendMessage("§e[▶] " + ChatColor.GREEN + "You purchased " + (slot == 18 ? "Fishing Rod" : slot == 19 ? "Bow" : "Crossbow") + " for " + price + " Gold!");
-            McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
-        } else if (slot >= 22 && slot <= 24) {
-            int h = slot - 22;
+            purchased(p, slot == ROD_SLOT ? "Fishing Rod" : slot == BOW_SLOT ? "Bow" : "Crossbow", price, false);
+        } else if (hatIdx >= 0) {
+            int h = hatIdx;
             if (hat.containsKey(u)) { deny(p, "One hat per round."); return; }
-            if (w[1] < 2) { deny(p, "Not enough diamonds (2 needed)."); return; }
+            if (w[1] < HAT_PRICE) { deny(p, "Not enough diamonds (" + HAT_PRICE + " needed)."); return; }
             if (!game.alive.contains(u)) { deny(p, "Hats are for living players."); return; }
-            d[0] -= 2;
+            d[0] -= HAT_PRICE;
             hat.put(u, h);
             wearHat(p, h);
-            p.sendMessage("§e[▶] " + ChatColor.GREEN + "You purchased " + HATS[h] + " for 2 Diamonds!");
-            McmFx.sound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
+            purchased(p, HATS[h], HAT_PRICE, true);
         } else return;
         render(p, inv);
+    }
+
+    /**
+     * owner 2026-12-15 (ref 08): "Feinberg purchased Chainmail Leggings for 60 Gold!" to the whole team, the "[-60 gold]"
+     * popup for the buyer, counters refreshed for the team.
+     */
+    private void purchased(Player buyer, String item, int price, boolean diamonds) {
+        UUID u = buyer.getUniqueId();
+        String side = game.sideOf.get(u);
+        String line = "§e[▶] " + game.colourOfPlayer(u) + buyer.getName() + ChatColor.AQUA + " purchased " + ChatColor.WHITE + item
+                + ChatColor.AQUA + " for " + ChatColor.WHITE + price + (diamonds ? " Diamond" + (price == 1 ? "" : "s") : " Gold") + ChatColor.AQUA + "!";
+        for (UUID m : side == null ? List.of(u) : game.sideMembers.getOrDefault(side, List.of(u))) {
+            Player mp = Bukkit.getPlayer(m);
+            if (mp != null) mp.sendMessage(line);
+        }
+        SkyHud.popup(buyer, -price, diamonds);
+        if (!McmFx.packSound(buyer, "mcc.ui.purchase", 0.8f, 1f)) McmFx.sound(buyer, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
+        pushHud(u);
     }
 
     private void wearHat(Player p, int h) {

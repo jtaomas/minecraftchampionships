@@ -206,7 +206,8 @@ final class TeamGlow implements Listener {
                 if (target.isSprinting()) flags |= 0x08;
                 if (target.isSwimming()) flags |= 0x10;
                 if (target.isInvisible()) flags |= 0x20;
-                if (glow || target.isGlowing()) flags |= 0x40;
+                // owner 2026-12-15: keep the anti-tunnelling glow (potion effect) when a teammate's outline is taken off
+                if (glow || target.isGlowing() || target.hasPotionEffect(org.bukkit.potion.PotionEffectType.GLOWING)) flags |= 0x40;
                 if (target.isGliding()) flags |= (byte) 0x80;
                 Object value = dataValueCreate.invoke(null, flagsAccessor, Byte.valueOf(flags));
                 Object packet = packetCtor.newInstance(target.getEntityId(), List.of(value));

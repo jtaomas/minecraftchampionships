@@ -122,10 +122,18 @@ public final class MccSkyBattleGame implements McmGame {
                 () -> ctx == null ? List.<Player>of() : ctx.participants(),
                 p -> sideOf.get(p.getUniqueId()),
                 p -> (state == State.COUNTDOWN || state == State.LIVE) && alive.contains(p.getUniqueId()));
+        this.borderBanner = new BorderBanner(plugin, p -> 1 + (SkyHud.statusBarShown(ctx, p) ? 1 : 0));
     }
 
     /** Owner 2026-12-07: living teammates glow for each other (per viewer, config team-glow). */
     private final TeamGlow teamGlow;
+    /** owner 2026-12-15: crouching 10 s in a row = glowing for 30 s (anti-tunnelling). */
+    private final AntiTunnel antiTunnel = new AntiTunnel(this);
+    /**
+     * owner 2026-12-15: MCC's BORDER SHRINKING! / BORDER LOWERING! banner (refs 08, 10). Rows above ours: the core's
+     * timer bar, plus its hotbar-status bar (our gold / diamond counters) where the client shows it.
+     */
+    private final BorderBanner borderBanner;
 
     @Override public String id() { return "mccskybattle"; }
     @Override public String displayName() { return "Sky Battle"; }
@@ -287,6 +295,7 @@ public final class MccSkyBattleGame implements McmGame {
     /** Teleport everybody to their island, give the kit, run the frozen countdown. */
     private void beginRound() {
         round++;
+        try { if (ctx != null) ctx.hudRoundStart(); } catch (NoSuchMethodError | AbstractMethodError ignored) { }   // owner 2026-12-15: top HUD kills / crossed-out teams are per round
         state = State.COUNTDOWN;
         elapsed = 0;
         overtime = false;
@@ -326,6 +335,7 @@ public final class MccSkyBattleGame implements McmGame {
             if (!alive.contains(p.getUniqueId())) makeSpectator(p, map.overview());
         }
         roundPlayers = alive.size();
+        skymart.pushHudAll();   // owner 2026-12-15: gold / diamond counters (round start: 0 / 0)
         // owner 2026-12-09: MCC's border is particles, not a vanilla world border (which blocks building outside it and is
         // buggy 1 block from the edge). The walls are tracked here: centre + BorderSchedule radius; the vanilla border stays off.
         Location c = map.castleCentre();
@@ -377,6 +387,9 @@ public final class MccSkyBattleGame implements McmGame {
             McmFx.sound(ctx.participants(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f, 1.4f);
         lastSegment = Integer.MIN_VALUE;
         updateBorder();
+        // owner 2026-12-15: the banner bar gets its row now (under the core's timer + status bars), anti-tunnelling starts
+        borderBanner.prepare(ctx.participants());
+        antiTunnel.start();
         tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         damageTask = Bukkit.getScheduler().runTaskTimer(plugin, this::borderDamage, settings.borderDamageTicks, settings.borderDamageTicks);
         lastSecondAt = System.currentTimeMillis();
@@ -416,6 +429,10 @@ public final class MccSkyBattleGame implements McmGame {
         tickTask = finishTask = countdownTask = introTask = particleTask = damageTask = roundEndTask = heightTask = null;
         teamGlow.stop();
         hideHeightBar();
+        antiTunnel.stop();
+        borderBanner.clear();
+        // owner 2026-12-15: the Item Shop button must not reach anyone's inventory after the game
+        if (ctx != null) for (Player p : ctx.participants()) { skymart.button.clear(p); skymart.button.sweep(p); }
     }
 
     private void resetAll() {
@@ -651,6 +668,13 @@ public final class MccSkyBattleGame implements McmGame {
 
     private static double lerp(double a, double b, double t) { return a + (b - a) * t; }
 
+    /** owner 2026-12-15: chat line + MCC's BORDER SHRINKING! / BORDER LOWERING! banner with the border sound. */
+    private void borderNotice(String chat, BorderBanner.Kind kind) {
+        plugin.getLogger().info("[SBM] border banner at " + elapsed + "s: " + kind);
+        ctx.broadcast(ChatColor.RED + "" + ChatColor.BOLD + chat);
+        borderBanner.show(ctx.participants(), kind);
+    }
+
     private void banner(String chat, String title) {
         plugin.getLogger().info("[SBM] banner at " + elapsed + "s: " + title);
         List<Player> all = new ArrayList<>(ctx.participants());
@@ -663,13 +687,15 @@ public final class MccSkyBattleGame implements McmGame {
         World w = map.world();
         if (w == null || border == null) return;
         if (!settings.borderEnabled) return;
-        if (elapsed == Math.max(1, settings.wallStart)) { banner("BORDER SHRINKING!", "BORDER SHRINKING!"); ctx.setTimerLabel("BORDER SHRINKING", false); }
+        // owner 2026-12-15: MCC banner (refs 08/10) instead of the title; synced maps (height + walls together) also get LOWERING
+        if (elapsed == Math.max(1, settings.wallStart)) { borderNotice("BORDER SHRINKING!", BorderBanner.Kind.SHRINKING); ctx.setTimerLabel("BORDER SHRINKING", false); }
+        if (heightSynced() && elapsed == Math.max(1, settings.wallStart) + 4) borderNotice("THE HEIGHT LIMIT IS COMING DOWN!", BorderBanner.Kind.LOWERING);
         if (heightSynced() && elapsed == Math.max(1, settings.wallStart))
             plugin.getLogger().info("[SBM] height limit (synced) y " + Math.round(heightStartY()) + " -> " + Math.round(heightEndY())
                     + " over " + Math.round(heightSeconds()) + "s");
         if (elapsed == settings.wallMid) {
             if (heightLimitOn() && !heightSynced()) {
-                banner("THE BORDER REACHED THE MIDDLE! The height limit is coming down - get low!", "HEIGHT LIMIT LOWERING");
+                borderNotice("THE BORDER REACHED THE MIDDLE! The height limit is coming down - get low!", BorderBanner.Kind.LOWERING);
                 ctx.setTimerLabel("HEIGHT LIMIT LOWERING", false);
                 plugin.getLogger().info("[SBM] height limit y " + Math.round(heightStartY()) + " -> " + Math.round(heightEndY())
                         + " over " + Math.round(heightSeconds()) + "s");
@@ -679,7 +705,7 @@ public final class MccSkyBattleGame implements McmGame {
             heightDoneAnnounced = true;
             banner("THE HEIGHT LIMIT REACHED THE MIDDLE ISLAND! Final fight!", "FINAL FIGHT!");
         }
-        if (elapsed == settings.wallFinalStart) { banner("THE BORDER IS CLOSING IN!", "THE BORDER IS CLOSING IN!"); ctx.setTimerLabel("BORDER CLOSING IN", false); }
+        if (elapsed == settings.wallFinalStart) { borderNotice("THE BORDER IS CLOSING IN!", BorderBanner.Kind.SHRINKING); ctx.setTimerLabel("BORDER CLOSING IN", false); }
         if (elapsed == settings.finalEnd) ctx.setTimerLabel("LAST TEAM STANDING", false);
         lastSegment = border.segmentAt(elapsed);
     }
@@ -959,6 +985,7 @@ public final class MccSkyBattleGame implements McmGame {
             Location deathAt = p.getLocation();
             // no graves, no drops (spec: GUESS items vanish)
             p.getInventory().clear();
+            skymart.button.clear(p);   // owner 2026-12-15: no Item Shop button for the eliminated
             p.setLevel(0);
             p.setExp(0);
             for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());

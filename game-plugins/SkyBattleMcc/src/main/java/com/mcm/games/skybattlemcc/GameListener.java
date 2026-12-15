@@ -311,11 +311,69 @@ final class GameListener implements Listener {
         if (game.skymart.isShop(e.getView().getTopInventory())) e.setCancelled(true);
     }
 
+    // ---------------------------------------------------------------- owner 2026-12-15: Item Shop button in the 2x2 grid
+
+    /** The player's own inventory screen in Sky Battle: the crafting slots (raw 0 result, 1-4 grid) are the button. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onGridClick(org.bukkit.event.inventory.InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p) || !active(p.getWorld())) return;
+        ShopButton b = game.skymart.button;
+        boolean ownInv = e.getView().getType() == InventoryType.CRAFTING;
+        if (b.is(e.getCurrentItem()) || b.is(e.getCursor())
+                || (e.getHotbarButton() >= 0 && b.is(p.getInventory().getItem(e.getHotbarButton())))) e.setCancelled(true);
+        if (!ownInv || e.getRawSlot() < 0 || e.getRawSlot() > 4) {
+            if (e.isCancelled() && !ownInv) b.sweep(p);
+            return;
+        }
+        e.setCancelled(true);
+        if (e.getRawSlot() == 0 || !game.settings.skymart || !game.isAlive(p.getUniqueId())) return;
+        // open on the next tick (opening a menu inside its own click event is not allowed)
+        Bukkit.getScheduler().runTask(game.plugin, () -> { if (p.isOnline() && game.active()) game.skymart.open(p); });
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onGridDrag(org.bukkit.event.inventory.InventoryDragEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p) || !active(p.getWorld())) return;
+        if (e.getView().getType() == InventoryType.CRAFTING) for (int raw : e.getRawSlots()) if (raw >= 0 && raw <= 4) { e.setCancelled(true); return; }
+        if (game.skymart.button.is(e.getOldCursor())) e.setCancelled(true);
+    }
+
+    /** Closing the own inventory hands the grid back to the inventory: empty it first, put the button back next tick. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onGridClose(org.bukkit.event.inventory.InventoryCloseEvent e) {
+        if (!(e.getPlayer() instanceof Player p) || !ours(p.getWorld())) return;
+        if (e.getView().getType() != InventoryType.CRAFTING) return;
+        game.skymart.button.clear(p);
+        Bukkit.getScheduler().runTask(game.plugin, () -> {
+            if (!p.isOnline() || !game.active() || !ours(p.getWorld())) return;
+            game.skymart.button.sweep(p);
+            if (game.settings.skymart && game.isAlive(p.getUniqueId())) game.skymart.button.place(p);
+        });
+    }
+
+    /** No crafting in Sky Battle (owner 2026-12-15): no result, ever. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrepareCraft(org.bukkit.event.inventory.PrepareItemCraftEvent e) {
+        if (e.getView().getPlayer() instanceof Player p && ours(p.getWorld())) e.getInventory().setResult(null);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onCraft(org.bukkit.event.inventory.CraftItemEvent e) {
+        if (e.getWhoClicked() instanceof Player p && ours(p.getWorld())) e.setCancelled(true);
+    }
+
+    /** The recipe book would move the button out of the grid. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRecipeBook(com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent e) {
+        if (ours(e.getPlayer().getWorld())) e.setCancelled(true);
+    }
+
     /** The Skymart item and the kit armour stay on the player. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDrop(org.bukkit.event.player.PlayerDropItemEvent e) {
         if (!active(e.getPlayer().getWorld())) return;
         org.bukkit.inventory.ItemStack it = e.getItemDrop().getItemStack();
+        if (game.skymart.button.is(it)) { e.getItemDrop().remove(); return; }   // owner 2026-12-15: never a real item
         // owner 2026-12-01: the Skymart item, pickaxes and your block stack cannot be dropped
         if (game.skymart.isMenuItem(it) || it.getType().name().endsWith("_PICKAXE") || it.getType() == game.blockMaterial(e.getPlayer().getUniqueId()))
             e.setCancelled(true);
@@ -457,6 +515,7 @@ final class GameListener implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
         spectateOnRespawn.remove(p.getUniqueId());
+        if (ours(p.getWorld())) { game.skymart.button.clear(p); game.skymart.button.sweep(p); }   // owner 2026-12-15
         if (!game.active() || !game.isAlive(p.getUniqueId())) return;
         // quitters count as eliminated (items handled like a death if they were on the map)
         game.eliminate(p.getUniqueId(), p, "disconnected", false, false);
