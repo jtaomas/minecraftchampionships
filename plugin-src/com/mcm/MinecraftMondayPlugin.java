@@ -4453,11 +4453,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         String tabGame = lobby ? null : currentDisplay();
         List<McmHud.TabTeam> tabTeams = tabTeams();
         boolean hideList = getConfig().getBoolean("hud.tab-hide-players", true);
+        // owner 2026-12-15: 9-px lines per team block in the tab list (3 = MCC's spacing at GUI scale 3, 2 = compact)
+        int tabBlockLines = Math.max(2, Math.min(5, getConfig().getInt("hud.tab-block-lines", 3)));
         final boolean pvpHud = activeCtx != null && !activeCtx.done && activeExternal != null && gameListed("hud.pvp-games", activeExternal.id(), PVP_HUD_GAMES);
         final boolean deathHud = pvpHud && gameListed("hud.death-games", activeExternal.id(), DEATH_HUD_GAMES);
         final List<Player> parts = activeCtx != null ? new ArrayList<>(activeCtx.participants()) : List.of();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            hud.tab(p, tabTitle, tabGame, tabTeams);
+            hud.tab(p, tabTitle, tabGame, tabTeams, tabBlockLines);
             if (hideList) unlistAll(p);
             if (tabNames) hud.tabName(p);
             boolean pack = McmFx.hasPack(p);
@@ -4499,11 +4501,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
     /**
      * owner 2026-12-15: MCC's tab list has no player grid, only the header (teams and members). Unlists every player
-     * for this viewer (Paper API; hud.tab-hide-players: false keeps the vanilla grid).
+     * for this viewer (Paper API; hud.tab-hide-players: false keeps the vanilla grid). owner 2026-12-15 (TABLIST_AUDIT):
+     * the viewer's own entry too, MCC's list shows no player row under the teams.
      */
     private void unlistAll(Player viewer) {
         try {
-            for (Player o : Bukkit.getOnlinePlayers()) if (o != viewer && viewer.isListed(o)) viewer.unlistPlayer(o);
+            for (Player o : Bukkit.getOnlinePlayers()) if (viewer.isListed(o)) viewer.unlistPlayer(o);
         } catch (Throwable ignored) { }
     }
 
@@ -4525,12 +4528,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         java.util.Set<String> out = inGame && activeExternal != null && gameListed("hud.pvp-games", activeExternal.id(), PVP_HUD_GAMES)
                 ? topHud.eliminated(activeCtx.participants()) : java.util.Set.of();
         List<McmHud.TabTeam> rows = new ArrayList<>();
-        int rank = 0, prev = Integer.MIN_VALUE;
         for (int i = 0; i < order.size(); i++) {
             String t = order.get(i);
             int c = coins.get(t);
-            if (c != prev) rank = i + 1;
-            prev = c;
+            int rank = i + 1;   // owner 2026-12-15 (TABLIST_AUDIT): MCC numbers by position, ties too (2. / 3. both on 275)
             List<McmHud.TabMember> ms = new ArrayList<>();
             List<UUID> ids = scoring.registeredMembers(t);
             ids.sort((a, b) -> scoring.playerName(a).compareToIgnoreCase(scoring.playerName(b)));

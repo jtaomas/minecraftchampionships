@@ -563,14 +563,21 @@ final class McmHud {
      * knocked-out members dimmed, a crossed-out team all dimmed), and a red rule at the bottom. No "Presented by" line.
      * Every line is padded to the same width so the client's per-line centring keeps the columns aligned (exact pixel
      * spaces with the pack, plain spaces without). The player entries themselves are unlisted by the plugin.
+     *
+     * <p>owner 2026-12-15 (audit game-plugins/research/TABLIST_AUDIT.md): "it's supposed to take up the whole screen, the
+     * line spacing is way too small". MCC's list (GUI scale 4 at 1080p) puts a team block every 76 screen px with the
+     * members 26 px under the team and fills ~90 % of the screen height. Our text is the vanilla font, which at the
+     * owner's GUI scale 3 is the same on-screen size as MCC's tab font, so each block is {@code blockLines} 9-px lines
+     * (default 3: team row, members, blank = 81 screen px; members 27 px under the team, not raised any more). 2 is the
+     * old compact layout (for GUI scale 4, where 3 makes 9-10 teams taller than the screen).
      */
-    void tab(Player p, String title, String game, List<TabTeam> teams) {
+    void tab(Player p, String title, String game, List<TabTeam> teams, int blockLines) {
         boolean pack = McmFx.hasPack(p);
-        boolean posFont = pack && McmTopHud.packReady;   // exact spaces / raised member names need the new pack fonts
+        boolean posFont = pack && McmTopHud.packReady;   // exact pixel spaces need the new pack font
+        int gapLines = Math.max(0, Math.min(3, blockLines - 2));
         // widest content decides the width (every line padded to it)
         int w = TAB_MIN_W;
         List<Component[]> teamRows = new ArrayList<>();
-        List<Component> memberRows = new ArrayList<>();
         for (TabTeam t : teams) {
             TextColor col = color(scoring.teamColor(t.team()));
             TextColor dimCol = dim(col);
@@ -592,15 +599,18 @@ final class McmHud {
             TabTeam t = teams.get(i);
             Component[] row = teamRows.get(i);
             int gap = w - measure(row[0]) - measure(row[1]);
-            header = header.append(Component.newline()).append(row[0]).append(pad(gap, posFont)).append(row[1]);
-            header = header.append(Component.newline()).append(memberLine(t, w, pack, posFont));
+            // first team: one blank line under "GAME COINS:"; the others: end the members line + gapLines blank lines
+            for (int g = 0; g < (i == 0 ? 1 : 1 + gapLines); g++) header = header.append(Component.newline());
+            header = header.append(row[0]).append(pad(gap, posFont)).append(row[1]);
+            header = header.append(Component.newline()).append(memberLine(t, w, posFont));
         }
-        Component footer = Component.newline().append(rule(w, posFont));
+        // the client always leaves one (empty) 9-px entry row between header and footer: rule ~24 px under the last members
+        Component footer = rule(w, posFont);
         p.sendPlayerListHeaderAndFooter(header, footer);
     }
 
-    /** Members spread over the width with equal gaps (MCC), first name flush left; raised 1 px with the pack (mcc:tabname). */
-    private Component memberLine(TabTeam t, int w, boolean pack, boolean posFont) {
+    /** Members spread over the width with equal gaps (MCC), first name flush left; vanilla font, a full line under the team. */
+    private Component memberLine(TabTeam t, int w, boolean posFont) {
         TextColor col = color(scoring.teamColor(t.team()));
         List<TabMember> ms = t.members();
         if (ms.isEmpty()) return pad(w, posFont);
@@ -614,8 +624,7 @@ final class McmHud {
         for (int i = 0; i < ms.size(); i++) {
             TabMember m = ms.get(i);
             if (i > 0) { out = out.append(pad(gap, posFont)); used += gap; }
-            Component name = Component.text(m.name(), m.dim() || t.out() ? dim(col) : col);
-            out = out.append(posFont ? name.font(TAB_NAME) : name);
+            out = out.append(Component.text(m.name(), m.dim() || t.out() ? dim(col) : col));
             used += width(m.name());
         }
         return out.append(pad(w - used, posFont));

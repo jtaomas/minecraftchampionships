@@ -131,8 +131,8 @@ def draw_tab(font, z, imgs, game='Meltdown'):
     for idx, c, ms, out in teams:
         w = max(w, font.width('1. ') + 9 + font.width(' ' + TEAM_NAMES[idx]) + 12 + font.width(f'{c:,}') + 9)
         w = max(w, sum(font.width(m) for m in ms) + 8 * 3 + 16)
-    lines = 3 + 1 + 2 * len(teams)
-    hgt = lines * 9 + 9 + 4
+    lines = 3 + 1 + 3 * len(teams) - 1   # McmHud.tab, hud.tab-block-lines 3: team, members, blank
+    hgt = lines * 9 + 9 + 15   # + the empty entry row before the footer rule
     im = Image.new('RGBA', (w + 24, hgt + 12), (60, 70, 90, 255))
     d = ImageDraw.Draw(im)
     d.rectangle([12 - 1, 4 - 1, 12 + w, 4 + hgt], fill=(30, 35, 45, 255))   # vanilla tab plate: black 50 %
@@ -143,11 +143,10 @@ def draw_tab(font, z, imgs, game='Meltdown'):
     t = f'{game} - GAME COINS:' if game else 'TOTAL COINS:'
     font.draw(im, t, X + (w - font.width(t)) // 2, y, (255, 255, 255)); y += 9
     y += 9
-    rank, prev = 0, None
     for i, (idx, c, ms, out) in enumerate(teams):
-        if c != prev:
-            rank = i + 1
-        prev = c
+        rank = i + 1   # MCC ranks by position, ties too
+        if i > 0:
+            y += 9     # blank line between team blocks
         col = TEAM_RGB[idx]
         dim = tuple(int(v * 0.5) for v in col)
         x = font.draw(im, f'{rank}. ', X, y, (170, 170, 170) if out else (255, 255, 255))
@@ -163,10 +162,10 @@ def draw_tab(font, z, imgs, game='Meltdown'):
         x = X
         for j, m in enumerate(ms):
             dimm = out or (j == 3 and i == 1)   # an offline member
-            font.draw(im, m, x, y - 1, dim if dimm else col)   # mcc:tabname: raised 1 px
+            font.draw(im, m, x, y, dim if dimm else col)   # vanilla font, a full line under the team
             x += font.width(m) + gap
         y += 9
-    d.line([(X, y + 4 + 9), (X + w - 1, y + 4 + 9)], fill=(200, 32, 44, 255))
+    d.line([(X, y + 4 + 10), (X + w - 1, y + 4 + 10)], fill=(200, 32, 44, 255))   # footer rule after the empty entry row
     return im
 
 
