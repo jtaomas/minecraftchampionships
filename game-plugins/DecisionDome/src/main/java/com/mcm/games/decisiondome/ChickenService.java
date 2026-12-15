@@ -118,6 +118,15 @@ final class ChickenService {
                 if (entity != null) removeVisual(logical.id(), venue.world());
                 continue;
             }
+            // owner 2026-12-16: Transmutation turns a chicken into a frog (and back): swap the mob so it shows
+            if (entity != null && entity.isValid() && (entity instanceof org.bukkit.entity.Frog) != logical.frog()) {
+                Location was = entity.getLocation();
+                untint(entity);
+                entity.remove();
+                visuals.remove(logical.id());
+                entity = null;
+                if (venue.world() != null) venue.world().spawnParticle(Particle.WITCH, was.add(0, 0.4, 0), 20, 0.3, 0.4, 0.3, 0.02);
+            }
             if (entity == null || !entity.isValid()) {
                 entity = spawn(logical, venue);
                 if (entity == null) continue;

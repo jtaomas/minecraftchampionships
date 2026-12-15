@@ -106,8 +106,18 @@ mutations; the plugin owns eggs, chickens, power-ups, labels and session cleanup
 
 ## 7. Power-ups
 
-Per team, one use, announced in chat with the reason. Excluded from the Game 1 vote and the audience
-vote. A dunked pod loses all remaining power-ups.
+Per team, one use (Coin of Fate: three flips). Every use shows a big title for everyone
+("<icon> Purple Pandas used Spell of Sticking", item name in red) and the item's own chat line
+("Decision Dome: Watch your step, <icon> player made a segment all sticky!"). Excluded from the Game 1
+vote and the audience vote. A dunked pod loses all remaining power-ups. Audit: `POWERUP_AUDIT_2.md`.
+
+**Dunks** (Coin of Fate's bad side, Curse of Dunking): `PodCollapse` plans the pod's collapse from the
+world (floor under the pod spawn, everything above it in the footprint, and a water pool in the tower
+below the floor), `PodDunks` saves every touched block (memory + `dunked-pods.yml`), lays the pool and
+collapses the pod top-down with falling block displays. The team drops into the pool and is kept there
+for the rest of the vote. Title "<dunker> dunked <team>", chat "<team> got dunked by <dunker>!", smoke,
+ink, splash, explosion/anvil/splash sounds for everyone and the team-eliminated sting for the dunked team.
+Every block comes back at the end of the vote (or on the next enable/vote after a crash).
 
 **MVP (default):** Glacia, Mitosis, Waxing, Waning, Swapping, Sticking, Coin of Fate, Spellcheck,
 Swinging Watch, Frog Egg, Mega Chicken Egg, Mega Frog Egg.

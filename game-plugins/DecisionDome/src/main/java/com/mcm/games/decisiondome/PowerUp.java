@@ -26,6 +26,9 @@ public final class PowerUp {
         this.charges = Math.max(1, charges);
     }
 
+    /** owner 2026-12-16: uses per grant. MCC's Coin of Fate has three flips; everything else is one use. */
+    public static int chargesFor(String id) { return "coin_of_fate".equals(id) ? 3 : 1; }
+
     public String id() { return id; }
     public String displayName() { return displayName; }
     public Category category() { return category; }

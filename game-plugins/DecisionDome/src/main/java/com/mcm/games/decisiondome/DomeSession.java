@@ -83,6 +83,9 @@ final class DomeSession {
     private boolean multiplierShown;
     private boolean teamed;
     private final Map<UUID, String> rosterBaseline = new java.util.HashMap<>();
+    // owner 2026-12-16: collapsed pods (restored at cleanup) and when each dunk happened (to keep the team in its pool)
+    private PodDunks podDunks;
+    private final Map<Integer, Integer> dunkedAt = new java.util.HashMap<>();
 
     DomeSession(DecisionDomePlugin plugin, DomeController controller, McmVoteRequest request,
                 DomeVenue venue, DomeSettings settings, boolean testMode, Consumer<String> callback,
@@ -181,7 +184,10 @@ final class DomeSession {
                     @Override public void grantEggItem(Player player, Egg.Kind kind) { giveEgg(player, kind, false); }
                     @Override public void announce(String message) { rawSay(message); }
                     @Override public void tell(Player player, String message) { if (player != null) player.sendMessage(c(message)); }
+                    @Override public void dunked(TeamPod pod, TeamPod by, Player byPlayer) { dunkShow(pod, by, byPlayer); }
                 }, podOf);
+        PodDunks.restorePending(plugin);
+        podDunks = new PodDunks(plugin, DomeArena.TAG + ":" + sessionId + ":fx");
 
         buildPods();
         teleportAndPrepare();
@@ -359,6 +365,7 @@ final class DomeSession {
             onPhaseEnter(before, after);
         }
         updateHud(false);
+        if (engine.totalTick() % 10 == 3) keepDunkedInPools();
         rollCallTick();
         if (!testMode && engine.totalTick() % 20 == 7) syncRoster();
         fireworkTick();
@@ -384,10 +391,10 @@ final class DomeSession {
                 for (int slot : rollCall.rest()) callGame(slot, false);
                 if (!multiplierShown) showMultiplierTitle();
                 domeSay("§aVoting is open. §fThrow your egg into a wedge!");
-                for (TeamPod pod : pods) venue.setPodGate(pod.index(), true);
+                for (TeamPod pod : pods) if (!pod.dunked()) venue.setPodGate(pod.index(), true);   // a collapsed pod is left alone
             }
             case SETTLE -> {
-                for (TeamPod pod : pods) venue.setPodGate(pod.index(), false);
+                for (TeamPod pod : pods) if (!pod.dunked()) venue.setPodGate(pod.index(), false);
                 domeSay("Voting has closed. §7Chickens still count during the settle.");
             }
             case DIVIDERS -> {
@@ -585,6 +592,11 @@ final class DomeSession {
             tell(player, "§bYour pod is frozen.");
             return true;
         }
+        // owner 2026-12-16: Curse of Entrapment: a caged team can't throw until the cage lifts
+        if (pod.caged(engine.totalTick())) {
+            tell(player, "§7Your pod is caged.");
+            return true;
+        }
         boolean inPod = inPod(player, pod);
         if (settings.debug) plugin.getLogger().info("[dome-debug] podCheck " + player.getName()
                 + " pod=" + pod.index() + " inPod=" + inPod + " pos=" + player.getLocation().toVector()
@@ -698,12 +710,13 @@ final class DomeSession {
             }
             if (pod == null) return;
             if (!players.has(player.getUniqueId())) players.capture(player);
-            players.prepare(player, venue.podSpawn(pod.index()));
+            players.prepare(player, returnPoint(pod));
+            if (powerUps != null) powerUps.giveHeld(player, pod);   // owner 2026-12-16: the team's power-ups too
             if (bar != null) bar.addPlayer(player);
             if (engine.phase() == Phase.OPENING || engine.phase() == Phase.VOTING) {
                 boolean needs = !baseEggGranted.contains(player.getUniqueId())
                         || (!thrownEggs.contains(player.getUniqueId()) && !hasDomeEgg(player));
-                if (needs) {
+                if (needs && !pod.dunked()) {
                     giveEgg(player, Egg.Kind.CHICKEN, true);
                     baseEggGranted.add(player.getUniqueId());
                 }
@@ -802,7 +815,7 @@ final class DomeSession {
                 if (cur != null) cur.removeMember(id);
                 target.addMember(id);
                 podOf.put(id, target);
-                Location spawn = venue.podSpawn(target.index());
+                Location spawn = returnPoint(target);
                 if (cur == null) {
                     if (!players.has(id)) players.capture(p);
                     players.prepare(p, spawn);
@@ -810,11 +823,12 @@ final class DomeSession {
                 } else if (spawn != null) {
                     p.teleport(spawn);
                 }
+                if (powerUps != null) powerUps.giveHeld(p, target);   // owner 2026-12-16
                 tell(p, "§eYou're in the §f" + team + " §epod now.");
                 log.event("roster", p.getName() + " -> " + team + (cur == null ? " (joined)" : " (moved from " + cur.teamKey() + ")"));
             }
             TeamPod pod = podOf.get(id);
-            if (canVote && pod != null && !engine.confirmation() && !thrownEggs.contains(id) && !hasDomeEgg(p)) {
+            if (canVote && pod != null && !pod.dunked() && !engine.confirmation() && !thrownEggs.contains(id) && !hasDomeEgg(p)) {
                 giveEgg(p, Egg.Kind.CHICKEN, true);
                 baseEggGranted.add(id);
             }
@@ -830,8 +844,21 @@ final class DomeSession {
         TeamPod pod = podOf.get(player.getUniqueId());
         if (pod == null) return;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (running && player.isOnline()) player.teleport(venue.podSpawn(pod.index()));
+            Location back = returnPoint(pod);
+            if (running && player.isOnline() && back != null) player.teleport(back);
         }, 2L);
+    }
+
+    /** owner 2026-12-16: where a voter who fell is put back: his pod, or the pool of a dunked pod. */
+    Location returnPoint(TeamPod pod) {
+        if (pod == null) return null;
+        PodCollapse.Plan plan = podDunks == null ? null : podDunks.plan(pod.index());
+        if (pod.dunked() && plan != null) {
+            double[] c = plan.poolCentre();
+            Location spawn = venue.podSpawn(pod.index());
+            return new Location(venue.world(), c[0], c[1] + 0.1, c[2], spawn == null ? 0f : spawn.getYaw(), 0f);
+        }
+        return venue.podSpawn(pod.index());
     }
 
     private boolean inPod(Player player, TeamPod pod) {
@@ -931,6 +958,23 @@ final class DomeSession {
         try { if (chickens != null) chickens.removeAll(venue == null ? null : venue.world()); } catch (Throwable ignored) { }
         try { if (eggs != null) eggs.clear(); } catch (Throwable ignored) { }
         try { if (powerUps != null) powerUps.clear(); } catch (Throwable ignored) { }
+        // owner 2026-12-16: collapsed pods come back exactly as they were before the venue repaints its pod states;
+        // a dunked team standing in its pool goes back onto its restored floor (the pool's air is a deep shaft again)
+        try {
+            if (podDunks != null) {
+                podDunks.restoreAll();
+                for (TeamPod pod : pods) {
+                    if (!pod.dunked()) continue;
+                    Location spawn = venue.podSpawn(pod.index());
+                    for (UUID uuid : pod.members()) {
+                        Player p = Bukkit.getPlayer(uuid);
+                        if (p == null || !p.isOnline() || spawn == null || !isVenueWorld(p.getWorld())) continue;
+                        p.setFallDistance(0f);
+                        p.teleport(spawn);
+                    }
+                }
+            }
+        } catch (Throwable t) { plugin.getLogger().log(Level.WARNING, "Dome: could not restore dunked pods", t); }
         try {
             if (venue != null) {
                 for (TeamPod pod : pods) {
@@ -954,6 +998,128 @@ final class DomeSession {
         } catch (Throwable ignored) { }
         try { players.restoreAll(testMode); } catch (Throwable ignored) { }
         if (log != null) log.event("cleanup", "winner=" + winner + " elapsed=" + (System.currentTimeMillis() - startedMillis) + "ms");
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // owner 2026-12-16: the dunk show
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * A pod was dunked (Coin of Fate's bad side, or another team's Curse of Dunking). MCC: the pod collapses, the team
+     * drops into the water below and sits there for the rest of the vote; a big "<dunker> dunked <team>" title for
+     * everyone, "Decision Dome: <team> got dunked by <dunker>!" in chat, dark smoke and a splash.
+     */
+    private void dunkShow(TeamPod pod, TeamPod by, Player byPlayer) {
+        World w = venue.world();
+        Location spawn = venue.podSpawn(pod.index());
+        venue.setPodGate(pod.index(), false);
+        PodCollapse.Plan plan = null;
+        if (w != null && spawn != null) {
+            try {
+                int minPool = (int) Math.floor(venue.geometry().floorY()) - 4;   // stay above the hub's pit rescue
+                plan = PodCollapse.plan((x, y, z) -> w.getBlockAt(x, y, z).getType().isAir(),
+                        spawn.getX(), spawn.getY(), spawn.getZ(), minPool, venue.podFloor(pod.index()));
+                plan = podDunks.collapse(pod.index(), w, plan);
+            } catch (Throwable t) {
+                plugin.getLogger().log(Level.WARNING, "Dome: pod collapse failed", t);
+                plan = null;
+            }
+        }
+        // without a collapse (no floor found) the venue's own "dunked" look is the fallback
+        if (plan == null) venue.setPodState(pod.index(), "dunked");
+        dunkedAt.put(pod.index(), engine.totalTick());
+        log.event("dunk", pod.teamKey() + " by " + (by == null ? "?" : by.teamKey())
+                + (plan == null ? " (no collapse)" : " collapse=" + plan.collapse.size() + " pool=" + plan.water.size() + "@y" + plan.poolY));
+
+        // smoke, debris and a splash at the pod; the splash again when the floor goes
+        if (w != null && spawn != null) {
+            Location mid = spawn.clone().add(0, 1.5, 0);
+            w.spawnParticle(Particle.EXPLOSION, mid, 4, 1.4, 0.8, 1.4, 0);
+            w.spawnParticle(Particle.LARGE_SMOKE, mid, 70, 2.0, 1.5, 2.0, 0.03);
+            w.spawnParticle(Particle.SQUID_INK, mid, 60, 2.2, 1.6, 2.2, 0.04);
+            w.spawnParticle(Particle.ASH, mid, 120, 3.0, 2.5, 3.0, 0);
+            Location pool = plan == null ? spawn : new Location(w, plan.poolCentre()[0], plan.poolCentre()[1] + 1.0, plan.poolCentre()[2]);
+            int splashAt = PodDunks.collapseTicks(plan) + 10;
+            for (int i = 0; i < 3; i++) {
+                int at = splashAt + i * 6;
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (!running) return;
+                    w.spawnParticle(Particle.SPLASH, pool, 160, 1.6, 0.6, 1.6, 0.4);
+                    w.spawnParticle(Particle.BUBBLE_POP, pool, 40, 1.4, 0.5, 1.4, 0.05);
+                    w.spawnParticle(Particle.SQUID_INK, pool.clone().add(0, 1.5, 0), 25, 1.5, 1.0, 1.5, 0.02);
+                    w.playSound(pool, Sound.ENTITY_PLAYER_SPLASH_HIGH_SPEED, 2f, 0.8f + 0.1f * (at % 3));
+                }, at);
+            }
+        }
+
+        // sounds: everyone hears the crash and the splash; the dunked team gets the loud one
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!isVenueWorld(p.getWorld())) continue;
+            boolean own = pod.members().contains(p.getUniqueId());
+            p.playSound(p.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, own ? 1f : 0.7f, 0.7f);
+            p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, own ? 0.9f : 0.5f, 0.5f);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (p.isOnline()) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_SPLASH_HIGH_SPEED, own ? 1.2f : 0.8f, 0.9f);
+            }, PodDunks.collapseTicks(plan) + 10L);
+            if (own) {
+                if (!McmFx.packSound(p, "mcc.team_eliminated", 1f, 1f)) {
+                    p.playSound(p.getLocation(), Sound.ENTITY_WITHER_BREAK_BLOCK, 1f, 0.8f);
+                }
+                p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.6f);
+            }
+        }
+
+        // the big title and the chat line; the dunker comes first in the title
+        boolean self = by == null || by == pod;
+        String target = pod.teamKey();
+        String dunker = by == null ? target : by.teamKey();
+        net.kyori.adventure.text.format.NamedTextColor white = net.kyori.adventure.text.format.NamedTextColor.WHITE;
+        if (self) {
+            DomeText.title(v -> DomeText.team(v, target).append(Component.text(" dunked themselves", white)), 60);
+            DomeText.broadcast(v -> DomeText.team(v, target).append(Component.text(" flipped the Coin of Fate and got dunked!", white)));
+        } else {
+            DomeText.title(v -> DomeText.team(v, dunker).append(Component.text(" dunked ", white)).append(DomeText.team(v, target)), 60);
+            DomeText.broadcast(v -> DomeText.team(v, target).append(Component.text(" got dunked by ", white))
+                    .append(DomeText.team(v, dunker)).append(Component.text("!", white)));
+        }
+        for (UUID uuid : pod.members()) {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p != null && p.isOnline()) {
+                p.sendMessage(c("§cYour pod was dunked: §7your eggs and power-ups are gone for this vote."));
+                p.setFallDistance(0f);
+                // no egg left to throw: the dunked team sits this vote out (eggs in the air still land)
+                for (ItemStack item : p.getInventory().getContents()) {
+                    if (eggs != null && eggs.isEgg(item)) p.getInventory().removeItem(item);
+                }
+            }
+        }
+    }
+
+    /**
+     * owner 2026-12-16: a dunked team "just has to sit in the water at the bottom". Once the floor is gone (plus a
+     * moment to land), anyone of that team who is not in the pool is put back into it.
+     */
+    private void keepDunkedInPools() {
+        if (podDunks == null) return;
+        for (TeamPod pod : pods) {
+            if (!pod.dunked()) continue;
+            PodCollapse.Plan plan = podDunks.plan(pod.index());
+            Integer at = dunkedAt.get(pod.index());
+            if (plan == null || at == null || engine.totalTick() < at + PodDunks.collapseTicks(plan) + 40) continue;
+            for (UUID uuid : pod.members()) {
+                Player p = Bukkit.getPlayer(uuid);
+                if (p == null || !p.isOnline() || !isVenueWorld(p.getWorld())) continue;
+                if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR || p.getGameMode() == org.bukkit.GameMode.CREATIVE) continue;
+                Location l = p.getLocation();
+                boolean inPool = plan.inFootprint(l.getX(), l.getZ()) && l.getY() >= plan.poolY - 0.5 && l.getY() <= plan.poolY + 2.5;
+                if (inPool) continue;
+                Location back = returnPoint(pod);
+                if (back == null) continue;
+                p.setFallDistance(0f);
+                p.setVelocity(new Vector(0, 0, 0));
+                p.teleport(back);
+            }
+        }
     }
 
     // ---------------------------------------------------------------------------------------------

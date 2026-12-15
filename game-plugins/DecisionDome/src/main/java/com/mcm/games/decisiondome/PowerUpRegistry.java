@@ -35,9 +35,9 @@ final class PowerUpRegistry {
         add(new Def("swapping", "Spell of Swapping", PowerUp.Category.SPELL, Material.ENDER_PEARL,
                 "Swap two chickens on the dial.", false, null, false));
         add(new Def("sticking", "Spell of Sticking", PowerUp.Category.SPELL, Material.SLIME_BLOCK,
-                "Make one wedge sticky for ten seconds.", false, null, false));
+                "Make one wedge sticky for the rest of the vote: its chickens can't leave it.", false, null, false));
         add(new Def("coin_of_fate", "Coin of Fate", PowerUp.Category.RELIC, Material.GOLD_INGOT,
-                "50/50: double your team's eggs or dunk your own pod.", false, null, false));
+                "Three flips. 50/50 each: double your team's eggs or dunk your own pod.", false, null, false)); // owner 2026-12-16: MCC's 3 uses
         add(new Def("spellcheck", "Spellcheck", PowerUp.Category.RELIC, Material.BOOK,
                 "Block all spells and curses for six seconds.", false, null, false)); // owner 2026-12-15: lore matched to the 6 s lock (was "ten")
         add(new Def("swinging_watch", "Swinging Watch", PowerUp.Category.RELIC, Material.CLOCK,

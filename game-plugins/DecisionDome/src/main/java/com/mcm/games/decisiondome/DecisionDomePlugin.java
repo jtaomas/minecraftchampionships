@@ -62,11 +62,14 @@ public final class DecisionDomePlugin extends JavaPlugin implements Listener {
         if (controller != null) controller.stopAll();
         if (arena != null) arena.removeStrayEntities();
         try { CeilingFixtures.restorePending(this); } catch (Throwable ignored) { }
+        try { PodDunks.restorePending(this); } catch (Throwable ignored) { }
     }
 
     private void sweepStale() {
         // ceiling boxes left as barriers by a crash mid-vote go back to gold/grey
         try { CeilingFixtures.restorePending(this); } catch (Throwable ignored) { }
+        // owner 2026-12-16: pods left collapsed by a crash mid-dunk are rebuilt
+        try { PodDunks.restorePending(this); } catch (Throwable ignored) { }
         try {
             if (arena != null && arena.world() != null) ChickenService.sweepStale(arena.world(), this);
             McmLobby.Venue v = McmLobby.venue();
@@ -308,7 +311,7 @@ public final class DecisionDomePlugin extends JavaPlugin implements Listener {
                 if (candidate.members().contains(e.getPlayer().getUniqueId())) { pod = candidate; break; }
             }
             if (pod == null) return;   // not a voter: the hub returns them to the terrace
-            Location back = s.venue().podSpawn(pod.index());
+            Location back = s.returnPoint(pod);   // owner 2026-12-16: a dunked team goes back into its pool
             if (back != null) {
                 e.getPlayer().setFallDistance(0f);
                 e.getPlayer().teleport(back);

@@ -330,14 +330,19 @@ public final class VoteEngine {
     private void wander() {
         for (Chicken c : chickens.values()) {
             if (!c.alive() || c.frozen(totalTick) || totalTick < freezeAllUntil) continue;
+            // owner 2026-12-16: a floating (Levitas) mob can't walk
+            if (c.levitating(totalTick)) continue;
             int slot = dial.wedgeAt(c.x(), c.z());
             Long sticky = slot < 0 ? null : stickyUntil.get(slot);
-            if (sticky != null && sticky > totalTick && c.random() < 0.75) continue;
+            boolean stuck = sticky != null && sticky > totalTick;
+            if (stuck && c.random() < 0.75) continue;
             double step = 0.12 + c.random() * 0.42;
             double angle = c.random() * Math.PI * 2.0;
             double nx = c.x() + Math.cos(angle) * step;
             double nz = c.z() + Math.sin(angle) * step;
             double[] p = onDial(nx, nz);
+            // owner 2026-12-16: Sticking glues the mobs to their segment: a step that would leave it is not taken
+            if (stuck && dial.wedgeAt(p[0], p[1]) != slot) continue;
             c.position(p[0], p[1]);
         }
     }
@@ -361,6 +366,12 @@ public final class VoteEngine {
         for (Chicken c : chickens.values()) {
             if (c.alive() && dial.wedgeAt(c.x(), c.z()) == slot) c.levitate(totalTick + Math.max(1, ticks));
         }
+    }
+
+    /** owner 2026-12-16: true while a wedge is sticky (Spell of Sticking). */
+    public boolean sticky(int slot) {
+        Long until = stickyUntil.get(slot);
+        return until != null && until > totalTick;
     }
 
     public void stickyWedge(int slot, long ticks) {

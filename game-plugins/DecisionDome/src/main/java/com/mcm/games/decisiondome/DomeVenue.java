@@ -49,6 +49,9 @@ interface DomeVenue {
 
     Location podSpawn(int pod);
 
+    /** owner 2026-12-16: the pod's floor cells {x, y, z} if the venue knows them; null = found by scanning under the spawn. */
+    default java.util.List<int[]> podFloor(int pod) { return null; }
+
     Location wedgeCenter(int slot);
 
     /** Convert a local dial point to a world location at {@code floorY + dy}. */

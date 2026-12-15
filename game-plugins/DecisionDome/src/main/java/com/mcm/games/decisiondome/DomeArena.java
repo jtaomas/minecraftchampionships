@@ -273,6 +273,14 @@ final class DomeArena {
         for (Block b : podBlocks.get(pod)) b.setType(m, false);
     }
 
+    /** owner 2026-12-16: the pod's floor blocks {x, y, z}, for the dunk collapse. */
+    List<int[]> podFloor(int pod) {
+        List<int[]> out = new ArrayList<>();
+        if (pod < 0 || pod >= podBlocks.size()) return out;
+        for (Block b : podBlocks.get(pod)) out.add(new int[]{b.getX(), b.getY(), b.getZ()});
+        return out;
+    }
+
     void clearRuntime() {
         if (world == null) return;
         setDividers(0.0);

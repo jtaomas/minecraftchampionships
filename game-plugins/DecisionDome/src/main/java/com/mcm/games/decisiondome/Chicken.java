@@ -22,6 +22,7 @@ public final class Chicken {
     private int scalePercent = 100;
     private long rngState;
     private int lastWedge = -2;
+    private String look;
 
     public Chicken(UUID id, UUID owner, String team, Egg.Kind kind, long hatchTick, double x, double z, long rngSeed) {
         this.id = id;
@@ -55,6 +56,10 @@ public final class Chicken {
     public void position(double x, double z) { this.x = x; this.z = z; }
 
     public void wedge(int wedge) { this.lastWedge = wedge; }
+
+    /** owner 2026-12-16: how a frozen mob is drawn ("ice" for Glacia, "stone" for Petrification). */
+    public String look() { return look; }
+    public void look(String look) { this.look = look; }
 
     public void settle() { if (state == State.WANDERING) state = State.SETTLED; }
 

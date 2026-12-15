@@ -78,6 +78,8 @@ final class FallbackDialView implements DomeVenue {
 
     @Override public Location podSpawn(int pod) { return arena.podSpawn(pod); }
 
+    @Override public java.util.List<int[]> podFloor(int pod) { return arena.podFloor(pod); }
+
     @Override public Location wedgeCenter(int slot) { return arena.wedgeCenter(slot); }
 
     @Override public Location at(double x, double z, double dy) { return arena.at(x, z, dy); }
