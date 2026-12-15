@@ -66,6 +66,14 @@ final class PackServer implements Listener {
 
     PackServer(JavaPlugin plugin) { this.plugin = plugin; }
 
+    /** True when the zip holds this entry. */
+    private static boolean containsEntry(byte[] zip, String name) {
+        try (ZipInputStream in = new ZipInputStream(new java.io.ByteArrayInputStream(zip))) {
+            for (ZipEntry e; (e = in.getNextEntry()) != null; ) if (name.equals(e.getName())) return true;
+        } catch (java.io.IOException | RuntimeException ignored) { }
+        return false;
+    }
+
     void start() {
         FileConfiguration c = plugin.getConfig();
         if (!c.getBoolean("resource-pack.enabled", true)) return;
@@ -85,6 +93,10 @@ final class PackServer implements Listener {
         prompt = c.getString("resource-pack.prompt", "Minecraft Championships uses this pack for the MCC look and sounds.");
         try {
             bytes = Files.readAllBytes(f.toPath());
+            // owner 2026-12-15: the top HUD / MCC tab need the pack font mcc:pos (resourcepack/src/overlay_hud.py); an older
+            // pack would show missing-glyph boxes, so they stay off until the served zip has it
+            McmTopHud.packReady = containsEntry(bytes, "assets/mcc/font/pos.json");
+            if (!McmTopHud.packReady) plugin.getLogger().info("[pack] no mcc:pos font in the pack (run resourcepack/src/overlay_hud.py --write): top HUD overlay off");
             splitOverlay(c);
             sha1 = MessageDigest.getInstance("SHA-1").digest(bytes);
             StringBuilder sb = new StringBuilder();

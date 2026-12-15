@@ -1,0 +1,444 @@
+"""owner 2026-12-15: MCC top HUD + hotbar look, recreated from the owner's MCC footage (scratchpad meltdown_refs/).
+
+    python resourcepack/src/overlay_hud.py --out DIR        write the entries into DIR (dry run, nothing else touched)
+    python resourcepack/src/overlay_hud.py --write          patch plugins/MinecraftMondayCore/pack/BlockShowdown_Pack.zip
+    python resourcepack/src/overlay_hud.py --preview PNG    render the HUD preview sheet (MCC crops beside our render)
+
+Idempotent (rerunning replaces the same entries). Every pixel here is drawn by this script except the team icons,
+which are the pack's own mcc:_fonts/team/*.png (read from the live zip, drawn at MCC's sizes).
+
+Adds:
+  * font mcc:pos           screen-anchored HUD glyphs for com.mcm.McmTopHud (codepoints must match it):
+                           E000+i team icon (8 px), E010+i eliminated team (grey + big red cross), E020+i team logo
+                           (16 px, above the hotbar), E030 sword, E031 skull, E040..E049 digits (baked shadow),
+                           E050+k plate piece 2^k px, F000+k / F010+k spaces +2^k / -2^k
+  * font mcc:tabname       vanilla ASCII raised 1 px (members line of the MCC tab list, McmHud.TAB_NAME)
+  * overlay mcm_hud_1211   core shader rendertype_text.vsh (1.21 / 1.21.1 only, pack.mcmeta "overlays" entry):
+                           text coloured with the marker colours #FE0164 / #FE0170 / #FE017C is moved to the top-left
+                           corner / top-right corner / above the hotbar and drawn in its own colours; its shadow is hidden
+  * gui sprites            hud/heart/* (every state), hud/food_*, hud/hotbar, hud/hotbar_selection,
+                           hud/hotbar_offhand_left/right in MCC's style (refs minimap_starting, freeze_banner_frozen,
+                           frozen_teammates)
+"""
+import io
+import json
+import os
+import sys
+import zipfile
+
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+LIVE = os.path.join(REPO, 'plugins', 'MinecraftMondayCore', 'pack', 'BlockShowdown_Pack.zip')
+JAR = os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming', '.minecraft', 'versions', '1.21.1', '1.21.1.jar')
+TEAMS = ['red', 'orange', 'yellow', 'lime', 'green', 'cyan', 'aqua', 'blue', 'purple', 'pink']
+OVERLAY_DIR = 'mcm_hud_1211'
+
+
+def hexc(h, a=255):
+    h = h.lstrip('#')
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
+
+
+def png(img):
+    b = io.BytesIO()
+    img.save(b, 'PNG', optimize=True)
+    return b.getvalue()
+
+
+def jd(o):
+    return (json.dumps(o, indent=1, ensure_ascii=True) + '\n').encode()
+
+
+def mask(rows, pal):
+    """ASCII pixel mask -> RGBA image ('.' = transparent)."""
+    h, w = len(rows), max(len(r) for r in rows)
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    px = im.load()
+    for y, r in enumerate(rows):
+        for x, c in enumerate(r):
+            if c != '.':
+                px[x, y] = pal[c]
+    return im
+
+
+def advance_pin(im):
+    """A 1/255-alpha pixel in the top-right corner: the client measures the glyph's full width (exact advance), the
+    shader-side fragment test (alpha < 0.1) never draws it."""
+    im = im.copy()
+    if im.getpixel((im.width - 1, 0))[3] == 0:
+        im.putpixel((im.width - 1, 0), (0, 0, 0, 1))
+    return im
+
+
+# ====================================================================== hearts (ref minimap_starting, frozen_teammates)
+HEART = [
+    '.KKK.KKK.',
+    'KWRRKRRDK',
+    'KRLRRRRDK',
+    'KRRRRRRDK',
+    'KRRRRRRDK',
+    '.KRRRRDK.',
+    '..KRRDK..',
+    '...KDK...',
+    '....K....',
+]
+# MCC heart colours sampled from the ref: fill #e03a38, shade #b0262a, dark outline, white glint top-left
+HEART_PAL = {
+    'normal': dict(K=hexc('#6a1620'), R=hexc('#e03a38'), D=hexc('#a8232a'), W=hexc('#ffd8d8'), L=hexc('#ff6c64')),
+    'poisoned': dict(K=hexc('#1c3010'), R=hexc('#7cb43a'), D=hexc('#4f7a22'), W=hexc('#e6ffc8'), L=hexc('#a8dc64')),
+    'withered': dict(K=hexc('#0c0c0e'), R=hexc('#3a3a40'), D=hexc('#26262a'), W=hexc('#9a9aa0'), L=hexc('#56565e')),
+    'absorbing': dict(K=hexc('#4a3200'), R=hexc('#f4c030'), D=hexc('#c88a10'), W=hexc('#fff6c8'), L=hexc('#ffe070')),
+    # frozen_teammates: light cyan fill #a2f4ff / #90e5f1, shade #56c3c5, outline #103a41
+    'frozen': dict(K=hexc('#103a41'), R=hexc('#9cf0fc'), D=hexc('#56c3c5'), W=hexc('#eaffff'), L=hexc('#c8fbff')),
+}
+
+
+def heart(kind, half=False, blink=False):
+    pal = dict(HEART_PAL[kind])
+    if blink:   # damage flash: light outline, like vanilla's blinking hearts
+        pal['K'] = hexc('#f4e8e8')
+    im = mask(HEART, pal)
+    if half:
+        px = im.load()
+        for y in range(im.height):
+            for x in range(5, im.width):
+                px[x, y] = (0, 0, 0, 0)
+    return im
+
+
+def heart_container(blink=False):
+    rows = [r.replace('W', 'E').replace('R', 'E').replace('D', 'E').replace('L', 'E') for r in HEART]
+    return mask(rows, dict(K=hexc('#f4e8e8') if blink else hexc('#2a0c10', 230), E=hexc('#2a1216', 150)))
+
+
+# ====================================================================== food (ref minimap_starting: drumsticks)
+FOOD = [   # ref: a diagonal drumstick - meat top-left (dark red rim, pink glint, yellow/orange middle), bone to bottom-right
+    '..KKK....',
+    '.KMMMK...',
+    'KMHMYYK..',
+    'KMMYYOK..',
+    '.KYOOOK..',
+    '..KOOKBK.',
+    '...KK.KBK',
+    '......KWK',
+    '.......K.',
+]
+FOOD_PAL = dict(K=hexc('#2a1010'), M=hexc('#7a2b28'), H=hexc('#f0b0b0'), O=hexc('#e2803a'), Y=hexc('#ffac42'),
+                B=hexc('#cfc49a'), W=hexc('#ffffff'))
+HUNGER_PAL = dict(K=hexc('#14200c'), M=hexc('#4a6a2a'), H=hexc('#c8e0a0'), O=hexc('#8aa040'), Y=hexc('#b8c860'),
+                  B=hexc('#c0c49a'), W=hexc('#f4f8e8'))
+
+
+def food(state, hunger=False):
+    pal = HUNGER_PAL if hunger else FOOD_PAL
+    if state == 'empty':
+        rows = [''.join('E' if c in 'MHOYBW' else c for c in r) for r in FOOD]
+        return mask(rows, dict(K=pal['K'] if not hunger else hexc('#14200c'), E=hexc('#2a1216', 140)))
+    im = mask(FOOD, pal)
+    if state == 'half':   # the meat's right half eaten: keep the left 5 columns, the rest as the empty outline
+        empty = food('empty', hunger)
+        px, ep = im.load(), empty.load()
+        for y in range(im.height):
+            for x in range(5, im.width):
+                px[x, y] = ep[x, y]
+    return im
+
+
+# ====================================================================== hotbar (ref minimap_starting, sampled)
+SLOT = dict(border=hexc('#57000b'), rim=hexc('#f07272'), fill=hexc('#cb3b3c'), rimb=hexc('#d66260'),
+            low1=hexc('#a0464c'), low2=hexc('#722534'), corner=hexc('#fff4f4'))
+SEL = dict(border=hexc('#3f2100'), rim=hexc('#fbec6b'), rim2=hexc('#ffd034'), fill=hexc('#fe9905'), rimb=hexc('#ffb939'),
+           low1=hexc('#e77c28'), low2=hexc('#cb5112'), corner=hexc('#ffffff'))
+
+
+def draw_slot(px, x0, y0, c, sel=False):
+    """One 21x22 MCC slot with its outer border at x0 / x0+20 and y0 / y0+21 (the hotbar shares borders)."""
+    for y in range(22):
+        for x in range(21):
+            X, Y = x0 + x, y0 + y
+            if x in (0, 20) or y == 0:
+                col = c['border']
+            elif y == 21:
+                col = c['border']
+            elif y in (19, 20):
+                col = c['low1'] if y == 19 else c['low2']
+            elif x in (1, 19) or y == 1:
+                col = c['rim']
+            elif sel and y == 2:
+                col = c['rim2']
+            elif y == 18:
+                col = c['rimb']
+            else:
+                col = c['fill']
+            px[X, Y] = col
+    px[x0 + 1, y0 + 1] = c['corner']
+
+
+def xp_background():
+    """ref minimap_starting: MCC's xp bar is a plain dark red line under the hearts (no segments)."""
+    im = Image.new('RGBA', (182, 5), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 2, 181, 3], fill=hexc('#5c0c18'))
+    d.line([(0, 4), (181, 4)], fill=hexc('#2c0408'))
+    return im
+
+
+def hotbar():
+    im = Image.new('RGBA', (182, 22), (0, 0, 0, 0))
+    px = im.load()
+    for i in range(9):
+        draw_slot(px, 20 * i, 0, SLOT)
+    return im
+
+
+def hotbar_selection():
+    # drawn at slot x - 1, y - 1, 24 x 23: the slot box sits at x 1..21, y 1..22 (same footprint as the slot)
+    im = Image.new('RGBA', (24, 23), (0, 0, 0, 0))
+    draw_slot(im.load(), 1, 1, SEL, sel=True)
+    return im
+
+
+def offhand(left=True):
+    # vanilla: left sprite at centre-91-29, right at centre+91, top at height-23; the item at (3,4) / (10,4)
+    im = Image.new('RGBA', (29, 24), (0, 0, 0, 0))
+    draw_slot(im.load(), 0 if left else 8, 1, SLOT)
+    return im
+
+
+# ====================================================================== top HUD glyphs (refs triple_freeze_teamrow_kills, minimap_starting)
+SWORD = [   # ref: pink-red blade pointing up-right, dark hilt bottom-left
+    '......KKK',
+    '.....KLRK',
+    '....KLRDK',
+    '.K.KLRDK.',
+    '.KKLRDK..',
+    '..KGDK...',
+    '.KHKGK...',
+    'KHK.KK...',
+    'KK.......',
+]
+SWORD_PAL = dict(K=hexc('#2a0a12'), L=hexc('#ff8aa4'), R=hexc('#e0405e'), D=hexc('#a82442'), G=hexc('#6a1428'),
+                 H=hexc('#8a2a3c'))
+SKULL = [   # ref: white skull, black eye holes
+    '.KKKKKKK.',
+    'KWWWWWWWK',
+    'KWWWWWWWK',
+    'KWEEWEEWK',
+    'KWEEWEEWK',
+    'KWWWEWWWK',
+    '.KWWWWWK.',
+    '..KWKWK..',
+    '...KKK...',
+]
+SKULL_PAL = dict(K=hexc('#1a1a20'), W=hexc('#f4f4f4'), E=hexc('#101014'))
+
+
+def eliminated(icon):
+    """owner: an eliminated team = the icon fully grey with a BIG RED CROSS over it (not MCC's skull)."""
+    g = icon.convert('LA').convert('RGBA')
+    px = g.load()
+    for y in range(g.height):
+        for x in range(g.width):
+            r, gg, b, a = px[x, y]
+            v = int(r * 0.75)
+            px[x, y] = (v, v, v, a)
+    n = g.width
+    edge, red = hexc('#5a0000'), hexc('#ff2a2a')
+    for t in range(n):   # two diagonals, 3 px thick with a dark edge (16 px art = 2 px of the 8 px icon)
+        for (x, y) in ((t, t), (n - 1 - t, t)):
+            for dx in (-2, -1, 0, 1, 2):
+                X = x + dx
+                if 0 <= X < n:
+                    px[X, y] = edge if abs(dx) == 2 else red
+    return g
+
+
+def digits_from_ascii(ascii_png):
+    """Vanilla digits (5x7) with the vanilla text shadow (#3f3f3f, +1,+1) baked in: 6x8 each."""
+    out = []
+    for d in range(10):
+        cell = ascii_png.crop(((d % 16) * 8, 3 * 8, (d % 16) * 8 + 8, 3 * 8 + 8))
+        im = Image.new('RGBA', (6, 8), (0, 0, 0, 0))
+        for y in range(8):
+            for x in range(5):
+                if cell.getpixel((x, y))[3] > 0:
+                    if x + 1 < 6 and y + 1 < 8:
+                        im.putpixel((x + 1, y + 1), (63, 63, 63, 255))
+        for y in range(8):
+            for x in range(5):
+                if cell.getpixel((x, y))[3] > 0:
+                    im.putpixel((x, y), (255, 255, 255, 255))
+        out.append(im)
+    return out
+
+
+# ====================================================================== shader
+VSH = """#version 150
+
+#moj_import <fog.glsl>
+
+// owner 2026-12-15 (resourcepack/src/overlay_hud.py): vanilla rendertype_text plus screen anchoring for the MCC HUD
+// (com.mcm.McmTopHud). GUI text (orthographic projection) coloured #FE0164 / #FE0170 / #FE017C comes from the
+// player's HUD boss bar, laid out from the screen centre; it is moved to the top-left corner, the top-right corner or
+// above the hotbar and drawn in its own colours. Its drop shadow (#3F0019 / 1C / 1F) is hidden. #FE0188 = a game's
+// hotbar status (centre + 10 px, logo row), #FE0194 = its invisible centring copy. Everything else is vanilla.
+
+in vec3 Position;
+in vec4 Color;
+in vec2 UV0;
+in ivec2 UV2;
+
+uniform sampler2D Sampler2;
+
+uniform mat4 ModelViewMat;
+uniform mat4 ProjMat;
+uniform int FogShape;
+
+out float vertexDistance;
+out vec4 vertexColor;
+out vec2 texCoord0;
+
+void main() {
+    vec3 pos = Position;
+    vertexColor = Color * texelFetch(Sampler2, UV2 / 16, 0);
+    if (ProjMat[2][3] == 0.0) {
+        ivec3 c = ivec3(round(Color.rgb * 255.0));
+        int mode = -1;
+        bool shadow = false;
+        if (c.r == 254 && c.g == 1) {
+            if (c.b == 100) mode = 0; else if (c.b == 112) mode = 1; else if (c.b == 124) mode = 2;
+            else if (c.b == 136) mode = 3; else if (c.b == 148) mode = 4;
+        } else if (c.r >= 62 && c.r <= 64 && c.g == 0 && c.b >= 24 && c.b <= 38) {
+            // the shadow is the colour x 0.25 (rounding may lose 1): 25 / 28 / 31 / 34 / 37, +-1
+            mode = (c.b - 24) / 3;
+            shadow = true;
+        }
+        if (mode >= 0) {
+            float gw = 2.0 / ProjMat[0][0];
+            float gh = -2.0 / ProjMat[1][1];
+            float giw = ceil(gw - 0.01);
+            float gih = ceil(gh - 0.01);
+            float cx = floor(giw / 2.0);
+            // boss bar names are drawn at y = 3 + 19 * row; keep only the offset inside the row
+            float row = floor((pos.y - 3.0 + 6.0) / 19.0);
+            float yr = pos.y - 3.0 - 19.0 * row;
+            if (mode == 0) { pos.x = pos.x - cx; pos.y = yr + 7.0; }
+            else if (mode == 1) { pos.x = pos.x - cx + gw; pos.y = yr + 7.0; }
+            else if (mode == 2) { pos.y = yr + gih - 48.0; }
+            else if (mode == 3) { pos.x = pos.x + 10.0; pos.y = yr + gih - 48.0; }   // game status right of the logo
+            else { pos.y = -100.0; shadow = true; }                                    // hidden centring copy
+            vertexColor = vec4(1.0, 1.0, 1.0, shadow ? 0.0 : Color.a) * texelFetch(Sampler2, UV2 / 16, 0);
+        }
+    }
+    gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
+
+    vertexDistance = fog_distance(pos, FogShape);
+    texCoord0 = UV0;
+}
+"""
+
+
+# ====================================================================== build
+def build(live_zip, jar):
+    z = zipfile.ZipFile(live_zip)
+    team = [Image.open(io.BytesIO(z.read(f'assets/mcc/textures/_fonts/team/{n}.png'))).convert('RGBA') for n in TEAMS]
+    vj = zipfile.ZipFile(jar)
+    ascii_png = Image.open(io.BytesIO(vj.read('assets/minecraft/textures/font/ascii.png'))).convert('RGBA')
+    ascii_chars = next(p for p in json.loads(vj.read('assets/minecraft/font/include/default.json'))['providers']
+                       if p.get('file') == 'minecraft:font/ascii.png')['chars']
+    out, imgs = {}, {}
+
+    def tex(path, im):
+        out[f'assets/mcc/textures/font/pos/{path}.png'] = png(im)
+        imgs[path] = im
+        return f'mcc:font/pos/{path}.png'
+
+    prov = [{'type': 'space', 'advances': {**{chr(0xF000 + k): 1 << k for k in range(9)},
+                                           **{chr(0xF010 + k): -(1 << k) for k in range(9)}}}]
+    for i, n in enumerate(TEAMS):
+        f = tex(f'team_{n}', advance_pin(team[i]))
+        prov.append({'type': 'bitmap', 'file': f, 'ascent': 8, 'height': 8, 'chars': [chr(0xE000 + i)]})
+        fo = tex(f'team_{n}_out', advance_pin(eliminated(team[i])))
+        prov.append({'type': 'bitmap', 'file': fo, 'ascent': 8, 'height': 8, 'chars': [chr(0xE010 + i)]})
+        prov.append({'type': 'bitmap', 'file': f, 'ascent': 12, 'height': 16, 'chars': [chr(0xE020 + i)]})
+    prov.append({'type': 'bitmap', 'file': tex('sword', advance_pin(mask(SWORD, SWORD_PAL))), 'ascent': 8, 'height': 9, 'chars': ['']})
+    prov.append({'type': 'bitmap', 'file': tex('skull', advance_pin(mask(SKULL, SKULL_PAL))), 'ascent': 8, 'height': 9, 'chars': ['']})
+    for d, im in enumerate(digits_from_ascii(ascii_png)):
+        prov.append({'type': 'bitmap', 'file': tex(f'digit_{d}', advance_pin(im)), 'ascent': 7, 'height': 8, 'chars': [chr(0xE040 + d)]})
+    for k in range(9):   # MCC's dark translucent plate behind the row / counters (same tone as the timer plate)
+        prov.append({'type': 'bitmap', 'file': tex(f'plate_{1 << k}', Image.new('RGBA', (1 << k, 13), (0, 0, 0, 110))),
+                     'ascent': 10, 'height': 13, 'chars': [chr(0xE050 + k)]})
+    out['assets/mcc/font/pos.json'] = jd({'providers': prov})
+    out['assets/mcc/font/tabname.json'] = jd({'providers': [
+        {'type': 'space', 'advances': {' ': 4}},
+        {'type': 'bitmap', 'file': 'minecraft:font/ascii.png', 'ascent': 8, 'height': 8, 'chars': ascii_chars}]})
+
+    out[f'{OVERLAY_DIR}/assets/minecraft/shaders/core/rendertype_text.vsh'] = VSH.encode()
+
+    gui = 'assets/minecraft/textures/gui/sprites/hud/'
+
+    def sprite(name, im):
+        out[gui + name + '.png'] = png(im)
+        imgs['gui/' + name] = im
+
+    for hc in ('', 'hardcore_'):
+        for blink in (False, True):
+            b = '_blinking' if blink else ''
+            sprite(f'heart/container{"_hardcore" if hc else ""}{b}', heart_container(blink))
+            sprite(f'heart/{hc}full{b}', heart('normal', False, blink))
+            sprite(f'heart/{hc}half{b}', heart('normal', True, blink))
+            for kind in ('poisoned', 'withered', 'absorbing', 'frozen'):
+                sprite(f'heart/{kind}_{hc}full{b}', heart(kind, False, blink))
+                sprite(f'heart/{kind}_{hc}half{b}', heart(kind, True, blink))
+    sprite('heart/vehicle_container', heart_container())
+    sprite('heart/vehicle_full', heart('normal'))
+    sprite('heart/vehicle_half', heart('normal', True))
+    for st in ('full', 'half', 'empty'):
+        sprite(f'food_{st}', food(st))
+        sprite(f'food_{st}_hunger', food(st, True))
+    sprite('hotbar', hotbar())
+    sprite('experience_bar_background', xp_background())
+    sprite('hotbar_selection', hotbar_selection())
+    sprite('hotbar_offhand_left', offhand(True))
+    sprite('hotbar_offhand_right', offhand(False))
+
+    meta = json.loads(z.read('pack.mcmeta'))
+    ov = meta.setdefault('overlays', {}).setdefault('entries', [])
+    ov[:] = [e for e in ov if e.get('directory') != OVERLAY_DIR] + [{'formats': [34, 34], 'directory': OVERLAY_DIR}]
+    out['pack.mcmeta'] = jd(meta)
+    return out, imgs, ascii_png
+
+
+def write_zip(live_zip, new):
+    tmp = live_zip + '.tmp'
+    with zipfile.ZipFile(live_zip) as zin, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as zo:
+        for info in zin.infolist():
+            if info.filename in new:
+                continue
+            zo.writestr(info, zin.read(info.filename))
+        for name in sorted(new):
+            zi = zipfile.ZipInfo(name, (2026, 12, 15, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            zo.writestr(zi, new[name])
+    os.replace(tmp, live_zip)
+
+
+if __name__ == '__main__':
+    args = sys.argv[1:]
+    files, images, ascii_img = build(LIVE, JAR)
+    if '--out' in args:
+        d = args[args.index('--out') + 1]
+        for name, data in files.items():
+            p = os.path.join(d, name)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, 'wb') as f:
+                f.write(data)
+        print(f'{len(files)} entries written to {d}')
+    if '--preview' in args:
+        import hud_preview
+        hud_preview.render(args[args.index('--preview') + 1], images, ascii_img)
+    if '--write' in args:
+        write_zip(LIVE, files)
+        print(f'{len(files)} entries patched into {LIVE}')

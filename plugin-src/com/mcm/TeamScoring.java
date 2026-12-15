@@ -770,7 +770,12 @@ public class TeamScoring {
     public void applyTabNames() {
         for (Player p : Bukkit.getOnlinePlayers()) {
             String t = playerTeams.get(p.getUniqueId());
-            p.setPlayerListName(t == null ? p.getName() : teamColor(t) + "[" + t + "] " + ChatColor.WHITE + p.getName());
+            // owner 2026-12-15: the same name the HUD sets every other tick (McmHud.tabName: icon + name in the team colour),
+            // so the two no longer flip between "[Red] name" and the icon form
+            int i = McmHud.teamIndex(t);
+            net.kyori.adventure.text.format.TextColor col = McmHud.color(teamColor(t));
+            p.playerListName(McmHud.icon(i < 0 ? McmHud.PLAYER : (char) (McmHud.TEAM_BASE + i), true, "\u25A0", col)
+                    .append(net.kyori.adventure.text.Component.space()).append(net.kyori.adventure.text.Component.text(p.getName(), col)));
         }
     }
 

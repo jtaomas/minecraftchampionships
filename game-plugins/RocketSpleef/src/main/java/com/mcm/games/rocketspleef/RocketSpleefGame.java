@@ -309,6 +309,7 @@ public final class RocketSpleefGame implements McmGame, Listener {
 
     private void startNextRound() {
         round++;
+        try { if (ctx != null) ctx.hudRoundStart(); } catch (NoSuchMethodError | AbstractMethodError ignored) { }   // owner 2026-12-15: top HUD kills / crossed-out teams are per round
         clearRoundState();
         clearMap();
         world.setTime(6000L);

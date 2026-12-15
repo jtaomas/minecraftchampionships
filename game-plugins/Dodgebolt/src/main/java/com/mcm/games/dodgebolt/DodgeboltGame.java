@@ -392,6 +392,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         }
 
         round++;
+        try { if (ctx != null) ctx.hudRoundStart(); } catch (NoSuchMethodError | AbstractMethodError ignored) { }   // owner 2026-12-15: top HUD kills / crossed-out teams are per round
         clutchShown.clear();
         roundKills = 0;
         roundShots = 0;

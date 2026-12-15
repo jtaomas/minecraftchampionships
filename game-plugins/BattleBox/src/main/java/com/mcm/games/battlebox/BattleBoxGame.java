@@ -755,6 +755,7 @@ public final class BattleBoxGame implements McmGame {
                 if (secondsLeft <= 0) {
                     round++;
                     if (round >= totalRounds) { finishGame("Battle Box complete"); return; }
+                    try { if (ctx != null) ctx.hudRoundStart(); } catch (NoSuchMethodError | AbstractMethodError ignored) { }   // owner 2026-12-15: top HUD kills / crossed-out teams are per round
                     toHolding();
                     phase = Phase.BUILDING;
                     secondsLeft = phaseTotal = 1;

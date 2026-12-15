@@ -291,6 +291,40 @@ public interface McmGameContext {
      */
     default void recapRecord(String line, String previous) { }
 
+    // ---------------------------------------------------------------------------------------------
+    // owner 2026-12-15: MCC top HUD (core 3.11.0+). In PvP games (config hud.pvp-games) the core draws, for players with
+    // the pack, the row of all teams' icons at the top left (an eliminated team = grey icon with a red cross), the
+    // sword + kill counter at the top right (kills come from addKillCoins), the skull + death counter (config
+    // hud.death-games, Meltdown: a death = being frozen) and the player's team logo between hearts and hunger (every
+    // game). A team is also crossed out automatically while every one of its participants is dead / a spectator.
+    // All default to no-ops; call them inside try/catch for NoSuchMethodError/AbstractMethodError.
+    // ---------------------------------------------------------------------------------------------
+
+    /** A new round starts: kills, deaths and crossed-out teams of the top HUD reset. Call it when the round starts. @since 3.11.0 */
+    default void hudRoundStart() { }
+
+    /**
+     * Crosses out a side ("TEAM:Red") in the top-left team row until the next {@link #hudRoundStart()} (McmFx.teamEliminated
+     * already calls this). For games whose knocked-out players are not spectators (Meltdown: frozen in ice). @since 3.11.0
+     */
+    default void hudTeamEliminated(String sideKey) { }
+
+    /** Undoes {@link #hudTeamEliminated} for one side (a team revived mid-round). @since 3.11.0 */
+    default void hudTeamRevived(String sideKey) { }
+
+    /** One more death for this player in the top-right skull counter (only drawn in hud.death-games, e.g. Meltdown: frozen). @since 3.11.0 */
+    default void hudDeath(java.util.UUID player) { }
+
+    /**
+     * owner 2026-12-15: a per-player status line on the hearts / armour row, starting right of the team logo and running
+     * over the hunger bar (MCC Sky Battle's gold and diamond counters; ref skybattle_refs/01_hotbar_gold_diamond_hud).
+     * Pack players on 1.21/1.21.1 only. Laid out as one line of text from the screen centre + 10 px: default-font text
+     * sits on the row gui height - 48 .. - 41 (glyphs of your own fonts: place them with their ascent as on a text line).
+     * The shader draws text white (colours are dropped; icons keep their texture colours) and without a shadow; draw any
+     * plate behind it yourself (a glyph). Null clears; the core clears it when the game ends. @since 3.11.0
+     */
+    default void setHotbarStatus(org.bukkit.entity.Player p, net.kyori.adventure.text.Component c) { }
+
     /**
      * End the game: the core prints standings, returns everyone to the lobby and moves to the next event.
      * Runs synchronously: when it returns, players are already in the lobby, so it is safe to clear the arena

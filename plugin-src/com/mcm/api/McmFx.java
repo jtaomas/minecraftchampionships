@@ -706,6 +706,10 @@ public final class McmFx {
      */
     public static void teamEliminated(String sideKey, McmGameContext ctx) {
         if (sideKey == null) return;
+        // owner 2026-12-15: the team row at the top left crosses this team out until the next round
+        if (ctx != null) {
+            try { ctx.hudTeamEliminated(sideKey); } catch (NoSuchMethodError | AbstractMethodError ignored) { }
+        }
         String label = sideLabel(ctx, sideKey);
         String msg = ChatColor.DARK_RED + "✖ " + label + ChatColor.GRAY + " was eliminated!";
         if (ctx != null) ctx.broadcast(msg); else Bukkit.broadcastMessage(msg);

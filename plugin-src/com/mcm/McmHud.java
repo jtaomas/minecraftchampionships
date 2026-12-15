@@ -67,7 +67,8 @@ final class McmHud {
 
     private final TeamScoring scoring;
     private final Map<UUID, Scoreboard> boards = new HashMap<>();
-    private final BossBar bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
+    /** owner 2026-12-15: one top bar per player (was one shared bar), see {@link #bossBar(Player, boolean, String, int, float, TextColor, Component)}. */
+    private final Map<UUID, BossBar> bars = new HashMap<>();
 
     McmHud(TeamScoring scoring) { this.scoring = scoring; }
 
@@ -178,6 +179,11 @@ final class McmHud {
         boolean hasFooter = footer != null && !footer.isEmpty();
         if (s.game() == null) {
             // owner 2026-12-04: MCC hub / Decision Dome: event name, then the top 5 team standings, nothing else
+            // owner 2026-12-15: plus which game of how many comes next (Dodgebolt not counted: "Next Game: Finale")
+            if (s.gameTotal() > 0) {
+                add(left, right, labelled("Next Game", s.gameNo() > 0 ? s.gameNo() + "/" + s.gameTotal() : "Finale", LABEL, pack), null);
+                add(left, right, Component.empty(), null);
+            }
             coinRows(p, s, pack, left, right, leaders, false, 5, s.sideCoins(), null);
         } else {
             if (s.map() != null && !s.map().isBlank()) add(left, right, labelled("Map", s.map(), LABEL, pack), null);
@@ -403,7 +409,7 @@ final class McmHud {
      */
     private static Component gameTitle(State s, boolean pack) {
         String head = (s.eventShort() == null || s.eventShort().isBlank() ? "MCC" : s.eventShort())
-                + (s.gameTotal() > 0 ? " [" + s.gameNo() + "/" + s.gameTotal() + "]" : "") + ": ";
+                + (s.gameTotal() > 0 && s.gameNo() > 0 ? " [" + s.gameNo() + "/" + s.gameTotal() + "]" : "") + ": ";   // owner 2026-12-15: the finale has no number
         return hud(head, HEAD, pack).append(hud(s.game().toUpperCase(Locale.ROOT), VALUE, pack));
     }
 
@@ -489,25 +495,151 @@ final class McmHud {
      * @param fill     line colour: yellow before a game/round, green while it runs, red for the last seconds
      */
     void bossBar(Player p, boolean show, String label, int seconds, float progress, TextColor fill) {
-        if (!show || !McmFx.hasPack(p)) { p.hideBossBar(bar); return; }
-        bar.name(McmFx.topBar(label, seconds, progress, fill));
-        bar.progress(Math.max(0f, Math.min(1f, progress)));
-        p.showBossBar(bar);
+        bossBar(p, show, label, seconds, progress, fill, null);
     }
 
-    void tab(Player p, State s) {
+    /**
+     * owner 2026-12-15: the bar is now per player, so its name can also carry the player's own screen-anchored overlay
+     * ({@link McmTopHud}: team row, kill counter, team logo; net advance 0, drawn from the screen centre). The overlay
+     * starts at the exact screen centre: the name is {@code +half, overlay, -half, timer plate} (half = plate width / 2,
+     * the client centres the whole name, whose width stays the plate's). With no timer the bar shows the overlay alone
+     * (invisible bar, the pack hides the bar sprites).
+     */
+    void bossBar(Player p, boolean show, String label, int seconds, float progress, TextColor fill, Component overlay) {
+        BossBar b = bars.get(p.getUniqueId());
+        if (!McmTopHud.packReady) overlay = null;   // owner 2026-12-15: an older pack has no mcc:pos glyphs
+        if (!McmFx.hasPack(p) || (!show && overlay == null)) { if (b != null) p.hideBossBar(b); return; }
+        if (b == null) { b = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS); bars.put(p.getUniqueId(), b); }
+        Component timer = show ? McmFx.topBar(label, seconds, progress, fill) : Component.empty();
+        Component name = timer;
+        if (overlay != null) {
+            int half = measureBar(label, seconds, show) / 2;
+            name = Component.text(McmTopHud.space(half)).font(McmTopHud.POS).append(overlay)
+                    .append(Component.text(McmTopHud.space(-half)).font(McmTopHud.POS)).append(timer);
+        }
+        if (!name.equals(b.name())) b.name(name);
+        b.progress(show ? Math.max(0f, Math.min(1f, progress)) : 0f);
+        p.showBossBar(b);
+    }
+
+    /** owner 2026-12-15: second per-player bar for a game's hotbar status (McmGameContext.setHotbarStatus). */
+    private final Map<UUID, BossBar> statusBars = new HashMap<>();
+
+    /**
+     * owner 2026-12-15: draws a game's status (Sky Battle: gold / diamonds) on the row of the team logo, starting 10 px
+     * right of the screen centre, like MCC. The name is an invisible copy of the status followed by the status itself:
+     * the client centres the pair, so the visible copy starts exactly at the centre whatever its width; the shader
+     * hides the copy (marker #FE0194) and moves the status (marker #FE0188) above the hunger bar. Null hides the bar.
+     */
+    void statusBar(Player p, Component status) {
+        BossBar b = statusBars.get(p.getUniqueId());
+        if (status == null || !McmTopHud.packReady || !McmFx.hasPack(p)) { if (b != null) p.hideBossBar(b); return; }
+        if (b == null) { b = BossBar.bossBar(Component.empty(), 0f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS); statusBars.put(p.getUniqueId(), b); }
+        Component name = Component.empty().append(McmTopHud.marked(status, McmTopHud.HIDDEN)).append(McmTopHud.marked(status, McmTopHud.STATUS));
+        if (!name.equals(b.name())) b.name(name);
+        p.showBossBar(b);
+    }
+
+    /** Advance of {@link McmFx#topBar} (its plate: text width + 2 x 6 px padding, capped like McmFx.plate). */
+    private static int measureBar(String label, int seconds, boolean show) {
+        if (!show) return 0;
+        String time = seconds < 0 ? "" : String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);
+        int tw = McmFx.hudWidth(seconds < 0 ? label : label + ": " + time);
+        return Math.max(1, Math.min(511, tw + 12));
+    }
+
+    /** owner 2026-12-15: one team block of the MCC tab list (ranked by boosted event total). */
+    record TabTeam(String team, int rank, int coins, List<TabMember> members, boolean out) { }
+    record TabMember(String name, boolean dim) { }
+
+    private static final TextColor TAB_RULE = TextColor.color(0xC8202C);
+    /** Content width of the MCC tab list in GUI px (MCC ~207 px in its narrow font; ours uses the vanilla font). */
+    private static final int TAB_MIN_W = 250;
+
+    /**
+     * owner 2026-12-15: MCC's TAB list (ref meltdown_refs/tab_menu): "MCC: CODE" in yellow, a red rule, "Game - GAME
+     * COINS:" (lobby: "TOTAL COINS:" with the event totals), then every team ranked
+     * {@code 1. icon Team Name ... 305 coin} in the team colour with its members on the line under it (offline /
+     * knocked-out members dimmed, a crossed-out team all dimmed), and a red rule at the bottom. No "Presented by" line.
+     * Every line is padded to the same width so the client's per-line centring keeps the columns aligned (exact pixel
+     * spaces with the pack, plain spaces without). The player entries themselves are unlisted by the plugin.
+     */
+    void tab(Player p, String title, String game, List<TabTeam> teams) {
         boolean pack = McmFx.hasPack(p);
-        Component header = Component.newline().append(hud(s.event(), HEAD, pack)).append(Component.newline());
-        header = header.append(s.game() == null ? hud("Lobby", VALUE, pack)
-                : hud((s.gameTotal() > 0 ? "Game " + s.gameNo() + "/" + s.gameTotal() + ": " : "Now Playing: "), NamedTextColor.GRAY, pack)
-                .append(hud(s.game(), VALUE, pack))).append(Component.newline());
-        String t = scoring.getTeam(p.getUniqueId());
-        Component footer = Component.newline().append(hud("Team: ", LABEL, pack)).append(teamIcon(t, pack)).append(Component.space())
-                .append(Component.text(teamDisplay(t), color(scoring.teamColor(t))))
-                .append(hud("   Coins: ", HEAD, pack)).append(Component.text(scoring.getRawPoints(p.getUniqueId()), VALUE))
-                .append(Component.space()).append(icon(COIN, pack, "⛃", NamedTextColor.GOLD))
-                .append(Component.newline()).append(hud("Players Online: " + s.online(), NamedTextColor.GRAY, pack)).append(Component.newline());
+        boolean posFont = pack && McmTopHud.packReady;   // exact spaces / raised member names need the new pack fonts
+        // widest content decides the width (every line padded to it)
+        int w = TAB_MIN_W;
+        List<Component[]> teamRows = new ArrayList<>();
+        List<Component> memberRows = new ArrayList<>();
+        for (TabTeam t : teams) {
+            TextColor col = color(scoring.teamColor(t.team()));
+            TextColor dimCol = dim(col);
+            TextColor nameCol = t.out() ? dimCol : col;
+            Component left = Component.text(t.rank() + ". ", t.out() ? NamedTextColor.GRAY : VALUE).append(teamIcon(t.team(), pack))
+                    .append(Component.text(" " + teamDisplay(t.team()), nameCol));
+            Component right = Component.text(String.format(Locale.ROOT, "%,d", t.coins()), t.out() ? NamedTextColor.GRAY : VALUE)
+                    .append(icon(COIN, pack, "⛃", NamedTextColor.GOLD));
+            teamRows.add(new Component[]{left, right});
+            w = Math.max(w, measure(left) + 12 + measure(right));
+            int names = 0;
+            for (TabMember m : t.members()) names += width(m.name());
+            w = Math.max(w, names + 8 * Math.max(0, t.members().size() - 1) + 16);
+        }
+        Component header = Component.text(title == null || title.isBlank() ? "MCC" : title, NamedTextColor.YELLOW).append(Component.newline())
+                .append(rule(w, posFont)).append(Component.newline())
+                .append(Component.text(game == null ? "TOTAL COINS:" : game + " - GAME COINS:", VALUE)).append(Component.newline());
+        for (int i = 0; i < teams.size(); i++) {
+            TabTeam t = teams.get(i);
+            Component[] row = teamRows.get(i);
+            int gap = w - measure(row[0]) - measure(row[1]);
+            header = header.append(Component.newline()).append(row[0]).append(pad(gap, posFont)).append(row[1]);
+            header = header.append(Component.newline()).append(memberLine(t, w, pack, posFont));
+        }
+        Component footer = Component.newline().append(rule(w, posFont));
         p.sendPlayerListHeaderAndFooter(header, footer);
+    }
+
+    /** Members spread over the width with equal gaps (MCC), first name flush left; raised 1 px with the pack (mcc:tabname). */
+    private Component memberLine(TabTeam t, int w, boolean pack, boolean posFont) {
+        TextColor col = color(scoring.teamColor(t.team()));
+        List<TabMember> ms = t.members();
+        if (ms.isEmpty()) return pad(w, posFont);
+        int names = 0;
+        for (TabMember m : ms) names += width(m.name());
+        int usable = w - 16;   // MCC: the last name ends short of the coin column
+        int gaps = ms.size() - 1;
+        int gap = gaps == 0 ? 0 : Math.max(8, (usable - names) / gaps);
+        Component out = Component.empty();
+        int used = 0;
+        for (int i = 0; i < ms.size(); i++) {
+            TabMember m = ms.get(i);
+            if (i > 0) { out = out.append(pad(gap, posFont)); used += gap; }
+            Component name = Component.text(m.name(), m.dim() || t.out() ? dim(col) : col);
+            out = out.append(posFont ? name.font(TAB_NAME) : name);
+            used += width(m.name());
+        }
+        return out.append(pad(w - used, posFont));
+    }
+
+    /** Raised (1 px) copy of the vanilla ASCII font (pack font mcc:tabname, overlay_hud.py): the members sit close under their team, as in MCC. */
+    static final Key TAB_NAME = Key.key("mcc", "tabname");
+
+    /** Exact blank of {@code px} GUI px (pack: mcc:pos spaces; without: spaces of 4 px, rounded). */
+    private static Component pad(int px, boolean pack) {
+        if (px <= 0) return Component.empty();
+        if (pack) return Component.text(McmTopHud.space(px)).font(McmTopHud.POS);
+        return Component.text(" ".repeat(Math.max(1, Math.round(px / 4f))));
+    }
+
+    /** MCC's thin red rule across the tab list: struck-through blank of the full width. */
+    private static Component rule(int w, boolean pack) {
+        Component blank = pack ? Component.text(McmTopHud.space(w)).font(McmTopHud.POS) : Component.text(" ".repeat(Math.max(1, Math.round(w / 4f))));
+        return blank.color(TAB_RULE).decorate(net.kyori.adventure.text.format.TextDecoration.STRIKETHROUGH);
+    }
+
+    /** Team colour darkened for offline / knocked-out players (MCC dims them). */
+    static TextColor dim(TextColor c) {
+        return TextColor.color((int) (c.red() * 0.5), (int) (c.green() * 0.5), (int) (c.blue() * 0.5));
     }
 
     /** Tab list name: team icon + name in the team colour (everyone has the pack, it is required). */
@@ -650,6 +782,9 @@ final class McmHud {
 
     void forget(Player p) {
         boards.remove(p.getUniqueId());
-        p.hideBossBar(bar);
+        BossBar b = bars.remove(p.getUniqueId());
+        if (b != null) p.hideBossBar(b);
+        BossBar st = statusBars.remove(p.getUniqueId());
+        if (st != null) p.hideBossBar(st);
     }
 }

@@ -103,6 +103,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
     private final TeamScoring scoring = new TeamScoring();
     private final McmHud hud = new McmHud(scoring);
+    /** owner 2026-12-15: team row / kill counter / team logo overlay (screen-anchored by the pack's text shader). */
+    private final McmTopHud topHud = new McmTopHud(scoring);
     // owner 2026-12-04: MCC end-of-game chat recap
     private final EndGameRecap recap = new EndGameRecap(hud, scoring, this::getConfig);
     private final Random rng = new Random();
@@ -4428,25 +4430,102 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         float progress = lobby ? 1f : (float) Math.max(0.0, Math.min(1.0, (double) timeLeft / Math.max(1, totalDuration)));
         boolean tabNames = (++hudTicks % 2) == 1;   // name tags + tab names every other HUD tick
         final boolean hearts = !lobby && healthGame();  // owner 2026-12-04: hearts under names in PvP games
+        // owner 2026-12-15: MCC tab list (header) + top HUD overlay (team row, kills, team logo)
+        String tabTitle = state.eventShort();
+        String tabGame = lobby ? null : currentDisplay();
+        List<McmHud.TabTeam> tabTeams = tabTeams();
+        boolean hideList = getConfig().getBoolean("hud.tab-hide-players", true);
+        final boolean pvpHud = activeCtx != null && !activeCtx.done && activeExternal != null && gameListed("hud.pvp-games", activeExternal.id(), PVP_HUD_GAMES);
+        final boolean deathHud = pvpHud && gameListed("hud.death-games", activeExternal.id(), DEATH_HUD_GAMES);
+        final List<Player> parts = activeCtx != null ? new ArrayList<>(activeCtx.participants()) : List.of();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            hud.tab(p, state);
+            hud.tab(p, tabTitle, tabGame, tabTeams);
+            if (hideList) unlistAll(p);
             if (tabNames) hud.tabName(p);
-            // hearts go on the board the player is viewing right now, so after sidebar() (which may swap in a new board)
-            if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f, null); if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); } continue; }
-            if (noBar) { hud.bossBar(p, false, "", 0, 0f, null); hud.sidebar(p, state); if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); } continue; }
             boolean pack = McmFx.hasPack(p);
+            // owner 2026-12-15: own team logo (every game and the lobby, players on a team) + PvP team row / counters
+            net.kyori.adventure.text.Component overlay = null;
+            if (pack && McmTopHud.shaderClient(p) && getConfig().getBoolean("hud.top-overlay", true)) {
+                boolean onTeam = !isStaff(p) && scoring.getTeam(p.getUniqueId()) != null;
+                overlay = topHud.overlay(p, pvpHud, deathHud, parts, onTeam);
+            }
+            // owner 2026-12-15: a game's hotbar status (Sky Battle gold / diamonds) right of the team logo
+            hud.statusBar(p, pack && McmTopHud.shaderClient(p) && activeCtx != null && !activeCtx.done ? topHud.status(p.getUniqueId()) : null);
+            // hearts go on the board the player is viewing right now, so after sidebar() (which may swap in a new board)
+            if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f, null, overlay); if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); } continue; }
+            if (noBar) { hud.bossBar(p, false, "", 0, 0f, null, overlay); hud.sidebar(p, state); if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); } continue; }
             if (bossBar != null) {
                 if (pack) bossBar.removePlayer(p);
                 else if (!bossBar.getPlayers().contains(p)) bossBar.addPlayer(p);
             }
             hud.bossBar(p, true, lobby ? state.event() : (timerLabel != null ? timerLabel : "TIME LEFT"),
-                    lobby || (timerLabel != null && !timerShowTime) ? -1 : Math.max(0, timeLeft), lobby ? -1f : progress, barFill());
+                    lobby || (timerLabel != null && !timerShowTime) ? -1 : Math.max(0, timeLeft), lobby ? -1f : progress, barFill(), overlay);
             hud.sidebar(p, state);
             if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); }
         }
     }
 
     private int hudTicks;
+
+    /** owner 2026-12-15: games with the team row + kill counter (config hud.pvp-games overrides). */
+    private static final List<String> PVP_HUD_GAMES = List.of("mccskybattle", "skybattle", "hungergames", "sg", "survival", "battlebox",
+            "wizardbattle", "skyblockle", "meltdown", "meltdown15", "dodgebolt", "rocketspleef", "kitpvp", "oneshot");
+    /** owner 2026-12-15: games that also count deaths (skull): Meltdown, where a death = being frozen. */
+    private static final List<String> DEATH_HUD_GAMES = List.of("meltdown", "meltdown15");
+
+    private boolean gameListed(String key, String id, List<String> def) {
+        List<String> l = getConfig().isList(key) ? getConfig().getStringList(key) : def;
+        for (String g : l) if (g.equalsIgnoreCase(id)) return true;
+        return false;
+    }
+
+    /**
+     * owner 2026-12-15: MCC's tab list has no player grid, only the header (teams and members). Unlists every player
+     * for this viewer (Paper API; hud.tab-hide-players: false keeps the vanilla grid).
+     */
+    private void unlistAll(Player viewer) {
+        try {
+            for (Player o : Bukkit.getOnlinePlayers()) if (o != viewer && viewer.isListed(o)) viewer.unlistPlayer(o);
+        } catch (Throwable ignored) { }
+    }
+
+    /**
+     * owner 2026-12-15: teams for the MCC tab list. During a game: ranked by GAME coins (boosted team coins earned this
+     * game, as the sidebar's Game Coins; owner changed his mind from total coins); in the lobby: by boosted event totals.
+     */
+    private List<McmHud.TabTeam> tabTeams() {
+        Map<String, Integer> coins = new HashMap<>();
+        Map<String, Integer> game = currentGame == GameType.LOBBY ? null : gameSideDeltas();
+        for (String t : TeamScoring.TEAM_NAMES) {
+            if (scoring.registeredMembers(t).isEmpty()) continue;
+            coins.put(t, game == null ? scoring.getTeamPoints(t) : game.getOrDefault("TEAM:" + t, 0));
+        }
+        List<String> order = new ArrayList<>(coins.keySet());
+        order.sort((a, b) -> coins.get(b).equals(coins.get(a)) ? Integer.compare(McmHud.teamIndex(a), McmHud.teamIndex(b))
+                : Integer.compare(coins.get(b), coins.get(a)));
+        boolean inGame = activeCtx != null && !activeCtx.done;
+        java.util.Set<String> out = inGame && activeExternal != null && gameListed("hud.pvp-games", activeExternal.id(), PVP_HUD_GAMES)
+                ? topHud.eliminated(activeCtx.participants()) : java.util.Set.of();
+        List<McmHud.TabTeam> rows = new ArrayList<>();
+        int rank = 0, prev = Integer.MIN_VALUE;
+        for (int i = 0; i < order.size(); i++) {
+            String t = order.get(i);
+            int c = coins.get(t);
+            if (c != prev) rank = i + 1;
+            prev = c;
+            List<McmHud.TabMember> ms = new ArrayList<>();
+            List<UUID> ids = scoring.registeredMembers(t);
+            ids.sort((a, b) -> scoring.playerName(a).compareToIgnoreCase(scoring.playerName(b)));
+            for (UUID u : ids) {
+                Player mp = Bukkit.getPlayer(u);
+                boolean dim = mp == null || !mp.isOnline()
+                        || (inGame && externalParticipants.contains(u) && (mp.isDead() || mp.getGameMode() == GameMode.SPECTATOR));
+                ms.add(new McmHud.TabMember(scoring.playerName(u), dim));
+            }
+            rows.add(new McmHud.TabTeam(t, rank, c, ms, out.contains(t)));
+        }
+        return rows;
+    }
 
     /** owner 2026-12-07: join/leave line per viewer (pack: team glyph, no pack: coloured square); staff/no team: grey. */
     private void presence(Player p, boolean joined) {
@@ -4526,7 +4605,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         LinkedHashMap<String, Integer> ranked = new LinkedHashMap<>();
         coins.entrySet().stream().sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
                 .forEach(e -> ranked.put(e.getKey(), e.getValue()));
-        int gameNo = championshipMode ? Math.min(playlist.size(), playlistIndex + 1) : 0;
+        int[] gc = gameCounter();
+        int gameNo = gc[0];
         boolean ext = !lobby && currentGame == GameType.EXTERNAL && activeExternal != null;
         String shortName = getConfig().getString("hud.event-short", "MCC");
         String code = getConfig().getString("hud.event-code", "");
@@ -4534,12 +4614,29 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         LinkedHashMap<String, Integer> eventRanked = new LinkedHashMap<>();
         totals.entrySet().stream().sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
                 .forEach(e -> eventRanked.put(e.getKey(), e.getValue()));
-        return new McmHud.State(event, lobby ? null : currentDisplay(), gameNo, championshipMode ? playlist.size() : 0, map,
+        return new McmHud.State(event, lobby ? null : currentDisplay(), gameNo, gc[1], map,
                 roundNumber, maxRounds, lines, ranked, !lobby, Bukkit.getOnlinePlayers().size(), lobby ? 1.0 : currentCoinMultiplier(),
                 ext ? externalFooter : null, shortName, ext ? externalRows : null,
                 !ext ? 0 : externalCoinBlock == com.mcm.api.McmGameContext.CoinBlock.HIDDEN ? 1
                         : externalCoinBlock == com.mcm.api.McmGameContext.CoinBlock.EVENT_TOTALS ? 2 : 0,
                 ext ? externalCoinSides : null, eventRanked);
+    }
+
+    /**
+     * owner 2026-12-15: "Game N/M" never counts the finale (Dodgebolt): 10 games + Dodgebolt reads 1/10 .. 10/10, and
+     * Dodgebolt itself shows no number. {n, m}; {0, 0} outside a championship or during the finale. In the lobby n is
+     * the next game (playlistIndex already points at it).
+     */
+    int[] gameCounter() {
+        if (!championshipMode || playlist.isEmpty()) return new int[]{0, 0};
+        int total = 0, no = 0;
+        for (int i = 0; i < playlist.size(); i++) {
+            if (isFinale(playlist.get(i))) continue;
+            total++;
+            if (i <= playlistIndex) no = total;
+        }
+        if (playlistIndex < playlist.size() && isFinale(playlist.get(playlistIndex))) return new int[]{0, total};
+        return new int[]{Math.max(1, Math.min(total, no)), total};
     }
 
     private void resetPlayer(Player p, GameMode gm) {
@@ -5093,9 +5190,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                     + " - your team's average ELO is over the cap, so every coin you earn is reduced.");
         }
         snapshotGamePoints();
-        String cardSub = championshipMode && !playlist.isEmpty()
-                ? ChatColor.YELLOW + "Round " + Math.min(playlistIndex + 1, playlist.size()) + " of " + playlist.size()
-                : ChatColor.YELLOW + "Get Ready!";
+        int[] gcCard = gameCounter();   // owner 2026-12-15: the finale is not counted
+        String cardSub = gcCard[0] > 0
+                ? ChatColor.YELLOW + "Round " + gcCard[0] + " of " + gcCard[1]
+                : championshipMode && gcCard[1] > 0 ? ChatColor.YELLOW + "Finale" : ChatColor.YELLOW + "Get Ready!";
         McmFx.titleCard(Bukkit.getOnlinePlayers(), ChatColor.GOLD + "" + ChatColor.BOLD + g.displayName(), cardSub);
         McmFx.sound(Bukkit.getOnlinePlayers(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.4f, 1.3f);
         McmFx.sound(Bukkit.getOnlinePlayers(), Sound.BLOCK_BELL_USE, 0.9f, 0.8f);
@@ -5115,6 +5213,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         totalDuration = 1;
         ExternalContext ctx = new ExternalContext(g);
         activeCtx = ctx;
+        topHud.gameStart(externalParticipants);   // owner 2026-12-15: team row = the teams in this game
         StringBuilder sideLog = new StringBuilder();
         for (Map.Entry<String, List<Player>> se : ctx.sides().entrySet()) {
             sideLog.append(sideLog.length() > 0 ? ", " : "").append(se.getKey()).append('=').append(se.getValue().size())
@@ -5262,6 +5361,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         @Override public void addKillCoins(UUID killer, double coins, UUID victim, String victimName, String reason) {
             if (done || killer == null) return;
             addCoins(killer, coins, reason);
+            topHud.kill(killer);   // owner 2026-12-15: top-right kill counter
             Player kp = Bukkit.getPlayer(killer);
             if (kp != null) CoinFeedback.kill(kp, victim, victimName, victim == null ? null : scoring.getTeam(victim), reason);
         }
@@ -5279,6 +5379,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             try { addObjectiveCoins(player, coins, banner, reason); }
             finally { CoinFeedback.reasonColor = null; }
         }
+
+        // owner 2026-12-15: top HUD hooks (see McmGameContext)
+        @Override public void hudRoundStart() { if (!done) topHud.roundStart(); }
+        @Override public void hudTeamEliminated(String sideKey) { if (!done) topHud.teamEliminated(sideKey); }
+        @Override public void hudTeamRevived(String sideKey) { if (!done) topHud.teamRevived(sideKey); }
+        @Override public void hudDeath(UUID player) { if (!done) topHud.death(player); }
+        @Override public void setHotbarStatus(Player p, net.kyori.adventure.text.Component c) { if (!done && p != null) topHud.setStatus(p.getUniqueId(), c); }
 
         @Override public void showObjectiveBanner(UUID player, String banner, String line2) {
             if (done || player == null) return;
@@ -5874,8 +5981,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         out.add(ChatColor.GOLD + "" + ChatColor.BOLD + "✦ MINECRAFT CHAMPIONSHIPS ✦");
         int online = 0;
         for (Player op : Bukkit.getOnlinePlayers()) if (!isStaff(op)) online++;
+        int[] gcHub = gameCounter();   // owner 2026-12-15: the finale is not counted
         String mode = championshipMode
-                ? ChatColor.YELLOW + "Event " + Math.min(playlistIndex + 1, playlist.size()) + "/" + playlist.size()
+                ? (gcHub[0] > 0 ? ChatColor.YELLOW + "Event " + gcHub[0] + "/" + gcHub[1] : ChatColor.YELLOW + "Finale")
                 : ChatColor.GREEN + "Lobby";
         out.add(ChatColor.GRAY + "Online: " + ChatColor.WHITE + online + ChatColor.DARK_GRAY + "  ┃  "
                 + ChatColor.GRAY + "Team Size: " + ChatColor.YELLOW + scoring.getMaxTeamSize() + ChatColor.DARK_GRAY + "  ┃  " + mode);
