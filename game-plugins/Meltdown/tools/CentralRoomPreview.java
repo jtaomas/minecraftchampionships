@@ -22,8 +22,8 @@ public final class CentralRoomPreview {
         String dir = args.length > 0 ? args[0] : ".";
         Md15LabGen g = Md15LabGen.generate();
         Md15LabGen.Room rm = g.rooms.get("CORE");
-        int x1 = rm.x0 - 3, z1 = rm.z0 - 3, x2 = rm.x0 + rm.size + 2, z2 = rm.z0 + rm.size + 2;
-        System.out.println("core size " + rm.size + " x0 " + rm.x0 + " z0 " + rm.z0 + " roof " + rm.roof + " stack " + g.core.x() + "," + g.core.y() + "," + g.core.z());
+        int x1 = rm.x0 - 3, z1 = rm.z0 - 3, x2 = rm.x0 + rm.sizeX + 2, z2 = rm.z0 + rm.sizeZ + 2;
+        System.out.println("core size " + rm.sizeX + " x0 " + rm.x0 + " z0 " + rm.z0 + " roof " + rm.roof + " stack " + g.core.x() + "," + g.core.y() + "," + g.core.z());
         System.out.println("origin " + x1 + " " + Md15LabGen.MIN_Y + " " + z1);
         dump(g, dir + "/core_full.mcmdump.gz", x1, z1, x2, z2, Md15LabGen.MAX_Y);
         dump(g, dir + "/core_cut.mcmdump.gz", x1, z1, x2, z2, Md15LabGen.WALK + 9);
@@ -64,7 +64,7 @@ public final class CentralRoomPreview {
     static long key(int x, int y, int z) { return ((long) x << 40) | ((long) (y & 0xff) << 32) | (z & 0xffffffffL); }
 
     static void audit(Md15LabGen g, Md15LabGen.Room rm) {
-        int ax = rm.x0, az = rm.z0, bx = rm.x0 + rm.size - 1, bz = rm.z0 + rm.size - 1;
+        int ax = rm.x0, az = rm.z0, bx = rm.x0 + rm.sizeX - 1, bz = rm.z0 + rm.sizeZ - 1;
         Set<Long> stackRing = new HashSet<>();
         for (int dx = -3; dx <= 3; dx++)
             for (int dz = -3; dz <= 3; dz++)

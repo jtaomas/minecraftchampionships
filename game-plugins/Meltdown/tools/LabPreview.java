@@ -30,7 +30,7 @@ public final class LabPreview {
         stacks.add(new int[]{g.core.x(), g.core.y(), g.core.z()});
         // capture rooms have a low ceiling at WALK+8: cut them below it so the previews show the floor
         for (Md15LabGen.Room rm : g.rooms.values())
-            if (rm.type == Md15LabGen.Type.CAPTURE) LOW.add(new int[]{rm.x0, rm.z0, rm.x0 + rm.size - 1, rm.z0 + rm.size - 1});
+            if (rm.type == Md15LabGen.Type.CAPTURE) LOW.add(new int[]{rm.x0, rm.z0, rm.x0 + rm.sizeX - 1, rm.z0 + rm.sizeZ - 1});
         dump(g, dir + "/lab_all.mcmdump.gz", Md15LabGen.MIN_X, Md15LabGen.MIN_Z, Md15LabGen.MAX_X, Md15LabGen.MAX_Z, stacks, true, Md15LabGen.ROOF - 1);
         for (Md15LabGen.Room rm : g.rooms.values()) {
             int[] b = rm.box;
@@ -83,12 +83,12 @@ public final class LabPreview {
 
     /** World block at a room wall side: along the wall, depth into the room (same maths as Md15LabGen.setLocal). */
     static String local(Md15LabGen g, Md15LabGen.Room rm, int side, int along, int depth, int y) {
-        int a = rm.x0, b = rm.z0, n = rm.size;
+        int a = rm.x0, b = rm.z0;
         return switch (side) {
             case Md15LabGen.N -> g.get(a + along, y, b + depth);
-            case Md15LabGen.SO -> g.get(a + along, y, b + n - 1 - depth);
+            case Md15LabGen.SO -> g.get(a + along, y, b + rm.sizeZ - 1 - depth);
             case Md15LabGen.W -> g.get(a + depth, y, b + along);
-            default -> g.get(a + n - 1 - depth, y, b + along);
+            default -> g.get(a + rm.sizeX - 1 - depth, y, b + along);
         };
     }
 
@@ -135,16 +135,33 @@ public final class LabPreview {
         if (g.rooms.size() != 31 || g.spawns.size() != 10) { System.out.println("AUDIT size: room/spawn count changed"); problems++; }
         for (Md15LabGen.Cp c : g.capturePoints) {
             Md15LabGen.Room rm = g.rooms.get(c.zone());
-            int mid = rm.size / 2;
-            if (c.x() != rm.x0 + mid || c.z() != rm.z0 + mid) { System.out.println("AUDIT size: capture " + c.id() + " not centred"); problems++; }
+            int mid = rm.sizeX / 2;
+            if (c.x() != rm.x0 + mid || c.z() != rm.z0 + rm.sizeZ / 2) { System.out.println("AUDIT size: capture " + c.id() + " not centred"); problems++; }
             // the pad's centre tile under the stack is the template's (14,14): it must land on the room centre
-            if (g.air(rm.x0 + mid, Md15LabGen.FLOOR, rm.z0 + mid)) { System.out.println("AUDIT size: capture pad of " + rm.id + " missing at centre"); problems++; }
+            if (g.air(rm.x0 + mid, Md15LabGen.FLOOR, rm.z0 + rm.sizeZ / 2)) { System.out.println("AUDIT size: capture pad of " + rm.id + " missing at centre"); problems++; }
         }
         for (Md15LabGen.Spawn sp : g.spawns) {
             Md15LabGen.Room rm = g.rooms.get(sp.zone());
-            int mid = rm.size / 2;
+            int mid = rm.len(rm.entranceSide) / 2;
             boolean ns = rm.entranceSide == Md15LabGen.N || rm.entranceSide == Md15LabGen.SO;
             if ((ns ? sp.x() - rm.x0 : sp.z() - rm.z0) != mid) { System.out.println("AUDIT size: spawn " + sp.id() + " not centred on its entrance"); problems++; }
+        }
+        return problems;
+    }
+
+    /**
+     * Rebuild T2.2 (owner 2026-12-15): the centre row and column are 45 wide (MCC's core is 43-45), so the core is 45 x 45,
+     * every column-3 room is 45 in x, every row-3 room 45 in z, all others 33; every gap between neighbours stays 3.
+     */
+    static int bandAudit(Md15LabGen g) {
+        int problems = 0;
+        for (Md15LabGen.Room rm : g.rooms.values()) {
+            int w = rm.draw[3] - rm.draw[0] + 1, d = rm.draw[5] - rm.draw[2] + 1;
+            int ew = rm.c == 3 ? 45 : 33, ed = rm.r == 3 ? 45 : 33;
+            if (w != ew || d != ed) { System.out.println("AUDIT band " + rm.id + " is " + w + "x" + d + ", want " + ew + "x" + ed); problems++; }
+            Md15LabGen.Room e = g.rooms.get(Md15LabGen.id(rm.r, rm.c + 1)), s = g.rooms.get(Md15LabGen.id(rm.r + 1, rm.c));
+            if (rm.c < 6 && e != null && e.draw[0] - rm.draw[3] - 1 != 3) { System.out.println("AUDIT band gap " + rm.id + "-" + e.id + " is " + (e.draw[0] - rm.draw[3] - 1)); problems++; }
+            if (rm.r < 6 && s != null && s.draw[2] - rm.draw[5] - 1 != 3) { System.out.println("AUDIT band gap " + rm.id + "-" + s.id + " is " + (s.draw[2] - rm.draw[5] - 1)); problems++; }
         }
         return problems;
     }
@@ -185,6 +202,7 @@ public final class LabPreview {
         }
         problems += shellAudit(g);
         problems += sizeAudit(g);
+        problems += bandAudit(g);
         // spawns
         for (Md15LabGen.Spawn s : g.spawns) {
             for (int dx = -1; dx <= 1; dx++)

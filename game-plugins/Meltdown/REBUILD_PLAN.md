@@ -93,7 +93,7 @@ Boards to produce: `spawn`, `ring_chem`, `ring_server`, `ring_tank`, `ring_store
 - [x] **T2.1 Size-relative templates.** (done 2026-12-15: templates drawn on 29 are centred by `T.o`; identical dump at 29) Rewrite the coordinates in `Md15LabRooms` against the interior size `n`
   instead of 1..27. No visual change at 27.
   - Accept: a 27 render is identical to before (block diff of the dumps).
-- [ ] **T2.2 Per-axis room sizes and the 45 band (P2a).** `Room.sizeX`/`sizeZ`; the centre row and column are 45 wide;
+- [x] **T2.2 Per-axis room sizes and the 45 band (P2a).** (done 2026-12-15: `Room.sizeX/sizeZ`, `start()/span()`; core 45, wings and end spawns 45 x 33; all gaps 3) `Room.sizeX`/`sizeZ`; the centre row and column are 45 wide;
   everything else shifts out; gaps stay 3 (tunnels 5). Files: `Md15LabGen`, `Md15Layout`, `Md15Map`, `Md15Teams`
   (spawn points), `Md15Minimap`.
   - Accept: the core is 45 x 45 and still today's design (scaled); every tunnel is 5; the `LabPreview` audit passes.
