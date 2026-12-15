@@ -225,6 +225,8 @@ final class McmTopHud {
      * The shader is made for 1.21 / 1.21.1 (protocol 767). With ViaVersion on the server another client version may join;
      * it would see the glyphs unmoved at the top centre, so it gets no overlay. Without ViaVersion everyone is 767.
      */
+    private static final java.util.Set<UUID> LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     static boolean shaderClient(Player p) {
         try {
             if (!viaLooked) {
@@ -237,7 +239,12 @@ final class McmTopHud {
             }
             if (viaApi == null || viaVersion == null) return true;
             Object v = viaVersion.invoke(viaApi, p.getUniqueId());
-            return !(v instanceof Integer i) || i < 0 || i == 767;
+            boolean ok = !(v instanceof Integer i) || i < 0 || i == 767;
+            // owner 2026-12-15: say once per player why the top HUD / team logo is or is not drawn
+            if (LOGGED.add(p.getUniqueId()))
+                org.bukkit.Bukkit.getLogger().info("[hud] " + p.getName() + " client protocol " + v + " (767 = 1.21/1.21.1): top HUD and team logo "
+                        + (ok ? "on" : "OFF, the shader only works on 1.21/1.21.1 clients"));
+            return ok;
         } catch (Throwable t) {
             return true;
         }
