@@ -164,7 +164,8 @@ final class PyramidGame implements McmGame, Listener {
     enum Status { ACTIVE, ENTOMBED, ESCAPED, TRAPPED, OFFLINE }
 
     static final class Run {
-        final UUID id; final String name; final PyramidTeam team; final int memberIdx;
+        final UUID id; final String name; final int memberIdx;
+        PyramidTeam team;                   // owner 2026-12-15: not final - an admin may move the player to another team
         Status status = Status.ACTIVE;
         Status beforeOffline;               // status to restore on rejoin
         boolean entered;                    // teleported into the dungeon at GO
@@ -632,6 +633,18 @@ final class PyramidGame implements McmGame, Listener {
     public boolean onLateJoin(Player player, McmGameContext context) {
         if (!running) return false;
         Run r = runs.get(player.getUniqueId());
+        if (r == null && context != null && context.participants().contains(player)) {
+            // owner 2026-12-15: a team member who was not online at the start (the core made him a participant) joins
+            // his team's run: into its pyramid now if the team is still inside, otherwise he is not taken in (false:
+            // he spectates without cancelling his team's boost). A team that was not in the game cannot take him.
+            PyramidTeam t = teams.get(McmFx.sideKeyOf(context, player));
+            if (t == null || t.state != PyramidTeam.State.INSIDE || phase == Phase.ENDING) return false;
+            r = new Run(player.getUniqueId(), player.getName(), t, t.members.size());
+            runs.put(r.id, r);
+            joinTeam(r, player, t);
+            plugin.getLogger().info("Sands of Time late join: " + player.getName() + " joins " + t.sideKey + " (" + phase + ")");
+            return true;
+        }
         if (r == null) {
             if (instances.isEmpty() || phase == Phase.PREPARING) return false;
             SpectatorGuard.makeSpectator(player, home(instances.get(0)));
@@ -652,6 +665,84 @@ final class PyramidGame implements McmGame, Listener {
         SpectatorGuard.makeSpectator(player, home(inst));
         player.sendMessage("§6Sands of Time: Pyramid §7— " + (r.status == Status.TRAPPED ? "§cyour team was locked in" : "you are out")
                 + "§7; you are spectating.");
+        return true;
+    }
+
+    /**
+     * owner 2026-12-15: puts run {@code r} on team {@code t} (members, marker colour) and into the game at once: before
+     * the hold he waits (the hold teleports everyone), during the hold he goes to the team's lobby, once the run is on
+     * he enters the team's pyramid at the start with a fresh kit.
+     */
+    private void joinTeam(Run r, Player p, PyramidTeam t) {
+        r.team = t;
+        if (!t.members.contains(r.id)) t.members.add(r.id);
+        r.marker = t.sideKey.startsWith("TEAM:") ? McmFx.carpetOf(t.color) : Material.WHITE_CARPET;
+        if (r.marker == null) r.marker = Material.WHITE_CARPET;
+        r.status = Status.ACTIVE;
+        r.beforeOffline = null;
+        r.entered = false;
+        r.carried = 0;
+        r.tombSlot = -1;
+        if (phase == Phase.PREPARING || t.inst == null) {
+            p.sendMessage("§6Sands of Time: Pyramid §7— §aYou're in! §7You run with " + t.label + "§7.");
+        } else if (phase == Phase.HOLD) {
+            reset(p, GameMode.ADVENTURE);
+            p.teleport(lobby(t.inst));
+            p.sendMessage("§6Sands of Time: Pyramid §7— §aYou're in! §7You run with " + t.label + "§7.");
+        } else {
+            enterDungeon(r, p);
+            p.sendMessage("§6Sands of Time: Pyramid §7— §aYou're in! §7You run with " + t.label + "§7.");
+            teamMsg(t, "§f" + r.name + " §7joined the run.", r.id);
+        }
+        hud();
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game; the move counts at once. What he carries
+     * (unbanked coins, sand, keys) stays with his old team as a loot pile where he stood (like a death, but all of it);
+     * his own banked coins and escape bonus are paid to the old team now (split-evenly off). If the new team is still
+     * inside its pyramid he enters it at the start with a fresh kit; otherwise (team not in the game, done or locked
+     * in) he spectates. The old team is checked for "everyone has left the pyramid".
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (!running) return true;
+        Run r = runs.get(p.getUniqueId());
+        if (r == null) return true;                       // not in this game: the core's late join takes him in
+        PyramidTeam old = r.team, nu = teams.get(newSideKey);
+        if (nu == old) return true;
+        try {
+            boolean live = phase == Phase.GRACE || phase == Phase.PLAYING;
+            if (live && r.status == Status.ACTIVE && r.entered && old.inst != null) {
+                List<ItemStack> loot = takeLoot(p);
+                if (r.carried > 0 || !loot.isEmpty()) {
+                    Location at = r.lastSafe != null && r.lastSafe.getWorld() != null && r.lastSafe.getWorld().equals(old.inst.world) ? r.lastSafe : p.getLocation();
+                    spawnGrave(old, r.name, at.clone(), r.carried, loot);
+                    teamMsg(old, "§e" + r.name + " §7moved to another team — their loot lies where they stood.", r.id);
+                }
+            }
+            if (r.status == Status.ENTOMBED) { freeTomb(r); unfreeze(p); }
+            r.carried = 0;
+            if (perCoin > 0 && !splitEvenly && r.bankedOwn > 0) {
+                ctx.addCoins(r.id, r.bankedOwn * perCoin, "Sands of Time: coins you banked");
+                r.bankedOwn = 0;
+            }
+            if (escapeBonus > 0 && r.status == Status.ESCAPED) ctx.addCoins(r.id, escapeBonus, "Sands of Time: escaped");
+            old.members.remove(r.id);
+            if (nu == null || nu.state != PyramidTeam.State.INSIDE || phase == Phase.ENDING) {
+                runs.remove(r.id);
+                PyramidInstance at = nu != null && nu.inst != null ? nu.inst : old.inst != null ? old.inst : instances.isEmpty() ? null : instances.get(0);
+                if (at != null) SpectatorGuard.makeSpectator(p, home(at));
+                p.sendMessage("§6Sands of Time: Pyramid §7— your new team is not in a pyramid any more; you are spectating.");
+            } else {
+                joinTeam(r, p, nu);
+            }
+            if (live) checkTeamDone(old);
+            hud();
+            plugin.getLogger().info("Sands of Time team change: " + p.getName() + " " + oldSideKey + " -> " + newSideKey);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("Sands of Time: team change of " + p.getName() + " failed: " + t);
+        }
         return true;
     }
 

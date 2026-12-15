@@ -224,8 +224,6 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     // owner 2026-12-15: team coins at the start of the game, so "this game" team rows count the coins each team was
     // actually credited (a player moved mid-game leaves his earlier coins with his old team)
     private final Map<String, Integer> gameStartTeams = new HashMap<>();
-    // owner 2026-12-15: team moves an admin made during a game that cannot move players live; applied when it ends ("" = no team)
-    private final Map<UUID, String> heldTeamMoves = new LinkedHashMap<>();
     private Runnable pendingRevealAfter;
     // Admin testing hooks: the core wait that is running now (round break, intermission, vote, reveal) and how to finish it
     private String pendingWaitLabel;
@@ -544,6 +542,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             if (op != null ? isStaff(op) : scoring.isMarkedSpectator(id) || staffByName(scoring.nameOf(id))) return true;
             return championshipMode && scoring.getTeam(id) == null;
         });
+        // owner 2026-12-15: a team member who joined mid-game but only spectates it (the game could not take him) does
+        // not count for the short-team boost, so his team keeps its boost for this game
+        scoring.setSittingOut(id -> activeCtx != null && currentGame == GameType.EXTERNAL && !externalParticipants.contains(id));
         getLogger().info("Teams: " + scoring.getActiveTeams() + " x up to " + scoring.getMaxTeamSize() + ", "
                 + scoring.registeredTotal() + " players registered (teams.yml).");
         importedDroppers = new ImportedDroppers(this);
@@ -884,64 +885,34 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
     /**
      * owner 2026-12-15 (MCC 4: a player moved mid-game showed his old team on everyone's screen while the server had
-     * the new one). A move of a player who is playing the running game: the game moves him itself if it can
-     * ({@link McmGame#onTeamChange}); otherwise the move waits until the game ends, unless the admin adds "now".
-     * Returns true when the move was held (nothing changed yet).
+     * the new one). Moving a player who is playing the running game: the game moves him too ({@link McmGame#onTeamChange}:
+     * side lists, scoreboard team, kit colour). Moves are always instant (owner: moving players is a normal part of the
+     * game). A game that cannot move him keeps its own team rules for him until it ends; his name tag still follows
+     * the new team. Coins he already earned stay with the old team; new coins go to the new one.
+     * Always returns false (nothing is held); kept as a hook before the team changes.
      */
     private boolean holdMidGameMove(CommandSender s, UUID id, String name, String team, boolean now) {
-        if (activeExternal == null || activeCtx == null || !externalParticipants.contains(id)) {
-            heldTeamMoves.remove(id);
-            return false;
-        }
+        if (activeExternal == null || activeCtx == null || !externalParticipants.contains(id)) return false;
         String old = scoring.getTeam(id);
-        if (java.util.Objects.equals(old, team)) { heldTeamMoves.remove(id); return false; }
-        String game = activeExternal.displayName();
-        String oldName = old == null ? "no team" : scoring.teamColor(old) + old + " Team" + ChatColor.YELLOW;
-        String newName = team == null ? "no team" : scoring.teamColor(team) + team + " Team" + ChatColor.YELLOW;
+        if (java.util.Objects.equals(old, team)) return false;
         Player online = Bukkit.getPlayer(id);
+        if (online == null) return false;   // offline: the game picks the new team up if he rejoins
         boolean handled = false;
-        if (online != null) {
-            try {
-                handled = activeExternal.onTeamChange(online, scoring.getSideKey(id), team == null ? "SOLO:" + id : "TEAM:" + team, activeCtx);
-            } catch (Throwable t) { getLogger().log(Level.WARNING, "onTeamChange failed", t); }
+        try {
+            handled = activeExternal.onTeamChange(online, scoring.getSideKey(id), team == null ? "SOLO:" + id : "TEAM:" + team, activeCtx);
+        } catch (Throwable t) { getLogger().log(Level.WARNING, "onTeamChange failed", t); }
+        if (!handled) {
+            hud.markMovedMidGame(name);
+            getLogger().warning(activeExternal.id() + " has no onTeamChange: " + name + " keeps the old team's rules in the game until it ends.");
+            s.sendMessage(ChatColor.GRAY + activeExternal.displayName() + " can't move players mid-game yet: it treats " + name
+                    + " as their old team until it ends (coins and name tag switch now).");
         }
-        if (handled) {
-            heldTeamMoves.remove(id);
-            s.sendMessage(ChatColor.YELLOW + game + " moved " + name + " to " + newName + " in the running game too. The coins they already earned stay with " + oldName + ".");
-            return false;
-        }
-        if (!now) {
-            heldTeamMoves.put(id, team == null ? "" : team);
-            s.sendMessage(ChatColor.YELLOW + name + " is playing " + game + " for " + oldName + ", and this game can't move players mid-game. "
-                    + "They move to " + newName + " when it ends, so the game, the sidebar and everyone's screen keep showing the same team. "
-                    + "Coins they earn until then go to " + oldName + ".");
-            s.sendMessage(ChatColor.GRAY + "To move them right now anyway: /mcm team set " + name + " " + (team == null ? "none" : team) + " force now");
-            return true;
-        }
-        heldTeamMoves.remove(id);
-        hud.markMovedMidGame(name);
-        s.sendMessage(ChatColor.GOLD + "Moved mid-game: name tags and coins switch to " + newName + ChatColor.GOLD + " now, but " + game
-                + " keeps its own team rules (teammates, win check) for " + name + " as " + oldName + ChatColor.GOLD + " until it ends. "
-                + "The coins they already earned stay with " + oldName + ChatColor.GOLD + ".");
         return false;
     }
 
-    /** A game ended: apply the team moves that were held for it. */
+    /** A game ended: name tags of players moved mid-game go back to normal handling. */
     private void applyHeldTeamMoves() {
         hud.clearMovedMidGame();
-        if (heldTeamMoves.isEmpty()) return;
-        Map<UUID, String> moves = new LinkedHashMap<>(heldTeamMoves);
-        heldTeamMoves.clear();
-        for (Map.Entry<UUID, String> e : moves.entrySet()) {
-            String team = e.getValue().isEmpty() ? null : e.getValue();
-            scoring.setTeam(e.getKey(), team);
-            String name = scoring.nameOf(e.getKey());
-            String tn = team == null ? "no team" : scoring.teamColor(team) + team + " Team" + ChatColor.YELLOW;
-            Player p = Bukkit.getPlayer(e.getKey());
-            if (p != null) p.sendMessage(ChatColor.YELLOW + "An admin put you on " + tn + ".");
-            for (Player op : Bukkit.getOnlinePlayers()) if (op.isOp()) op.sendMessage(ChatColor.GRAY + "Held team move done: " + name + " is now on " + tn + ChatColor.GRAY + ".");
-        }
-        refreshTeamViews();
     }
 
     private void refreshTeamViews() {
@@ -1078,7 +1049,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 refreshTeamViews();
             }
             case "set" -> {
-                if (args.length < 4) { s.sendMessage(ChatColor.YELLOW + "Usage: /mcm team set <player> <team|none> [force] [now]"); return; }
+                if (args.length < 4) { s.sendMessage(ChatColor.YELLOW + "Usage: /mcm team set <player> <team|none> [force]"); return; }
                 UUID id = scoring.findByName(args[2]);
                 if (id == null) { s.sendMessage(ChatColor.RED + "Unknown player: " + args[2] + " (they must have joined once)."); return; }
                 String name = scoring.nameOf(id);
@@ -1118,6 +1089,16 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                     if (force) scoring.setTeam(id, team);
                     s.sendMessage(ChatColor.GREEN + name + " is now on " + scoring.teamColor(team) + team + " Team" + ChatColor.GREEN + " (" + scoring.registeredCount(team) + "/" + scoring.getMaxTeamSize() + ").");
                     if (online != null) online.sendMessage(ChatColor.YELLOW + "An admin put you on " + scoring.teamColor(team) + team + " Team" + ChatColor.YELLOW + ".");
+                    // owner 2026-12-15: a player put on a team while a game runs (a late joiner, a substitute) plays the
+                    // running game from now (or its next round) instead of spectating the rest of it
+                    if (online != null && currentGame == GameType.EXTERNAL && activeCtx != null
+                            && !externalParticipants.contains(id) && online.getGameMode() == GameMode.SPECTATOR) {
+                        coreSpectators.remove(id);
+                        if (enterRunningGame(online, team)) {
+                            online.sendMessage(ChatColor.GREEN + "You join the game in progress.");
+                            s.sendMessage(ChatColor.GRAY + name + " joins " + activeExternal.displayName() + " in progress.");
+                        } else s.sendMessage(ChatColor.GRAY + activeExternal.displayName() + " can't take " + name + " mid-game; they spectate until it ends.");
+                    }
                 }
                 refreshTeamViews();
             }
@@ -1964,14 +1945,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     /** Admin Tools: print the team list (registered members, online or not) to the op. */
     /** Admin Tools "Move player": puts a player on a team (or none), ignoring the championship lock and team size. */
     void adminMoveTeam(Player admin, String playerName, String team) {
+        // the command also hands a spectating player to the running game (owner 2026-12-15)
         teamAdminCommand(admin, new String[]{"team", "set", playerName, team == null ? "none" : team, "force"});
-        UUID id = scoring.findByName(playerName);
-        Player target = id == null ? null : Bukkit.getPlayer(id);
-        if (target != null && team != null && championshipMode && currentGame == GameType.EXTERNAL
-                && target.getGameMode() == GameMode.SPECTATOR && !externalParticipants.contains(target.getUniqueId())) {
-            coreSpectators.remove(target.getUniqueId());
-            if (enterRunningGame(target, team)) target.sendMessage(ChatColor.GREEN + "You join the game in progress.");
-        }
         refreshTeamViews();
     }
 
@@ -5843,7 +5818,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         scoring.applyTabNames();
         refreshLobbyItems();
         if (hub != null) hub.refreshDisplays();
-        if (championshipMode && currentGame == GameType.EXTERNAL && p.getGameMode() == GameMode.SPECTATOR) {
+        if (currentGame == GameType.EXTERNAL && activeCtx != null && p.getGameMode() == GameMode.SPECTATOR) {
             final String team = tName;
             Bukkit.getScheduler().runTask(this, () -> {
                 if (!p.isOnline()) return;

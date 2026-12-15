@@ -1586,12 +1586,97 @@ public final class DodgeboltGame implements McmGame, Listener {
         queueCheck();
     }
 
+    /** owner 2026-12-15: the finalist group a side key plays in (the smaller half for a split side), or -1. */
+    private int groupForKey(String key) {
+        if (key == null || groups[0] == null || groups[1] == null) return -1;
+        if (key.equals(groups[0].key)) return 0;
+        if (key.equals(groups[1].key)) return 1;
+        if (groups[0].key == null && key.equals(splitKey)) return groups[0].members.size() <= groups[1].members.size() ? 0 : 1;
+        return -1;
+    }
+
+    /** owner 2026-12-15: a finalist who is not on the deck right now joins his group's round while it is still counting down. */
+    private boolean joinCountdown(Player p, int g) {
+        if (state != State.COUNTDOWN || g < 0 || alive.contains(p.getUniqueId())) return false;
+        int idx = aliveCount(g);
+        preparePlayer(p, g);
+        p.teleport(arena.spawn(g, idx, Math.max(idx + 1, onlineMembers(g).size())));
+        alive.add(p.getUniqueId());
+        groupOf.put(p.getUniqueId(), g);
+        updateSidebar();
+        return true;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game. Moved between the two finalist teams while the
+     * round counts down, he switches sides at once. In a live round he leaves the deck (his bolts go back to his old
+     * side, no elimination coins), watches from the stands and fights for his new team from the next round. Moved to
+     * a team that is not in the finale, he watches. If he was the last one alive on his old side, that side loses the
+     * round like on a quit.
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (state == State.IDLE || arena == null || groups[0] == null || groups[1] == null || newSideKey == null) return false;
+        UUID u = p.getUniqueId();
+        int oldG = -1;
+        for (int g = 0; g < 2; g++) if (groups[g].members.contains(u)) oldG = g;
+        if (oldG >= 0 && groups[oldG].key == null && newSideKey.equals(splitKey)) return true;   // stays in the split side
+        if (oldG >= 0) groups[oldG].members.remove(u);
+        int newG = groupForKey(newSideKey);
+        if (newG >= 0 && newG == oldG) { groups[oldG].members.add(u); return true; }
+        if (newG >= 0) groups[newG].members.add(u);
+        plugin.getLogger().info("Dodgebolt team change: " + p.getName() + " " + oldSideKey + " -> " + newSideKey + " (group " + oldG + " -> " + newG + ", " + state + ")");
+        try {
+            boolean wasAlive = alive.contains(u);
+            if (wasAlive && state == State.COUNTDOWN && newG >= 0) {
+                alive.remove(u);
+                joinCountdown(p, newG);
+                p.sendMessage(ChatColor.GOLD + "You were moved to " + groups[newG].label() + ChatColor.GOLD + " - you fight for them this round.");
+            } else {
+                if (wasAlive) {
+                    alive.remove(u);
+                    int held = boltsHeld(p);
+                    p.getInventory().clear();
+                    p.setItemOnCursor(null);
+                    if (oldG >= 0 && state == State.LIVE) for (int i = 0; i < held; i++) spawnArrow(oldG);
+                    toCrowd(p, null);
+                }
+                if (newG >= 0) groupOf.put(u, newG); else groupOf.remove(u);
+                p.sendMessage(ChatColor.GOLD + "You were moved to " + c.sideLabel(newSideKey) + ChatColor.GOLD
+                        + (newG >= 0 ? " - you fight for them from the next round." : " - they are not in the finale, you watch from the stands."));
+            }
+            if (oldG >= 0 && wasAlive && (state == State.LIVE || state == State.COUNTDOWN) && !testMode) {
+                final int og = oldG;
+                later(() -> {
+                    if ((state == State.LIVE || state == State.COUNTDOWN) && aliveCount(og) == 0 && groups[og].members.isEmpty())
+                        endRound(1 - og, null);   // nobody left on the old side at all: it loses the round
+                    else queueCheck();
+                }, 1L);
+            }
+            updateSidebar();
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Dodgebolt team change of " + p.getName() + " failed: " + ex);
+        }
+        return true;
+    }
+
+    /**
+     * A player who joins while the finale runs. owner 2026-12-15: a member of a finalist team plays: in the current
+     * round if it is still counting down, otherwise from the next round (startRound takes every online member).
+     */
     @Override
     public boolean onLateJoin(Player player, McmGameContext context) {
         if (state == State.IDLE || arena == null) return false;
         UUID u = player.getUniqueId();
         boolean finalist = false;
-        for (int g = 0; g < 2; g++) if (groups[g] != null && groups[g].members.contains(u)) finalist = true;
+        int myG = -1;
+        for (int g = 0; g < 2; g++) if (groups[g] != null && groups[g].members.contains(u)) { finalist = true; myG = g; }
+        if (finalist && groups[myG].key != null) {
+            // owner 2026-12-15: moved to another team while offline: re-file him under his current team
+            String key = null;
+            try { key = McmFx.sideKeyOf(context, player); } catch (RuntimeException ignored) { }
+            if (key != null && !key.equals(groups[myG].key)) { groups[myG].members.remove(u); groupOf.remove(u); finalist = false; myG = -1; }
+        }
         if (!finalist && ctx != null && context.participants().contains(player)) {
             // Only the two finalist teams play the finale: a late team member is a finalist only if his team is one of
             // them (or the side that was split into two halves, where he joins the smaller half).
@@ -1605,9 +1690,15 @@ public final class DodgeboltGame implements McmGame, Listener {
             if (target >= 0) {
                 groups[target].members.add(u);
                 finalist = true;
+                myG = target;
                 plugin.getLogger().info("Dodgebolt late join: " + player.getName() + " is a finalist for " + ChatColor.stripColor(groups[target].name));
             }
         }
+        if (finalist && context.participants().contains(player) && joinCountdown(player, myG)) {
+            player.sendMessage(ChatColor.GOLD + "You're in! " + ChatColor.GRAY + "You fight for " + groups[myG].label() + ChatColor.GRAY + " this round.");
+            return true;
+        }
+        if (alive.contains(u)) return true;
         toCrowd(player, null);
         player.sendMessage(ChatColor.GOLD + (finalist
                 ? "The Dodgebolt finale is under way - watch this round from the stands, you fight from the next round."

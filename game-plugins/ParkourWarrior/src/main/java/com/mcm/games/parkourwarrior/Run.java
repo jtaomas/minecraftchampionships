@@ -12,7 +12,7 @@ final class Run {
 
     final UUID id;
     final String name;
-    final String sideKey;
+    String sideKey;   // owner 2026-12-15: not final - a mid-game team move changes it
     final int spawnIndex;
     Status status = Status.ACTIVE;
     boolean online = true;

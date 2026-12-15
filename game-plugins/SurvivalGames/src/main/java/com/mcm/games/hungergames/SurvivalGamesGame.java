@@ -845,23 +845,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             List<Player> grp = groups.get(g);
             for (int j = 0; j < grp.size(); j++) {
                 Player p = grp.get(j);
-                if (p.isDead()) p.spigot().respawn();
-                Location spawn = pad.slots().get(j % pad.slots().size()).clone();
-                p.leaveVehicle();
-                p.teleport(spawn);
-                p.setGameMode(GameMode.ADVENTURE);   // owner 2026-12-15: nobody places or breaks blocks; crafting tables are found on the map
-                resetMaxHealth(p);
-                p.setHealth(DEFAULT_MAX_HEALTH);
-                p.setAbsorptionAmount(0.0);
-                p.setFireTicks(0);
-                p.setFallDistance(0f);
-                for (PotionEffect eff : p.getActivePotionEffects()) p.removePotionEffect(eff.getType());
-                p.setFoodLevel(20);
-                p.setSaturation(20.0f); // MCC 8+: full saturation at start
-                p.setLevel(INFINITE_XP_LEVEL);
-                p.setExp(0f);
-                p.getInventory().clear();
-                giveStarterKit(p);
+                readyPlayer(p, pad.slots().get(j % pad.slots().size()).clone());
             }
         }
         unloadPreviousRuntimeWorld();
@@ -965,6 +949,26 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 scheduledCrateElapsed.add(scheduledCrateElapsed.get(scheduledCrateElapsed.size() - 1) + 2);
             }
         }
+    }
+
+    /** Teleport a player to his start spot with full health and the starter kit (round start and late joiners). */
+    private void readyPlayer(Player p, Location spawn) {
+        if (p.isDead()) p.spigot().respawn();
+        p.leaveVehicle();
+        p.teleport(spawn);
+        p.setGameMode(GameMode.ADVENTURE);   // owner 2026-12-15: nobody places or breaks blocks; crafting tables are found on the map
+        resetMaxHealth(p);
+        p.setHealth(DEFAULT_MAX_HEALTH);
+        p.setAbsorptionAmount(0.0);
+        p.setFireTicks(0);
+        p.setFallDistance(0f);
+        for (PotionEffect eff : p.getActivePotionEffects()) p.removePotionEffect(eff.getType());
+        p.setFoodLevel(20);
+        p.setSaturation(20.0f); // MCC 8+: full saturation at start
+        p.setLevel(INFINITE_XP_LEVEL);
+        p.setExp(0f);
+        p.getInventory().clear();
+        giveStarterKit(p);
     }
 
     private void giveStarterKit(Player p) {
@@ -2098,7 +2102,15 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             }
         }
 
-        String victimSide = sideOfPlayer.get(victimId);
+        checkSideOut(sideOfPlayer.get(victimId));
+
+        // MCC milestone line: "Only 5 players remain!" (5 down to 2)
+        if (alive.size() >= 2 && alive.size() <= 5 && startPlayers > 5) ctx.broadcast(ChatColor.AQUA + "[⚠] Only " + alive.size() + " players remain!");
+        checkWinCondition();
+    }
+
+    /** The side has nobody left alive: it is out (elimination order + "team eliminated" chat). */
+    private void checkSideOut(String victimSide) {
         if (victimSide != null && !isSideAlive(victimSide) && !eliminationOrder.contains(victimSide)) {
             eliminationOrder.add(victimSide);
             int remainingSides = countLivingSides();
@@ -2110,10 +2122,6 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 if (tp != null) tp.sendMessage(placeMsg);
             }
         }
-
-        // MCC milestone line: "Only 5 players remain!" (5 down to 2)
-        if (alive.size() >= 2 && alive.size() <= 5 && startPlayers > 5) ctx.broadcast(ChatColor.AQUA + "[⚠] Only " + alive.size() + " players remain!");
-        checkWinCondition();
     }
 
     /** MCC airdrop chat, per player with their own distance: "Airdrop incoming/landed N blocks from you!", "Airdrop looted by Team Name N blocks from you!". */
@@ -2989,6 +2997,125 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 e.getPlayer().setGameMode(GameMode.SPECTATOR);
             }
         });
+    }
+
+    private boolean nextRoundExists() { return roundIndex + 1 < roundMaps.size(); }
+
+    private void spectateArena(Player p) {
+        p.getInventory().clear();
+        p.setGameMode(GameMode.SPECTATOR);
+        if (world != null) p.teleport(new Location(world, activeCenterX() + 0.5, activeCenterY() + 14.0, activeCenterZ() + 0.5));
+    }
+
+    /** A living teammate on the given side (not the player himself), or null. */
+    private Player livingMate(String side, UUID self) {
+        if (side == null) return null;
+        for (UUID u : alive) {
+            if (u.equals(self) || !side.equals(sideOfPlayer.get(u))) continue;
+            Player m = Bukkit.getPlayer(u);
+            if (m != null && m.isOnline() && m.getGameMode() != GameMode.SPECTATOR && world != null && m.getWorld().equals(world)) return m;
+        }
+        return null;
+    }
+
+    /**
+     * owner 2026-12-15: a team member who joins (or is put on a team) while Survival Games runs gets to PLAY. Before
+     * PvP (countdown / grace) he spawns next to a living teammate with the starter kit. While a map is being built or
+     * between rounds he plays from the next round (onArenaBuilt reads ctx.sides()). Once PvP is on, or when his whole
+     * team is dead, he plays from the next round if there is one; in the last round he sits out (return false: the
+     * core makes him a non-participant spectator and his team keeps its short-team boost).
+     */
+    @Override
+    public boolean onLateJoin(Player p, McmGameContext c) {
+        if (!running || ctx == null || finished.get()) return false;
+        UUID id = p.getUniqueId();
+        if (alive.contains(id)) return true;   // already playing
+        String side = null;
+        try { side = McmFx.sideKeyOf(c, p); } catch (RuntimeException ignored) { }
+        if (side == null || !c.participants().contains(p)) return false;
+        try {
+            if (phase == Phase.BUILDING || phase == Phase.BETWEEN_ROUNDS) {
+                if (world != null) spectateArena(p);
+                p.sendMessage(ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You play from the next round.");
+                plugin.getLogger().info("SG late join: " + p.getName() + " queued for the next round (" + side + ")");
+                return true;
+            }
+            if (phase == Phase.COUNTDOWN || phase == Phase.GRACE) {
+                Player mate = livingMate(side, id);
+                if (mate != null) {
+                    sideOfPlayer.put(id, side);
+                    remember(id, p);
+                    alive.add(id);
+                    startPlayers++;
+                    readyPlayer(p, mate.getLocation().clone());
+                    p.sendMessage(ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You spawned next to " + mate.getName() + ".");
+                    plugin.getLogger().info("SG late join: " + p.getName() + " joins round " + (roundIndex + 1) + " next to " + mate.getName());
+                    updateSidebar();
+                    return true;
+                }
+            }
+            if (nextRoundExists()) {
+                if (world != null) spectateArena(p);
+                p.sendMessage(ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You play from round " + (roundIndex + 2) + " - spectating until then.");
+                plugin.getLogger().info("SG late join: " + p.getName() + " queued for round " + (roundIndex + 2));
+                return true;
+            }
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("SG late join of " + p.getName() + " failed: " + ex);
+        }
+        plugin.getLogger().info("SG late join: " + p.getName() + " sits out (last round, PvP on or no living teammate)");
+        return false;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game: he plays for the new team at once (team
+     * glow, friendly fire, placements and the boots colour follow sideOfPlayer). Before PvP he is put next to a living
+     * new teammate. Once PvP is on he keeps fighting where he stands if the new team is still alive; if it is already
+     * out he drops his items and spectates (from the next round he plays for it). If he was the last one alive on his
+     * old team, that team is out like on a death.
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (!running || ctx == null || newSideKey == null) return false;
+        UUID id = p.getUniqueId();
+        String old = sideOfPlayer.get(id);
+        if (old == null || old.equals(newSideKey)) return true;   // not in this round: the next round reads ctx.sides()
+        boolean pvpOn = phase == Phase.ACTIVE || phase == Phase.LAST_STAND;
+        boolean newSideAlive = isSideAlive(newSideKey);
+        Player mate = livingMate(newSideKey, id);
+        sideOfPlayer.put(id, newSideKey);
+        playerSides.put(id, newSideKey);
+        plugin.getLogger().info("SG team change: " + p.getName() + " " + old + " -> " + newSideKey + " (" + phase + ")");
+        if (!alive.contains(id)) return true;
+        try {
+            ItemStack boots = p.getInventory().getBoots();
+            if (boots != null && boots.getItemMeta() instanceof LeatherArmorMeta lm) {
+                ChatColor cc = newSideKey.startsWith("TEAM:") ? ctx.teamColor(newSideKey.substring(5)) : null;
+                lm.setColor(teamColorToBukkit(cc));
+                boots.setItemMeta(lm);
+                p.getInventory().setBoots(boots);
+            }
+            if (pvpOn && !newSideAlive) {
+                alive.remove(id);
+                lastAttacker.remove(id);
+                clearGlowing(p);
+                dropInventoryOnQuit(p);
+                spectateArena(p);
+                p.sendMessage(ChatColor.AQUA + "You were moved to " + ctx.sideLabel(newSideKey) + ChatColor.AQUA + " - they are out of this round"
+                        + (nextRoundExists() ? "; you play with them from the next round." : "."));
+            } else {
+                if (!pvpOn && mate != null) p.teleport(mate.getLocation());
+                p.sendMessage(ChatColor.AQUA + "You were moved to " + ctx.sideLabel(newSideKey) + ChatColor.AQUA + " - you now play for them.");
+            }
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("SG team change of " + p.getName() + " failed: " + ex);
+        }
+        if (pvpOn) {
+            checkSideOut(old);
+            checkWinCondition();
+        }
+        updateSidebar();
+        return true;
     }
 
     @EventHandler

@@ -532,12 +532,11 @@ public final class ParkourTagGame implements McmGame, Listener {
             // A team member who was not online at the start joins his team's side now, so every later round (which
             // takes the side's online members when it starts) includes him. A team that had nobody online at the
             // start is not in the schedule, so he cannot be added.
-            String key = com.mcm.api.McmFx.sideKeyOf(context, player);
-            for (Side sd : sides) {
-                if (!(sd.key.equals(key) || sd.key.startsWith(key + "#"))) continue;
-                if (side == null || sd.members.size() < side.members.size()) side = sd;
-            }
+            side = sideForKey(com.mcm.api.McmFx.sideKeyOf(context, player));
             if (side == null) return false;
+            // owner 2026-12-15: with no round left for him he is not taken in (false: he spectates and does not cancel
+            // his team's short-team boost)
+            if (phase != Phase.BUILDING && phase != Phase.INTRO && roundIndex + 1 >= schedule.size()) return false;
             side.members.add(u);
             sideOf.put(u, side);
             everyone.add(u);
@@ -562,6 +561,73 @@ public final class ParkourTagGame implements McmGame, Listener {
         }
         SpectatorGuard.makeSpectator(player, spectatorSpot(0));
         player.sendMessage("§6Parkour Tag §7is in progress - you are spectating.");
+        return true;
+    }
+
+    /** owner 2026-12-15: the side that plays for {@code key} (a split lone team: its smaller half), or null. */
+    private Side sideForKey(String key) {
+        if (key == null) return null;
+        Side side = null;
+        for (Side sd : sides) {
+            if (!(sd.key.equals(key) || sd.key.startsWith(key + "#"))) continue;
+            if (side == null || sd.members.size() < side.members.size()) side = sd;
+        }
+        return side;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game; the move counts at once. He leaves his old
+     * side (and this round's match, like a quit: a hunter slot goes empty, a runner is no longer counted) and joins
+     * the new team's side. The current round is already set up (cages, hunters, benches), so he watches it and plays
+     * for the new side from the next round; before the first round he simply waits with everyone. A team that is not
+     * in the schedule cannot take him: he spectates.
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (!running || world == null) return true;
+        UUID u = p.getUniqueId();
+        Side old = sideOf.get(u);
+        if (old == null) return true;                     // not in this game: the core's late join takes him in
+        try {
+            Side nu = sideForKey(newSideKey);
+            if (nu == old) return true;
+            old.members.remove(u);
+            sideOf.remove(u);
+            if (nu != null) {
+                if (!nu.members.contains(u)) nu.members.add(u);
+                sideOf.put(u, nu);
+            }
+            Match m = matchOf.remove(u);
+            frozen.remove(u);
+            stopVision(u);
+            if (m != null) {
+                for (int i = 0; i < 2; i++) {
+                    m.alive.get(i).remove(u);
+                    m.runners.get(i).remove(u);
+                    m.members.get(i).remove(u);
+                    if (u.equals(m.hunter[i])) {
+                        m.hunter[i] = null;
+                        messageMatch(m, "§7The " + m.side[i].label + " §7hunter switched teams.");
+                    }
+                }
+                m.benched.remove(u);
+            }
+            if (phase == Phase.BUILDING || phase == Phase.INTRO) {
+                p.sendMessage("§6Parkour Tag §7- you now play for " + (nu == null ? "§7nobody (your new team is not in this game)" : nu.label) + "§7.");
+            } else if (phase != Phase.IDLE) {
+                roles.put(u, Role.BYE);
+                clearPlayer(p);
+                SpectatorGuard.makeSpectator(p, spectatorSpot(mapBlockForRound(roundIndex) * arenaCount));
+                p.sendMessage(nu == null ? "§6Parkour Tag §7- your new team is not in this game: you spectate."
+                        : "§6Parkour Tag §7- you now play for " + nu.label + "§7: watch this round, you play from the next round.");
+            }
+            plugin.getLogger().info("Parkour Tag team change: " + p.getName() + " " + oldSideKey + " -> " + newSideKey);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (running && phase == Phase.LIVE && allMatchesDone()) endRound(false);
+            });
+        } catch (Throwable t) {
+            plugin.getLogger().warning("Parkour Tag: team change of " + p.getName() + " failed: " + t);
+        }
         return true;
     }
 

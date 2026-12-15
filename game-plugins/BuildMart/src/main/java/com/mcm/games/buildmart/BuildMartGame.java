@@ -334,22 +334,69 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
     @Override
     public boolean onLateJoin(Player p, McmGameContext c) {
         if (!running) return false;
-        String side = null;
-        String team = c.teamOf(p.getUniqueId());
-        if (team != null && teams.containsKey("TEAM:" + team)) side = "TEAM:" + team;
-        else if (team != null && teams.size() < MallMap.ROOMS && c.participants().contains(p)) {
-            // the whole team was missing at the start: it gets the next free build zone now
-            side = "TEAM:" + team;
-            Team t = new Team(side, teams.size());
-            teams.put(side, t);
-            for (int s = 0; s < 3; s++) setSlot(t, s, galleryEnabled ? null : nextBuild(t), false);
-            plugin.getLogger().info("Build Mart late join: " + side + " gets build zone " + t.room);
-        }
+        String side = sideFor(c, McmFx.sideKeyOf(c, p), c.participants().contains(p));
         if (side == null) return false;
         sideOf.put(p.getUniqueId(), side);
         preparePlayer(p);
         p.teleport(roomSpawn(teams.get(side)));
+        p.sendMessage("§aYou're in! §7You build with your team."); // owner 2026-12-15
         updateSidebar();
+        return true;
+    }
+
+    /**
+     * The build zone side for {@code key}: the team's zone, or (when {@code mayOpen}) the next free zone for a team that
+     * had nobody online at the start. Null for solo players or when every zone is taken.
+     */
+    private String sideFor(McmGameContext c, String key, boolean mayOpen) {
+        if (key == null || !key.startsWith("TEAM:")) return null;
+        if (teams.containsKey(key)) return key;
+        if (!mayOpen || teams.size() >= MallMap.ROOMS) return null;
+        // the whole team was missing at the start: it gets the next free build zone now
+        Team t = new Team(key, teams.size());
+        teams.put(key, t);
+        for (int s = 0; s < 3; s++) setSlot(t, s, galleryEnabled ? null : nextBuild(t), false);
+        plugin.getLogger().info("Build Mart: " + key + " gets build zone " + t.room);
+        return key;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game; the move counts at once. He keeps the blocks
+     * he carries, gets the new team's shopping list and goes to the new team's build zone (a team with no zone yet gets
+     * the next free one). With no zone for the new side (solo, or all zones taken) he spectates in the mall.
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (!running) return true;
+        UUID id = p.getUniqueId();
+        if (!sideOf.containsKey(id)) return true;          // not in this game: the core's late join takes him in
+        try {
+            trolley.reclaim(p, false);
+            locator.clear(p);
+            if (roomFliers.remove(id)) { p.setFlying(false); p.setAllowFlight(false); }
+            String side = sideFor(c, newSideKey, true);
+            if (side == null) {
+                sideOf.remove(id);
+                p.getInventory().clear();
+                p.setGameMode(GameMode.SPECTATOR);
+                p.teleport(arrive());
+                p.sendMessage("§7Your new team has no build zone in this game - you spectate.");
+            } else {
+                sideOf.put(id, side);
+                Team t = teams.get(side);
+                if (p.getGameMode() == GameMode.SPECTATOR) preparePlayer(p);
+                else {
+                    trolley.giveBack(p);
+                    if (bookEnabled) p.getInventory().setItem(8, book(t));
+                }
+                p.teleport(roomSpawn(t));
+                p.sendMessage("§aYou now build for " + c.sideLabel(side) + "§a.");
+            }
+            updateSidebar();
+            plugin.getLogger().info("Build Mart team change: " + p.getName() + " " + oldSideKey + " -> " + newSideKey);
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "Build Mart team change of " + p.getName() + " failed", t);
+        }
         return true;
     }
 

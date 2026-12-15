@@ -41,9 +41,9 @@ public interface McmGame {
 
     /**
      * An admin moves a participant to another team while this game runs. Called before the core changes the team.
-     * Return true if the game moved the player itself (its side lists, scoreboard teams, kit colours); the core then
-     * applies the move at once. Default false: the core holds the move until the game ends (unless the admin adds
-     * "now"), so the game, the sidebar and everyone's screen keep showing the same team.
+     * Return true if the game moved the player itself (its side lists, scoreboard teams, kit colours). The core always
+     * applies the move right after this call (owner 2026-12-15: moves are instant). Default false: the game keeps
+     * treating him as his old team until it ends (his name tag and new coins still follow the new team).
      * @param oldSideKey "TEAM:Red" / "SOLO:uuid"   @param newSideKey the same form ("SOLO:uuid" = no team)
      */
     default boolean onTeamChange(Player player, String oldSideKey, String newSideKey, McmGameContext ctx) { return false; }

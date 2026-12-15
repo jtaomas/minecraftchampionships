@@ -973,6 +973,13 @@ public final class MccSkyBattleGame implements McmGame {
             }
         }
 
+        checkSideOut(side);
+        updateSidebar();
+        checkEnd();
+    }
+
+    /** The side has nobody left alive: it is out of this round (placement + "team eliminated" messages). */
+    private void checkSideOut(String side) {
         if (side != null && !eliminatedSides.contains(side)) {
             boolean any = false;
             for (UUID u : sideMembers.getOrDefault(side, List.of())) if (alive.contains(u)) { any = true; break; }
@@ -987,8 +994,6 @@ public final class MccSkyBattleGame implements McmGame {
                 }
             }
         }
-        updateSidebar();
-        checkEnd();
     }
 
     List<String> aliveSides() {
@@ -1280,13 +1285,172 @@ public final class MccSkyBattleGame implements McmGame {
         }
     }
 
+    /**
+     * owner 2026-12-15: a team member who joins (or is put on a team) while Sky Battle runs gets to PLAY: during the
+     * pre-round countdown he spawns on his team's island with the kit right away; once the fight is on (no mid-fight
+     * drop-ins) he spectates and plays from the next round. In the last round there is no next round: return false so
+     * the core makes him a non-participant spectator (his team keeps its short-team boost).
+     */
     @Override
     public boolean onLateJoin(Player player, McmGameContext context) {
-        if (state == State.IDLE || state == State.PREPARING || map.world() == null || map.model() == null) return false;
-        player.getInventory().clear();
-        makeSpectator(player, map.overview());
-        player.sendMessage("§e[▶] " + ChatColor.GRAY + "Sky Battle is running - you are spectating.");
+        if (state == State.IDLE || state == State.ENDING || ctx == null) return false;
+        UUID u = player.getUniqueId();
+        String side = null;
+        try { side = McmFx.sideKeyOf(context, player); } catch (RuntimeException ignored) { }
+        boolean member = sideOf.containsKey(u);
+        if (!member && (side == null || !context.participants().contains(player))) {
+            // not on a team: plain spectator (old behaviour)
+            if (state == State.PREPARING || map.world() == null || map.model() == null) return false;
+            player.getInventory().clear();
+            makeSpectator(player, map.overview());
+            player.sendMessage("§e[▶] " + ChatColor.GRAY + "Sky Battle is running - you are spectating.");
+            return true;
+        }
+        boolean nextRoundExists = round < settings.rounds || state == State.PREPARING || round == 0;
+        boolean canJoinNow = state == State.COUNTDOWN || state == State.PREPARING;
+        if (!canJoinNow && !nextRoundExists) {
+            plugin.getLogger().info("[SBM] late join: " + player.getName() + " - last round running, sits out");
+            if (member) {   // owner 2026-12-15: a returning member keeps watching, as before
+                if (map.world() == null || map.model() == null) return false;
+                player.getInventory().clear();
+                makeSpectator(player, map.overview());
+                player.sendMessage("§e[▶] " + ChatColor.GRAY + "This is the last round - you are spectating.");
+                return true;
+            }
+            return false;
+        }
+        if (!member) {
+            addToSide(u, side == null ? "SOLO:" + u : side);
+            names.put(u, player.getName());
+            totalPlayers++;
+        } else if (side != null && !side.equals(sideOf.get(u))) {
+            moveSide(u, sideOf.get(u), side);
+        }
+        if (state == State.COUNTDOWN && map.model() != null && !alive.contains(u)) {
+            // the fight has not started: spawn on the team's island now
+            alive.add(u);
+            roundPlayers++;
+            String s = sideOf.get(u);
+            if (s != null && eliminatedSides.remove(s)) sidePlace.remove(s);   // quit in the countdown and came back
+            preparePlayer(player);
+            player.teleport(spawnFor(sideOf.get(u)));
+            giveKit(player);
+            updateSidebar();
+            player.sendMessage("§a[▶] You're in! " + ChatColor.GRAY + "You play this round with your team.");
+            plugin.getLogger().info("[SBM] late join: " + player.getName() + " plays round " + round + " (" + sideOf.get(u) + ")");
+            return true;
+        }
+        if (state == State.PREPARING) {
+            // the map is being built: beginRound() puts him on his island with everybody else
+            if (map.world() != null && map.model() != null) makeSpectator(player, map.overview());
+            player.sendMessage("§a[▶] You're in! " + ChatColor.GRAY + "You play from the next round.");
+            plugin.getLogger().info("[SBM] late join: " + player.getName() + " queued for the next round (map building)");
+            return true;
+        }
+        if (alive.contains(u)) return true;   // still playing (should not happen: quitters are eliminated)
+        if (map.world() != null && map.model() != null) { player.getInventory().clear(); makeSpectator(player, map.overview()); }
+        player.sendMessage("§a[▶] You're in! " + ChatColor.GRAY + "You play from round " + (round + 1) + " - spectating until then.");
+        plugin.getLogger().info("[SBM] late join: " + player.getName() + " queued for round " + (round + 1));
         return true;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game: he plays for the new team at once (sides,
+     * Team Barrel, glow, Skymart wallet and kit colours follow sideOf). Before the fight he is moved to the new team's
+     * island; in the fight he keeps fighting where he stands for the new team, unless the new team is already out of
+     * this round (then he spectates and plays for it from the next round). If he was the last one alive on his old
+     * team, that team is eliminated like on a death.
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext context) {
+        if (state == State.IDLE || ctx == null || newSideKey == null) return false;
+        UUID u = p.getUniqueId();
+        String old = sideOf.get(u);
+        if (old == null) {
+            if (!context.participants().contains(p)) return true;
+            addToSide(u, newSideKey);
+            names.put(u, p.getName());
+            totalPlayers++;
+            return true;
+        }
+        if (old.equals(newSideKey)) return true;
+        ChatColor oldColour = colourOfPlayer(u);
+        boolean newTeamAlive = !eliminatedSides.contains(newSideKey) && aliveCount(newSideKey) > 0;
+        moveSide(u, old, newSideKey);
+        plugin.getLogger().info("[SBM] team change: " + p.getName() + " " + old + " -> " + newSideKey + " (state " + state + ")");
+        if (!alive.contains(u)) return true;   // spectating / between rounds: he plays for the new team next round
+        try {
+            if (state == State.COUNTDOWN && map.model() != null) {
+                p.teleport(spawnFor(newSideKey));
+                giveKit(p);
+                p.sendMessage(ChatColor.AQUA + "[▶] You were moved to " + ctx.sideLabel(newSideKey) + ChatColor.AQUA + " - you start on their island.");
+            } else if (state == State.LIVE && !newTeamAlive) {
+                // the new team is already out of this round: he sits out the rest of it (no coins, no death)
+                alive.remove(u);
+                p.getInventory().clear();
+                makeSpectator(p, map.overview());
+                p.sendMessage(ChatColor.AQUA + "[▶] You were moved to " + ctx.sideLabel(newSideKey) + ChatColor.AQUA + " - they are out of this round; you play with them from the next round.");
+            } else {
+                recolourKit(p, oldColour);
+                p.sendMessage(ChatColor.AQUA + "[▶] You were moved to " + ctx.sideLabel(newSideKey) + ChatColor.AQUA + " - you now fight for them.");
+            }
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Sky Battle: team change of " + p.getName() + " failed: " + ex);
+        }
+        if (state == State.LIVE) {
+            checkSideOut(old);
+            updateSidebar();
+            checkEnd();
+        } else if (state == State.COUNTDOWN) {
+            updateSidebar();
+        }
+        return true;
+    }
+
+    /** owner 2026-12-15: add a player to a side (creating it with an island + colour if this game has not seen it). */
+    private void addToSide(UUID u, String side) {
+        if (!sideMembers.containsKey(side)) {
+            sideMembers.put(side, new ArrayList<>());
+            sideWedge.put(side, (sideMembers.size() - 1) % Math.max(1, wedgeCount));
+            ChatColor c = side.startsWith("TEAM:") && ctx != null ? ctx.teamColor(side.substring(5)) : SOLO_COLOURS[sideMembers.size() % SOLO_COLOURS.length];
+            sideColour.put(side, c == null ? ChatColor.WHITE : c);
+            totalSides++;
+        }
+        List<UUID> list = sideMembers.get(side);
+        if (!list.contains(u)) list.add(u);
+        sideOf.put(u, side);
+    }
+
+    /** owner 2026-12-15: move a player's entry from one side list to another. */
+    private void moveSide(UUID u, String from, String to) {
+        if (from != null) { List<UUID> l = sideMembers.get(from); if (l != null) l.remove(u); }
+        addToSide(u, to);
+    }
+
+    /** owner 2026-12-15: a spawn point on the side's island (centre of the map if it has none). */
+    private Location spawnFor(String side) {
+        MapModel m = map.model();
+        int wedge = sideWedge.getOrDefault(side, 0);
+        List<MapModel.Spawn> spawns = m == null ? List.of() : m.spawnsFor(wedge);
+        if (spawns.isEmpty()) return map.castleCentre();
+        MapModel.Spawn s = spawns.get(random.nextInt(spawns.size()));
+        Location to = map.toWorld(s.x(), s.y(), s.z());
+        to.setYaw(s.yaw());
+        return to;
+    }
+
+    /** owner 2026-12-15: a moved player's leather armour and team blocks take the new team's colour. */
+    private void recolourKit(Player p, ChatColor oldColour) {
+        Material oldMat = McmFx.concreteOf(oldColour == null ? ChatColor.WHITE : oldColour);
+        Material newMat = blockMaterial(p.getUniqueId());
+        org.bukkit.Color newCol = McmFx.colorOf(colourOfPlayer(p.getUniqueId()));
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack it = inv.getItem(i);
+            if (it == null) continue;
+            if (it.getType() == oldMat && oldMat != newMat) inv.setItem(i, new ItemStack(newMat, it.getAmount()));
+            else if (it.getItemMeta() instanceof org.bukkit.inventory.meta.LeatherArmorMeta lm) { lm.setColor(newCol); it.setItemMeta(lm); }
+        }
     }
 
     // ================================================================ helpers

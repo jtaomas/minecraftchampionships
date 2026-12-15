@@ -1332,7 +1332,9 @@ public final class WorldRace implements McmGame {
         // owner 2026-12-04: a racer who left mid-race and comes back carries on from his last checkpoint with his lap and
         // checkpoint count (before, the quit marked him out and the rejoin only made him a spectator).
         Racer back = racers.get(player.getUniqueId());
-        if ((state == State.PRE || state == State.RACING) && back != null && back.dnf && !back.finished) {
+        // owner 2026-12-15: a racer handed back while not marked out (quit not seen) resumes too, instead of being
+        // made a spectator (which the tick then counted as a DNF)
+        if ((state == State.PRE || state == State.RACING) && back != null && !back.finished) {
             back.dnf = false;
             back.prev = null;
             back.ruleHits.clear();
@@ -1364,7 +1366,22 @@ public final class WorldRace implements McmGame {
             plugin.getLogger().info("Ace Race late join: " + player.getName() + " joins the race (" + state + ")");
             return true;
         }
+        // owner 2026-12-15: the race is over (results): a team member who never raced sits it out as the core's
+        // spectator (false), so he does not count as a non-racing team member against his team's short-team boost
+        if (back == null && context.participants().contains(player)) return false;
         McmSpectator.makeSpectator(player, startLoc());
+        return true;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-race. Ace Race keeps no team lists of its own
+     * (names, colours and the standings read ctx.teamOf live; the kit is white for everyone), so he races on as he is
+     * and the sidebar shows his new team once the core has applied the move (next tick).
+     */
+    @Override
+    public boolean onTeamChange(Player player, String oldSideKey, String newSideKey, McmGameContext context) {
+        if (ctx == null || state == State.IDLE) return false;
+        Bukkit.getScheduler().runTask(plugin, () -> { try { if (ctx != null && state != State.IDLE) board(); } catch (Throwable ignored) { } });
         return true;
     }
 

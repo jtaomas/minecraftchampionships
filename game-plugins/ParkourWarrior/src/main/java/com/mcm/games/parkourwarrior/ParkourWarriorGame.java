@@ -1220,10 +1220,49 @@ public final class ParkourWarriorGame implements McmGame {
         Bukkit.getScheduler().runTask(plugin, this::checkAllDone);
     }
 
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game. The run keeps its own side key (finish
+     * colours, endings per side), so it moves with him; his leather boots are re-dyed once the core has applied the
+     * move (next tick, ctx.teamOf then reports the new team). Coins already earned stay with the old team.
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (!running()) return false;
+        try {
+            Run r = run(p);
+            if (r != null && newSideKey != null) {
+                r.sideKey = newSideKey;
+                sideEndings.computeIfAbsent(newSideKey, k -> new ArrayList<>());
+            }
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!running() || !p.isOnline() || run(p) == null || p.getGameMode() == GameMode.SPECTATOR) return;
+                p.getInventory().setBoots(teamBoots(p));
+            });
+            plugin.getLogger().info("Parkour Warrior team change: " + p.getName() + " " + oldSideKey + " -> " + newSideKey);
+        } catch (Throwable t) { plugin.getLogger().warning("Parkour Warrior team change failed: " + t); }
+        return true;
+    }
+
     @Override
     public boolean onLateJoin(Player p, McmGameContext context) {
-        if (!running() || phase == Phase.PREPARING || course.world() == null) return false;
+        if (!running() || course.world() == null) return false;
+        if (phase == Phase.PREPARING) {
+            // owner 2026-12-15: the course is still building - this returned false, which dropped a team member from
+            // the game for good. begin() starts everyone in ctx.participants(), so he only has to wait.
+            if (!context.participants().contains(p)) return false;
+            p.getInventory().clear();
+            p.setGameMode(GameMode.SPECTATOR);
+            p.sendMessage(ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You run as soon as the course is ready.");
+            return true;
+        }
         Run r = run(p);
+        if (r != null) {   // owner 2026-12-15: moved to another team while offline: his run follows the new team
+            String side = McmFx.sideKeyOf(ctx, p);
+            if (side != null && !side.equals(r.sideKey)) { r.sideKey = side; sideEndings.computeIfAbsent(side, k -> new ArrayList<>()); }
+        }
+        // owner 2026-12-15: the game is over (results): a team member who never ran sits it out as the core's
+        // spectator (false), which does not cancel his team's short-team boost
+        if (r == null && phase == Phase.ENDING && context.participants().contains(p)) return false;
         if (r == null && phase != Phase.ENDING && prog != null && context.participants().contains(p)) {
             // A team member who was not online when the game started (the core made him a participant) runs from the
             // start of the course now: one shared course, so he is simply late.

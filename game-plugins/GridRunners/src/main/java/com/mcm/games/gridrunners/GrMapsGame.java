@@ -71,6 +71,10 @@ final class GrMapsGame implements McmGame {
     }
 
     @Override public boolean onLateJoin(Player player, McmGameContext ctx) { return running != null && running.onLateJoin(player, ctx); }
+    // owner 2026-12-15: team moves count at once; the running map moves the player between its lanes
+    @Override public boolean onTeamChange(Player player, String oldSideKey, String newSideKey, McmGameContext ctx) {
+        return running == null || running.onTeamChange(player, oldSideKey, newSideKey, ctx);
+    }
     @Override public boolean skipWait() { return running != null && running.skipWait(); }
     @Override public boolean skipRound() { return running != null && running.skipRound(); }
 

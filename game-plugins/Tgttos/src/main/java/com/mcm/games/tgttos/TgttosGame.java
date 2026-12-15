@@ -1749,15 +1749,31 @@ final class TgttosGame implements McmGame {
             if (!ids.contains(p.getUniqueId())) ids.add(p.getUniqueId());
         }
         plugin.getLogger().info("TGTTOS team change: " + p.getName() + " " + oldSideKey + " -> " + newSideKey);
+        // owner 2026-12-15: his old team may now be complete without him (whole-team bonus); sidebar shows the new team
+        if (phase == Phase.RUNNING) { try { checkTeamBonus(); } catch (Throwable t) { plugin.getLogger().warning("TGTTOS team bonus after move: " + t); } }
+        try { ctx.setSidebarLines(sidebar()); } catch (Throwable ignored) { }
         return true;
     }
 
     @Override
     public boolean onLateJoin(Player p, McmGameContext c) {
-        if (!running || data == null || cur == null || world == null) return false;
-        if (phase != Phase.PRE && phase != Phase.RUNNING && phase != Phase.INTERMISSION) return false;
+        if (!running || world == null) return false;
+        // owner 2026-12-15: the map of the next round is still loading (LOADING, also round 1) - this used to return
+        // false, so a team member who joined then was dropped from the game for good. He is registered now and the
+        // next beginPre() places him with everyone else.
+        if (phase != Phase.LOADING && phase != Phase.PRE && phase != Phase.RUNNING && phase != Phase.INTERMISSION) return false;
         Racer r = racers.get(p.getUniqueId());
+        boolean fresh = false;
+        // owner 2026-12-15: a racer whose team was changed while he was offline gets his current team back here
+        if (r != null) {
+            String side = McmFx.sideKeyOf(c, p);
+            if (side != null && !side.equals(r.side)) onTeamChange(p, r.side, side, c);
+        }
+        // owner 2026-12-15: after the last round there is nothing left to race: the core makes him a spectator who
+        // sits out (that does not cancel his team's short-team boost)
+        if (r == null && phase == Phase.INTERMISSION && round >= plan.size()) return false;
         if (r == null && c.participants().contains(p)) {
+            fresh = true;
             // A team member who was not online when the game started (the core made him a participant): he joins
             // the race now - this round if it has not ended, otherwise from the next round on.
             r = new Racer(p.getUniqueId(), p.getName(), s.rounds);
@@ -1767,14 +1783,28 @@ final class TgttosGame implements McmGame {
                 List<UUID> ids = sideMembers.computeIfAbsent(r.side, k -> new ArrayList<>());
                 if (!ids.contains(p.getUniqueId())) ids.add(p.getUniqueId());
             }
+            // owner 2026-12-15: a team that had nobody here at the start ranks by coins from now, not its whole event total
+            if (r.side != null) sideStart.putIfAbsent(r.side, ctx.sidePoints(r.side));
             watchers.remove(p.getUniqueId());
             plugin.getLogger().info("TGTTOS late join: " + p.getName() + " joins the game as a new racer (" + r.side + ")");
-            if (phase == Phase.INTERMISSION) p.sendMessage("§aYou're in! §7You race from the next round.");
         }
-        if (r != null && !r.finished && (phase == Phase.PRE || phase == Phase.RUNNING)) {
+        if (r != null && !r.finished && data != null && cur != null && (phase == Phase.PRE || phase == Phase.RUNNING)) {
             placeAtStart(p, r, rnd.nextInt(Math.max(1, data.startSpawns.size())), true);
-            p.sendMessage("§aWelcome back! §7You rejoin the race from the start of §e" + cur.map.displayName() + "§7.");
-            plugin.getLogger().info("TGTTOS late join: " + p.getName() + " resumes racing on " + cur.map.id());
+            p.sendMessage(fresh ? "§aYou're in! §7You race from the start of §e" + cur.map.displayName() + "§7."
+                    : "§aWelcome back! §7You rejoin the race from the start of §e" + cur.map.displayName() + "§7.");
+            plugin.getLogger().info("TGTTOS late join: " + p.getName() + " races on " + cur.map.id());
+            ctx.setSidebarLines(sidebar());
+            return true;
+        }
+        if (phase == Phase.LOADING || data == null || cur == null) {
+            // owner 2026-12-15: the next map is still loading: wait as a spectator, beginPre() places him at its start
+            if (r == null) return false;
+            p.getInventory().clear();
+            p.getInventory().setArmorContents(null);
+            p.setGameMode(GameMode.SPECTATOR);
+            if (!p.getWorld().equals(world)) p.teleport(world.getSpawnLocation());
+            p.sendMessage("§aYou're in! §7You race from round §e" + Math.max(1, round) + "§7 (starting in a moment).");
+            plugin.getLogger().info("TGTTOS late join: " + p.getName() + " waits for round " + round + " (map loading)");
             return true;
         }
         if (r == null) watchers.add(p.getUniqueId());
@@ -1783,8 +1813,11 @@ final class TgttosGame implements McmGame {
         p.setGameMode(GameMode.SPECTATOR);
         TgMapData.Spawn sp = !data.overviewPoints.isEmpty() ? data.overviewPoints.get(0) : data.startSpawns.get(0);
         p.teleport(plugin.placer().loc(world, cur.slot, sp));
-        p.sendMessage("§7You are spectating §e" + cur.map.displayName() + "§7" + (r != null ? " (you already finished this round)." : "."));
-        plugin.getLogger().info("TGTTOS late join: " + p.getName() + " spectates " + cur.map.id() + (r == null ? " (not a participant)" : " (finished)"));
+        // owner 2026-12-15: a racer waiting for the next round is told so (not "you already finished")
+        if (r == null || round >= plan.size()) p.sendMessage("§7You are spectating §e" + cur.map.displayName() + "§7.");
+        else if (r.finished) p.sendMessage("§7You are spectating §e" + cur.map.displayName() + "§7 (you already finished this round).");
+        else p.sendMessage("§aYou're in! §7You race from round §e" + Math.min(s.rounds, round + 1) + "§7.");
+        plugin.getLogger().info("TGTTOS late join: " + p.getName() + " spectates " + cur.map.id() + (r == null ? " (not a participant)" : r.finished ? " (finished)" : " (races from the next round)"));
         return true;
     }
 

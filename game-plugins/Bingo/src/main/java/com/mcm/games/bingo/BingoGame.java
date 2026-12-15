@@ -476,18 +476,56 @@ public final class BingoGame implements McmGame, Listener {
 
     @Override
     public boolean onLateJoin(Player player, McmGameContext ctx) {
-        if (phase == Phase.IDLE || phase == Phase.PREPARING || world == null) return false;
+        if (phase == Phase.IDLE || world == null || ctx == null) return false;
         UUID id = player.getUniqueId();
+        if (phase == Phase.PREPARING) {
+            // owner 2026-12-15: the world is still preparing - this returned false, which dropped a team member from the
+            // game for good. He gets his side now; the start loop kits and spreads everyone in ctx.participants().
+            if (!ctx.participants().contains(player)) return false;
+            if (!sideOf.containsKey(id)) {
+                String key = com.mcm.api.McmFx.sideKeyOf(ctx, player);
+                addSide(key);
+                sideOf.put(id, key);
+            }
+            player.closeInventory();
+            player.getInventory().clear();
+            player.setGameMode(GameMode.SPECTATOR);
+            player.sendMessage(txt("§aYou're in! §7You start with everyone once the world is ready."));
+            plugin.getLogger().info("Bingo late join: " + player.getName() + " waits for the start (" + sideOf.get(id) + ")");
+            return true;
+        }
+        if (sideOf.containsKey(id) && (phase == Phase.COUNTDOWN || phase == Phase.PLAYING) && ctx.participants().contains(player)) {
+            // owner 2026-12-15: a player of this game who reconnects collects again (he only spectated the rest
+            // before); moved to another team while offline -> his current team
+            String key = com.mcm.api.McmFx.sideKeyOf(ctx, player);
+            if (key != null && !key.equals(sideOf.get(id))) { addSide(key); sideOf.put(id, key); }
+            String side = sideOf.get(id);
+            if (!Boolean.TRUE.equals(fullCard.get(side))) {
+                if (world.equals(player.getWorld())) {
+                    player.setGameMode(GameMode.SURVIVAL);
+                    applySpeed(player);
+                } else {
+                    preparePlayer(player);
+                    player.teleport(nextStartSpot());
+                }
+                player.sendMessage(txt("§aWelcome back! §7You collect for your team again."));
+                plugin.getLogger().info("Bingo rejoin: " + player.getName() + " collects again (" + side + ")");
+                updateSidebar();
+                return true;
+            }
+        }
         if (!sideOf.containsKey(id) && (phase == Phase.COUNTDOWN || phase == Phase.PLAYING)
                 && ctx != null && ctx.participants().contains(player)) {
             // A team member who was not online when the game started: he collects for his team from now on, with the
             // same kit and spawn spread as everyone else (his side gets its card if the whole team was missing).
             String key = com.mcm.api.McmFx.sideKeyOf(ctx, player);
-            if (!sideOrder.contains(key)) sideOrder.add(key);
-            got.putIfAbsent(key, new boolean[25]);
-            linesDone.putIfAbsent(key, new HashSet<>());
-            fullCard.putIfAbsent(key, false);
-            if (!fullCard.get(key)) {
+            addSide(key);
+            if (fullCard.get(key)) {
+                // owner 2026-12-15: his team already has the whole card - nothing to collect; he sits out as the core's
+                // spectator (false), which does not cancel his team's short-team boost
+                return false;
+            }
+            {
                 sideOf.put(id, key);
                 preparePlayer(player);
                 player.teleport(nextStartSpot());
@@ -499,6 +537,41 @@ public final class BingoGame implements McmGame, Listener {
         }
         SpectatorGuard.makeSpectator(player, overview());
         player.sendMessage(txt("§7You joined mid-game and are spectating " + displayName() + "."));
+        return true;
+    }
+
+    /** owner 2026-12-15: a side (team) gets its card state the first time one of its players is in the game. */
+    private void addSide(String key) {
+        if (key == null) return;
+        if (!sideOrder.contains(key)) sideOrder.add(key);
+        got.putIfAbsent(key, new boolean[25]);
+        linesDone.putIfAbsent(key, new HashSet<>());
+        fullCard.putIfAbsent(key, false);
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game. Bingo caches each player's side (sideOf:
+     * which card he collects for, team glow, sidebar); it moves to the new team now, and from now on what he holds
+     * counts for the new team. Squares his old team already has stay with it. If the new team has finished the whole
+     * card he has nothing left to collect and watches, like his teammates.
+     */
+    @Override
+    public boolean onTeamChange(Player player, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (phase == Phase.IDLE || ctx == null) return false;
+        try {
+            UUID id = player.getUniqueId();
+            if (newSideKey != null && sideOf.containsKey(id)) {
+                addSide(newSideKey);
+                sideOf.put(id, newSideKey);
+                if ((phase == Phase.COUNTDOWN || phase == Phase.PLAYING) && Boolean.TRUE.equals(fullCard.get(newSideKey))
+                        && player.getGameMode() != GameMode.SPECTATOR) {
+                    SpectatorGuard.makeSpectator(player, overview());
+                    player.sendMessage(txt("§7Your new team completed the card - you are spectating until " + displayName() + " ends."));
+                }
+            }
+            plugin.getLogger().info("Bingo team change: " + player.getName() + " " + oldSideKey + " -> " + newSideKey);
+            Bukkit.getScheduler().runTask(plugin, () -> { if (ctx != null && phase != Phase.IDLE && phase != Phase.PREPARING) updateSidebar(); });
+        } catch (Throwable t) { plugin.getLogger().warning("Bingo team change failed: " + t); }
         return true;
     }
 

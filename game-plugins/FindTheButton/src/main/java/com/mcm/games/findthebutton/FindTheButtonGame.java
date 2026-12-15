@@ -397,7 +397,21 @@ final class FindTheButtonGame implements McmGame {
     public boolean onLateJoin(Player player, McmGameContext context) {
         if (ctx == null || world == null) return false;
         Location o = overview();
-        if (o == null) return false;   // still building: the core's default spectator mode is fine
+        if (o == null || phase == Phase.BUILDING) {
+            // owner 2026-12-15: rooms still building - this returned false, which dropped a team member from the game
+            // for good. startRound() puts everyone in ctx.participants() on the pads, so he only has to wait.
+            if (phase != Phase.BUILDING || !isParticipant(player)) return false;
+            names.put(player.getUniqueId(), player.getName());
+            player.closeInventory();
+            player.getInventory().clear();
+            player.setGameMode(GameMode.SPECTATOR);
+            player.sendMessage(PREFIX + ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You search as soon as the rooms are ready.");
+            return true;
+        }
+        // owner 2026-12-15: no round left to search (last round's results, game over): a team member who never played
+        // sits out as the core's spectator (false), which does not cancel his team's short-team boost
+        boolean noRoundLeft = phase == Phase.ENDING || (phase == Phase.RESULTS && round + 1 >= rounds);
+        if (noRoundLeft && !names.containsKey(player.getUniqueId()) && isParticipant(player)) return false;
         if ((phase == Phase.INTRO || phase == Phase.COUNTDOWN || phase == Phase.SEARCH)
                 && !finders.contains(player.getUniqueId()) && isParticipant(player)) {
             // A team member who is not out of this round (not online at the start, or back after a crash) searches
@@ -417,7 +431,30 @@ final class FindTheButtonGame implements McmGame {
         player.setFireTicks(0);
         player.setGameMode(GameMode.SPECTATOR);
         player.teleport(o);
-        player.sendMessage(PREFIX + ChatColor.GRAY + "A round is in progress - you are spectating.");
+        // owner 2026-12-15: between rounds a team member is told he searches from the next room (startRound takes
+        // everyone in ctx.participants())
+        if (phase == Phase.RESULTS && !noRoundLeft && isParticipant(player)) {
+            names.put(player.getUniqueId(), player.getName());
+            player.sendMessage(PREFIX + ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You search from round " + (round + 2) + ".");
+        } else player.sendMessage(PREFIX + ChatColor.GRAY + "A round is in progress - you are spectating.");
+        return true;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game. Find the Button reads the teams live
+     * (ctx.sides(), McmFx.sideKeyOf), so nothing to move; once the core has applied the move (next tick) his old team
+     * may now have everyone through (whole-team bonus) and the sidebar is redrawn.
+     */
+    @Override
+    public boolean onTeamChange(Player player, String oldSideKey, String newSideKey, McmGameContext context) {
+        if (ctx == null || phase == Phase.IDLE) return false;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            try {
+                if (ctx == null || phase != Phase.SEARCH) { if (ctx != null) updateSidebar(); return; }
+                for (String side : ctx.sides().keySet()) checkTeamBonus(side);
+                updateSidebar();
+            } catch (Throwable t) { plugin.getLogger().warning("Find the Button team change failed: " + t); }
+        });
         return true;
     }
 

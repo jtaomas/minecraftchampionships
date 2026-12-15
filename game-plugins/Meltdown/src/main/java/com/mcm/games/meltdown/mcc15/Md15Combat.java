@@ -63,7 +63,7 @@ final class Md15Combat {
     /** Hitbox block under the heater model. */
     static final Material HEATER_BLOCK = Material.BARRIER;
 
-    enum Why { LAVA, QUIT, SHATTER, GONE, DOOR }
+    enum Why { LAVA, QUIT, SHATTER, GONE, DOOR, MOVED }   // owner 2026-12-15: MOVED = an admin moved him to a team not in this round
 
     private final Md15Game g;
     final Map<UUID, Frozen> frozen = new HashMap<>();
@@ -469,6 +469,7 @@ final class Md15Combat {
         String name = t.coloredName(id);
         String msg = switch (why) {
             case QUIT -> name + " §fleft the game";
+            case MOVED -> name + " §fswitched teams";
             case SHATTER -> name + " §fshattered into a thousand pieces";
             case DOOR -> wasFrozen ? name + "§f's ice block was crushed by the closing door" : name + " §fwas crushed by the closing door";
             case LAVA, GONE -> wasFrozen ? name + "§f's ice block crushed them in a fall" : name + " §ffell into molten lava";
@@ -484,7 +485,7 @@ final class Md15Combat {
             if (why == Why.QUIT) g.cleanupPlayer(p);
             else {
                 McmSpectator.makeSpectator(p, g.overview());
-                if (why != Why.SHATTER) {
+                if (why != Why.SHATTER && why != Why.MOVED) {
                     McmFx.title(p, "§c§lELIMINATED", "", 0, 40, 15);
                     // FX audit 2026-12-15: MCC's shared elimination sound (mcc.death); the burn sizzle stays as the fallback
                     if (!McmFx.packSound(p, "mcc.death", 1f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_GENERIC_BURN, 1f, 0.6f);

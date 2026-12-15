@@ -376,10 +376,42 @@ public final class RocketSpleefGame implements McmGame, Listener {
             return true;
         }
         if (alive.contains(id)) return true;   // still in the round (rejoined before being counted out)
+        // owner 2026-12-15: no round left for him (last round under way or over): not taken in, so he does not hold
+        // a spectating seat that would cancel his team's short-team boost
+        if (round >= cfg.rounds) return false;
         p.getInventory().clear();
         SpectatorGuard.makeSpectator(p, spectatorHome());
         p.sendMessage("§7Round " + round + " is under way - you watch it and play from the next round.");
         plugin.getLogger().info("Rocket Spleef late join: " + p.getName() + " watches round " + round + ", plays from the next");
+        return true;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game. Rocket Spleef keeps no team lists (it asks
+     * the core for the team every time), so the move counts at once; a tick later (after the core applied it) the old
+     * team gets the usual "was eliminated" line if he was its last player alive, and the round ends if only one team
+     * is left.
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (ctx == null || phase == Phase.IDLE) return true;
+        UUID id = p.getUniqueId();
+        if (!alive.contains(id) || oldSideKey == null || !oldSideKey.startsWith("TEAM:")) return true;
+        String oldTeam = oldSideKey.substring(5);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            try {
+                if (ctx == null || phase == Phase.IDLE) return;
+                boolean left = false;
+                for (UUID m : alive) if (oldTeam.equals(ctx.teamOf(m))) { left = true; break; }
+                if (!left && (phase == Phase.ACTIVE || phase == Phase.TNT_TIME))
+                    ctx.broadcast(McmFx.sideColor(ctx, oldSideKey) + oldTeam + " §7was eliminated.");
+                updateHud();
+                if (roundOver()) endRound(false);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("Rocket Spleef: team change check failed: " + t);
+            }
+        });
+        plugin.getLogger().info("Rocket Spleef team change: " + p.getName() + " " + oldSideKey + " -> " + newSideKey);
         return true;
     }
 

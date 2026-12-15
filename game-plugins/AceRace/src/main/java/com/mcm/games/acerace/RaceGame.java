@@ -549,8 +549,17 @@ public final class RaceGame implements McmGame {
             plugin.getLogger().info("Ace Race late join: " + player.getName() + " joins the race (" + state + ")");
             return true;
         }
+        // owner 2026-12-15: a team member who cannot race any more sits out as the core's spectator (false), which
+        // does not cancel his team's short-team boost
+        if (!racers.containsKey(player.getUniqueId()) && context.participants().contains(player)) return false;
         McmSpectator.makeSpectator(player, overview());
         return true;
+    }
+
+    /** owner 2026-12-15: mid-race team move. This race keeps no team lists (free-for-all), so nothing to move. */
+    @Override
+    public boolean onTeamChange(Player player, String oldSideKey, String newSideKey, McmGameContext context) {
+        return state != State.IDLE;
     }
 
     public void onQuit(Player player) {

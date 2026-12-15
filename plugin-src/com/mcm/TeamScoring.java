@@ -135,6 +135,10 @@ public class TeamScoring {
 
     public boolean isExcluded(UUID id) { return excluded.test(id); }
 
+    /** owner 2026-12-15: online team members who sit out the running game (not playing it): left out of the live team size only. */
+    private java.util.function.Predicate<UUID> sittingOut = id -> false;
+    public void setSittingOut(java.util.function.Predicate<UUID> p) { this.sittingOut = p == null ? id -> false : p; }
+
     /** Loads plugin-data/teams.yml (teams, last known names, spectators). */
     public void load(java.io.File f) {
         file = f;
@@ -477,7 +481,7 @@ public class TeamScoring {
         int online = 0;
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID u = p.getUniqueId();
-            if (leaving.contains(u) || !team.equals(playerTeams.get(u)) || excluded.test(u)) continue;
+            if (leaving.contains(u) || !team.equals(playerTeams.get(u)) || excluded.test(u) || sittingOut.test(u)) continue;
             online++;
         }
         return Math.min(reg, online);

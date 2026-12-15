@@ -313,12 +313,127 @@ public final class Md15Game implements McmGame {
     @Override
     public boolean onLateJoin(Player player, McmGameContext c) {
         UUID id = player.getUniqueId();
-        if (!teams.sideOf.containsKey(id) || phase == Phase.IDLE || world == null) return false;
+        if (phase == Phase.IDLE || phase == Phase.ENDING || world == null) return false;
+        if (!teams.sideOf.containsKey(id)) {
+            // owner 2026-12-15: a team member who was not online at the start (the core made him a participant) plays
+            // too: in this round's entrance cage if it has not been released yet, otherwise from the next round. With
+            // no round left for him he is not taken in (false: he spectates and does not cancel his team's boost).
+            if (c == null || !c.participants().contains(player)) return false;
+            boolean roundLeft = round < rounds || phase == Phase.LOADING || phase == Phase.PRE_ROUND;
+            if (!roundLeft) return false;
+            String key = McmFx.sideKeyOf(c, player);
+            if (key == null) return false;
+            joinSide(id, key);
+            plugin.getLogger().info("Meltdown 15 late join: " + player.getName() + " joins the game on " + key);
+        }
         teams.names.put(id, player.getName());
         rejoined.add(id);
+        // owner 2026-12-15: before the cages open he goes straight into his team's cage
+        if (phase == Phase.PRE_ROUND && placeInCage(player)) {
+            player.sendMessage("§6§lMeltdown §7» §aYou're in! §fYou play this round with your team.");
+            return true;
+        }
         McmSpectator.makeSpectator(player, overview());
-        player.sendMessage("§6§lMeltdown §7» §fWelcome back! You rejoin your team at the start of the next round.");
+        player.sendMessage(round < rounds || phase == Phase.LOADING
+                ? "§6§lMeltdown §7» §fYou're in! You join your team from round §e" + (phase == Phase.LOADING ? round : round + 1) + "§f."
+                : "§6§lMeltdown §7» §fYou spectate the last round.");
         return true;
+    }
+
+    /** owner 2026-12-15: adds {@code id} to side {@code key} (creating the side if its team was not in the game yet). */
+    private Md15Teams.Side joinSide(UUID id, String key) {
+        Md15Teams.Side s = teams.sides.get(key);
+        if (s == null) {
+            s = new Md15Teams.Side(key, McmFx.sideColor(ctx, key));
+            teams.sides.put(key, s);
+        }
+        if (!teams.order.contains(key)) teams.order.add(key);
+        if (!s.members.contains(id)) s.members.add(id);
+        teams.sideOf.put(id, key);
+        return s;
+    }
+
+    /**
+     * owner 2026-12-15: pre-round only - puts the player into his side's entrance cage with the kit and marks him alive,
+     * if his side plays this round (has a cage). False if it does not.
+     */
+    private boolean placeInCage(Player p) {
+        Md15Teams.Side s = teams.side(p.getUniqueId());
+        if (phase != Phase.PRE_ROUND || s == null || !s.playing || s.spawnId == null) return false;
+        int slot = 0;
+        for (UUID m : s.members) if (teams.alive.contains(m) && !m.equals(p.getUniqueId())) slot++;
+        teams.alive.add(p.getUniqueId());
+        cleanupPlayer(p);
+        p.setGameMode(GameMode.ADVENTURE);
+        p.teleport(teams.cageSpot(world, s, slot % 9));
+        giveKit(p);
+        return true;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game; the move counts at once. Between rounds he
+     * simply belongs to the new side. Before the release he moves into the new team's cage (or sits the round out if
+     * that team is not in this round). During the round he keeps playing for the new team if it is still in the round
+     * (armour recoloured, telepickaxe handed back); otherwise he is taken out of this round and plays for it from the
+     * next one. If he was his old team's last unfrozen player the old team is wiped like on a freeze/quit.
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (phase == Phase.IDLE || newSideKey == null) return true;
+        UUID id = p.getUniqueId();
+        Md15Teams.Side old = teams.side(id);
+        if (old == null) return true;                     // not in this game: the core's late join takes him in
+        if (old.key.equals(newSideKey)) return true;
+        try {
+            Md15Teams.Side nu = teams.sides.get(newSideKey);
+            boolean alive = teams.alive.contains(id);
+            if (alive && live()) {
+                boolean newInRound = nu != null && nu.playing && !nu.eliminated && teams.hasAlive(nu);
+                if (!newInRound) {
+                    combat.eliminate(id, Md15Combat.Why.MOVED);   // out of this round for the old team (wipe check inside)
+                    alive = false;
+                } else {
+                    crates.releasePick(id);
+                }
+            }
+            old.members.remove(id);
+            nu = joinSide(id, newSideKey);
+            if (alive && live()) {
+                recolourArmour(p, nu);
+                combat.checkSideWipe(old);
+                combat.checkSideWipe(nu);
+                checkRoundEnd();
+                p.sendMessage("§6§lMeltdown §7» §fYou now play for " + ctx.sideLabel(newSideKey) + "§f.");
+            } else if (alive && phase == Phase.PRE_ROUND) {
+                teams.alive.remove(id);
+                if (!placeInCage(p)) {
+                    McmSpectator.makeSpectator(p, overview());
+                    p.sendMessage("§6§lMeltdown §7» §fYour new team is not in this round: you join it from the next round.");
+                } else p.sendMessage("§6§lMeltdown §7» §fYou now play for " + ctx.sideLabel(newSideKey) + "§f.");
+            } else if (round < rounds || phase == Phase.LOADING) {
+                p.sendMessage("§6§lMeltdown §7» §fYou play for " + ctx.sideLabel(newSideKey) + " §ffrom the next round.");
+            }
+            plugin.getLogger().info("Meltdown 15 team change: " + p.getName() + " " + oldSideKey + " -> " + newSideKey);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("Meltdown 15: team change of " + p.getName() + " failed: " + t);
+        }
+        return true;
+    }
+
+    /** owner 2026-12-15: dyes the worn leather armour in the side's colour (white for solo players). */
+    private void recolourArmour(Player p, Md15Teams.Side s) {
+        Color color = s == null || s.solo() ? Color.WHITE : s.color;
+        PlayerInventory inv = p.getInventory();
+        ItemStack[] armour = inv.getArmorContents();
+        for (int i = 0; i < armour.length; i++) {
+            ItemStack it = armour[i];
+            if (it == null || !(it.getItemMeta() instanceof LeatherArmorMeta meta)) continue;
+            it = it.clone();
+            meta.setColor(color);
+            it.setItemMeta(meta);
+            armour[i] = it;
+        }
+        inv.setArmorContents(armour);
     }
 
     private void loadConfig() {

@@ -876,6 +876,11 @@ public final class BattleBoxGame implements McmGame {
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
                     if (running && gameToken == gt && round == r && phase == Phase.KIT && p.isOnline() && matchOf.get(u) == m) openKitMenu(p);
                 }, 10L);
+            } else if (sides.stream().noneMatch(s -> s.members.contains(u))) {
+                // owner 2026-12-15: moved mid-game to a team that has no matches in this Battle Box
+                prep(p, GameMode.SPECTATOR);
+                p.teleport(overview(0, false, 0));
+                p.sendMessage(ChatColor.GRAY + "Your team has no matches in this Battle Box - you spectate.");
             } else {
                 prep(p, GameMode.SPECTATOR);
                 p.teleport(overview(0, false, 0));
@@ -1414,6 +1419,85 @@ public final class BattleBoxGame implements McmGame {
         if (phase == Phase.FIGHT || matchOf.get(p.getUniqueId()) == null) prep(p, GameMode.SPECTATOR);
     }
 
+    /** owner 2026-12-15: the (smallest) side of this game built from the tournament side key, or null if it does not play. */
+    private Side teamSideFor(String key) {
+        if (key == null) return null;
+        Side side = null;
+        for (Side s : sides) {
+            if (s.dummy || s.teamKey == null || !s.teamKey.equals(key)) continue;
+            if (side == null || s.members.size() < side.members.size()) side = s;
+        }
+        return side;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game. Before the round's kit phase he simply plays
+     * for the new team in the coming round. Once the round is fixed (kit / fight / results) he leaves his old match at
+     * once (if he was the last one alive there, his old side is wiped out like on a death), watches the new team's
+     * arena and plays for it from the next round (bench rotation as usual). A team that is not in this Battle Box's
+     * schedule (nobody online at the start) cannot get a match: he spectates until the game ends.
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (!isActive() || phase == Phase.IDLE || sides.isEmpty() || newSideKey == null) return false;
+        UUID u = p.getUniqueId();
+        try {
+            Side oldSide = null;
+            for (Side s : sides) if (s.members.contains(u)) { oldSide = s; break; }
+            if (oldSide == null) oldSide = pendingSide.get(u);
+            Side newSide = teamSideFor(newSideKey);
+            if (oldSide != null && newSideKey.equals(oldSide.teamKey)) return true;   // same team (split sides)
+            if (oldSide != null) oldSide.members.remove(u);
+            pendingSide.remove(u);
+            roster.add(u);
+            names.put(u, p.getName());
+            Match m = matchOf.remove(u);
+            kitChoice.remove(u);
+            plugin.getLogger().info("Battle Box team change: " + p.getName() + " " + oldSideKey + " -> " + newSideKey
+                    + " (" + phase + ", new side " + (newSide == null ? "not in the schedule" : ChatColor.stripColor(newSide.label)) + ")");
+            if (newSide == null) {
+                if (m != null) { boolean wasAlive = m.alive.remove(u); m.benched.remove(u); if (wasAlive) checkAlive(m); }
+                watching.add(u);
+                if (m != null) watchMatch.put(u, m);
+                prep(p, GameMode.SPECTATOR);
+                p.teleport(m != null ? overview(m.arena, false, 0) : (phase == Phase.INTRO || phase == Phase.BUILDING ? holdSpawn() : overview(0, false, 0)));
+                p.sendMessage(ChatColor.AQUA + "You were moved to " + c.sideLabel(newSideKey) + ChatColor.AQUA
+                        + " - they have no matches in this Battle Box, so you spectate.");
+                return true;
+            }
+            boolean roundNotStarted = phase == Phase.INTRO || phase == Phase.BUILDING;
+            if (roundNotStarted) {
+                if (!newSide.members.contains(u)) newSide.members.add(u);
+                for (Match x : matches) if (x.a == newSide || x.b == newSide) matchOf.put(u, x);
+                p.sendMessage(ChatColor.AQUA + "You were moved to " + newSide.label + ChatColor.AQUA + " - you play for them in the coming round.");
+                return true;
+            }
+            // the round is fixed (even teams, kits, alive lists): leave the old match now, play for the new side next round
+            if (m != null) {
+                boolean wasAlive = m.alive.remove(u);
+                m.benched.remove(u);
+                if (wasAlive) checkAlive(m);
+            }
+            pendingSide.put(u, newSide);
+            watching.add(u);
+            Match wm = null;
+            for (Match x : matches) if (x.a == newSide || x.b == newSide) { wm = x; break; }
+            if (wm == null) wm = m;
+            prep(p, GameMode.SPECTATOR);
+            if (wm != null) {
+                watchMatch.put(u, wm);
+                p.teleport(overview(wm.arena, wm.isB(newSide), Math.floorMod(u.hashCode(), 3)));
+            } else {
+                p.teleport(overview(0, false, 0));
+            }
+            p.sendMessage(ChatColor.AQUA + "You were moved to " + newSide.label + ChatColor.AQUA + "! " + ChatColor.GRAY
+                    + "This round is already under way - watch it, you play for them from the next round.");
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Battle Box team change of " + p.getName() + " failed: " + ex);
+        }
+        return true;
+    }
+
     /**
      * A player who joins while the game runs: a team member who was not online at the start (or came back after a
      * crash) takes part. Between rounds and before the round's kit phase he is put into his side's match at once; once
@@ -1427,12 +1511,19 @@ public final class BattleBoxGame implements McmGame {
         Side side = null;
         for (Side s : sides) if (s.members.contains(u)) { side = s; break; }
         boolean newMember = false;
+        String key = null;
+        try { key = McmFx.sideKeyOf(c, p); } catch (RuntimeException ignored) { }
+        if (side != null && side.teamKey != null && key != null && key.startsWith("TEAM:") && !side.teamKey.equals(key)) {
+            // owner 2026-12-15: moved to another team while he was offline: he comes back on the new team
+            side.members.remove(u);
+            Match old = matchOf.get(u);
+            if (old != null) { old.alive.remove(u); old.benched.remove(u); matchOf.remove(u); }
+            side = null;
+        }
         if (side == null) {
-            String key = McmFx.sideKeyOf(c, p);
-            for (Side s : sides) {
-                if (s.dummy || s.teamKey == null || !s.teamKey.equals(key)) continue;
-                if (side == null || s.members.size() < side.members.size()) side = s;
-            }
+            side = pendingSide.get(u);
+            if (side != null && (side.teamKey == null || !side.teamKey.equals(key))) side = null;
+            if (side == null) side = teamSideFor(key);
             newMember = true;
         }
         if (side == null) return false;

@@ -169,6 +169,7 @@ public final class SkyBlockleGame implements McmGame {
         Map<String, List<Player>> sides = context.sides();
         List<String> keys = new ArrayList<>(sides.keySet());
         int wedges = Math.max(settings.minWedges, Math.min(settings.maxWedges, Math.max(1, keys.size())));
+        wedgeCount = wedges;
         Map<Integer, ChatColor> wedgeColours = new HashMap<>();
         int solo = 0;
         for (int i = 0; i < keys.size(); i++) {
@@ -751,6 +752,13 @@ public final class SkyBlockleGame implements McmGame {
             }
         }
 
+        checkSideOut(side);
+        updateSidebar();
+        checkEnd();
+    }
+
+    /** The side has nobody left alive: it is out (placement + "team eliminated"). */
+    private void checkSideOut(String side) {
         if (side != null && !eliminatedSides.contains(side)) {
             boolean any = false;
             for (UUID u : sideMembers.getOrDefault(side, List.of())) if (alive.contains(u)) { any = true; break; }
@@ -760,8 +768,6 @@ public final class SkyBlockleGame implements McmGame {
                 McmFx.teamEliminated(side, ctx);
             }
         }
-        updateSidebar();
-        checkEnd();
     }
 
     /**
@@ -1041,12 +1047,151 @@ public final class SkyBlockleGame implements McmGame {
         }
     }
 
+    /** Wedges (start islands) of this game, for sides that join mid-game. */
+    private int wedgeCount = 1;
+
+    /** owner 2026-12-15: add a player to a side (creating it with a start island + colour if this game has not seen it). */
+    private void addToSide(UUID u, String side) {
+        if (!sideMembers.containsKey(side)) {
+            sideMembers.put(side, new ArrayList<>());
+            sideWedge.put(side, (sideMembers.size() - 1) % Math.max(1, wedgeCount));
+            ChatColor c = side.startsWith("TEAM:") && ctx != null ? ctx.teamColor(side.substring(5)) : SOLO_COLOURS[sideMembers.size() % SOLO_COLOURS.length];
+            sideColour.put(side, c == null ? ChatColor.WHITE : c);
+            totalSides++;
+        }
+        List<UUID> list = sideMembers.get(side);
+        if (!list.contains(u)) list.add(u);
+        sideOf.put(u, side);
+    }
+
+    /** owner 2026-12-15: a start spawn on the side's island (the castle if it has none). */
+    private Location spawnFor(String side) {
+        List<MapModel.Spawn> spawns = map.model() == null ? List.of() : map.model().spawnsFor(sideWedge.getOrDefault(side, 0));
+        if (spawns.isEmpty()) return map.castleCentre();
+        MapModel.Spawn sp = spawns.get(random.nextInt(spawns.size()));
+        Location to = map.toWorld(sp.x(), sp.y(), sp.z());
+        to.setYaw(sp.yaw());
+        return to;
+    }
+
+    /** A living teammate (online, in the map world) of the side, or null. */
+    private Player livingMate(String side, UUID self) {
+        World w = map.world();
+        for (UUID m : sideMembers.getOrDefault(side, List.of())) {
+            if (m.equals(self) || !alive.contains(m)) continue;
+            Player mp = Bukkit.getPlayer(m);
+            if (mp != null && mp.isOnline() && w != null && mp.getWorld() == w && mp.getGameMode() != GameMode.SPECTATOR) return mp;
+        }
+        return null;
+    }
+
+    /**
+     * owner 2026-12-15: a team member who joins (or is put on a team) while Sky Blockle runs gets to PLAY. While the map
+     * is built or the countdown runs he starts on his team's island like everybody else; during the PvP grace period
+     * he spawns next to a living teammate with the start kit. Once PvP is on, or when his whole team is dead, he sits
+     * out (return false: the core makes him a non-participant spectator and his team keeps its short-team boost).
+     * A player who already played this game and comes back keeps spectating, as before.
+     */
     @Override
     public boolean onLateJoin(Player player, McmGameContext context) {
-        if (state == State.IDLE || state == State.PREPARING || map.world() == null || map.model() == null) return false;
+        if (state == State.IDLE || state == State.ENDING || ctx == null) return false;
+        UUID u = player.getUniqueId();
+        if (alive.contains(u)) return true;
+        String side = null;
+        try { side = McmFx.sideKeyOf(context, player); } catch (RuntimeException ignored) { }
+        boolean member = sideOf.containsKey(u);
+        if (!member && side != null && context.participants().contains(player)) {
+            try {
+                if (state == State.PREPARING) {
+                    addToSide(u, side);
+                    names.put(u, player.getName());
+                    alive.add(u);   // beginCountdown() puts him on his island
+                    player.sendMessage(ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You start on your team's island.");
+                    plugin.getLogger().info("Sky Blockle late join: " + player.getName() + " joins before the countdown (" + side + ")");
+                    return true;
+                }
+                if (state == State.COUNTDOWN && map.model() != null) {
+                    addToSide(u, side);
+                    names.put(u, player.getName());
+                    alive.add(u);   // go() hands out the start kit
+                    preparePlayer(player);
+                    player.teleport(spawnFor(side));
+                    player.sendMessage(ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You start on your team's island.");
+                    plugin.getLogger().info("Sky Blockle late join: " + player.getName() + " joins in the countdown (" + side + ")");
+                    updateSidebar();
+                    return true;
+                }
+                Player mate = state == State.LIVE && !pvpOn() ? livingMate(side, u) : null;
+                if (mate != null) {
+                    addToSide(u, side);
+                    names.put(u, player.getName());
+                    alive.add(u);
+                    preparePlayer(player);
+                    player.teleport(mate.getLocation());
+                    PlayerInventory inv = player.getInventory();
+                    for (ItemSpec is : settings.startInventory) {
+                        Map<Integer, ItemStack> left = inv.addItem(is.build(random));
+                        for (ItemStack it : left.values()) player.getWorld().dropItem(player.getLocation(), it);
+                    }
+                    player.sendMessage(ChatColor.GREEN + "You're in! " + ChatColor.GRAY + "You spawned next to " + mate.getName() + " with the start kit.");
+                    plugin.getLogger().info("Sky Blockle late join: " + player.getName() + " joins in the grace period next to " + mate.getName());
+                    updateSidebar();
+                    return true;
+                }
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Sky Blockle late join of " + player.getName() + " failed: " + ex);
+            }
+            plugin.getLogger().info("Sky Blockle late join: " + player.getName() + " sits out (PvP on or no living teammate)");
+            return false;
+        }
+        if (state == State.PREPARING || map.world() == null || map.model() == null) return false;
         player.getInventory().clear();
         makeSpectator(player, map.overview());
         player.sendMessage(ChatColor.GRAY + "Sky Blockle is running - you are spectating.");
+        return true;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game: he plays for the new team at once (team glow,
+     * friendly fire, placement follow sideOf). In the countdown he moves to the new team's island. Live, he keeps
+     * playing where he stands if the new team still has someone alive; if it is already out, he drops his items and
+     * spectates. If he was the last one alive on his old team, that team is out like on a death.
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext context) {
+        if (state == State.IDLE || ctx == null || newSideKey == null) return false;
+        UUID u = p.getUniqueId();
+        String old = sideOf.get(u);
+        if (old == null || old.equals(newSideKey)) return true;
+        boolean newTeamAlive = !eliminatedSides.contains(newSideKey) && livingMate(newSideKey, u) != null;
+        List<UUID> l = sideMembers.get(old);
+        if (l != null) l.remove(u);
+        addToSide(u, newSideKey);
+        plugin.getLogger().info("Sky Blockle team change: " + p.getName() + " " + old + " -> " + newSideKey + " (" + state + ")");
+        if (!alive.contains(u)) return true;
+        try {
+            if (state == State.COUNTDOWN && map.model() != null) {
+                p.teleport(spawnFor(newSideKey));
+                p.sendMessage(ChatColor.AQUA + "You were moved to " + ctx.sideLabel(newSideKey) + ChatColor.AQUA + " - you start on their island.");
+            } else if (state == State.LIVE && !newTeamAlive) {
+                alive.remove(u);
+                World w = map.world();
+                if (w != null && p.getWorld() == w) {
+                    for (ItemStack it : p.getInventory().getContents()) if (it != null && !it.getType().isAir()) w.dropItemNaturally(p.getLocation(), it);
+                }
+                makeSpectator(p, map.overview());
+                p.sendMessage(ChatColor.AQUA + "You were moved to " + ctx.sideLabel(newSideKey) + ChatColor.AQUA + " - they are already out, so you spectate.");
+            } else {
+                p.sendMessage(ChatColor.AQUA + "You were moved to " + ctx.sideLabel(newSideKey) + ChatColor.AQUA + " - you now play for them.");
+            }
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Sky Blockle team change of " + p.getName() + " failed: " + ex);
+        }
+        if (state == State.LIVE) {
+            checkSideOut(old);
+            updateSidebar();
+            checkEnd();
+        } else updateSidebar();
         return true;
     }
 

@@ -1234,11 +1234,59 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         return new SpectatorGuard.Zone(w, WATCH_BOX, arena.spectatorPoint());
     }
 
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game. The game reads teams live (ctx.teamOf) for
+     * "last team standing", so it only has to refresh what it cached: his coloured name, his team boots and his spawn
+     * spot (next to a new teammate from the next round on). If he was the last one of his old team still standing,
+     * that team is out - the same line a fall prints. All of that runs a tick later, once the core has applied the move.
+     */
+    @Override
+    public boolean onTeamChange(Player player, String oldSideKey, String newSideKey, McmGameContext context) {
+        if (state == State.IDLE || ctx == null) return false;
+        final UUID id = player.getUniqueId();
+        final String oldTeam = oldSideKey != null && oldSideKey.startsWith("TEAM:") ? oldSideKey.substring(5) : null;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            try {
+                if (state == State.IDLE || ctx == null) return;
+                Player p = Bukkit.getPlayer(id);
+                if (p == null) return;
+                if (names.containsKey(id)) names.put(id, coloredName(p));
+                if (alive.contains(id)) {
+                    p.getInventory().setBoots(teamBoots(p));
+                    maskTicks.put(id, 3);
+                }
+                String team = ctx.teamOf(id);
+                if (team != null && spawns.containsKey(id)) {
+                    for (Map.Entry<UUID, Location> e : spawns.entrySet()) {
+                        if (!e.getKey().equals(id) && team.equals(ctx.teamOf(e.getKey()))) { spawns.put(id, e.getValue().clone()); break; }
+                    }
+                }
+                if (oldTeam != null && alive.contains(id) && (state == State.PLAYING || state == State.COUNTDOWN)) {
+                    boolean left = false;
+                    for (UUID o : alive) if (oldTeam.equals(ctx.teamOf(o))) { left = true; break; }
+                    if (!left && state == State.PLAYING) {
+                        ChatColor tc = ctx.teamColor(oldTeam);
+                        ctx.broadcast("§7[☠] " + (tc == null ? "§f" : tc.toString()) + oldTeam + " §7was eliminated.");
+                    }
+                }
+                if (state == State.COUNTDOWN) teamsAtStart = aliveTeams();
+                updateSidebar();
+                if (state == State.PLAYING) checkEnd();
+            } catch (Throwable t) { plugin.getLogger().warning("Hole in the Wall team change failed: " + t); }
+        });
+        plugin.getLogger().info("Hole in the Wall team change: " + player.getName() + " " + oldSideKey + " -> " + newSideKey);
+        return true;
+    }
+
     /** Late joiners and rejoiners (the core no longer counts them) spectate from the overview. */
     @Override
     public boolean onLateJoin(Player player, McmGameContext context) {
         if (state == State.IDLE || arena.world() == null) return false;
         UUID id = player.getUniqueId();
+        // owner 2026-12-15: during the last round (or after it) there is no round left to play: the core makes him a
+        // spectator who sits out, which does not cancel his team's short-team boost
+        boolean noRoundLeft = round >= rounds && state != State.COUNTDOWN;
+        if (!spawns.containsKey(id) && noRoundLeft && context.participants().contains(player)) return false;
         if (!spawns.containsKey(id) && context.participants().contains(player)) {
             // A team member who was not online at the start: he gets a spawn spot (beside a teammate's if one is
             // there) so every later round puts him on the platform like everyone else. The round that is already
@@ -1277,7 +1325,20 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             plugin.getLogger().info("Hole in the Wall late join: " + player.getName() + " watches round " + round + ", plays from the next");
             SpectatorGuard.makeSpectator(player, arena.spectatorPoint());
             keepSpectating(player);
-            player.sendMessage("§a§lHole in the Wall §7is in progress — you watch this round and play from the next one.");
+            player.sendMessage("§a§lHole in the Wall §7is in progress — you're in! You watch this round and play from round §e" + (round + 1) + "§7.");
+            return true;
+        }
+        if (spawns.containsKey(id) && state == State.COUNTDOWN && !alive.contains(id) && context.participants().contains(player)) {
+            // owner 2026-12-15: a player of this game who comes back before the walls start plays this round
+            names.put(id, coloredName(player));
+            alive.add(id);
+            initialCount = Math.max(initialCount, alive.size());
+            teamsAtStart = aliveTeams();
+            preparePlayer(player);
+            player.teleport(spawns.get(id));
+            syncPlayerLooks();
+            updateSidebar();
+            player.sendMessage("§a§lHole in the Wall §7- welcome back! The walls have not started yet.");
             return true;
         }
         SpectatorGuard.makeSpectator(player, arena.spectatorPoint());

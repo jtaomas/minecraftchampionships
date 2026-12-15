@@ -1554,16 +1554,86 @@ public final class Mcc15Game implements McmGame {
         if (world == null || lanes.isEmpty() || phase == Phase.IDLE) return false;
         Mcc15Lane own = laneOf.get(player.getUniqueId());
         PData d = data.get(player.getUniqueId());
-        if (own != null && d != null && !d.finished && !own.finished && (phase == Phase.RUNNING || phase == Phase.COUNTDOWN)) {
-            // a team member who reconnects goes straight back to his team's room
-            int st = phase == Phase.COUNTDOWN ? 0 : own.stage;
-            preparePlayer(player, spawnLoc(own, st));
+        if (own == null) {
+            // owner 2026-12-15: a team member who was not online at the start (the core made him a participant) runs
+            // with his team's lane if it is still on the course; a team with no lane (not in this game) or a lane that
+            // already finished cannot take him (false: he spectates without cancelling his team's boost)
+            if (context == null || !context.participants().contains(player) || phase == Phase.ENDING) return false;
+            Mcc15Lane lane = laneFor(McmFx.sideKeyOf(context, player));
+            if (lane == null || lane.finished) return false;
+            lane.members.add(player.getUniqueId());
+            laneOf.put(player.getUniqueId(), lane);
+            d = new PData();
+            data.put(player.getUniqueId(), d);
+            log("late join: " + player.getName() + " joins lane " + lane.index);
+            if (phase == Phase.LOADING) {
+                Msg.send(player, "§aYou're in! §7You run with your team when the game starts.");
+                return true;   // beginCountdown places every participant
+            }
+            preparePlayer(player, spawnLoc(lane, phase == Phase.COUNTDOWN ? 0 : lane.stage));
+            d.area = 0;
+            Msg.send(player, "§aYou're in! §7You join your team's run.");
+            return true;
+        }
+        if (d != null && !d.finished && !own.finished && (phase == Phase.RUNNING || phase == Phase.COUNTDOWN)) {
+            preparePlayer(player, spawnLoc(own, phase == Phase.COUNTDOWN ? 0 : own.stage));
             d.area = 0;
             Msg.send(player, "§7Welcome back! You are back in your team's room.");
             return true;
         }
-        SpectatorGuard.makeSpectator(player, Mcc15Course.overview(world, own != null ? own.index : 0));
+        SpectatorGuard.makeSpectator(player, Mcc15Course.overview(world, own.index));
         Msg.send(player, "§7Grid Runners is in progress - you are spectating.");
+        return true;
+    }
+
+    /** owner 2026-12-15: the lane that runs side {@code key}, or null if that side is not in this game. */
+    private Mcc15Lane laneFor(String key) {
+        if (key == null) return null;
+        for (Mcc15Lane l : lanes) if (l.sideKeys.contains(key)) return l;
+        return null;
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game; the move counts at once. He leaves his old
+     * lane and joins the new team's lane in its current room (fresh kit, like a reconnect); if the new team's lane has
+     * already finished he spectates it, and if the new team has no lane in this game he sits the game out. The old
+     * lane is checked for "everyone left has crossed the finish".
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (world == null || lanes.isEmpty() || phase == Phase.IDLE) return true;
+        UUID id = p.getUniqueId();
+        Mcc15Lane old = laneOf.get(id);
+        if (old == null) return true;                      // not in this game: the core's late join takes him in
+        try {
+            Mcc15Lane nu = laneFor(newSideKey);
+            if (nu == old) return true;
+            old.members.remove(id);
+            laneOf.remove(id);
+            PData d = data.computeIfAbsent(id, k -> new PData());
+            if (nu == null) {
+                d.finished = true;
+                if (phase != Phase.LOADING) SpectatorGuard.makeSpectator(p, Mcc15Course.overview(world, old.index));
+                Msg.send(p, "§7Your new team is not in this Grid Runners game - you spectate.");
+            } else {
+                nu.members.add(id);
+                laneOf.put(id, nu);
+                d.area = 0;
+                if (nu.finished) {
+                    d.finished = true;
+                    if (phase != Phase.LOADING) SpectatorGuard.makeSpectator(p, Mcc15Course.overview(world, nu.index));
+                    Msg.send(p, "§7Your new team has already finished the course - you spectate.");
+                } else {
+                    d.finished = false;
+                    if (phase == Phase.RUNNING || phase == Phase.COUNTDOWN) preparePlayer(p, spawnLoc(nu, phase == Phase.COUNTDOWN ? 0 : nu.stage));
+                    Msg.send(p, "§aYou now run with " + nu.label + "§a.");
+                }
+            }
+            if (phase == Phase.RUNNING) checkLaneFinish(old);
+            log("team change: " + p.getName() + " " + oldSideKey + " -> " + newSideKey + " (lane " + old.index + " -> " + (nu == null ? "none" : nu.index) + ")");
+        } catch (Throwable t) {
+            log("team change of " + p.getName() + " failed: " + t);
+        }
         return true;
     }
 
