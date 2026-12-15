@@ -22,6 +22,11 @@ public final class DomeSettings {
     public double removeSeconds = 2.0;
     public double refillSeconds = 2.0;
     public double teleportSeconds = 8.0;
+    /** owner 2026-12-15: roll call (one "?" cube flips to its game at a time) and the coin multiplier title in OPENING. */
+    public double rollcallSecondsPerGame = 2.5;
+    public double rollcallMaxSeconds = 9.0;
+    public double rollcallLeadSeconds = 1.0;
+    public double multiplierTitleSeconds = 2.0;
 
     public boolean powerUps = true;
     public boolean excludeFirstVote = true;
@@ -61,6 +66,10 @@ public final class DomeSettings {
         s.removeSeconds = seconds(c, "phases.remove-seconds", 2.0);
         s.refillSeconds = seconds(c, "phases.refill-seconds", 2.0);
         s.teleportSeconds = seconds(c, "phases.teleport-seconds", 8.0);
+        s.rollcallSecondsPerGame = seconds(c, "rollcall.seconds-per-game", 2.5);
+        s.rollcallMaxSeconds = seconds(c, "rollcall.max-seconds", 9.0);
+        s.rollcallLeadSeconds = seconds(c, "rollcall.lead-seconds", 1.0);
+        s.multiplierTitleSeconds = seconds(c, "rollcall.multiplier-title-seconds", 2.0);
 
         s.powerUps = c.getBoolean("powerups.enabled", true);
         s.excludeFirstVote = c.getBoolean("powerups.exclude-first-vote", true);

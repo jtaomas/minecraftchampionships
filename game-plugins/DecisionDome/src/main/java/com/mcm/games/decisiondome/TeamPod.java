@@ -43,6 +43,9 @@ public final class TeamPod {
         if (uuid != null && !members.contains(uuid)) members.add(uuid);
     }
 
+    /** owner 2026-12-15: a player moved to another team mid-dome leaves this pod. */
+    public void removeMember(UUID uuid) { members.remove(uuid); }
+
     public void gateOpen(boolean open) { this.gateOpen = open; }
 
     public void state(String state) { this.state = state == null ? "normal" : state; }

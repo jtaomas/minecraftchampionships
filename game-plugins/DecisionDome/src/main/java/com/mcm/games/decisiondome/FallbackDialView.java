@@ -2,19 +2,13 @@ package com.mcm.games.decisiondome;
 
 import org.bukkit.Color;
 import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.entity.Display;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.TextDisplay;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
-
-import java.util.ArrayList;
-import java.util.List;
 
 import static com.mcm.games.decisiondome.DomeArena.c;
 
@@ -23,14 +17,10 @@ final class FallbackDialView implements DomeVenue {
     private final Plugin plugin;
     private final DomeArena arena;
     private final String sessionId;
-    private final List<TextDisplay> labels = new ArrayList<>();
-    private final List<ItemDisplay> icons = new ArrayList<>();
+    private DomeCubes cubes;
     private TextDisplay revealText;
-    private TextDisplay revealIconLabel;
-    private ItemDisplay revealIcon;
     private int capacity;
     private double baseAngle = Math.PI / 2.0;
-    private float yaw;
 
     FallbackDialView(Plugin plugin, DomeArena arena, String sessionId) {
         this.plugin = plugin;
@@ -54,44 +44,36 @@ final class FallbackDialView implements DomeVenue {
     @Override public int podCount() { return DomeArena.POD_ANGLES_DEG.length; }
 
     @Override
-    public boolean prepare(Dial dial) {
+    public boolean prepare(Dial dial) { return prepare(dial, java.util.Set.of()); }
+
+    @Override
+    public boolean prepare(Dial dial, java.util.Set<Integer> shown) {
         if (arena.ensureWorld() == null) return false;
         clearLabels();
         capacity = Math.max(1, dial.size());
         arena.buildDial(capacity, baseAngle);
-        World w = arena.world();
+        // owner 2026-12-15: game cubes on a white cross gantry + Coin Modifier boards (REPORT 7.2), replacing the
+        // per-wedge TextDisplay + vanilla item. The dial blocks sit around world (0, 0), like wedgeCenter().
+        cubes = new DomeCubes(plugin, uiTag(), arena.world(), 0.0, 0.0, arena.floorY() + 1.0,
+                GantryLayout.of(capacity, baseAngle, DomeArena.HUB_R, DomeArena.WEDGE_R));
+        cubes.build(dial, shown);
         for (int i = 0; i < capacity; i++) {
             Wedge wedge = dial.wedge(i);
-            final String id = wedge == null ? null : wedge.gameId();
-            final int color = wedge == null ? i : wedge.colorIndex();
-            Location anchor = arena.wedgeCenter(i).add(0, 5.2, 0);
-            labels.add(w.spawn(anchor, TextDisplay.class, d -> {
-                d.setPersistent(false);
-                d.addScoreboardTag(DomeArena.TAG);
-                d.addScoreboardTag(uiTag());
-                d.setBillboard(Display.Billboard.CENTER);
-                d.setAlignment(TextDisplay.TextAlignment.CENTER);
-                d.setShadowed(true);
-                d.setBackgroundColor(Color.fromARGB(120, 0, 0, 0));
-                d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(1.55f, 1.55f, 1.55f), new AxisAngle4f()));
-                d.text(c(id == null ? "§8—" : DomeArena.labelText(color, id, 0, false, false)));
-            }));
-            if (id == null) {
-                icons.add(null);
-            } else {
-                icons.add(w.spawn(arena.wedgeCenter(i).add(0, 2.6, 0), ItemDisplay.class, d -> {
-                    d.setPersistent(false);
-                    d.addScoreboardTag(DomeArena.TAG);
-                    d.addScoreboardTag(uiTag());
-                    d.setItemStack(new ItemStack(DomeArena.iconFor(id)));
-                    d.setBillboard(Display.Billboard.FIXED);
-                    d.setTeleportDuration(3);
-                    d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(1.5f, 1.5f, 1.5f), new AxisAngle4f()));
-                }));
-            }
-            if (wedge != null && !wedge.live()) setWedge(i, wedge.state(), null, i);
+            if (wedge != null) setWedge(i, wedge.state(), wedge.gameId(), i);
         }
         return true;
+    }
+
+    @Override
+    public void flipCube(int slot, String gameId, boolean reveal, boolean animate) {
+        if (cubes == null) return;
+        cubes.flip(slot, gameId, reveal, animate);
+        if (gameId != null) setWedge(slot, Wedge.State.ACTIVE, gameId, slot);
+    }
+
+    @Override
+    public void setCoinMultiplier(double multiplier) {
+        if (cubes != null) cubes.setMultiplier(multiplier);
     }
 
     @Override public Location podSpawn(int pod) { return arena.podSpawn(pod); }
@@ -102,7 +84,12 @@ final class FallbackDialView implements DomeVenue {
 
     @Override
     public void setWedge(int slot, Wedge.State state, String gameId, int colorIndex) {
-        arena.setWedge(slot, state, colorIndex);
+        // owner 2026-12-15: red while the game is still "?", white once revealed (also the winner), as in MCC
+        switch (state) {
+            case ACTIVE -> arena.setWedge(slot, Wedge.State.ACTIVE, cubes != null && !cubes.revealed(slot) ? 0 : 11);
+            case HIGHLIGHT, WINNER -> arena.setWedge(slot, Wedge.State.ACTIVE, 11);
+            default -> arena.setWedge(slot, state, colorIndex);
+        }
     }
 
     @Override
@@ -112,15 +99,18 @@ final class FallbackDialView implements DomeVenue {
 
     @Override
     public void updateLabel(int slot, String gameId, int count, boolean showCount, String detail) {
-        if (slot < 0 || slot >= labels.size()) return;
-        TextDisplay td = labels.get(slot);
-        if (td == null || !td.isValid()) return;
+        if (cubes == null) return;
         if (gameId == null) {
-            td.text(c("§8§m—"));
+            cubes.label(slot, "");
             return;
         }
-        // owner 2026-12-15: breakdown line under the count (frogs/megas visible, not just the net number)
-        td.text(c(DomeArena.labelText(Math.floorMod(slot, 12), gameId, count, showCount, false, detail)));
+        if (showCount) {
+            // owner 2026-12-15: reveal labels in yellow for everyone, breakdown kept ("5 votes (6 chickens, 1 frog)")
+            cubes.label(slot, DomeArena.revealLabel(gameId, count, detail));
+            cubes.labelsPublic(true);
+        } else {
+            cubes.label(slot, cubes.nameText(slot));
+        }
     }
 
     @Override public void setDividers(double progress) { arena.setDividers(progress); }
@@ -143,45 +133,32 @@ final class FallbackDialView implements DomeVenue {
     }
 
     private void clearLabels() {
-        for (TextDisplay d : labels) if (d != null && d.isValid()) d.remove();
-        for (ItemDisplay d : icons) if (d != null && d.isValid()) d.remove();
-        labels.clear();
-        icons.clear();
+        if (cubes != null) cubes.clear();
+        cubes = null;
         if (revealText != null && revealText.isValid()) revealText.remove();
-        if (revealIcon != null && revealIcon.isValid()) revealIcon.remove();
-        if (revealIconLabel != null && revealIconLabel.isValid()) revealIconLabel.remove();
         revealText = null;
-        revealIcon = null;
-        revealIconLabel = null;
     }
 
     @Override
     public void reveal(int slot, String gameId, VoteTally tally) {
         if (gameId == null) return;
-        setWedge(slot, Wedge.State.WINNER, gameId, Math.floorMod(slot, 12));
-        updateLabel(slot, gameId, tally == null ? 0 : tally.line(slot) == null ? 0 : tally.line(slot).score(), true);
+        setWedge(slot, Wedge.State.WINNER, gameId, slot);
+        VoteTally.Line line = tally == null ? null : tally.line(slot);
+        updateLabel(slot, gameId, line == null ? 0 : line.score(), true, line == null ? null : line.breakdown());
         World w = arena.world();
         if (w == null) return;
         Location reveal = arena.revealLocation();
-        revealIcon = w.spawn(reveal.clone().add(0, 3.5, 0), ItemDisplay.class, d -> {
-            d.setPersistent(false);
-            d.addScoreboardTag(DomeArena.TAG);
-            d.addScoreboardTag(uiTag());
-            d.setItemStack(new ItemStack(DomeArena.iconFor(gameId)));
-            d.setBillboard(Display.Billboard.FIXED);
-            d.setTeleportDuration(3);
-            d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(3.5f, 3.5f, 3.5f), new AxisAngle4f()));
-        });
-        revealText = w.spawn(reveal.clone().add(0, 7.5, 0), TextDisplay.class, d -> {
+        // owner 2026-12-15: MCC reveal style: white game name, yellow "Teleporting soon..."
+        revealText = w.spawn(reveal.clone().add(0, 9.5, 0), TextDisplay.class, d -> {
             d.setPersistent(false);
             d.addScoreboardTag(DomeArena.TAG);
             d.addScoreboardTag(uiTag());
             d.setBillboard(Display.Billboard.CENTER);
             d.setAlignment(TextDisplay.TextAlignment.CENTER);
             d.setShadowed(true);
-            d.setBackgroundColor(Color.fromARGB(160, 40, 25, 0));
+            d.setBackgroundColor(Color.fromARGB(140, 0, 0, 0));
             d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(3f, 3f, 3f), new AxisAngle4f()));
-            d.text(c("§6§l★ " + com.mcm.api.McmApi.displayName(gameId) + " ★"));
+            d.text(c("§f§l" + com.mcm.api.McmApi.displayName(gameId) + "\n§eTeleporting soon..."));
         });
     }
 
@@ -191,10 +168,7 @@ final class FallbackDialView implements DomeVenue {
 
     @Override
     public void tick(int totalTick) {
-        if (totalTick % 3 != 0) return;
-        yaw = (yaw + 9f) % 360f;
-        for (ItemDisplay d : icons) if (d != null && d.isValid()) d.setRotation(yaw, 0f);
-        if (revealIcon != null && revealIcon.isValid()) revealIcon.setRotation(-yaw * 0.7f, 0f);
+        if (cubes != null) cubes.tick(totalTick);
     }
 
     @Override public boolean isVenueWorld(World w) { return arena.isDomeWorld(w); }

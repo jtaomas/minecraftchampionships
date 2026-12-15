@@ -317,6 +317,15 @@ final class DomeArena {
         return showVotes && detail != null && !detail.isBlank() ? base + "\n§7" + detail : base;
     }
 
+    /**
+     * owner 2026-12-15: MCC-style reveal label over a sector (frames 05/29c): yellow game name, yellow vote count,
+     * and the breakdown in grey on the same line ("5 votes (6 chickens, 1 frog)").
+     */
+    static String revealLabel(String id, int votes, String detail) {
+        return "§e§l" + McmApi.displayName(id) + "\n§e" + votes + (votes == 1 || votes == -1 ? " vote" : " votes")
+                + (detail == null || detail.isBlank() ? "" : " §7(" + detail + ")");
+    }
+
     static String labelText(int colorIndex, String id, int votes, boolean showVotes, boolean winner) {
         String col = COLOR_CODES[Math.floorMod(colorIndex, COLOR_CODES.length)];
         String name = McmApi.displayName(id);

@@ -194,49 +194,85 @@ final class ChickenService {
     // owner 2026-12-07: a thrown vote mob glows in the colour of the thrower's team, so everyone can see whose vote it is
     private static final String TINT_PREFIX = "dome_tint_";
 
+    // owner 2026-12-15: the glow showed white because the tint team only lived on the main scoreboard, while every
+    // player sees his own McmHud board. The tint team is now put on every online player's board (and the main one),
+    // with the core's exact team colours (Lime = green, Green = dark green, ...).
+    static net.kyori.adventure.text.format.NamedTextColor teamGlowColor(String team) {
+        if (team == null) return null;
+        String k = team.trim();
+        if (k.regionMatches(true, 0, "team ", 0, 5)) k = k.substring(5).trim();
+        if (k.startsWith("TEAM:")) k = k.substring(5);
+        return switch (k.toLowerCase(java.util.Locale.ROOT)) {
+            case "red" -> net.kyori.adventure.text.format.NamedTextColor.RED;
+            case "orange" -> net.kyori.adventure.text.format.NamedTextColor.GOLD;
+            case "yellow" -> net.kyori.adventure.text.format.NamedTextColor.YELLOW;
+            case "lime" -> net.kyori.adventure.text.format.NamedTextColor.GREEN;
+            case "green" -> net.kyori.adventure.text.format.NamedTextColor.DARK_GREEN;
+            case "cyan" -> net.kyori.adventure.text.format.NamedTextColor.DARK_AQUA;
+            case "aqua" -> net.kyori.adventure.text.format.NamedTextColor.AQUA;
+            case "blue" -> net.kyori.adventure.text.format.NamedTextColor.BLUE;
+            case "purple" -> net.kyori.adventure.text.format.NamedTextColor.DARK_PURPLE;
+            case "pink" -> net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE;
+            default -> null;
+        };
+    }
+
+    private static java.util.Set<org.bukkit.scoreboard.Scoreboard> allBoards() {
+        java.util.Set<org.bukkit.scoreboard.Scoreboard> boards = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        boards.add(org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard());
+        for (org.bukkit.entity.Player p : org.bukkit.Bukkit.getOnlinePlayers()) boards.add(p.getScoreboard());
+        return boards;
+    }
+
+    private static final java.util.Map<java.util.UUID, String> tintTeams = new java.util.concurrent.ConcurrentHashMap<>();
+
     private void teamTint(Entity entity, Chicken logical) {
         try {
-            org.bukkit.scoreboard.Scoreboard sb = org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard();
-            net.kyori.adventure.text.format.NamedTextColor col = null;
-            if (logical.owner() != null) {
-                String n = org.bukkit.Bukkit.getOfflinePlayer(logical.owner()).getName();
-                org.bukkit.scoreboard.Team t = n == null ? null : sb.getEntryTeam(n);
-                if (t != null && !t.getName().startsWith(TINT_PREFIX)) {
-                    try {
-                        if (t.color() instanceof net.kyori.adventure.text.format.NamedTextColor c) col = c;
-                    } catch (IllegalStateException ignored) { }
-                }
-            }
-            if (col == null || col == net.kyori.adventure.text.format.NamedTextColor.WHITE) {
-                String k = logical.team().toLowerCase(java.util.Locale.ROOT).replace("team", "").replace("_", " ").trim().replace(' ', '_');
-                net.kyori.adventure.text.format.NamedTextColor byName = net.kyori.adventure.text.format.NamedTextColor.NAMES.value(k);
-                if (byName == null && k.equals("pink")) byName = net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE;
-                if (byName == null && k.equals("cyan")) byName = net.kyori.adventure.text.format.NamedTextColor.DARK_AQUA;
-                if (byName == null && k.equals("orange")) byName = net.kyori.adventure.text.format.NamedTextColor.GOLD;
-                if (byName == null && k.equals("purple")) byName = net.kyori.adventure.text.format.NamedTextColor.DARK_PURPLE;
-                if (byName != null) col = byName;
-            }
+            net.kyori.adventure.text.format.NamedTextColor col = teamGlowColor(logical.team());
             if (col == null) return;
             String tn = TINT_PREFIX + col.toString();
-            org.bukkit.scoreboard.Team tt = sb.getTeam(tn);
-            if (tt == null) {
-                tt = sb.registerNewTeam(tn);
-                tt.color(col);
-                tt.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
-                tt.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
-            }
-            tt.addEntry(entity.getUniqueId().toString());
+            tintTeams.put(entity.getUniqueId(), tn);
+            applyTint(entity.getUniqueId().toString(), tn, col);
             entity.setGlowing(true);
         } catch (Throwable t) {
             plugin.getLogger().fine("Dome: could not tint vote mob: " + t);
         }
     }
 
+    private static void applyTint(String entry, String tn, net.kyori.adventure.text.format.NamedTextColor col) {
+        for (org.bukkit.scoreboard.Scoreboard sb : allBoards()) {
+            try {
+                org.bukkit.scoreboard.Team tt = sb.getTeam(tn);
+                if (tt == null) {
+                    tt = sb.registerNewTeam(tn);
+                    tt.color(col);
+                    tt.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+                    tt.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+                }
+                if (!tt.hasEntry(entry)) tt.addEntry(entry);
+            } catch (Throwable ignored) { }
+        }
+    }
+
+    /** owner 2026-12-15: re-applies the tints to every board, so a player whose board was swapped or who joined late sees the colours too. */
+    void refreshTints() {
+        for (var e : tintTeams.entrySet()) {
+            Entity ent = org.bukkit.Bukkit.getEntity(e.getKey());
+            if (ent == null || !ent.isValid()) { tintTeams.remove(e.getKey()); continue; }
+            net.kyori.adventure.text.format.NamedTextColor col =
+                    net.kyori.adventure.text.format.NamedTextColor.NAMES.value(e.getValue().substring(TINT_PREFIX.length()));
+            if (col != null) applyTint(e.getKey().toString(), e.getValue(), col);
+        }
+    }
+
     private static void untint(Entity entity) {
-        try {
-            org.bukkit.scoreboard.Scoreboard sb = org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard();
-            org.bukkit.scoreboard.Team t = sb.getEntryTeam(entity.getUniqueId().toString());
-            if (t != null && t.getName().startsWith(TINT_PREFIX)) t.removeEntry(entity.getUniqueId().toString());
-        } catch (Throwable ignored) { }
+        String entry = entity.getUniqueId().toString();
+        tintTeams.remove(entity.getUniqueId());
+        for (org.bukkit.scoreboard.Scoreboard sb : allBoards()) {
+            try {
+                org.bukkit.scoreboard.Team t = sb.getEntryTeam(entry);
+                if (t != null && t.getName().startsWith(TINT_PREFIX)) t.removeEntry(entry);
+            } catch (Throwable ignored) { }
+        }
     }
 }

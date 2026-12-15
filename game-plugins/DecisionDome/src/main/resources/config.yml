@@ -17,6 +17,14 @@ phases:
   refill-seconds: 2.0
   teleport-seconds: 6.0
 
+# owner 2026-12-15: roll call in OPENING (one "?" cube flips to its game at a time; only games new to the dome),
+# then the COIN MULTIPLIER title. OPENING is stretched only as far as this needs (first vote of 8: about +8 s).
+rollcall:
+  seconds-per-game: 2.5
+  max-seconds: 9.0
+  lead-seconds: 1.0
+  multiplier-title-seconds: 2.0
+
 chickens:
   allow-cross-wedge: true
   max: 200

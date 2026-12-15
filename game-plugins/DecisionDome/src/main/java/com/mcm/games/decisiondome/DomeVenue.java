@@ -35,6 +35,18 @@ interface DomeVenue {
     /** Reconcile the physical dial with this session's board. Returns false if the venue vanished. */
     boolean prepare(Dial dial);
 
+    /**
+     * owner 2026-12-15: same, with the game cubes; slots in {@code shown} start revealed (games already seen on the
+     * previous vote), every other cube starts as "?" and waits for the roll call.
+     */
+    default boolean prepare(Dial dial, java.util.Set<Integer> shown) { return prepare(dial); }
+
+    /** owner 2026-12-15: flip a wedge's cube to its game ({@code reveal}) or back to "?"; repaints the wedge red/white. */
+    default void flipCube(int slot, String gameId, boolean reveal, boolean animate) { }
+
+    /** owner 2026-12-15: the next slot's coin multiplier on both Coin Modifier boards. */
+    default void setCoinMultiplier(double multiplier) { }
+
     Location podSpawn(int pod);
 
     Location wedgeCenter(int slot);

@@ -76,6 +76,13 @@ final class DomeSession {
     private String winner;
     private long startedMillis;
     private int fireworkAt = -1;
+    // owner 2026-12-15: roll call, coin multiplier and roster sync (REPORT 7.3 step 3; late joiners / team moves)
+    private RollCall rollCall = new RollCall(List.of(), 0, 1);
+    private int rollCallFlips;
+    private double coinMultiplier = 1.0;
+    private boolean multiplierShown;
+    private boolean teamed;
+    private final Map<UUID, String> rosterBaseline = new java.util.HashMap<>();
 
     DomeSession(DecisionDomePlugin plugin, DomeController controller, McmVoteRequest request,
                 DomeVenue venue, DomeSettings settings, boolean testMode, Consumer<String> callback,
@@ -134,12 +141,34 @@ final class DomeSession {
         for (Map.Entry<Phase, Integer> e : settings.phaseTicks().entrySet()) {
             engine.overrideDuration(e.getKey(), e.getValue());
         }
+        // owner 2026-12-15: games already on the previous vote's dial keep their revealed cube; every other live game
+        // is called one by one in OPENING (all of them on the first vote, the topped-up game later on). OPENING grows
+        // only by what the roll call and the coin multiplier title need (8 games: about +8 s, 1 game: about +1.5 s).
+        java.util.Set<Integer> shown = new java.util.HashSet<>();
+        List<Integer> toCall = new ArrayList<>();
+        for (Wedge w : dial.wedges()) {
+            if (!w.live()) continue;
+            String before = board == null || w.slot() >= board.size() ? null : board.get(w.slot());
+            if (before != null && before.equalsIgnoreCase(w.gameId())) shown.add(w.slot());
+            else toCall.add(w.slot());
+        }
+        int interval = RollCall.interval(toCall.size(), DomeSettings.ticks(settings.rollcallSecondsPerGame),
+                DomeSettings.ticks(settings.rollcallMaxSeconds), 20);
+        int lead = DomeSettings.ticks(settings.rollcallLeadSeconds);
+        rollCall = new RollCall(toCall, lead, interval);
+        engine.overrideDuration(Phase.OPENING, RollCall.openingTicks(DomeSettings.ticks(settings.openingSeconds),
+                toCall.size(), interval, lead, DomeSettings.ticks(settings.multiplierTitleSeconds)));
         engine.start();
 
-        if (!venue.prepare(dial)) {
+        if (!venue.prepare(dial, shown)) {
             throw new IllegalStateException("Dome venue could not be prepared");
         }
         venue.setDividers(0.0);
+        // owner 2026-12-15: the next slot's coin multiplier on both Coin Modifier boards from the start
+        java.util.LinkedHashSet<String> candidates = new java.util.LinkedHashSet<>(dial.onDialGames());
+        candidates.addAll(ids);
+        coinMultiplier = testMode ? 1.0 : CoreBridge.nextCoinMultiplier(candidates, request.eventIndex());
+        venue.setCoinMultiplier(coinMultiplier);
 
         eggs = new EggService(plugin, sessionId);
         chickens = new ChickenService(plugin, sessionId);
@@ -213,6 +242,7 @@ final class DomeSession {
         // whoever is not in it is a spectator and gets no pod, so no "Solos"/"Mixed" pod appears next to eight teams.
         boolean teamed = false;
         for (String t : request.teams().values()) if (t != null && !t.isBlank()) { teamed = true; break; }
+        this.teamed = teamed;
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.isDead() || p.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
             String team = request.teams().get(p.getUniqueId());
@@ -329,6 +359,8 @@ final class DomeSession {
             onPhaseEnter(before, after);
         }
         updateHud(false);
+        rollCallTick();
+        if (!testMode && engine.totalTick() % 20 == 7) syncRoster();
         fireworkTick();
         if (pendingNameAt > 0 && engine.totalTick() >= pendingNameAt) {
             pendingNameAt = -1;
@@ -339,13 +371,18 @@ final class DomeSession {
         }
     }
 
+    private int tintTick;
     private void chickenSync() {
         chickens.sync(engine, venue);
+        if (++tintTick % 20 == 0) chickens.refreshTints(); // owner 2026-12-15: late joiners / swapped boards see the team glow too
     }
 
     private void onPhaseEnter(Phase from, Phase to) {
         switch (to) {
             case VOTING -> {
+                // owner 2026-12-15: OPENING ended before the roll call did (fast-test, skip): show every game now
+                for (int slot : rollCall.rest()) callGame(slot, false);
+                if (!multiplierShown) showMultiplierTitle();
                 domeSay("§aVoting is open. §fThrow your egg into a wedge!");
                 for (TeamPod pod : pods) venue.setPodGate(pod.index(), true);
             }
@@ -398,12 +435,12 @@ final class DomeSession {
             if (tally.tie()) domeSay("§eVote tied! §fPicking a game from the ones voted for.");
         }
         pendingNameAt = engine.totalTick() + 10;
-        Title title = Title.title(c("§6§l" + name), c("§eTeleporting soon..."),
+        // owner 2026-12-15: MCC reveal (frames 06/29): big white game name, yellow "Teleporting soon...", no fireworks
+        Title title = Title.title(c("§f§l" + name), c("§eTeleporting soon..."),
                 Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(3), Duration.ofMillis(500)));
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (isVenueWorld(p.getWorld())) McmFx.title(p, title);
         }
-        fireworkAt = engine.totalTick();
         log.winner(winner, tally);
     }
 
@@ -428,6 +465,8 @@ final class DomeSession {
         int slot = tally.winnerSlot();
         venue.setWedge(slot, Wedge.State.REMOVED, null, slot);
         venue.updateLabel(slot, null, 0, false);
+        // owner 2026-12-15: the game just played turns back to "?" (MCC: its cube goes back to a question mark)
+        venue.flipCube(slot, null, false, true);
         domeSay("§7" + McmApi.displayName(tally.winnerGameId()) + " has been removed from the dial.");
     }
 
@@ -441,6 +480,7 @@ final class DomeSession {
         }
         domeSay("§6New Game Added! §f" + names + " §7added to the dome.");
         for (Wedge w : dial.wedges()) {
+            if (w.live() && added.contains(w.gameId())) venue.flipCube(w.slot(), w.gameId(), true, true);
             if (w.live()) {
                 venue.setWedge(w.slot(), Wedge.State.ACTIVE, w.gameId(), w.colorIndex());
                 venue.updateLabel(w.slot(), w.gameId(), 0, false);
@@ -638,12 +678,19 @@ final class DomeSession {
             TeamPod pod = podOf.get(player.getUniqueId());
             if (pod == null) {
                 String team = request.teams().get(player.getUniqueId());
+                // owner 2026-12-15: a rejoiner who changed team while offline goes to his current team's pod
+                if (!testMode && request.teams().containsKey(player.getUniqueId())) {
+                    try { team = CoreBridge.teamOf(player.getUniqueId()); } catch (IllegalStateException ignored) { }
+                }
                 if (team != null && !team.isBlank()) {
                     for (TeamPod candidate : pods) {
                         if (team.equals(candidate.teamKey())) { pod = candidate; break; }
                     }
                 }
-                if (pod == null && !pods.isEmpty()) pod = pods.get(pods.size() - 1);
+                if (pod == null && team != null && !team.isBlank()) pod = podForTeam(team);
+                // owner 2026-12-15: a player without a team no longer lands in some other team's pod (was: the last
+                // pod); he gets a pod as soon as he picks a team (syncRoster). Solo/test votes keep the old behaviour.
+                if (pod == null && !teamed && !pods.isEmpty()) pod = pods.get(pods.size() - 1);
                 if (pod != null) {
                     pod.addMember(player.getUniqueId());
                     podOf.put(player.getUniqueId(), pod);
@@ -662,6 +709,116 @@ final class DomeSession {
                 }
             }
         }, 5L);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // owner 2026-12-15: roll call, coin multiplier, late joiners and team moves
+    // ---------------------------------------------------------------------------------------------
+
+    private void rollCallTick() {
+        if (engine.phase() != Phase.OPENING) return;
+        int elapsed = engine.durationOf(Phase.OPENING) - engine.remainingTicks();
+        for (int slot : rollCall.due(elapsed)) callGame(slot, true);
+        if (!multiplierShown && rollCall.done() && elapsed >= rollCall.titleTick()) showMultiplierTitle();
+    }
+
+    /** One roll-call step: the cube flips from "?" to the game, the wedge turns white, a chat line and a chime. */
+    private void callGame(int slot, boolean announce) {
+        Wedge w = dial.wedge(slot);
+        if (w == null || !w.live()) return;
+        venue.flipCube(slot, w.gameId(), true, true);
+        if (!announce) return;
+        domeSay("§f" + McmApi.displayName(w.gameId()) + "!");
+        float pitch = Math.min(2.0f, 0.8f + 0.1f * rollCallFlips++);
+        playAll(Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, pitch);
+        playAll(Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.6f, 1.2f);
+    }
+
+    /** Full-screen COIN MULTIPLIER title before voting (MCC frame 11), same value as the two boards. */
+    private void showMultiplierTitle() {
+        multiplierShown = true;
+        String value = RollCall.multiplier(coinMultiplier);
+        Title title = Title.title(c("§b§lCOIN MULTIPLIER"), c("§6§l" + value),
+                Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(1600), Duration.ofMillis(300)));
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!isVenueWorld(p.getWorld())) continue;
+            McmFx.title(p, title);
+            if (!McmFx.packSound(p, "mcc.ui.coins_small", 1f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+        }
+        domeSay("Coin multiplier for the next game: §6§l" + value);
+    }
+
+    private TeamPod podForTeam(String team) {
+        for (TeamPod candidate : pods) if (team.equalsIgnoreCase(candidate.teamKey())) return candidate;
+        // the team's own cage colour is unused this vote (nobody of that team was online at the start): take it
+        int slot = teamSlot(team);
+        if (slot >= 0 && slot < pods.size() && pods.get(slot).members().isEmpty() && "Empty".equals(pods.get(slot).teamKey())) {
+            TeamPod pod = new TeamPod(slot, team, slot);
+            pods.set(slot, pod);
+            venue.setPodColor(slot, slot);
+            venue.setPodGate(slot, true);
+            return pod;
+        }
+        return null;
+    }
+
+    /**
+     * The dome is a vote provider, not an McmGame: during a vote the core is in its lobby state and calls neither
+     * onLateJoin nor onTeamChange. So once a second the dome compares every online player's team with his pod:
+     * a player who picked a team mid-dome (late joiner) gets that team's pod, eggs and boss bar; a player an admin
+     * moved goes to the new team's pod. It also hands back a base egg the core's lobby items overwrote
+     * (picking a team mid-dome refreshes everyone's hotbar slot 1).
+     */
+    private void syncRoster() {
+        if (!running || engine == null) return;
+        boolean canVote = engine.phase() == Phase.OPENING || engine.phase() == Phase.VOTING;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            UUID id = p.getUniqueId();
+            String team;
+            try { team = CoreBridge.teamOf(id); } catch (IllegalStateException e) { return; }
+            TeamPod cur = podOf.get(id);
+            // only a real change counts: the baseline is the team the vote started with (the request), or the team the
+            // player had when first seen. So staff / marked spectators the core left out stay out, and "Mixed"/"Solos"
+            // pods are not reshuffled.
+            if (!rosterBaseline.containsKey(id)) {
+                rosterBaseline.put(id, request.teams().containsKey(id) ? request.teams().get(id) : team);
+            }
+            String baseline = rosterBaseline.get(id);
+            boolean changed = !java.util.Objects.equals(baseline == null ? null : baseline.toLowerCase(Locale.ROOT),
+                    team == null ? null : team.toLowerCase(Locale.ROOT));
+            if (changed) rosterBaseline.put(id, team);
+            if (team == null || team.isBlank()) {
+                if (changed && cur != null && teamed) {
+                    cur.removeMember(id);
+                    podOf.remove(id);
+                    tell(p, "§7You no longer have a team: you can't vote in this dome.");
+                }
+                continue;
+            }
+            if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR && cur == null) continue;
+            if (changed && (cur == null || !team.equalsIgnoreCase(cur.teamKey()))) {
+                TeamPod target = podForTeam(team);
+                if (target == null || target == cur) continue;
+                if (cur != null) cur.removeMember(id);
+                target.addMember(id);
+                podOf.put(id, target);
+                Location spawn = venue.podSpawn(target.index());
+                if (cur == null) {
+                    if (!players.has(id)) players.capture(p);
+                    players.prepare(p, spawn);
+                    if (bar != null) bar.addPlayer(p);
+                } else if (spawn != null) {
+                    p.teleport(spawn);
+                }
+                tell(p, "§eYou're in the §f" + team + " §epod now.");
+                log.event("roster", p.getName() + " -> " + team + (cur == null ? " (joined)" : " (moved from " + cur.teamKey() + ")"));
+            }
+            TeamPod pod = podOf.get(id);
+            if (canVote && pod != null && !engine.confirmation() && !thrownEggs.contains(id) && !hasDomeEgg(p)) {
+                giveEgg(p, Egg.Kind.CHICKEN, true);
+                baseEggGranted.add(id);
+            }
+        }
     }
 
     void onQuit(Player player) {
