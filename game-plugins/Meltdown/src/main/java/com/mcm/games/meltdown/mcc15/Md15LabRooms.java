@@ -946,40 +946,87 @@ final class Md15LabRooms {
         t.crate(cx, W + 5, 3); t.crate(cx, W + 5, d - 4); t.crate(w - 4, W + 5, 3); t.crate(3, W + 5, d - 4);
     }
 
-    /** Bio lab (our facility's garden, in a lab): glass terrariums with plants in the corners, a central bio-dome. */
+    /**
+     * Bio Lab, rebuilt 2026-12-15 against previews/rebuild_refs/ring_bio (MCC 27/28 frames lab_mcc28a/051-058, 013224):
+     * drawn on the whole room ({@code new T(rm, true)}, 33 x 33 or 33 x 45).
+     * <ul>
+     * <li>+5 galleries along the north and south walls with moss and leaf planters on their front edge (board 1, 3, 5);</li>
+     * <li>a big green-and-lime stepped ramp up to the gallery in each quarter, against the side wall where it is free of
+     *     doors (board 5, 6);</li>
+     * <li>white-panelled planter boxes with moss and leaves on top, a row of 1x1 lime tubes in quartz bases (board 3, 4),
+     *     hazard sills, oak crates, a planted island at the crossing under a glass-railed catwalk from gallery to gallery.</li>
+     * </ul>
+     * Kept clear: a 5-wide cross from the doors to the middle (only the 3x3 island sits in it).
+     */
     static void bio(Md15LabGen g, Md15LabGen.T t) {
-        for (int[] c : new int[][]{{2, 2}, {21, 2}, {2, 21}, {21, 21}}) {
-            if (!t.area(c[0], c[1], c[0] + 5, c[1] + 5)) { cornerCover(t, c[0] == 2 ? 2 : 26, c[1] == 2 ? 2 : 26); continue; }
-            for (int x = c[0]; x < c[0] + 6; x++)
-                for (int z = c[1]; z < c[1] + 6; z++) {
-                    boolean rim = x == c[0] || x == c[0] + 5 || z == c[1] || z == c[1] + 5;
-                    t.s(x, W, z, rim ? "smooth_stone" : "moss_block");
-                    if (rim) { t.s(x, W + 1, z, "light_blue_stained_glass"); t.s(x, W + 2, z, "light_blue_stained_glass"); t.s(x, W + 3, z, "smooth_stone_slab[type=bottom]"); }
-                    else if (Md15LabGen.hash(x, 1, z) % 3 == 0) { t.s(x, W + 1, z, "azalea_leaves[persistent=true]"); }
-                    else if (Md15LabGen.hash(x, 2, z) % 2 == 0) t.s(x, W + 1, z, "fern");
-                    if (!rim) t.s(x, W + 3, z, "glass");
+        int w = t.nx, d = t.nz, cx = w / 2, cz = d / 2;
+        int deck = W + 4, ex = cx - 4, ez = cz - 3;
+        // ---- galleries (forced over the door lanes) with planters on the front edge
+        for (int side = 0; side < 2; side++)
+            for (int x = 1; x <= w - 2; x++)
+                for (int k = 2; k <= 4; k++) {
+                    int z = side == 0 ? k : d - 1 - k;
+                    t.sf(x, deck, z, k == 2 ? "light_gray_concrete" : "smooth_quartz");
+                    if (k != 4) continue;
+                    for (int y = W; y < deck; y++) t.s(x, y, z, y == W ? "light_gray_concrete" : x % 4 == 0 ? "light_gray_concrete" : "white_concrete");
+                    t.sf(x, deck + 1, z, x % 3 == 0 ? "moss_block" : "azalea_leaves[persistent=true]");
                 }
-        }
-        // bio-dome
-        for (int dx = -4; dx <= 4; dx++)
-            for (int dz = -4; dz <= 4; dz++) {
-                double d = Math.sqrt(dx * dx + dz * dz);
-                if (d > 4.3) continue;
-                int x = 14 + dx, z = 14 + dz;
-                t.s(x, W, z, d > 3.4 ? "smooth_stone" : "grass_block");
-                if (d > 3.4) for (int y = W + 1; y <= W + 3; y++) t.s(x, y, z, "glass");
-                if (d <= 3.4 && (Math.abs(dx) > 1 || Math.abs(dz) > 1)) t.s(x, W + 4, z, "glass");
+        for (int corner = 0; corner < 4; corner++) {
+            boolean mx = (corner & 1) != 0, mz = (corner & 2) != 0;
+            java.util.function.IntUnaryOperator X = x -> mx ? w - 1 - x : x, Z = z -> mz ? d - 1 - z : z;
+            // ramp: against the side wall (x 2..6) or, where a door lane is there, one column further in (x 7..11)
+            int rx = t.area(Math.min(X.applyAsInt(2), X.applyAsInt(6)), Math.min(Z.applyAsInt(5), Z.applyAsInt(9)),
+                    Math.max(X.applyAsInt(2), X.applyAsInt(6)), Math.max(Z.applyAsInt(5), Z.applyAsInt(9))) ? 2 : 7;
+            String up = mz ? "south" : "north";
+            for (int k = 0; k < 5; k++) {
+                int z = 9 - k;
+                for (int x = rx; x <= rx + 4; x++) {
+                    for (int y = W; y < W + k; y++) t.s(X.applyAsInt(x), y, Z.applyAsInt(z), (x + y) % 2 == 0 ? "lime_concrete" : "green_concrete");
+                    stair(t, X.applyAsInt(x), W + k, Z.applyAsInt(z), up, "prismarine");          // teal-green treads (board 6)
+                    if (k == 4) t.sf(X.applyAsInt(x), deck + 1, Z.applyAsInt(4), "air");
+                }
             }
-        for (int y = W + 1; y <= W + 3; y++) t.s(14, y, 14, "stripped_jungle_log[axis=y]");
-        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
-            if (Math.abs(dx) + Math.abs(dz) <= 3 && !(dx == 0 && dz == 0)) t.s(14 + dx, W + 3, 14 + dz, "jungle_leaves[persistent=true]");
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) t.s(14 + dx, W + 4, 14 + dz, "jungle_leaves[persistent=true]");
-        bench(t, 9, 7, 12, 7);
-        bench(t, 16, 21, 19, 21);
-        woodCrate(t, 18, 7, 2);
-        woodCrate(t, 8, 20, 2);
-        t.crate(4, W, 9); t.crate(24, W, 9); t.crate(4, W, 19); t.crate(24, W, 19);
-        t.crate(10, W + 1, 7); t.crate(18, W + 1, 21); t.crate(9, W, 12); t.crate(19, W, 16); t.crate(14, W, 8);
-        t.crateFill(8, FALLBACK);
+            for (int x = rx; x <= rx + 4; x++) if (t.free(X.applyAsInt(x), Z.applyAsInt(10))) t.s(X.applyAsInt(x), F, Z.applyAsInt(10), (x & 1) == 0 ? "yellow_concrete" : "black_concrete");
+            // planter boxes (skipped where the ramp moved in)
+            for (int pz = 6; pz + 4 <= ez - 2; pz += 7)
+                if (rx == 2 || pz > 10) planterBox(t, X, Z, 8, pz, ex, pz + 4);
+            // lime tubes in quartz bases
+            for (int x = 7; x <= ex; x++) {
+                int tx = X.applyAsInt(x), tz = Z.applyAsInt(ez - 1);
+                if (!t.free(tx, tz)) continue;
+                t.s(tx, W, tz, "quartz_block");
+                for (int y = W + 1; y <= W + 5; y++) t.s(tx, y, tz, "lime_stained_glass");
+                t.s(tx, W + 6, tz, "quartz_slab[type=bottom]");
+            }
+            woodCrate(t, Math.min(X.applyAsInt(2), X.applyAsInt(3)), Math.min(Z.applyAsInt(ez - 2), Z.applyAsInt(ez - 1)), 2);
+            t.crate(X.applyAsInt(4), W + 5, Z.applyAsInt(3));
+            t.crate(X.applyAsInt(5), W, Z.applyAsInt(ez - 1));
+        }
+        // ---- planted island at the crossing
+        for (int x = cx - 1; x <= cx + 1; x++) for (int z = cz - 1; z <= cz + 1; z++) t.s(x, W, z, x == cx && z == cz ? "moss_block" : "white_concrete");
+        t.s(cx, W + 1, cz, "flowering_azalea");
+        // ---- catwalk over the middle from gallery to gallery (4 clear below), glass-railed
+        for (int z = 5; z <= d - 6; z++)
+            for (int x = cx - 2; x <= cx + 2; x++) {
+                boolean edge = Math.abs(x - cx) == 2;
+                t.sf(x, deck, z, edge ? "light_gray_concrete" : "smooth_quartz");
+                if (edge) t.sf(x, deck + 1, z, "light_gray_stained_glass_pane");
+            }
+        t.crate(cx, W + 5, 3); t.crate(cx, W + 5, d - 4); t.crate(cx, W + 5, cz);
     }
+
+    /** White-panelled planter box x1..x2 / z1..z2 (template, mirrored by X/Z): 3 high, moss top, a leaf rim. */
+    static void planterBox(Md15LabGen.T t, java.util.function.IntUnaryOperator X, java.util.function.IntUnaryOperator Z, int x1, int z1, int x2, int z2) {
+        if (!t.area(Math.min(X.applyAsInt(x1), X.applyAsInt(x2)), Math.min(Z.applyAsInt(z1), Z.applyAsInt(z2)),
+                Math.max(X.applyAsInt(x1), X.applyAsInt(x2)), Math.max(Z.applyAsInt(z1), Z.applyAsInt(z2)))) return;
+        for (int x = x1; x <= x2; x++)
+            for (int z = z1; z <= z2; z++) {
+                int tx = X.applyAsInt(x), tz = Z.applyAsInt(z);
+                boolean rim = x == x1 || x == x2 || z == z1 || z == z2;
+                for (int y = W; y <= W + 2; y++) t.s(tx, y, tz, y == W ? "light_gray_concrete" : (x + z) % 3 == 0 ? "light_gray_concrete" : "white_concrete");
+                t.s(tx, W + 3, tz, rim ? "azalea_leaves[persistent=true]" : "moss_block");
+                if (!rim && (x + z) % 4 == 0) t.s(tx, W + 4, tz, "azalea");
+            }
+    }
+
 }
