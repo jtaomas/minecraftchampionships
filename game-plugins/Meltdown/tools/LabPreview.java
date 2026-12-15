@@ -167,7 +167,7 @@ public final class LabPreview {
     }
 
     /** Room templates already rebuilt to the phase 3 targets (REBUILD_PLAN.md); each new one is added here. */
-    static final java.util.Set<Md15LabGen.Tpl> REBUILT = java.util.EnumSet.of(Md15LabGen.Tpl.CHEM, Md15LabGen.Tpl.SERVER);
+    static final java.util.Set<Md15LabGen.Tpl> REBUILT = java.util.EnumSet.of(Md15LabGen.Tpl.CHEM, Md15LabGen.Tpl.SERVER, Md15LabGen.Tpl.TANK);
 
     /**
      * Phase 3 targets per rebuilt room: at least half the floor used (a block somewhere in y WALK..WALK+5), a walkway at +5
@@ -203,7 +203,7 @@ public final class LabPreview {
             if (stairs < 8) why += " stairs " + stairs;
             if (tall == 0) why += " no tall piece";
             if (floorCrates == 0 || deckCrates == 0) why += " crates floor " + floorCrates + " deck " + deckCrates;
-            System.out.println("fill " + rm.id + " " + rm.tpl + ": cover " + Math.round(cover * 100) + "%, deck " + deck + ", stairs " + stairs + ", crates " + floorCrates + "+" + deckCrates);
+            System.out.println("fill " + rm.id + " " + rm.tpl + " " + rm.sizeX + "x" + rm.sizeZ + " rot " + rm.rot + " doors N" + rm.doors[Md15LabGen.N] + " E" + rm.doors[Md15LabGen.E] + " S" + rm.doors[Md15LabGen.SO] + " W" + rm.doors[Md15LabGen.W] + ": cover " + Math.round(cover * 100) + "%, deck " + deck + ", stairs " + stairs + ", crates " + floorCrates + "+" + deckCrates);
             if (!why.isEmpty()) { System.out.println("AUDIT fill " + rm.id + ":" + why); problems++; }
         }
         return problems;

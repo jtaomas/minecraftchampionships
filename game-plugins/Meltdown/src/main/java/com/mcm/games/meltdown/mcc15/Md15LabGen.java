@@ -158,7 +158,7 @@ public final class Md15LabGen {
             Map.entry(21, new Object[]{Tpl.TANK, 0}), Map.entry(25, new Object[]{Tpl.STORE, 1}),
             Map.entry(41, new Object[]{Tpl.GEN, 0}), Map.entry(45, new Object[]{Tpl.BIO, 1}),
             Map.entry(52, new Object[]{Tpl.SERVER, 2}), Map.entry(54, new Object[]{Tpl.CHEM, 2}),   // chem and server: template north = the doorless outer wall
-            Map.entry(13, new Object[]{Tpl.TANK, 1}), Map.entry(31, new Object[]{Tpl.BIO, 0}),
+            Map.entry(13, new Object[]{Tpl.TANK, 0}), Map.entry(31, new Object[]{Tpl.BIO, 0}),
             Map.entry(35, new Object[]{Tpl.GEN, 1}), Map.entry(53, new Object[]{Tpl.STORE, 2}));
 
     // ================================================================== generation
@@ -665,14 +665,20 @@ public final class Md15LabGen {
          * Writer for a template drawn on an {@code m} square: 29 for the old templates (centred), the room's own short side
          * for the rebuilt phase 3 templates (owner 2026-12-15), which then fill the room.
          */
-        T(Room rm, int m) {
+        T(Room rm, int m) { this(rm, m, (rm.sizeX - m) / 2, (rm.sizeZ - m) / 2); }
+        /**
+         * Writer ({@code whole}) for a template drawn on the whole room, unrotated: template x/z = room-local x/z, size {@link #nx} x
+         * {@link #nz}. For rooms whose template reads the room size itself (Tank Hall); the room's rot must be 0.
+         */
+        T(Room rm, boolean whole) { this(rm, Math.max(rm.sizeX, rm.sizeZ), 0, 0); }
+        private T(Room rm, int m, int ox, int oz) {
             this.rm = rm;
             this.n = rm.sizeX;
             this.nx = rm.sizeX;
             this.nz = rm.sizeZ;
             this.m = m;
-            this.ox = (nx - m) / 2;
-            this.oz = (nz - m) / 2;
+            this.ox = ox;
+            this.oz = oz;
             this.reserved = new boolean[nx][nz];
             for (int side = 0; side < 4; side++)
                 for (int s : rm.doors[side])
@@ -783,7 +789,7 @@ public final class Md15LabGen {
             case SPAWN -> Md15LabRooms.spawn(this, t);
             case CHEM -> Md15LabRooms.chem(this, new T(rm, Math.min(rm.sizeX, rm.sizeZ)));
             case SERVER -> Md15LabRooms.server(this, new T(rm, Math.min(rm.sizeX, rm.sizeZ)));
-            case TANK -> Md15LabRooms.tank(this, t);
+            case TANK -> Md15LabRooms.tank(this, new T(rm, true));   // drawn on the whole room (45 x 33 in the centre column)
             case STORE -> Md15LabRooms.store(this, t);
             case GEN -> Md15LabRooms.gen(this, t);
             case BIO -> Md15LabRooms.bio(this, t);

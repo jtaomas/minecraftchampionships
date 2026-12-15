@@ -680,55 +680,109 @@ final class Md15LabRooms {
         t.crate(3, W + 5, 3); t.crate(last - 2, W + 5, 3); t.crate(c - 5, W + 5, 2); t.crate(2, W + 5, 10); t.crate(last - 1, W + 5, 10);
     }
 
-    /** Tank hall: two big glass tanks on one diagonal, raised catwalk platforms on the other, copper pipes. */
+    /**
+     * Tank Hall, rebuilt 2026-12-15 against previews/rebuild_refs/ring_tank (MCC 28/31 frames lab_mcc28b/053-056,
+     * lab_mcc31b/001-004, 015526, 015756): drawn on the whole room ({@code new T(rm, true)}, 33 x 33 or 45 x 33), doors on all sides.
+     * <ul>
+     * <li>a lime pool in the middle with a quartz rim and iron railings on its long sides, a walkway round it (board 2, 3);</li>
+     * <li>a cyan pipe arching over the pool (board 3);</li>
+     * <li>dark-green machines with grey caps either side of the north door path (board 2, 5, 6);</li>
+     * <li>a white gallery at +5 along the north wall with railings, two stair runs (board 4);</li>
+     * <li>2x2 lime tank columns either side of the south door path (board 7-9) and two raised catwalk platforms in the
+     *     south corners; oak crates.</li>
+     * </ul>
+     * Kept clear: a 5-wide path from the north and south doors to the pool walkway, and the walkway itself.
+     */
     static void tank(Md15LabGen g, Md15LabGen.T t) {
-        for (int[] c : new int[][]{{5, 5}, {23, 23}}) {
-            if (!t.area(c[0] - 3, c[1] - 3, c[0] + 3, c[1] + 3)) continue;
-            for (int dx = -3; dx <= 3; dx++)
-                for (int dz = -3; dz <= 3; dz++) {
-                    double d = Math.sqrt(dx * dx + dz * dz);
-                    if (d > 3.3) continue;
-                    boolean rim = d > 2.3;
-                    for (int y = W; y <= W + 7; y++) {
-                        String st;
-                        if (y == W || y == W + 6) st = "cyan_terracotta";
-                        else if (y == W + 7) st = "gray_concrete";
-                        else st = rim ? "light_blue_stained_glass" : (y <= W + 4 ? "light_blue_concrete" : "air");
-                        t.s(c[0] + dx, y, c[1] + dz, st);
-                    }
+        int w = t.nx, d = t.nz, cx = w / 2, cz = d / 2;      // 33 x 33: cx 16 / 45 x 33: cx 22
+        int deck = W + 4, hx = (w - 5) / 4, hz = 5;           // pool half-length 7 (33) / 10 (45), half-depth 5
+        // ---- lime pool: rim at WALK, lime glass surface over lime concrete
+        for (int x = cx - hx; x <= cx + hx; x++)
+            for (int z = cz - hz; z <= cz + hz; z++) {
+                boolean rimX = x == cx - hx || x == cx + hx, rimZ = z == cz - hz || z == cz + hz;
+                if (rimX || rimZ) {
+                    t.s(x, W, z, "smooth_quartz");
+                    t.s(x, W + 1, z, rimZ && !rimX ? "iron_bars" : "smooth_quartz_slab[type=bottom]");
+                } else {
+                    t.s(x, F, z, "lime_concrete");
+                    t.s(x, W, z, "lime_stained_glass");
                 }
+            }
+        // cyan pipe arching over the pool, legs on the walkway
+        for (int px : new int[]{cx - hx + 3, cx + hx - 3}) {
+            for (int y = W; y <= W + 4; y++) { t.s(px, y, cz - hz - 1, "cyan_concrete"); t.s(px, y, cz + hz + 1, "cyan_concrete"); }
+            for (int z = cz - hz - 1; z <= cz + hz + 1; z++) t.s(px, W + 5, z, z == cz ? "light_blue_stained_glass" : "cyan_concrete");
         }
-        // catwalk platforms (NE and SW), 3 high, glass railing, two-step stairs
-        if (t.area(19, 2, 26, 9)) {
-            platform(t, 19, 2, 26, 7, 3, "gray_concrete", "polished_andesite");
-            for (int x = 19; x <= 26; x++) t.s(x, W + 3, 7, x == 21 || x == 22 ? "air" : "light_gray_stained_glass");
-            t.s(21, W, 8, "gray_concrete"); t.s(22, W, 8, "gray_concrete");
-            stair(t, 21, W + 1, 8, "north", "polished_andesite"); stair(t, 22, W + 1, 8, "north", "polished_andesite");
-            stair(t, 21, W, 9, "north", "polished_andesite"); stair(t, 22, W, 9, "north", "polished_andesite");
+        // ---- gallery at +5 along the north wall (z 2..4), deck over the door lane too
+        for (int x = 1; x <= w - 2; x++)
+            for (int z = 2; z <= 4; z++) {
+                t.sf(x, deck, z, z == 2 ? "light_gray_concrete" : "smooth_quartz");
+                if (z == 4) {
+                    t.sf(x, deck + 1, z, "iron_bars");
+                    t.sf(x, deck - 1, z, "white_concrete");
+                }
+            }
+        for (int sx : new int[]{8, w - 10})
+            for (int k = 0; k < 5; k++) {
+                int z = 9 - k;
+                for (int x = sx; x <= sx + 1; x++) {
+                    for (int y = W; y < W + k; y++) t.s(x, y, z, "smooth_quartz");
+                    stair(t, x, W + k, z, "north", "quartz");
+                    if (k == 4) t.sf(x, deck + 1, 4, "air");
+                }
+            }
+        // ---- dark-green machines either side of the north door path
+        for (int mx : new int[]{cx - 6, cx + 4}) machine(t, mx, 5, mx + 2, 8, 3);   // clear of the 7-wide north door lane
+        if (w > 40) { machine(t, 12, cz - 9, 15, cz - 6, 4); machine(t, w - 16, cz - 9, w - 13, cz - 6, 4); }
+        // ---- south: lime tank columns by the door path, catwalk platforms in the corners
+        for (int tx : new int[]{cx - 4, cx + 3}) for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) bigTank(t, tx + dx, cz + hz + 2 + dz);
+        int pz1 = d - 8, pz2 = d - 3;
+        for (int x : new int[]{cx - 5, cx - 4, cx + 4, cx + 5}) for (int z = pz1 + 1; z <= pz2; z++) bigTank(t, x, z);   // tank rows between the catwalks and the door path
+        for (int[] p : new int[][]{{2, cx - 6}, {cx + 6, w - 3}}) {
+            if (!t.area(p[0], pz1, p[1], pz2)) continue;
+            platform(t, p[0], pz1, p[1], pz2, 3, "gray_concrete", "polished_andesite");
+            for (int x = p[0]; x <= p[1]; x++) t.s(x, W + 3, pz1, "light_gray_stained_glass");
+            int sx = (p[0] + p[1]) / 2;       // two-step stair up the north face
+            t.s(sx, W + 3, pz1, "air"); t.s(sx + 1, W + 3, pz1, "air");
+            for (int x = sx; x <= sx + 1; x++) {
+                t.s(x, W, pz1 - 1, "gray_concrete");
+                stair(t, x, W + 1, pz1 - 1, "south", "polished_andesite");
+                stair(t, x, W, pz1 - 2, "south", "polished_andesite");
+            }
         }
-        boolean sw = t.area(2, 19, 9, 26);
-        if (!sw) { woodCrate(t, 4, 13, 2); woodCrate(t, 8, 22, 1); }   // double doors here: low cover instead of the catwalk
-        if (sw) {
-            platform(t, 2, 21, 9, 26, 3, "gray_concrete", "polished_andesite");
-            for (int x = 2; x <= 9; x++) t.s(x, W + 3, 21, x == 6 || x == 7 ? "air" : "light_gray_stained_glass");
-            t.s(6, W, 20, "gray_concrete"); t.s(7, W, 20, "gray_concrete");
-            stair(t, 6, W + 1, 20, "south", "polished_andesite"); stair(t, 7, W + 1, 20, "south", "polished_andesite");
-            stair(t, 6, W, 19, "south", "polished_andesite"); stair(t, 7, W, 19, "south", "polished_andesite");
-        }
-        // valve station in the middle
-        for (int x = 13; x <= 15; x++) for (int z = 13; z <= 15; z++) { t.s(x, W, z, "waxed_oxidized_cut_copper"); t.s(x, W + 1, z, "waxed_oxidized_cut_copper"); }
-        t.s(14, W + 2, 14, "lightning_rod");
-        // floor pipes from the tanks to the valve station, overhead pipes to the walls
-        pipeX(t, 9, 12, W, 9, "waxed_weathered_copper_grate");
-        pipeZ(t, 9, 12, W, 9, "waxed_weathered_copper_grate");
-        pipeX(t, 16, 19, W, 19, "waxed_weathered_copper_grate");
-        pipeZ(t, 16, 19, W, 19, "waxed_weathered_copper_grate");
-        for (int z = 1; z <= 27; z++) t.s(14, W + 7, z, "waxed_weathered_copper_grate");
-        woodCrate(t, 9, 15, 2);
-        woodCrate(t, 18, 12, 2);
-        t.crate(23, W + 3, 4); t.crate(25, W + 3, 3); t.crate(4, W + 3, 24); t.crate(3, W + 3, 25);
-        t.crate(10, W, 4); t.crate(18, W, 24); t.crate(2, W, 10); t.crate(26, W, 18); t.crate(16, W, 16);
-        t.crateFill(7, FALLBACK);
+        // ---- machines along the side walls north of the door lanes, oak crates
+        machine(t, 2, 6, 4, 10, 2);
+        machine(t, w - 5, 6, w - 3, 10, 2);
+        machine(t, 2, cz - 2, 4, cz + 2, 3);          // only where that side has no centre door
+        machine(t, w - 5, cz - 2, w - 3, cz + 2, 3);
+        woodCrate(t, cx - hx - 4, cz + hz + 2, 2);
+        woodCrate(t, cx + hx + 3, cz + hz + 2, 2);
+        woodCrate(t, cx - hx - 4, cz - hz - 3, 1);
+        woodCrate(t, cx + hx + 3, cz - hz - 3, 1);
+        // ---- coin crate spots: floor, gallery, catwalks
+        t.crate(cx - 2, W, cz - hz - 2); t.crate(cx + 2, W, cz - hz - 2); t.crate(cx - hx - 2, W, cz); t.crate(cx + hx + 2, W, cz);
+        t.crate(cx - 3, W, d - 4); t.crate(cx + 3, W, d - 4);
+        t.crate(3, W + 5, 3); t.crate(w - 4, W + 5, 3); t.crate(cx, W + 5, 3);
+        t.crate(4, W + 3, d - 5); t.crate(w - 5, W + 3, d - 5);
+    }
+
+    /** A dark-green machine block (green concrete, grey cap, a lever panel), h high. */
+    static void machine(Md15LabGen.T t, int x1, int z1, int x2, int z2, int h) {
+        if (!t.area(x1, z1, x2, z2)) return;
+        for (int x = x1; x <= x2; x++)
+            for (int z = z1; z <= z2; z++)
+                for (int y = 0; y < h; y++) {
+                    boolean edge = x == x1 || x == x2 || z == z1 || z == z2;
+                    t.s(x, W + y, z, y == h - 1 ? "gray_concrete" : edge && y == 1 && (x + z) % 2 == 0 ? "green_terracotta" : "green_concrete");
+                }
+    }
+
+    /** One cell of a 2x2 lime tank column: grey base, lime glass 5 high, black cap. */
+    static void bigTank(Md15LabGen.T t, int x, int z) {
+        if (!t.free(x, z)) return;
+        t.s(x, W, z, "gray_concrete");
+        for (int y = W + 1; y <= W + 5; y++) t.s(x, y, z, y == W + 1 ? "lime_concrete" : "lime_stained_glass");
+        t.s(x, W + 6, z, "polished_blackstone");
     }
 
     /** Floor spots that top up a room whose props or crate spots were cut by doorways. */

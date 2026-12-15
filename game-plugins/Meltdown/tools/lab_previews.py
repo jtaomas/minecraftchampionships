@@ -92,7 +92,7 @@ def sheet(room, kind, audit_lines):
 
 def main(args):
     out = build()
-    print("\n".join(l for l in out.splitlines() if l.startswith("generated") or "total" in l or "AUDIT" in l))
+    print("\n".join(l for l in out.splitlines() if l.startswith("generated") or l.startswith("fill ") or "total" in l or "AUDIT" in l))
     rooms = {}
     for line in out.splitlines():
         if line.startswith("room "):
