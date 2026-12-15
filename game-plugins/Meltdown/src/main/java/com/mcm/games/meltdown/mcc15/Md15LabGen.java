@@ -27,7 +27,7 @@ public final class Md15LabGen {
     /** Bump after any geometry change: the plugin then deletes and rebuilds the lab world. */
     public static final int VERSION = 5;   // owner 2026-12-15: 4 = short (~5-block) tunnels; 5 = MCC shell (two-storey walls, 3x3 doors, brick floor)
 
-    public static final int P = 32, S = 29, IN = 27;
+    public static final int P = 36, S = 33, IN = 31;   // owner 2026-12-15: map ~15% bigger (was 32/29/27); templates drawn on 29 are centred (T.o)
     public static final int BASIN = 58, LAVA_LO = 59, LAVA_HI = 60, ZONE_Y1 = 61, FLOOR = 63, WALK = 64, DOOR_TOP = 66, ROOF = 82;   // owner 2026-12-15: rooms 18 clear (MCC 16-20), doors 3 high
     /** Extra width of the centre row round the core on each side; the core is {@code CS} = 35 wide and {@code CORE_ROOF} high. */
     // owner 2026-12-15: WIDEN 8 -> 3 (core 45 -> 35): with ~5-block tunnels a 45-wide core overlapped the four capture rooms' corners
@@ -208,7 +208,7 @@ public final class Md15LabGen {
                 int hi = side == E ? Math.min(a.z0 + a.size, b.z0 + b.size) - 1 : Math.min(a.x0 + a.size, b.x0 + b.size) - 1;
                 List<Integer> spans = new ArrayList<>();
                 // tip spawn rooms have one neighbour: two doorways into it (MCC 26: spawn rooms have 2 doors)
-                if (tipSpawn(a) || tipSpawn(b)) { spans.add(6); spans.add(18); } else spans.add((hi - lo) / 2 - DW / 2);
+                if (tipSpawn(a) || tipSpawn(b)) { int mid = (hi - lo) / 2; spans.add(mid - 8); spans.add(mid + 4); } else spans.add((hi - lo) / 2 - DW / 2);
                 String kind = "RING";
                 boolean armA = a.type == Type.ARM, armB = b.type == Type.ARM;
                 if ((a.type == Type.CORE && armB) || (b.type == Type.CORE && armA)) kind = "CORE";
@@ -250,7 +250,7 @@ public final class Md15LabGen {
         int[][] cpCells = {{2, 2}, {2, 4}, {4, 2}, {4, 4}};
         for (int i = 0; i < 4; i++) {
             Room rm = rooms.get(id(cpCells[i][0], cpCells[i][1]));
-            capturePoints.add(new Cp(cpIds[i], rm.x0 + 14, WALK, rm.z0 + 14, rm.id));
+            capturePoints.add(new Cp(cpIds[i], rm.x0 + rm.size / 2, WALK, rm.z0 + rm.size / 2, rm.id));
         }
         Room cr = rooms.get("CORE");
         core = new Cp("CORE", cr.x0 + CS / 2, WALK + 1, cr.z0 + CS / 2, "CORE");
@@ -283,23 +283,23 @@ public final class Md15LabGen {
 
     /** Stub box (x1 y1 z1 x2 y2 z2) outside the entrance wall: 9 wide, 7 deep, floor..roof y63..69. */
     private static int[] stubBox(Room rm) {
-        int a = rm.x0, b = rm.z0;
+        int a = rm.x0, b = rm.z0, m = rm.size / 2;
         return switch (rm.entranceSide) {
-            case N -> new int[]{a + 10, FLOOR, b - 7, a + 18, FLOOR + 6, b - 1};
-            case SO -> new int[]{a + 10, FLOOR, b + rm.size, a + 18, FLOOR + 6, b + rm.size + 6};
-            case W -> new int[]{a - 7, FLOOR, b + 10, a - 1, FLOOR + 6, b + 18};
-            default -> new int[]{a + rm.size, FLOOR, b + 10, a + rm.size + 6, FLOOR + 6, b + 18};
+            case N -> new int[]{a + m - 4, FLOOR, b - 7, a + m + 4, FLOOR + 6, b - 1};
+            case SO -> new int[]{a + m - 4, FLOOR, b + rm.size, a + m + 4, FLOOR + 6, b + rm.size + 6};
+            case W -> new int[]{a - 7, FLOOR, b + m - 4, a - 1, FLOOR + 6, b + m + 4};
+            default -> new int[]{a + rm.size, FLOOR, b + m - 4, a + rm.size + 6, FLOOR + 6, b + m + 4};
         };
     }
 
     /** Feet x/z in the middle of the stub, 1 block from its back wall side. */
     private static int[] stubCentre(Room rm) {
-        int a = rm.x0, b = rm.z0;
+        int a = rm.x0, b = rm.z0, m = rm.size / 2;
         return switch (rm.entranceSide) {
-            case N -> new int[]{a + 14, b - 3};
-            case SO -> new int[]{a + 14, b + rm.size + 2};
-            case W -> new int[]{a - 3, b + 14};
-            default -> new int[]{a + rm.size + 2, b + 14};
+            case N -> new int[]{a + m, b - 3};
+            case SO -> new int[]{a + m, b + rm.size + 2};
+            case W -> new int[]{a - 3, b + m};
+            default -> new int[]{a + rm.size + 2, b + m};
         };
     }
 
@@ -560,21 +560,21 @@ public final class Md15LabGen {
 
     /** Team entrance outside the outer wall: floor, walls, roof, a glass door (opened at release). */
     private void stub(Room rm) {
-        int side = rm.entranceSide;
-        for (int along = 10; along <= 18; along++)
+        int side = rm.entranceSide, m = rm.size / 2;
+        for (int along = m - 4; along <= m + 4; along++)
             for (int depth = -7; depth <= -1; depth++) {
-                boolean edge = along == 10 || along == 18 || depth == -7;
+                boolean edge = along == m - 4 || along == m + 4 || depth == -7;
                 setLocal(rm, side, along, depth, FLOOR, edge ? "gray_concrete" : ((along + depth) & 1) == 0 ? "smooth_stone" : "light_gray_concrete");
                 for (int y = LAVA_LO; y < FLOOR; y++) if (edge) setLocal(rm, side, along, depth, y, "gray_concrete");
                 for (int y = WALK; y <= FLOOR + 5; y++) {
                     if (!edge) continue;
-                    String st = y == WALK ? "gray_concrete" : y == WALK + 4 ? "blue_concrete" : (along == 14 && depth == -7 && y == WALK + 2) ? "sea_lantern" : "white_concrete";
-                    if ((along == 10 || along == 18) && depth == -1) st = "orange_concrete";
+                    String st = y == WALK ? "gray_concrete" : y == WALK + 4 ? "blue_concrete" : (along == m && depth == -7 && y == WALK + 2) ? "sea_lantern" : "white_concrete";
+                    if ((along == m - 4 || along == m + 4) && depth == -1) st = "orange_concrete";
                     setLocal(rm, side, along, depth, y, st);
                 }
                 setLocal(rm, side, along, depth, FLOOR + 6, edge ? "gray_concrete" : "light_gray_concrete");
             }
-        for (int along = 11; along <= 17; along++) setLocal(rm, side, along, -4, FLOOR + 6, "sea_lantern");
+        for (int along = m - 3; along <= m + 3; along++) setLocal(rm, side, along, -4, FLOOR + 6, "sea_lantern");
         // closed entrance door: light glass in the wall opening
         for (int k = 0; k < DW; k++)
             for (int y = WALK; y <= DOOR_TOP; y++) setLocal(rm, side, DC + k, 0, y, "white_stained_glass");
@@ -631,15 +631,22 @@ public final class Md15LabGen {
 
     // ================================================================== interiors (template space with rotation)
 
-    /** Template-space writer for one room: (tx, tz) in 0..28, rotated by rm.rot about the centre; skips reserved door lanes. */
+    /**
+     * Template-space writer for one room: (tx, tz) rotated by rm.rot about the centre; skips reserved door lanes. Ordinary
+     * room templates are drawn on the original 29 grid (0..28) and centred in a bigger room by {@link #o}; the core
+     * template draws against {@link #n} itself.
+     */
     final class T {
         final Room rm;
-        /** Room width (29; the core CS = 35). */
+        /** Room width (S; the core CS). */
         final int n;
+        /** Template offset: a 0..28 template sits in the middle of an n-wide room (0 for the core and at n = 29). */
+        final int o;
         final boolean[][] reserved;
         T(Room rm) {
             this.rm = rm;
             this.n = rm.size;
+            this.o = rm.type == Type.CORE ? 0 : (n - 29) / 2;
             this.reserved = new boolean[n][n];
             for (int side = 0; side < 4; side++)
                 for (int s : rm.doors[side])
@@ -659,6 +666,7 @@ public final class Md15LabGen {
         }
         /** Template -> world-local. */
         int[] wl(int tx, int tz) {
+            tx += o; tz += o;
             return switch (rm.rot & 3) {
                 case 0 -> new int[]{tx, tz};
                 case 1 -> new int[]{n - 1 - tz, tx};
