@@ -326,6 +326,16 @@ public interface McmGameContext {
     default void setHotbarStatus(org.bukkit.entity.Player p, net.kyori.adventure.text.Component c) { }
 
     /**
+     * owner 2026-12-15: as {@link #setHotbarStatus(org.bukkit.entity.Player, net.kyori.adventure.text.Component)}, plus a
+     * plain one-line version (default-size text and icons, ordinary colours) for clients the HUD shader does not support
+     * (every version but 1.21/1.21.1, 1.21.11 and 26.3): the core shows it right of the timer in the top boss bar.
+     * A null plain falls back to the shader version there. @since 3.11.0
+     */
+    default void setHotbarStatus(org.bukkit.entity.Player p, net.kyori.adventure.text.Component c, net.kyori.adventure.text.Component plain) {
+        setHotbarStatus(p, c);
+    }
+
+    /**
      * End the game: the core prints standings, returns everyone to the lobby and moves to the next event.
      * Runs synchronously: when it returns, players are already in the lobby, so it is safe to clear the arena
      * right after. The core does NOT call {@link McmGame#stop()} after finish. Calls after the first are ignored.

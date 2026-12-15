@@ -72,7 +72,15 @@ final class SkyHud {
     /** Pushes the counters to the core (no-op on a core without setHotbarStatus). */
     static void pushStatus(McmGameContext ctx, Player p, int gold, int diamonds) {
         if (ctx == null || p == null) return;
-        try { ctx.setHotbarStatus(p, status(gold, diamonds)); } catch (NoSuchMethodError | AbstractMethodError ignored) { }
+        Component full = status(gold, diamonds);
+        // owner 2026-12-15 ("every version 1.21.1+"): plain line for clients without the HUD shader (the core shows it
+        // in the top boss bar, right of the timer): gold icon + count, diamond icon + count
+        Component plain = Component.empty().append(goldIcon(p)).append(plain(" " + Math.max(0, gold) + "  ", NamedTextColor.GOLD))
+                .append(diamondIcon(p)).append(plain(" " + Math.max(0, diamonds), NamedTextColor.AQUA));
+        try { ctx.setHotbarStatus(p, full, plain); }
+        catch (NoSuchMethodError | AbstractMethodError old) {
+            try { ctx.setHotbarStatus(p, full); } catch (NoSuchMethodError | AbstractMethodError ignored) { }
+        }
     }
 
     static void clearStatus(McmGameContext ctx, Player p) {

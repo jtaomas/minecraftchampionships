@@ -4466,21 +4466,27 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             boolean pack = McmFx.hasPack(p);
             // owner 2026-12-15: own team logo (every game and the lobby, players on a team) + PvP team row / counters
             net.kyori.adventure.text.Component overlay = null;
-            if (pack && McmTopHud.shaderClient(p) && getConfig().getBoolean("hud.top-overlay", true)) {
+            McmTopHud.Inline inline = null;
+            boolean shader = pack && McmTopHud.shaderClient(p);
+            boolean gameOn = activeCtx != null && !activeCtx.done;
+            if (pack && getConfig().getBoolean("hud.top-overlay", true)) {
                 boolean onTeam = !isStaff(p) && scoring.getTeam(p.getUniqueId()) != null;
-                overlay = topHud.overlay(p, pvpHud, deathHud, parts, onTeam);
+                if (shader) overlay = topHud.overlay(p, pvpHud, deathHud, parts, onTeam);
+                // owner 2026-12-15 ("every version 1.21.1+"): a client without the HUD shader gets the same pieces as
+                // plain text in the top boss bar, left and right of the timer (McmTopHud.inline)
+                else inline = topHud.inline(p, pvpHud, deathHud, parts, onTeam, gameOn);
             }
             // owner 2026-12-15: a game's hotbar status (Sky Battle gold / diamonds) right of the team logo
-            hud.statusBar(p, pack && McmTopHud.shaderClient(p) && activeCtx != null && !activeCtx.done ? topHud.status(p.getUniqueId()) : null);
+            hud.statusBar(p, shader && gameOn ? topHud.status(p.getUniqueId()) : null);
             // hearts go on the board the player is viewing right now, so after sidebar() (which may swap in a new board)
-            if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f, null, overlay); if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); } continue; }
-            if (noBar) { hud.bossBar(p, false, "", 0, 0f, null, overlay); hud.sidebar(p, state); if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); } continue; }
+            if (externalOwnBoard) { hud.bossBar(p, false, "", 0, 0f, null, overlay, inline); if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); } continue; }
+            if (noBar) { hud.bossBar(p, false, "", 0, 0f, null, overlay, inline); hud.sidebar(p, state); if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); } continue; }
             if (bossBar != null) {
                 if (pack) bossBar.removePlayer(p);
                 else if (!bossBar.getPlayers().contains(p)) bossBar.addPlayer(p);
             }
             hud.bossBar(p, true, lobby ? state.event() : (timerLabel != null ? timerLabel : "TIME LEFT"),
-                    lobby || (timerLabel != null && !timerShowTime) ? -1 : Math.max(0, timeLeft), lobby ? -1f : progress, barFill(), overlay);
+                    lobby || (timerLabel != null && !timerShowTime) ? -1 : Math.max(0, timeLeft), lobby ? -1f : progress, barFill(), overlay, inline);
             hud.sidebar(p, state);
             if (tabNames) { hud.nametags(p); hud.healthBelowName(p, hearts); }
         }
@@ -5405,7 +5411,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         @Override public void hudTeamEliminated(String sideKey) { if (!done) topHud.teamEliminated(sideKey); }
         @Override public void hudTeamRevived(String sideKey) { if (!done) topHud.teamRevived(sideKey); }
         @Override public void hudDeath(UUID player) { if (!done) topHud.death(player); }
-        @Override public void setHotbarStatus(Player p, net.kyori.adventure.text.Component c) { if (!done && p != null) topHud.setStatus(p.getUniqueId(), c); }
+        @Override public void setHotbarStatus(Player p, net.kyori.adventure.text.Component c) { if (!done && p != null) topHud.setStatus(p.getUniqueId(), c, null); }
+        @Override public void setHotbarStatus(Player p, net.kyori.adventure.text.Component c, net.kyori.adventure.text.Component plain) { if (!done && p != null) topHud.setStatus(p.getUniqueId(), c, plain); }
 
         @Override public void showObjectiveBanner(UUID player, String banner, String line2) {
             if (done || player == null) return;

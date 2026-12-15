@@ -18,7 +18,12 @@ Adds:
                            corner / top-right corner / above the hotbar and drawn in its own colours; its shadow is hidden.
                            The same overlay scales the TAB list to the screen (HUD layer z 2800, see TAB_GLSL) in
                            rendertype_text, rendertype_gui (its background), position_tex / position_tex_color (heads,
-                           ping icons); their .json are vanilla 1.21.1 plus the ScreenSize uniform
+                           ping icons); their .json are vanilla 1.21.1 plus the ScreenSize uniform. Also the 1.21.1
+                           empty armour / shield slot item textures (copies of skybattle_hud.py's container/slot sprites)
+  * overlay mcm_hud_12111  1.21.11 (format 75): rendertype_text.vsh with the same HUD anchoring (VSH_1_21_11, no TAB scaling)
+  * overlay mcm_hud_263    26.3 (format 97.x): core/text.vsh, HUD anchoring on GUI text only (VSH_26_3, no TAB scaling)
+                           Every shader set is compiled against its client jar by resourcepack/src/hud_versions_check.py;
+                           the version x feature table is game-plugins/research/HUD_VERSIONS.md
   * gui sprites            hud/heart/* (every state), hud/food_*, hud/hotbar, hud/hotbar_selection,
                            hud/hotbar_offhand_left/right in MCC's style (refs minimap_starting, freeze_banner_frozen,
                            frozen_teammates)
@@ -37,6 +42,16 @@ LIVE = os.path.join(REPO, 'plugins', 'MinecraftMondayCore', 'pack', 'BlockShowdo
 JAR = os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming', '.minecraft', 'versions', '1.21.1', '1.21.1.jar')
 TEAMS = ['red', 'orange', 'yellow', 'lime', 'green', 'cyan', 'aqua', 'blue', 'purple', 'pink']
 OVERLAY_DIR = 'mcm_hud_1211'
+# owner 2026-12-15 ("make sure every single hud change is compatible with every version 1.21.1+"): one shader set per
+# client version whose shaders were read from its jar and compiled here (resourcepack/src/hud_versions_check.py). An
+# overlay only applies to its own pack format; clients outside these get com.mcm.McmTopHud's plain boss-bar fallback.
+# (directory, pack format, shader files). 1.21.2-1.21.10 and 26.1 / 26.2 / 26.4 are not covered: their shader programs
+# differ and no jar was at hand (game-plugins/research/HUD_VERSIONS.md).
+OVERLAYS = [
+    (OVERLAY_DIR, 34, None),                     # 1.21 / 1.21.1: TAB_SHADERS (+ .json programs), written below
+    ('mcm_hud_12111', 75, {'rendertype_text': 'VSH_1_21_11'}),    # 1.21.11
+    ('mcm_hud_263', 97, {'text': 'VSH_26_3'}),                      # 26.3 (format 97.x)
+]
 
 
 def hexc(h, a=255):
@@ -317,16 +332,68 @@ vec3 mcm_tab(vec3 p) {{
 }}
 """
 
+# owner 2026-12-15 ("make sure every single hud change is compatible with every version 1.21.1+"): the screen anchoring
+# of the HUD boss bar text, shared by every client version's text shader. Marker colours (com.mcm.McmTopHud):
+# #FE0164 / #FE0170 / #FE017C = top-left corner / top-right corner / above the hotbar (team row, kill counter, team logo),
+# #FE0188 = a game's hotbar status (centre + 10 px, logo row), #FE0194 = its invisible centring copy; their drop shadows
+# (colour x 0.25: #3F0019 / 1C / 1F / 22 / 25, +-1) are hidden. Meltdown minimap (Md15Minimap): R 253, G = glyph top in
+# GUI px, B = glyph height, pinned 4 px from the left edge; its shadow (R 63, G = top / 4, B = height / 4) is hidden.
+# Measured on the 1.21.1, 1.21.11 and 26.3 client jars (resourcepack/src/hud_versions_check.py): boss bar names are drawn
+# at y = 3 + 19 * row from x = guiWidth / 2 - width / 2 with a 1 px shadow in colour x 0.25; a bitmap glyph's quad spans
+# y + 7 - ascent .. + height; the GUI projection is ortho(0, w / scale, h / scale, 0) in all three.
+HUD_GLSL = """
+vec4 mcm_hud(inout vec3 pos, vec4 color) {
+    if (ProjMat[2][3] != 0.0) return color;                       // GUI (orthographic) only
+    ivec3 c = ivec3(round(color.rgb * 255.0));
+    float gw = 2.0 / abs(ProjMat[0][0]);
+    float gh = 2.0 / abs(ProjMat[1][1]);
+    float giw = ceil(gw - 0.01);
+    float gih = ceil(gh - 0.01);
+    float cx = floor(giw / 2.0);
+    if (c.r == 253 && c.b > 0) {
+        // Meltdown minimap. A glyph's top vertices sit on its boss bar row's text line (y = 3 + 19 k: ascent 7), its
+        // bottom ones B px lower (B is never a multiple of 19); no vertex index is needed (26.x draws with a base vertex).
+        bool top = abs(mod(pos.y - 3.0 + 0.5, 19.0) - 0.5) < 0.25;
+        pos.x = pos.x - cx + 4.0;
+        pos.y = float(c.g) + (top ? 0.0 : float(c.b));
+        return vec4(1.0, 1.0, 1.0, color.a);
+    }
+    if (c.r == 63 && c.g >= 6 && (c.b == 22 || c.b == 2 || c.b == 1)) {   // the minimap's shadow
+        pos.y = -300.0;
+        return color;
+    }
+    int mode = -1;
+    bool shadow = false;
+    if (c.r == 254 && c.g == 1) {
+        if (c.b == 100) mode = 0; else if (c.b == 112) mode = 1; else if (c.b == 124) mode = 2;
+        else if (c.b == 136) mode = 3; else if (c.b == 148) mode = 4;
+    } else if (c.r >= 62 && c.r <= 64 && c.g == 0 && c.b >= 24 && c.b <= 38) {
+        mode = (c.b - 24) / 3;                                    // shadows 25 / 28 / 31 / 34 / 37, +-1
+        shadow = true;
+    }
+    if (mode < 0) return color;
+    // boss bar names are drawn at y = 3 + 19 * row; keep only the offset inside the row. Glyph tops / bottoms (shadow
+    // included) lie 3 above .. 12 below the text line for modes 0-2 and 9 above .. 8 below for the 16 px status glyphs
+    // (ascent 16, resourcepack/src/skybattle_hud.py), so the row is found from 6 resp. 10 px above the line (the HEAD
+    // shader used 6 for both and folded the status glyphs' top edge into the row above).
+    float row = floor((pos.y - 3.0 + (mode >= 3 ? 10.0 : 6.0)) / 19.0);
+    float yr = pos.y - 3.0 - 19.0 * row;
+    if (mode == 0) { pos.x = pos.x - cx; pos.y = yr + 7.0; }                        // top-left corner
+    else if (mode == 1) { pos.x = pos.x - cx + gw; pos.y = yr + 7.0; }              // top-right corner
+    else if (mode == 2) { pos.y = yr + gih - 48.0; }                                 // above the hotbar
+    else if (mode == 3) { pos.x = pos.x + 10.0; pos.y = yr + gih - 48.0; }           // game status right of the logo
+    else { pos.y = -100.0; shadow = true; }                                          // hidden centring copy
+    return vec4(1.0, 1.0, 1.0, shadow ? 0.0 : color.a);
+}
+"""
+
+# 1.21 / 1.21.1 (pack format 34): vanilla rendertype_text (GLSL 150, loose uniforms, .json program) + HUD + TAB list
 VSH = """#version 150
 
 #moj_import <fog.glsl>
 
-// owner 2026-12-15 (resourcepack/src/overlay_hud.py): vanilla rendertype_text plus screen anchoring for the MCC HUD
-// (com.mcm.McmTopHud). GUI text (orthographic projection) coloured #FE0164 / #FE0170 / #FE017C comes from the
-// player's HUD boss bar, laid out from the screen centre; it is moved to the top-left corner, the top-right corner or
-// above the hotbar and drawn in its own colours. Its drop shadow (#3F0019 / 1C / 1F) is hidden. #FE0188 = a game's
-// hotbar status (centre + 10 px, logo row), #FE0194 = its invisible centring copy. The TAB list is scaled to the screen
-// (mcm_tab). Everything else is vanilla.
+// owner 2026-12-15 (resourcepack/src/overlay_hud.py): vanilla 1.21.1 rendertype_text plus screen anchoring for the MCC
+// HUD (com.mcm.McmTopHud, mcm_hud below) and the TAB list scaled to the screen (mcm_tab). Everything else is vanilla.
 
 in vec3 Position;
 in vec4 Color;
@@ -342,55 +409,109 @@ uniform int FogShape;
 out float vertexDistance;
 out vec4 vertexColor;
 out vec2 texCoord0;
-""" + TAB_GLSL + """
+""" + TAB_GLSL + HUD_GLSL + """
 void main() {
     vec3 pos = Position;
-    vertexColor = Color * texelFetch(Sampler2, UV2 / 16, 0);
-    if (mcm_is_tab(pos)) {
-        pos = mcm_tab(pos);
-    } else if (ProjMat[2][3] == 0.0) {
-        ivec3 c = ivec3(round(Color.rgb * 255.0));
-        int mode = -1;
-        bool shadow = false;
-        if (c.r == 254 && c.g == 1) {
-            if (c.b == 100) mode = 0; else if (c.b == 112) mode = 1; else if (c.b == 124) mode = 2;
-            else if (c.b == 136) mode = 3; else if (c.b == 148) mode = 4;
-        } else if (c.r >= 62 && c.r <= 64 && c.g == 0 && c.b >= 24 && c.b <= 38) {
-            // the shadow is the colour x 0.25 (rounding may lose 1): 25 / 28 / 31 / 34 / 37, +-1
-            mode = (c.b - 24) / 3;
-            shadow = true;
-        }
-        // Meltdown minimap (Md15Minimap): R=253, G = glyph top (GUI px), B = glyph height; laid out from the screen
-        // centre with a total advance of 0, pinned 4 px from the left edge. Its shadow (R 63, B = height/4) is hidden.
-        if (c.r == 253 && c.b > 0) {
-            float mmCx = floor(ceil(2.0 / ProjMat[0][0] - 0.01) / 2.0);
-            int corner = gl_VertexID % 4;
-            pos.x = pos.x - mmCx + 4.0;
-            pos.y = float(c.g) + ((corner == 0 || corner == 3) ? 0.0 : float(c.b));
-            vertexColor = vec4(1.0, 1.0, 1.0, Color.a) * texelFetch(Sampler2, UV2 / 16, 0);
-        } else if (c.r == 63 && c.g >= 6 && (c.b == 22 || c.b == 2 || c.b == 1)) {
-            pos.y = -300.0;
-        }
-        if (mode >= 0) {
-            float gw = 2.0 / ProjMat[0][0];
-            float gh = -2.0 / ProjMat[1][1];
-            float giw = ceil(gw - 0.01);
-            float gih = ceil(gh - 0.01);
-            float cx = floor(giw / 2.0);
-            // boss bar names are drawn at y = 3 + 19 * row; keep only the offset inside the row
-            float row = floor((pos.y - 3.0 + 6.0) / 19.0);
-            float yr = pos.y - 3.0 - 19.0 * row;
-            if (mode == 0) { pos.x = pos.x - cx; pos.y = yr + 7.0; }
-            else if (mode == 1) { pos.x = pos.x - cx + gw; pos.y = yr + 7.0; }
-            else if (mode == 2) { pos.y = yr + gih - 48.0; }
-            else if (mode == 3) { pos.x = pos.x + 10.0; pos.y = yr + gih - 48.0; }   // game status right of the logo
-            else { pos.y = -100.0; shadow = true; }                                    // hidden centring copy
-            vertexColor = vec4(1.0, 1.0, 1.0, shadow ? 0.0 : Color.a) * texelFetch(Sampler2, UV2 / 16, 0);
-        }
-    }
+    vec4 col = Color;
+    if (mcm_is_tab(pos)) pos = mcm_tab(pos);
+    else col = mcm_hud(pos, Color);
     gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
 
     vertexDistance = fog_distance(pos, FogShape);
+    vertexColor = col * texelFetch(Sampler2, UV2 / 16, 0);
+    texCoord0 = UV0;
+}
+"""
+
+# 1.21.11 (pack format 75): vanilla rendertype_text (GLSL 330, uniform blocks from the client's own includes, no .json;
+# the GUI's text pipeline gui_text uses this program too) + HUD. No TAB scaling: since 1.21.6 the GUI is drawn without
+# z (GuiRenderer), so the tab list has no marker left (see game-plugins/research/HUD_VERSIONS.md).
+VSH_1_21_11 = """#version 330
+
+#moj_import <minecraft:fog.glsl>
+#moj_import <minecraft:dynamictransforms.glsl>
+#moj_import <minecraft:projection.glsl>
+
+// owner 2026-12-15 (resourcepack/src/overlay_hud.py VSH_1_21_11): vanilla 1.21.11 rendertype_text plus the screen
+// anchoring of the MCC HUD (com.mcm.McmTopHud, mcm_hud below). Everything else is vanilla.
+
+in vec3 Position;
+in vec4 Color;
+in vec2 UV0;
+in ivec2 UV2;
+
+uniform sampler2D Sampler2;
+
+out float sphericalVertexDistance;
+out float cylindricalVertexDistance;
+out vec4 vertexColor;
+out vec2 texCoord0;
+""" + HUD_GLSL + """
+void main() {
+    vec3 pos = Position;
+    vec4 col = mcm_hud(pos, Color);
+    gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
+
+    sphericalVertexDistance = fog_spherical_distance(pos);
+    cylindricalVertexDistance = fog_cylindrical_distance(pos);
+    vertexColor = col * texelFetch(Sampler2, UV2 / 16, 0);
+    texCoord0 = UV0;
+}
+"""
+
+# 26.3 (pack format 97): vanilla core/text (compiled by the client with shaderc for Vulkan 1.2 semantics: #include,
+# explicit locations, no loose uniforms) + HUD on the GUI variant only (pipelines gui_text / gui_text_grayscale define
+# IS_GUI; world, see-through, grayscale and OIT text keep the vanilla code path).
+VSH_26_3 = """#version 330
+#extension GL_ARB_separate_shader_objects : require
+
+// owner 2026-12-15 (resourcepack/src/overlay_hud.py VSH_26_3): vanilla 26.3 core/text plus the screen anchoring of the
+// MCC HUD (com.mcm.McmTopHud, mcm_hud below) for GUI text (IS_GUI). Everything else is vanilla.
+
+#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
+#include <minecraft:fog.glsl>
+#include <minecraft:sample_lightmap.glsl>
+#endif
+
+#include <minecraft:dynamictransforms.glsl>
+#include <minecraft:projection.glsl>
+
+layout(location = 0) in vec3 Position;
+layout(location = 1) in vec4 Color;
+layout(location = 2) in vec2 UV0;
+#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
+layout(location = 3) in ivec2 UV2;
+#endif
+
+#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
+uniform sampler2D Sampler2;
+layout(location = 0) out float sphericalVertexDistance;
+layout(location = 1) out float cylindricalVertexDistance;
+#endif
+
+layout(location = 2) out vec4 vertexColor;
+layout(location = 3) out vec2 texCoord0;
+#ifdef IS_GUI
+""" + HUD_GLSL + """#endif
+
+void main() {
+#ifdef IS_GUI
+    vec3 pos = Position;
+    vec4 col = mcm_hud(pos, Color);
+    gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
+#else
+    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+#endif
+
+#if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
+    sphericalVertexDistance = fog_spherical_distance(Position);
+    cylindricalVertexDistance = fog_cylindrical_distance(Position);
+    vertexColor = Color * sample_lightmap(Sampler2, UV2);
+#elif defined(IS_GUI)
+    vertexColor = col;
+#else
+    vertexColor = Color;
+#endif
     texCoord0 = UV0;
 }
 """
@@ -516,6 +637,15 @@ def build(live_zip, jar):
     for name, src in TAB_SHADERS.items():
         out[f'{OVERLAY_DIR}/assets/minecraft/shaders/core/{name}.vsh'] = src.encode()
         out[f'{OVERLAY_DIR}/assets/minecraft/shaders/core/{name}.json'] = shader_json(vj, name)
+    for d, fmt, shaders in OVERLAYS:
+        for name, var in (shaders or {}).items():
+            out[f'{d}/assets/minecraft/shaders/core/{name}.vsh'] = globals()[var].encode()
+    # owner 2026-12-15: 1.21.1 draws the empty armour / shield slot icons from item textures (1.21.2+ from the gui
+    # sprites container/slot/*, which resourcepack/src/skybattle_hud.py restyles): the same icons for 1.21.1
+    for n in ('helmet', 'chestplate', 'leggings', 'boots', 'shield'):
+        sp = f'assets/minecraft/textures/gui/sprites/container/slot/{n}.png'
+        if sp in z.namelist():
+            out[f'{OVERLAY_DIR}/assets/minecraft/textures/item/empty_armor_slot_{n}.png'] = z.read(sp)
 
     gui = 'assets/minecraft/textures/gui/sprites/hud/'
 
@@ -546,7 +676,12 @@ def build(live_zip, jar):
 
     meta = json.loads(z.read('pack.mcmeta'))
     ov = meta.setdefault('overlays', {}).setdefault('entries', [])
-    ov[:] = [e for e in ov if e.get('directory') != OVERLAY_DIR] + [{'formats': [34, 34], 'directory': OVERLAY_DIR}]
+    # 1.21.9+ (format 65+) read min_format / max_format; once any entry reaches a pre-65 format every entry also needs
+    # "formats" with the same bounds (checked against 26.3's PackFormat$IntermediaryFormat). Older clients read "formats".
+    dirs = {d for d, _, _ in OVERLAYS}
+    ov[:] = [e for e in ov if e.get('directory') not in dirs] + [
+        {'formats': [f, f], 'directory': d} if f <= 64 else {'formats': [f, f], 'min_format': f, 'max_format': f, 'directory': d}
+        for d, f, _ in OVERLAYS]
     out['pack.mcmeta'] = jd(meta)
     return out, imgs, ascii_png
 

@@ -58,7 +58,7 @@ final class McmTopHud {
 
     /** A game starts: the row holds every team with a participant; counters and crosses reset. */
     void gameStart(Collection<UUID> participants) {
-        status.clear();
+        clearStatus();
         rowTeams.clear();
         crossed.clear();
         kills.clear();
@@ -81,14 +81,21 @@ final class McmTopHud {
 
     void teamRevived(String sideKey) { String t = team(sideKey); if (t != null) crossed.remove(t); }
 
-    private final Map<UUID, Component> status = new HashMap<>();
+    private final Map<UUID, Component> status = new HashMap<>(), plainStatus = new HashMap<>();
 
-    /** owner 2026-12-15: McmGameContext.setHotbarStatus; null clears. Cleared when a game starts and when it ends. */
-    void setStatus(UUID player, Component c) { if (c == null) status.remove(player); else status.put(player, c); }
+    /**
+     * owner 2026-12-15: McmGameContext.setHotbarStatus; null clears. Cleared when a game starts and when it ends.
+     * {@code plain}: the one-line version for clients without the HUD shader (null: {@code c} itself).
+     */
+    void setStatus(UUID player, Component c, Component plain) {
+        if (c == null) { status.remove(player); plainStatus.remove(player); return; }
+        status.put(player, c);
+        plainStatus.put(player, plain != null ? plain : c);
+    }
 
     Component status(UUID player) { return status.get(player); }
 
-    void clearStatus() { status.clear(); }
+    void clearStatus() { status.clear(); plainStatus.clear(); }
 
     /** The component with every node recoloured to a marker (the shader draws marked text white, icons in their own colours). */
     static Component marked(Component c, TextColor marker) {
@@ -174,6 +181,78 @@ final class McmTopHud {
         return any ? out : null;
     }
 
+    /**
+     * owner 2026-12-15 ("make sure every single hud change is compatible with every version 1.21.1+"): the overlay's
+     * information for a client the HUD shader does not support (McmTopHud#shaderClient false: 1.21.2 .. 1.21.10, 26.1,
+     * 26.2, 26.4+). It cannot be moved to the screen corners there, so it goes into the top boss bar as plain glyphs:
+     * left of the timer the player's own team icon (the logo) and the team row (crossed icon = team out), right of it
+     * sword + kills (skull + deaths in Meltdown) and the game's status line (Sky Battle gold / diamonds). Same font
+     * (mcc:pos, ordinary white, so the vanilla shader draws the icons in their own colours) and exact advances, so
+     * {@link McmHud#bossBar} can pad both sides to the same width and keep the timer centred. Null: nothing to show.
+     */
+    Inline inline(Player p, boolean pvp, boolean showDeaths, Collection<Player> participants, boolean logo, boolean gameOn) {
+        Run left = new Run(), right = new Run();
+        int ownIdx = McmHud.teamIndex(scoring.getTeam(p.getUniqueId()));
+        if (logo && ownIdx >= 0) left.glyph(ICON0 + ownIdx, ICON_ADV);
+        if (pvp && !rowTeams.isEmpty()) {
+            if (left.w > 0) left.gap(5);
+            Set<String> out = eliminated(participants);
+            for (int i = 0; i < rowTeams.size(); i++) {
+                int idx = McmHud.teamIndex(rowTeams.get(i));
+                if (i > 0) left.gap(1);
+                left.glyph((out.contains(rowTeams.get(i)) ? ICON_OUT0 : ICON0) + idx, ICON_ADV);
+            }
+        }
+        if (pvp) {
+            right.glyph(SWORD, SYMBOL_ADV);
+            right.number(kills.getOrDefault(p.getUniqueId(), 0));
+            if (showDeaths) {
+                right.gap(5);
+                right.glyph(SKULL, SYMBOL_ADV);
+                right.number(deaths.getOrDefault(p.getUniqueId(), 0));
+            }
+        }
+        Component c = left.c, r = right.c;
+        int rw = right.w;
+        Component st = gameOn ? plainStatus.get(p.getUniqueId()) : null;
+        if (st != null) {
+            if (rw > 0) { r = r.append(Component.text(space(8)).font(POS)); rw += 8; }
+            r = r.append(Component.empty().append(st));
+            rw += McmHud.measure(st);
+        }
+        if (left.w == 0 && rw == 0) return null;
+        return new Inline(c, left.w, r, rw);
+    }
+
+    /** {@link #inline}: the two sides and their advance in GUI pixels. */
+    record Inline(Component left, int leftW, Component right, int rightW) { }
+
+    /** A white mcc:pos run with a tracked advance (inline fallback). */
+    private static final class Run {
+        Component c = Component.empty();
+        int w = 0;
+        private final StringBuilder sb = new StringBuilder();
+
+        void glyph(int ch, int adv) { flushTo(String.valueOf((char) ch)); w += adv; }
+
+        void gap(int px) { flushTo(space(px)); w += px; }
+
+        /** Baked-shadow digits, 6 px apart like vanilla text (the glyph advances 7: pulled back 1). */
+        void number(int n) {
+            String d = String.valueOf(Math.max(0, n));
+            gap(2);
+            for (int i = 0; i < d.length(); i++) {
+                glyph(DIGIT0 + (d.charAt(i) - '0'), DIGIT_ADV);
+                gap(-1);
+            }
+        }
+
+        private void flushTo(String s) {
+            sb.append(s);
+            c = Component.text(sb.toString(), net.kyori.adventure.text.format.NamedTextColor.WHITE).font(POS);
+        }
+    }
+
     /** Builds one marker-coloured run of mcc:pos: glyphs at absolute x, the pen always returned to 0 at the end. */
     private static final class Pen {
         private final StringBuilder sb = new StringBuilder();
@@ -222,9 +301,13 @@ final class McmTopHud {
     private static boolean viaLooked;
 
     /**
-     * The shader is made for 1.21 / 1.21.1 (protocol 767). With ViaVersion on the server another client version may join;
-     * it would see the glyphs unmoved at the top centre, so it gets no overlay. Without ViaVersion everyone is 767.
+     * Client versions with a HUD shader in the pack (resourcepack/src/overlay_hud.py OVERLAYS, one per pack format the
+     * shader was compiled and run for by resourcepack/src/hud_versions_check.py): 767 = 1.21 / 1.21.1 (pack format 34),
+     * 774 = 1.21.11 (75), 777 = 26.3 (97.1). With ViaVersion any other version may join; it would see the marker glyphs
+     * unmoved at the top centre, so it gets {@link #inline} instead (game-plugins/research/HUD_VERSIONS.md). Without
+     * ViaVersion everyone is the server's 767.
      */
+    static final java.util.Set<Integer> SHADER_PROTOCOLS = java.util.Set.of(767, 774, 777);
     private static final java.util.Set<UUID> LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     static boolean shaderClient(Player p) {
@@ -239,11 +322,12 @@ final class McmTopHud {
             }
             if (viaApi == null || viaVersion == null) return true;
             Object v = viaVersion.invoke(viaApi, p.getUniqueId());
-            boolean ok = !(v instanceof Integer i) || i < 0 || i == 767;
-            // owner 2026-12-15: say once per player why the top HUD / team logo is or is not drawn
+            boolean ok = !(v instanceof Integer i) || i < 0 || SHADER_PROTOCOLS.contains(i);
+            // owner 2026-12-15: say once per player how the top HUD / team logo is drawn for them
             if (LOGGED.add(p.getUniqueId()))
-                org.bukkit.Bukkit.getLogger().info("[hud] " + p.getName() + " client protocol " + v + " (767 = 1.21/1.21.1): top HUD and team logo "
-                        + (ok ? "on" : "OFF, the shader only works on 1.21/1.21.1 clients"));
+                org.bukkit.Bukkit.getLogger().info("[hud] " + p.getName() + " client protocol " + v + " (shader HUD: 767 = 1.21/1.21.1, 774 = 1.21.11, 777 = 26.3): "
+                        + (ok ? "team row, kill counter and team logo at the screen corners / above the hotbar"
+                              : "no HUD shader for this version, team row, kill counter, team logo and game status shown in the top boss bar"));
             return ok;
         } catch (Throwable t) {
             return true;

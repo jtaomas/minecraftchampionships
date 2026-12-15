@@ -158,7 +158,7 @@ final class Md15Minimap {
     /** 1.21 / 1.21.1 (protocol 767): the only clients that load the format-34 shader overlay. Without ViaVersion: native. */
     private boolean supported(Player p) {
         int v = proto.computeIfAbsent(p.getUniqueId(), k -> protocolOf(p));
-        return v < 0 || v == 767;
+        return v < 0 || v == 767 || v == 774 || v == 777;   // owner 2026-12-15: 1.21.1, 1.21.11 and 26.3 have the shader overlay
     }
 
     private static Method viaVersion;

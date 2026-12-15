@@ -506,9 +506,18 @@ final class McmHud {
      * (invisible bar, the pack hides the bar sprites).
      */
     void bossBar(Player p, boolean show, String label, int seconds, float progress, TextColor fill, Component overlay) {
+        bossBar(p, show, label, seconds, progress, fill, overlay, null);
+    }
+
+    /**
+     * owner 2026-12-15: {@code inline} = the same information for a client without the HUD shader
+     * ({@link McmTopHud#inline}): its left part before the timer plate, its right part after it, the shorter side padded
+     * (mcc:pos spaces) so both are equally wide and the client's centring keeps the timer in the middle.
+     */
+    void bossBar(Player p, boolean show, String label, int seconds, float progress, TextColor fill, Component overlay, McmTopHud.Inline inline) {
         BossBar b = bars.get(p.getUniqueId());
-        if (!McmTopHud.packReady) overlay = null;   // owner 2026-12-15: an older pack has no mcc:pos glyphs
-        if (!McmFx.hasPack(p) || (!show && overlay == null)) { if (b != null) p.hideBossBar(b); return; }
+        if (!McmTopHud.packReady) { overlay = null; inline = null; }   // owner 2026-12-15: an older pack has no mcc:pos glyphs
+        if (!McmFx.hasPack(p) || (!show && overlay == null && inline == null)) { if (b != null) p.hideBossBar(b); return; }
         if (b == null) { b = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS); bars.put(p.getUniqueId(), b); }
         Component timer = show ? McmFx.topBar(label, seconds, progress, fill) : Component.empty();
         Component name = timer;
@@ -516,6 +525,13 @@ final class McmHud {
             int half = measureBar(label, seconds, show) / 2;
             name = Component.text(McmTopHud.space(half)).font(McmTopHud.POS).append(overlay)
                     .append(Component.text(McmTopHud.space(-half)).font(McmTopHud.POS)).append(timer);
+        } else if (inline != null) {
+            int side = Math.max(inline.leftW(), inline.rightW()), gap = 8;
+            name = Component.empty()
+                    .append(Component.text(McmTopHud.space(side - inline.leftW())).font(McmTopHud.POS)).append(inline.left())
+                    .append(Component.text(McmTopHud.space(gap)).font(McmTopHud.POS)).append(timer)
+                    .append(Component.text(McmTopHud.space(gap)).font(McmTopHud.POS)).append(inline.right())
+                    .append(Component.text(McmTopHud.space(side - inline.rightW())).font(McmTopHud.POS));
         }
         if (!name.equals(b.name())) b.name(name);
         b.progress(show ? Math.max(0f, Math.min(1f, progress)) : 0f);
