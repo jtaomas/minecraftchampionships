@@ -404,48 +404,95 @@ final class Md15LabRooms {
     // ================================================================== plus arms (4)
 
     /**
-     * Reactor wing (locked until the inner ring opens): the core door is on template south. A glowing 3x3 conduit
-     * runs towards the core (climbable from the east side), transformer boxes in the corners, hazard stripes before
-     * the core door.
+     * Reactor Wing (plus arm), rebuilt 2026-12-15 against previews/rebuild_refs/arm (MCC 27/28 frames lab_mcc28a/072-078,
+     * lab_mcc28c/041-045, 013345): drawn on the whole hall ({@code new T(rm, true)}, 45 x 33 or 33 x 45), in hall
+     * coordinates a (along, 0..44) and b (across, 0..32); doors in the middle of all four sides.
+     * <ul>
+     * <li>+5 galleries along both long walls, their fronts a glass-fronted lab bench row (light-blue glass over white
+     *     counters), a lime tank strip on the rail (board 2, 5, 6, 8);</li>
+     * <li>dark stair runs up to each gallery (board 5, 6), a bridge across the middle from gallery to gallery;</li>
+     * <li>lab bench islands and cyan coolant conduits in the four quarters, oak crates.</li>
+     * </ul>
+     * Kept clear: the 5-wide path along the hall and the one across it under the bridge.
      */
     static void arm(Md15LabGen g, Md15LabGen.T t) {
-        for (int z = 7; z <= 21; z++)
-            for (int x = 13; x <= 15; x++)
-                for (int y = W; y <= W + 2; y++) {
-                    boolean mid = x == 14 && y == W + 1;
-                    boolean side = (x == 13 || x == 15) && y == W + 1;
-                    t.s(x, y, z, mid ? "sea_lantern" : side ? (z % 3 == 0 ? "cyan_terracotta" : "light_blue_stained_glass")
-                            : y == W + 2 ? "light_gray_concrete" : "cyan_terracotta");
+        boolean along = t.nx >= t.nz;                         // a runs along x when the hall is 45 wide
+        int L = Math.max(t.nx, t.nz), D = Math.min(t.nx, t.nz), ca = L / 2, cb = D / 2, deck = W + 4;
+        Hall h = new Hall(t, along);
+        for (int side = 0; side < 2; side++) {
+            final int sd = side;
+            java.util.function.IntUnaryOperator B = b -> sd == 0 ? b : D - 1 - b;
+            // ---- gallery b 2..5 along the long wall, deck forced over the door lane
+            for (int a = 1; a <= L - 2; a++)
+                for (int b = 2; b <= 5; b++) {
+                    h.sf(a, deck, B.applyAsInt(b), b == 2 ? "light_gray_concrete" : "smooth_quartz");
+                    if (b != 5) continue;
+                    h.s(a, W, B.applyAsInt(b), "white_concrete");
+                    h.s(a, W + 1, B.applyAsInt(b), "smooth_quartz_slab[type=bottom]");
+                    h.s(a, W + 2, B.applyAsInt(b), "light_blue_stained_glass");
+                    h.s(a, W + 3, B.applyAsInt(b), a % 4 == 0 ? "light_gray_concrete" : "light_blue_stained_glass");
+                    boolean landing = a <= 4 || a >= L - 5;
+                    if (landing) continue;
+                    if (a % 4 == 2) {
+                        h.sf(a, deck + 1, B.applyAsInt(b), "gray_concrete");
+                        h.sf(a, deck + 2, B.applyAsInt(b), "lime_stained_glass");
+                        h.sf(a, deck + 3, B.applyAsInt(b), "polished_blackstone");
+                    } else h.sf(a, deck + 1, B.applyAsInt(b), "iron_bars");
                 }
-        stair(t, 17, W, 9, "west", "polished_andesite");
-        t.s(16, W, 9, "light_gray_concrete");
-        stair(t, 16, W + 1, 9, "west", "polished_andesite");
-        stair(t, 11, W, 19, "east", "polished_andesite");
-        t.s(12, W, 19, "light_gray_concrete");
-        stair(t, 12, W + 1, 19, "east", "polished_andesite");
-        hazardFloor(t, 9, 23, 19, 26);
-        int[][] boxes = {{2, 2}, {23, 2}, {2, 23}, {23, 23}};
-        for (int[] b : boxes) {
-            if (!t.area(b[0], b[1], b[0] + 3, b[1] + 3)) continue;
-            for (int x = b[0]; x < b[0] + 4; x++)
-                for (int z = b[1]; z < b[1] + 4; z++)
-                    for (int y = W; y <= W + 2; y++)
-                        t.s(x, y, z, y == W + 1 ? "orange_concrete" : y == W + 2 ? "polished_andesite" : "gray_concrete");
+            // ---- dark stairs at both ends, climbing towards the wall
+            for (int sa : new int[]{2, L - 4})
+                for (int k = 0; k < 5; k++) {
+                    int b = 10 - k;
+                    for (int a = sa; a <= sa + 1; a++) {
+                        for (int y = W; y < W + k; y++) h.s(a, y, B.applyAsInt(b), "polished_blackstone");
+                        h.stair(a, W + k, B.applyAsInt(b), sd == 0 ? -1 : 1, "polished_blackstone");
+                    }
+                }
+            // ---- quarters: lab bench island (b 8..9) and a coolant conduit (b 11..12) either side of the cross
+            for (int q = 0; q < 2; q++) {
+                int a1 = q == 0 ? 6 : ca + 4, a2 = q == 0 ? ca - 4 : L - 7;
+                for (int a = a1; a <= a2; a++) {
+                    int b1 = B.applyAsInt(8), b2 = B.applyAsInt(9);
+                    h.s(a, W, b1, "white_concrete"); h.s(a, W + 1, b1, "smooth_quartz_slab[type=bottom]");
+                    h.s(a, W, b2, "white_concrete"); h.s(a, W + 1, b2, "white_concrete");
+                    h.s(a, W + 2, b2, a % 3 == 0 ? "brewing_stand" : "light_blue_stained_glass");
+                    for (int b = 11; b <= 12; b++)
+                        for (int y = W; y <= W + 2; y++) {
+                            boolean mid = y == W + 1;
+                            h.s(a, y, B.applyAsInt(b), mid ? (a % 3 == 0 ? "sea_lantern" : "light_blue_stained_glass") : y == W + 2 ? "light_gray_concrete" : "cyan_terracotta");
+                        }
+                }
+                h.crate(q == 0 ? a1 + 3 : a2 - 3, W, B.applyAsInt(10));
+            }
+            h.crate(5, W + 5, B.applyAsInt(3)); h.crate(L - 6, W + 5, B.applyAsInt(3));
         }
-        // overhead orange pipes from the conduit to the walls (frame 015459), vertical coolant pipes on the walls
-        for (int x = 1; x <= 12; x++) t.sf(x, W + 6, 14, x % 4 == 0 ? "smooth_quartz" : "orange_terracotta");
-        for (int x = 16; x <= 27; x++) t.sf(x, W + 6, 14, x % 4 == 0 ? "smooth_quartz" : "orange_terracotta");
-        for (int[] p : new int[][]{{1, 7}, {1, 21}, {27, 7}, {27, 21}, {7, 1}, {21, 1}})
-            for (int y = W; y <= W + 11; y++) t.s(p[0], y, p[1], y % 3 == 0 ? "smooth_quartz" : "cyan_terracotta");
-        // control consoles beside the conduit
-        for (int z = 11; z <= 13; z++) { t.s(8, W, z, "white_concrete"); t.s(8, W + 1, z, "daylight_detector"); }
-        for (int z = 15; z <= 17; z++) { t.s(20, W, z, "white_concrete"); t.s(20, W + 1, z, "daylight_detector"); }
-        woodCrate(t, 7, 19, 2);
-        woodCrate(t, 20, 8, 2);
-        woodCrate(t, 8, 9, 1);
-        t.crate(3, W + 3, 3); t.crate(24, W + 3, 24);
-        t.crate(7, W, 3); t.crate(21, W, 25); t.crate(9, W, 14); t.crate(19, W, 14);
-        t.crate(14, W + 3, 12); t.crate(6, W, 22); t.crate(22, W, 6);
+        // ---- bridge across the middle from gallery to gallery (4 clear below)
+        for (int a = ca - 2; a <= ca + 2; a++)
+            for (int b = 6; b <= D - 7; b++) {
+                boolean edge = Math.abs(a - ca) == 2;
+                h.sf(a, deck, b, edge ? "light_gray_concrete" : "smooth_quartz");
+                if (edge) h.sf(a, deck + 1, b, "iron_bars");
+            }
+        h.crate(ca, W + 5, cb);
+        // oak crates at the ends of the hall, clear of the end door lanes
+        h.woodCrate(7, cb - 5, 2); h.woodCrate(L - 9, cb + 4, 2);
+    }
+
+    /** Hall-coordinate writer for {@link #arm}: a along the hall, b across it, on an unrotated whole-room T. */
+    static final class Hall {
+        final Md15LabGen.T t; final boolean along;
+        Hall(Md15LabGen.T t, boolean along) { this.t = t; this.along = along; }
+        int x(int a, int b) { return along ? a : b; }
+        int z(int a, int b) { return along ? b : a; }
+        void s(int a, int y, int b, String st) { t.s(x(a, b), y, z(a, b), st); }
+        void sf(int a, int y, int b, String st) { t.sf(x(a, b), y, z(a, b), st); }
+        void crate(int a, int y, int b) { t.crate(x(a, b), y, z(a, b)); }
+        void woodCrate(int a, int b, int hgt) { Md15LabRooms.woodCrate(t, x(a, b), z(a, b), hgt); }
+        /** A stair climbing towards b - 1 (db = -1) or b + 1 (db = 1). */
+        void stair(int a, int y, int b, int db, String mat) {
+            String f = along ? (db < 0 ? "north" : "south") : (db < 0 ? "west" : "east");
+            Md15LabRooms.stair(t, x(a, b), y, z(a, b), f, mat);
+        }
     }
 
     // ================================================================== ring rooms (12, 6 templates)

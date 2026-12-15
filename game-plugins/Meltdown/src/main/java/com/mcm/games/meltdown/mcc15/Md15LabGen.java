@@ -189,8 +189,7 @@ public final class Md15LabGen {
                 case CORE -> { rm.tpl = Tpl.CORE; rm.name = "Central Core"; }
                 case ARM -> {
                     rm.tpl = Tpl.ARM;
-                    // template south faces the core
-                    rm.rot = rm.r == 2 ? 0 : rm.c == 4 ? 1 : rm.r == 4 ? 2 : 3;
+                    rm.rot = 0;   // drawn on the whole hall, unrotated (Md15LabRooms.arm works in hall coordinates)
                     rm.name = compass(rm.r, rm.c) + " Reactor Wing";
                 }
                 case CAPTURE -> { rm.tpl = Tpl.CAPTURE; rm.name = compass(rm.r, rm.c) + " Capture Lab"; }
@@ -785,7 +784,7 @@ public final class Md15LabGen {
         switch (rm.tpl) {
             case CORE -> Md15CentralRoom.build(this, t);   // owner 2026-12-15: central room rebuilt after the MCC reference shots (was Md15LabRooms.core)
             case CAPTURE -> Md15LabRooms.capture(this, t);
-            case ARM -> Md15LabRooms.arm(this, t);
+            case ARM -> Md15LabRooms.arm(this, new T(rm, true));
             case SPAWN -> Md15LabRooms.spawn(this, t);
             case CHEM -> Md15LabRooms.chem(this, new T(rm, Math.min(rm.sizeX, rm.sizeZ)));
             case SERVER -> Md15LabRooms.server(this, new T(rm, Math.min(rm.sizeX, rm.sizeZ)));
