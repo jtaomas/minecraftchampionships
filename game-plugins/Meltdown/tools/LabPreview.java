@@ -125,6 +125,30 @@ public final class LabPreview {
         return problems;
     }
 
+    /**
+     * Rebuild phase 2 (owner 2026-12-15, map ~15% bigger): rooms 33 outside (31 inside) on a 36 grid, tunnels still 3 + the
+     * 2 walls, capture stacks and spawn stubs centred on their room, every template still centred in its room.
+     */
+    static int sizeAudit(Md15LabGen g) {
+        int problems = 0;
+        if (Md15LabGen.S != 33 || Md15LabGen.P != 36 || Md15LabGen.IN != 31) { System.out.println("AUDIT size: S/P/IN not 33/36/31"); problems++; }
+        if (g.rooms.size() != 31 || g.spawns.size() != 10) { System.out.println("AUDIT size: room/spawn count changed"); problems++; }
+        for (Md15LabGen.Cp c : g.capturePoints) {
+            Md15LabGen.Room rm = g.rooms.get(c.zone());
+            int mid = rm.size / 2;
+            if (c.x() != rm.x0 + mid || c.z() != rm.z0 + mid) { System.out.println("AUDIT size: capture " + c.id() + " not centred"); problems++; }
+            // the pad's centre tile under the stack is the template's (14,14): it must land on the room centre
+            if (g.air(rm.x0 + mid, Md15LabGen.FLOOR, rm.z0 + mid)) { System.out.println("AUDIT size: capture pad of " + rm.id + " missing at centre"); problems++; }
+        }
+        for (Md15LabGen.Spawn sp : g.spawns) {
+            Md15LabGen.Room rm = g.rooms.get(sp.zone());
+            int mid = rm.size / 2;
+            boolean ns = rm.entranceSide == Md15LabGen.N || rm.entranceSide == Md15LabGen.SO;
+            if ((ns ? sp.x() - rm.x0 : sp.z() - rm.z0) != mid) { System.out.println("AUDIT size: spawn " + sp.id() + " not centred on its entrance"); problems++; }
+        }
+        return problems;
+    }
+
     /** Checks the things the per-room audit needs: doors line up and are clear, floors walkable, crates placeable, spawns, stacks, floaters. */
     static void audit(Md15LabGen g) {
         int problems = 0;
@@ -160,6 +184,7 @@ public final class LabPreview {
             }
         }
         problems += shellAudit(g);
+        problems += sizeAudit(g);
         // spawns
         for (Md15LabGen.Spawn s : g.spawns) {
             for (int dx = -1; dx <= 1; dx++)

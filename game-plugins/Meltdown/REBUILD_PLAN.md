@@ -90,14 +90,14 @@ Boards to produce: `spawn`, `ring_chem`, `ring_server`, `ring_tank`, `ring_store
 ### Checkpoint B: build passes, previews of 3 rooms + the lab top view sent to the owner
 
 ### Phase 2: Size-relative templates and the bigger map
-- [ ] **T2.1 Size-relative templates.** Rewrite the coordinates in `Md15LabRooms` against the interior size `n`
+- [x] **T2.1 Size-relative templates.** (done 2026-12-15: templates drawn on 29 are centred by `T.o`; identical dump at 29) Rewrite the coordinates in `Md15LabRooms` against the interior size `n`
   instead of 1..27. No visual change at 27.
   - Accept: a 27 render is identical to before (block diff of the dumps).
 - [ ] **T2.2 Per-axis room sizes and the 45 band (P2a).** `Room.sizeX`/`sizeZ`; the centre row and column are 45 wide;
   everything else shifts out; gaps stay 3 (tunnels 5). Files: `Md15LabGen`, `Md15Layout`, `Md15Map`, `Md15Teams`
   (spawn points), `Md15Minimap`.
   - Accept: the core is 45 x 45 and still today's design (scaled); every tunnel is 5; the `LabPreview` audit passes.
-- [ ] **T2.3 Rooms 27 -> 31 (P8).** `S` 29 -> 33, `P` 32 -> 36, `IN` 27 -> 31; check `MIN/MAX_X/Z`, crate spots, mob
+- [x] **T2.3 Rooms 27 -> 31 (P8).** (done 2026-12-15, before T2.2: core is 39 for now; crate spots 258 -> 259) `S` 29 -> 33, `P` 32 -> 36, `IN` 27 -> 31; check `MIN/MAX_X/Z`, crate spots, mob
   spawns, brittle ice, the facility map and the minimap scale.
   - Accept: the lab is about 275 across; every tunnel is still 5; crate and spawn counts are unchanged.
 
