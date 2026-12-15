@@ -159,7 +159,7 @@ public final class Md15LabGen {
             Map.entry(41, new Object[]{Tpl.GEN, 0}), Map.entry(45, new Object[]{Tpl.BIO, 1}),
             Map.entry(52, new Object[]{Tpl.SERVER, 2}), Map.entry(54, new Object[]{Tpl.CHEM, 2}),   // chem and server: template north = the doorless outer wall
             Map.entry(13, new Object[]{Tpl.TANK, 0}), Map.entry(31, new Object[]{Tpl.BIO, 0}),
-            Map.entry(35, new Object[]{Tpl.GEN, 1}), Map.entry(53, new Object[]{Tpl.STORE, 0}));
+            Map.entry(35, new Object[]{Tpl.GEN, 0}), Map.entry(53, new Object[]{Tpl.STORE, 0}));
 
     // ================================================================== generation
 
@@ -791,7 +791,7 @@ public final class Md15LabGen {
             case SERVER -> Md15LabRooms.server(this, new T(rm, Math.min(rm.sizeX, rm.sizeZ)));
             case TANK -> Md15LabRooms.tank(this, new T(rm, true));   // drawn on the whole room (45 x 33 in the centre column)
             case STORE -> Md15LabRooms.store(this, new T(rm, true));
-            case GEN -> Md15LabRooms.gen(this, t);
+            case GEN -> Md15LabRooms.gen(this, new T(rm, true));
             case BIO -> Md15LabRooms.bio(this, t);
         }
     }
