@@ -1473,10 +1473,9 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
         setCurtain(false);
         broadcast("§6§lGolden Build! §e" + d.name + " §7(" + "★".repeat(goldStars) + "§7) is on the gold pad in the "
                 + "Blueprint Gallery — " + mmss(goldWindow()) + " to copy it from memory!");
+        if (ctx != null) ctx.banner(online(), McmGameContext.BANNER_STAR, "GOLDEN BUILD\nAVAILABLE!");   // owner 2026-12-16: MCC event banner (was a title)
         for (Player p : online()) {
             if (!McmFx.packSound(p, "mcc.build_mart.golden_build", 0.8f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
-            McmFx.title(p, Title.title(lc("§6§lGOLDEN BUILD!"), lc("§e" + d.name + " §7— " + mmss(goldWindow())),
-                    Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2000), Duration.ofMillis(400))));
         }
     }
 

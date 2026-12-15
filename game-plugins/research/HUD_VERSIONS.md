@@ -46,6 +46,18 @@ Version groups:
 | Hearts / hunger / armour / hotbar sprites (89 gui sprite overrides) | ✓ | ✓ | ✓ | ✓ expected ³ |
 | Empty armour-slot outline icons | missing → ✓ ⁴ | ✓ | ✓ | ✓ expected |
 | Boss bar timer plate, sidebar, nametags, chat icons, titles | ✓ | ✓ | ✓ | ✓ (fonts / text only) |
+| Team row with teammates' skin faces, VS, other teams (2026-12-16, every game) | ✓ shader | ✓ shader | ✓ shader | in the top boss bar (same faces, inline) |
+| MCC event banner (icon box + red two-line text, 2026-12-16) | ✓ | ✓ | ✓ | ✓ (no shader needed) |
+
+**Team row skin faces and event banners (2026-12-16).** Details in `BANNER_AUDIT.md`.
+
+- Faces are 64 one-pixel glyphs of `mcc:pos` (one text run per colour, colours rounded to multiples of 17 so they never
+  hit a shader marker colour). On A, B and C the face glyphs sit 8192 px up; the shader spots y > 6000, moves them back
+  and anchors them top left. On D the same faces are drawn inline in the top boss bar (normal-ascent copies).
+- The 1.21.9+ `object` text component (player sprite) is not used: Paper 1.21.1 cannot send it, and ViaVersion does
+  not create it when it translates up. The pixel glyphs look the same on every version.
+- Banners are font `mcm:banner`, drawn into the core's top boss-bar name with net advance 0, so they follow that bar's
+  row and need no shader. Without the pack, the banner is a red bold subtitle.
 
 **¹ Meltdown minimap.** The pack shader now handles the minimap glyphs on A, B and C (the transform test checks this).
 But `Md15Minimap.supported()` (game-plugins/Meltdown/src/.../mcc15/Md15Minimap.java:161) still returns true only for

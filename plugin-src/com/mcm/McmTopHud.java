@@ -42,6 +42,15 @@ final class McmTopHud {
     private static final char ICON0 = '', ICON_OUT0 = '', LOGO0 = '', SWORD = '', SKULL = '',
             DIGIT0 = '', PLATE0 = '', POS_SPACE0 = '', NEG_SPACE0 = '';
     private static final int ICON_ADV = 9, LOGO_ADV = 17, SYMBOL_ADV = 10, DIGIT_ADV = 7;
+    // owner 2026-12-16 (ref images/87): teammate skull, "VS", person icon per team (face not known yet), skin-face pixel
+    // rows for the HUD shader (lifted 8192 px, overlay_hud.py FACE_LIFT) and for the boss-bar fallback
+    private static final char MATE_SKULL = '\uE032', VS = '\uE033', PERSON0 = '\uE060', FACE0 = '\uE070', FACE_INLINE0 = '\uE078';
+    private static final int VS_ADV = 11, PITCH = 10;
+
+    /** owner 2026-12-16: set by PackServer: the served pack has the teammate glyphs (else the row has no teammates / VS). */
+    static volatile boolean rowReady = false;
+    /** owner 2026-12-16: skin faces of the teammates (set by the plugin). */
+    static SkinFaces skins;
 
     /** owner 2026-12-15: set by PackServer: the served pack has the mcc:pos font (else no overlay, plain tab padding). */
     static volatile boolean packReady = false;
@@ -50,6 +59,10 @@ final class McmTopHud {
     /** Teams shown in the row this game (MCC order), set at game start. */
     private final List<String> rowTeams = new ArrayList<>();
     private final Set<String> crossed = new HashSet<>();
+    /** owner 2026-12-16: players a game marked out (McmGameContext.hudPlayerOut, e.g. frozen in Meltdown), until the next round. */
+    private final Set<UUID> outPlayers = new HashSet<>();
+    /** Participants of this game (row: own teammates are the participants of the own team). */
+    private final Set<UUID> gamePlayers = new HashSet<>();
     private final Map<UUID, Integer> kills = new HashMap<>(), deaths = new HashMap<>();
 
     McmTopHud(TeamScoring scoring) { this.scoring = scoring; }
@@ -63,6 +76,9 @@ final class McmTopHud {
         crossed.clear();
         kills.clear();
         deaths.clear();
+        outPlayers.clear();
+        gamePlayers.clear();
+        gamePlayers.addAll(participants);
         boolean[] in = new boolean[TeamScoring.TEAM_NAMES.length];
         for (UUID u : participants) {
             int i = McmHud.teamIndex(scoring.getTeam(u));
@@ -73,6 +89,7 @@ final class McmTopHud {
 
     void roundStart() {
         crossed.clear();
+        outPlayers.clear();
         kills.clear();
         deaths.clear();
     }
@@ -80,6 +97,9 @@ final class McmTopHud {
     void teamEliminated(String sideKey) { String t = team(sideKey); if (t != null) crossed.add(t); }
 
     void teamRevived(String sideKey) { String t = team(sideKey); if (t != null) crossed.remove(t); }
+
+    /** owner 2026-12-16: a player knocked out without being a spectator (skull in the row) or back in (face again). */
+    void playerOut(UUID player, boolean out) { if (player == null) return; if (out) outPlayers.add(player); else outPlayers.remove(player); }
 
     private final Map<UUID, Component> status = new HashMap<>(), plainStatus = new HashMap<>();
 
@@ -116,13 +136,17 @@ final class McmTopHud {
      * Crossed-out teams right now: marked by the game this round, or (owner 2026-12-15) every participant of the team
      * dead / spectating / gone. If that would cross out every team (between rounds, everyone spectating), none is.
      */
-    Set<String> eliminated(Collection<Player> participants) {
+    Set<String> eliminated(Collection<Player> participants) { return eliminated(participants, true); }
+
+    /** {@code auto}: also cross out teams with nobody left standing (elimination games only; a race just shows the teams). */
+    Set<String> eliminated(Collection<Player> participants, boolean auto) {
+        if (!auto) return new HashSet<>(crossed);
         Map<String, Boolean> alive = new HashMap<>();
         for (String t : rowTeams) alive.put(t, false);
         for (Player p : participants) {
             String t = scoring.getTeam(p.getUniqueId());
             if (t == null || !alive.containsKey(t)) continue;
-            if (p.isOnline() && !p.isDead() && p.getGameMode() != GameMode.SPECTATOR) alive.put(t, true);
+            if (p.isOnline() && !p.isDead() && p.getGameMode() != GameMode.SPECTATOR && !outPlayers.contains(p.getUniqueId())) alive.put(t, true);
         }
         Set<String> out = new HashSet<>(crossed);
         for (Map.Entry<String, Boolean> e : alive.entrySet()) if (!e.getValue()) out.add(e.getKey());
@@ -132,13 +156,108 @@ final class McmTopHud {
 
     // ------------------------------------------------------------------ drawing
 
+    // ------------------------------------------------------------------ team row (owner 2026-12-16, ref images/87)
+
+    /** One slot of the team row: a team icon (crossed out or not), a teammate (face / person / skull) or "VS". */
+    private record Slot(char glyph, int[] face) { }
+
+    /**
+     * owner 2026-12-16 ("apply the Red Rabbits thing ... make it Minecraft skins ... build that thing into every single
+     * game mode, even bingo ... and then make it change when the game actually matters"): MCC's row (ref images/87):
+     * the player's own team icon, one head per teammate in this game (their real skin face; a dull skull while dead, a
+     * spectator, knocked out by the game or gone), "VS", then every other team (grey with a red cross when out). Teams
+     * are only crossed out automatically ({@code elim}) in elimination games; elsewhere only when the game says so.
+     * A viewer without a team (staff, solo) sees just the teams.
+     */
+    private List<Slot> rowSlots(Player p, boolean elim, Collection<Player> participants) {
+        List<Slot> out = new ArrayList<>();
+        for (Player q : participants) gamePlayers.add(q.getUniqueId());   // late joiners get a slot too
+        Set<String> gone = eliminated(participants, elim);
+        String own = scoring.getTeam(p.getUniqueId());
+        boolean withOwn = rowReady && own != null && rowTeams.contains(own);
+        if (withOwn) {
+            int oi = McmHud.teamIndex(own);
+            out.add(new Slot((char) ((gone.contains(own) ? ICON_OUT0 : ICON0) + oi), null));
+            List<UUID> mates = new ArrayList<>();
+            for (UUID u : gamePlayers) if (own.equals(scoring.getTeam(u))) mates.add(u);
+            mates.sort((x, y) -> x.equals(p.getUniqueId()) ? -1 : y.equals(p.getUniqueId()) ? 1
+                    : scoring.playerName(x).compareToIgnoreCase(scoring.playerName(y)));
+            for (UUID u : mates) {
+                Player m = org.bukkit.Bukkit.getPlayer(u);
+                boolean dead = m == null || !m.isOnline() || outPlayers.contains(u) || crossed.contains(own)
+                        || (elim && (m.isDead() || m.getGameMode() == GameMode.SPECTATOR));
+                if (dead) { out.add(new Slot(MATE_SKULL, null)); continue; }
+                int[] f = skins == null ? null : skins.face(m);
+                out.add(f != null ? new Slot('\0', f) : new Slot((char) (PERSON0 + oi), null));
+            }
+            out.add(new Slot(VS, null));
+        }
+        for (String t : rowTeams) {
+            if (withOwn && t.equals(own)) continue;
+            out.add(new Slot((char) ((gone.contains(t) ? ICON_OUT0 : ICON0) + McmHud.teamIndex(t)), null));
+        }
+        return out;
+    }
+
+    private final Map<int[], Component> faceShader = new HashMap<>(), faceInline = new HashMap<>();
+
+    /**
+     * A skin face as 1 px glyphs (one text run per colour, each starting and ending at pen 0): {@code base} FACE0 for the
+     * HUD shader (it finds them by their 8192 px lift and keeps their colour), FACE_INLINE0 on the text line.
+     */
+    private Component face(int[] f, boolean shader) {
+        Map<int[], Component> cache = shader ? faceShader : faceInline;
+        Component c = cache.get(f);
+        if (c != null) return c;
+        if (cache.size() > 256) cache.clear();
+        char base = shader ? FACE0 : FACE_INLINE0;
+        Map<Integer, StringBuilder> runs = new java.util.LinkedHashMap<>();
+        Map<Integer, Integer> pens = new HashMap<>();
+        for (int y = 0; y < 8; y++) {
+            for (int x = 0; x < 8; x++) {
+                int rgb = f[y * 8 + x];
+                StringBuilder sb = runs.computeIfAbsent(rgb, k -> new StringBuilder());
+                int pen = pens.getOrDefault(rgb, 0);
+                sb.append(space(x - pen)).append((char) (base + y));
+                pens.put(rgb, x + 2);   // a 1 px bitmap glyph advances 2
+            }
+        }
+        c = Component.empty();
+        for (Map.Entry<Integer, StringBuilder> e : runs.entrySet()) {
+            String run = e.getValue().append(space(-pens.get(e.getKey()))).toString();
+            c = c.append(Component.text(run, TextColor.color(e.getKey())).font(POS));
+        }
+        cache.put(f, c);
+        return c;
+    }
+
+    /**
+     * owner 2026-12-16 (McmFx.head, Dodgebolt's top strip): one head on a plain text line: face / skull / person in the
+     * team colour, net advance 9. Null without the new pack glyphs or for a player on no team whose face is unknown.
+     */
+    Component head(Player m, boolean dead) {
+        if (!packReady || !rowReady || m == null) return null;
+        int ti = McmHud.teamIndex(scoring.getTeam(m.getUniqueId()));
+        Run r = new Run();
+        if (dead) r.glyph(MATE_SKULL, ICON_ADV);
+        else {
+            int[] f = skins == null ? null : skins.face(m);
+            if (f != null) r.append(face(f, false), ICON_ADV);
+            else if (ti >= 0) r.glyph(PERSON0 + ti, ICON_ADV);
+            else return null;
+        }
+        return r.done();
+    }
+
     /**
      * The overlay for one player (to put at the screen centre of a boss bar name; net advance 0), or null for nothing.
-     * @param pvp     draw the team row and the kill counter
+     * @param row     draw the team row (owner 2026-12-16: every game)
+     * @param pvp     draw the kill counter
      * @param showDeaths also the skull + death counter (Meltdown)
+     * @param elim    an elimination game: teams with nobody standing are crossed out, dead teammates are skulls
      * @param logo    the player's team logo above the hotbar (a player on a team, not staff)
      */
-    Component overlay(Player p, boolean pvp, boolean showDeaths, Collection<Player> participants, boolean logo) {
+    Component overlay(Player p, boolean row, boolean pvp, boolean showDeaths, boolean elim, Collection<Player> participants, boolean logo) {
         Component out = Component.empty();
         boolean any = false;
         String own = scoring.getTeam(p.getUniqueId());
@@ -150,16 +269,22 @@ final class McmTopHud {
             out = out.append(pen.done(HOTBAR));
             any = true;
         }
-        if (pvp && !rowTeams.isEmpty()) {
-            Set<String> out2 = eliminated(participants);
+        if (row && !rowTeams.isEmpty()) {
+            List<Slot> slots = rowSlots(p, elim, participants);
             Pen pen = new Pen();
-            int n = rowTeams.size();
-            pen.plate(2, 10 * n + 4);
-            for (int i = 0; i < n; i++) {
-                int idx = McmHud.teamIndex(rowTeams.get(i));
-                pen.glyph((out2.contains(rowTeams.get(i)) ? ICON_OUT0 : ICON0) + idx, 5 + 10 * i, ICON_ADV);
+            List<Component> faces = new ArrayList<>();
+            int x = 5;
+            for (Slot sl : slots) {
+                if (sl.glyph() == VS) { pen.glyph(VS, x + 2, VS_ADV); x += 14; continue; }
+                if (sl.face() != null) {
+                    faces.add(Component.text(space(x)).font(POS).append(face(sl.face(), true)).append(Component.text(space(-x)).font(POS)));
+                } else pen.glyph(sl.glyph(), x, ICON_ADV);
+                x += PITCH;
             }
-            out = out.append(pen.done(TOP_LEFT));
+            Pen plate = new Pen();
+            plate.plate(2, x - 1);
+            out = out.append(plate.done(TOP_LEFT)).append(pen.done(TOP_LEFT));
+            for (Component f : faces) out = out.append(f);
             any = true;
         }
         if (pvp) {
@@ -185,22 +310,27 @@ final class McmTopHud {
      * owner 2026-12-15 ("make sure every single hud change is compatible with every version 1.21.1+"): the overlay's
      * information for a client the HUD shader does not support (McmTopHud#shaderClient false: 1.21.2 .. 1.21.10, 26.1,
      * 26.2, 26.4+). It cannot be moved to the screen corners there, so it goes into the top boss bar as plain glyphs:
-     * left of the timer the player's own team icon (the logo) and the team row (crossed icon = team out), right of it
-     * sword + kills (skull + deaths in Meltdown) and the game's status line (Sky Battle gold / diamonds). Same font
-     * (mcc:pos, ordinary white, so the vanilla shader draws the icons in their own colours) and exact advances, so
-     * {@link McmHud#bossBar} can pad both sides to the same width and keep the timer centred. Null: nothing to show.
+     * left of the timer the player's own team icon (the logo) and the team row (owner 2026-12-16: own team, teammates'
+     * faces / skulls, VS, other teams), right of it sword + kills (skull + deaths in Meltdown) and the game's status line
+     * (Sky Battle gold / diamonds). Same font (mcc:pos, ordinary white, so the vanilla shader draws the icons in their own
+     * colours; the faces keep their own colours) and exact advances, so {@link McmHud#bossBar} can pad both sides to the
+     * same width and keep the timer centred. Null: nothing to show.
      */
-    Inline inline(Player p, boolean pvp, boolean showDeaths, Collection<Player> participants, boolean logo, boolean gameOn) {
+    Inline inline(Player p, boolean row, boolean pvp, boolean showDeaths, boolean elim, Collection<Player> participants, boolean logo, boolean gameOn) {
         Run left = new Run(), right = new Run();
         int ownIdx = McmHud.teamIndex(scoring.getTeam(p.getUniqueId()));
-        if (logo && ownIdx >= 0) left.glyph(ICON0 + ownIdx, ICON_ADV);
-        if (pvp && !rowTeams.isEmpty()) {
+        boolean rowShown = row && !rowTeams.isEmpty();
+        // the row starts with the own team icon already: no separate logo then
+        if (logo && ownIdx >= 0 && !(rowShown && rowReady && rowTeams.contains(scoring.getTeam(p.getUniqueId())))) left.glyph(ICON0 + ownIdx, ICON_ADV);
+        if (rowShown) {
             if (left.w > 0) left.gap(5);
-            Set<String> out = eliminated(participants);
-            for (int i = 0; i < rowTeams.size(); i++) {
-                int idx = McmHud.teamIndex(rowTeams.get(i));
+            List<Slot> slots = rowSlots(p, elim, participants);
+            for (int i = 0; i < slots.size(); i++) {
+                Slot sl = slots.get(i);
                 if (i > 0) left.gap(1);
-                left.glyph((out.contains(rowTeams.get(i)) ? ICON_OUT0 : ICON0) + idx, ICON_ADV);
+                if (sl.glyph() == VS) { left.gap(2); left.glyph(VS, VS_ADV); left.gap(2); }
+                else if (sl.face() != null) left.append(face(sl.face(), false), ICON_ADV);
+                else left.glyph(sl.glyph(), ICON_ADV);
             }
         }
         if (pvp) {
@@ -212,7 +342,7 @@ final class McmTopHud {
                 right.number(deaths.getOrDefault(p.getUniqueId(), 0));
             }
         }
-        Component c = left.c, r = right.c;
+        Component c = left.done(), r = right.done();
         int rw = right.w;
         Component st = gameOn ? plainStatus.get(p.getUniqueId()) : null;
         if (st != null) {
@@ -227,15 +357,18 @@ final class McmTopHud {
     /** {@link #inline}: the two sides and their advance in GUI pixels. */
     record Inline(Component left, int leftW, Component right, int rightW) { }
 
-    /** A white mcc:pos run with a tracked advance (inline fallback). */
+    /** A white mcc:pos run with a tracked advance (inline fallback); other components (faces) can be put in between. */
     private static final class Run {
-        Component c = Component.empty();
+        private Component c = Component.empty();
         int w = 0;
         private final StringBuilder sb = new StringBuilder();
 
-        void glyph(int ch, int adv) { flushTo(String.valueOf((char) ch)); w += adv; }
+        void glyph(int ch, int adv) { sb.append((char) ch); w += adv; }
 
-        void gap(int px) { flushTo(space(px)); w += px; }
+        void gap(int px) { sb.append(space(px)); w += px; }
+
+        /** A component (net advance 0, e.g. a face) followed by {@code adv} px. */
+        void append(Component part, int adv) { flush(); c = c.append(part); gap(adv); }
 
         /** Baked-shadow digits, 6 px apart like vanilla text (the glyph advances 7: pulled back 1). */
         void number(int n) {
@@ -247,10 +380,13 @@ final class McmTopHud {
             }
         }
 
-        private void flushTo(String s) {
-            sb.append(s);
-            c = Component.text(sb.toString(), net.kyori.adventure.text.format.NamedTextColor.WHITE).font(POS);
+        private void flush() {
+            if (sb.length() == 0) return;
+            c = c.append(Component.text(sb.toString(), net.kyori.adventure.text.format.NamedTextColor.WHITE).font(POS));
+            sb.setLength(0);
         }
+
+        Component done() { flush(); return c; }
     }
 
     /** Builds one marker-coloured run of mcc:pos: glyphs at absolute x, the pen always returned to 0 at the end. */

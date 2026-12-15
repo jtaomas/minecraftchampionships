@@ -923,6 +923,8 @@ public final class ParkourTagGame implements McmGame, Listener {
 
     private void startRound(int r) {
         roundIndex = r;
+        // owner 2026-12-16: tagged players get their face back in the team row (not hudRoundStart: that also resets counters)
+        try { for (Player op : online()) ctx.hudPlayerOut(op.getUniqueId(), false); } catch (Throwable ignored) { }
         unpairAll();
         matches.clear();
         byeSides.clear();
@@ -1448,6 +1450,7 @@ public final class ParkourTagGame implements McmGame, Listener {
         clearPlayer(victim);
         victim.setGameMode(GameMode.SPECTATOR);
         victim.teleport(spectatorSpot(m.arena));
+        try { ctx.hudPlayerOut(victim.getUniqueId(), true); } catch (Throwable ignored) { }   // owner 2026-12-16: skull in the team row
         title(victim, "§e§lTagged!", "§7by " + hunter.getName());
         victim.sendMessage("§cYou got tagged! You survived for " + liveElapsed + " seconds.");
         if (!McmFx.packSound(victim, "mcc.death", 1f, 1f)) victim.playSound(victim.getLocation(), Sound.ENTITY_VILLAGER_HURT, 1f, 1f);

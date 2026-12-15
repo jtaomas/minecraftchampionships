@@ -103,6 +103,21 @@ public final class McmApi {
     /** Internal: set by MinecraftMondayCore ({@code /mcm fast}). */
     public static void setFastTest(boolean on) { fastTest = on; }
 
+    private static volatile double previousCoinMultiplier = 1.0;
+
+    /**
+     * Event coin multiplier of the last coin game played in this championship (x1.0 before the first one). A vote
+     * provider compares the next slot's multiplier with it and plays {@link CoinMultiplierSplash} only when it changes.
+     * @since 2026-12-16
+     */
+    public static double previousCoinMultiplier() { return previousCoinMultiplier; }
+
+    /** Internal: set by MinecraftMondayCore at championship start and when a coin game starts. */
+    public static void setPreviousCoinMultiplier(double m) { previousCoinMultiplier = m; }
+
+    /** True when {@code next} differs from {@link #previousCoinMultiplier()} (to 0.001). @since 2026-12-16 */
+    public static boolean coinMultiplierChanges(double next) { return Math.abs(next - previousCoinMultiplier) > 1e-3; }
+
     private static final Map<String, Object> RESULT_DETAIL = new HashMap<>();
 
     /**

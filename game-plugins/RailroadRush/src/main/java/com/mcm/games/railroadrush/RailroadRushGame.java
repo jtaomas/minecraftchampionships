@@ -818,10 +818,10 @@ public final class RailroadRushGame implements McmGame, Listener {
             rushReturn.put(p.getUniqueId(), inOwnLane(l, here) && here.getY() > 60 ? here : laneRespawn(l));
             p.teleport(randomMineSpot());
             p.setFallDistance(0);
-            p.sendTitle("§6§lGOLD RUSH!", "§eMine gold ore for your team! " + dur + "s", 5, 50, 10);
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 0.8f);
         }
         ctx.broadcast("§6§lGOLD RUSH! §eEveryone to the mine for " + dur + " seconds. Watch out for Fool's Gold!");
+        ctx.banner(players(), McmGameContext.BANNER_STAR, "GOLD RUSH!\n" + dur + "S IN THE MINE");   // owner 2026-12-16: MCC event banner (was a title)
     }
 
     private void endRush() {

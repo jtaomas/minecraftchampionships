@@ -252,6 +252,63 @@ SKULL = [   # ref: white skull, black eye holes
 ]
 SKULL_PAL = dict(K=hexc('#1a1a20'), W=hexc('#f4f4f4'), E=hexc('#101014'))
 
+# owner 2026-12-16 (ref images/87: MCC's top-left row "own team | teammates | VS | other teams"): our own pixel art for
+# the teammate slots. A dead / knocked-out teammate is a dull olive skull (MCC shows it dim, not white), a teammate whose
+# skin face is not known yet is a little person in the team colour; "VS" is dim grey-green between the two groups.
+MATE_SKULL = [
+    '.KKKKKK.',
+    'KSSSSSSK',
+    'KSHSSSSK',
+    'KSEESEEK',
+    'KSEESEEK',
+    'KSSSESSK',
+    '.KSSSSK.',
+    '..KSKSK.',
+]
+MATE_SKULL_PAL = dict(K=hexc('#141408'), S=hexc('#5c5c34'), H=hexc('#7a7a48'), E=hexc('#1c1c0c'))
+PERSON = [
+    '..KKKK..',
+    '.KLCCCK.',
+    '.KCCCDK.',
+    '..KDDK..',
+    '.KKCCKK.',
+    'KLCCCCDK',
+    'KCCCCCDK',
+    'KKKKKKKK',
+]
+# team colours of the person glyph (TEAMS order), light / mid / dark sampled from the pack's team icons
+TEAM_RGB = {'red': '#e8413c', 'orange': '#f08a2a', 'yellow': '#f2d23a', 'lime': '#7ed23a', 'green': '#2f9e3a',
+            'cyan': '#2fb4b0', 'aqua': '#5ac8f0', 'blue': '#3a5ae0', 'purple': '#9a46d8', 'pink': '#f07ab4'}
+
+
+def shade(h, k):
+    r, g, b, _ = hexc(h)
+    return (min(255, int(r * k)), min(255, int(g * k)), min(255, int(b * k)), 255)
+
+
+def person(team):
+    c = TEAM_RGB[team]
+    return mask(PERSON, dict(K=hexc('#160c10'), C=shade(c, 1.0), L=shade(c, 1.3), D=shade(c, 0.7)))
+
+
+VS = [   # 10 x 7, two letters with 1 px stems
+    '#...#.###.',
+    '#...#.#...',
+    '#...#.#...',
+    '.#.#..###.',
+    '.#.#....#.',
+    '..#.....#.',
+    '..#...###.',
+]
+VS_COL = hexc('#7c8a74', 200)
+
+
+def face_pixel(row):
+    """owner 2026-12-16: one pixel of a teammate's skin face (com.mcm.McmTopHud heads): 1 x 9, the pixel on `row`."""
+    im = Image.new('RGBA', (1, 9), (0, 0, 0, 0))
+    im.putpixel((0, row), (255, 255, 255, 255))
+    return im
+
 
 def eliminated(icon):
     """owner: an eliminated team = the icon fully grey with a BIG RED CROSS over it (not MCC's skull)."""
@@ -306,6 +363,8 @@ def digits_from_ascii(ascii_png):
 # rounded to a whole number when it is within TAB_SNAP of one (1080p: exactly 3 = GUI scale 3, the owner's layout, at
 # every GUI scale; 720p: 2; 1440p: 4). Does not depend on the GUI scale, so the list looks the same at scales 1-4.
 TAB_Z = 2800.0
+# owner 2026-12-16: skin-face pixel glyphs for the HUD shader sit this far below their boss-bar row (HUD_GLSL)
+FACE_LIFT = 8192
 TAB_REF_H = 360.0   # the tab list is laid out for a 360 GUI px tall screen (1080p at GUI scale 3)
 TAB_REF_W = 400.0   # narrow windows: the ~300 px wide list stays inside the width
 TAB_SNAP = 0.2
@@ -350,6 +409,16 @@ vec4 mcm_hud(inout vec3 pos, vec4 color) {
     float giw = ceil(gw - 0.01);
     float gih = ceil(gh - 0.01);
     float cx = floor(giw / 2.0);
+    if (pos.y > 6000.0) {
+        // owner 2026-12-16: a teammate's skin face in the team row (McmTopHud heads, glyphs E070+r): 1 px glyphs placed
+        // FACE_LIFT = 8192 px below their boss bar row, so they are told apart by position and keep their own colour
+        // (shadow included: it stays a 1 px drop shadow). Anchored at the top-left corner like the team icons (mode 0).
+        pos.y -= 8192.0;
+        float frow = floor((pos.y - 3.0 + 6.0) / 19.0);
+        pos.x = pos.x - cx;
+        pos.y = pos.y - 3.0 - 19.0 * frow + 7.0;
+        return color;
+    }
     if (c.r == 253 && c.b > 0) {
         // Meltdown minimap. A glyph's top vertices sit on its boss bar row's text line (y = 3 + 19 k: ascent 7), its
         // bottom ones B px lower (B is never a multiple of 19); no vertex index is needed (26.x draws with a base vertex).
@@ -626,6 +695,18 @@ def build(live_zip, jar):
     prov.append({'type': 'bitmap', 'file': tex('skull', advance_pin(mask(SKULL, SKULL_PAL))), 'ascent': 8, 'height': 9, 'chars': ['']})
     for d, im in enumerate(digits_from_ascii(ascii_png)):
         prov.append({'type': 'bitmap', 'file': tex(f'digit_{d}', advance_pin(im)), 'ascent': 7, 'height': 8, 'chars': [chr(0xE040 + d)]})
+    # owner 2026-12-16: MCC's full team row (own team, teammates, VS, other teams)
+    prov.append({'type': 'bitmap', 'file': tex('mate_skull', advance_pin(mask(MATE_SKULL, MATE_SKULL_PAL))), 'ascent': 8, 'height': 8, 'chars': [chr(0xE032)]})
+    prov.append({'type': 'bitmap', 'file': tex('vs', advance_pin(mask(VS, dict(zip('#', [VS_COL]))))), 'ascent': 7, 'height': 7, 'chars': [chr(0xE033)]})
+    for i, n in enumerate(TEAMS):
+        prov.append({'type': 'bitmap', 'file': tex(f'person_{n}', advance_pin(person(n))), 'ascent': 8, 'height': 8, 'chars': [chr(0xE060 + i)]})
+    # skin faces, one 1 px glyph per face row (McmTopHud.FACE0 / FACE_INLINE0). E070+r: for the HUD shader, lifted
+    # FACE_LIFT px down (the shader tells them apart by that and keeps their colour, HUD_GLSL); E078+r: plain, on the
+    # row's text line (boss-bar fallback). Pixel r sits 1 px above the line + r, like the 8 px team icons (ascent 8).
+    for r in range(8):
+        f = tex(f'face_{r}', face_pixel(r))
+        prov.append({'type': 'bitmap', 'file': f, 'ascent': 8 - FACE_LIFT, 'height': 9, 'chars': [chr(0xE070 + r)]})
+        prov.append({'type': 'bitmap', 'file': f, 'ascent': 8, 'height': 9, 'chars': [chr(0xE078 + r)]})
     for k in range(9):   # MCC's dark translucent plate behind the row / counters (same tone as the timer plate)
         prov.append({'type': 'bitmap', 'file': tex(f'plate_{1 << k}', Image.new('RGBA', (1 << k, 13), (0, 0, 0, 110))),
                      'ascent': 10, 'height': 13, 'chars': [chr(0xE050 + k)]})

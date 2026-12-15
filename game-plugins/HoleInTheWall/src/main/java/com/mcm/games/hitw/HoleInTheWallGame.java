@@ -558,7 +558,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         if (sec == 0) announcedDifficulty = whole;
         else if (whole > announcedDifficulty) {
             announcedDifficulty = whole;
-            alert("Wall difficulty increased!");
+            alert("Wall difficulty increased!", McmGameContext.BANNER_DIFFICULTY, "WALL DIFFICULTY\nINCREASED!");
             if (debugWalls) plugin.getLogger().info("[walls] " + fmt(sec) + " difficulty " + difficultyName()
                     + String.format(Locale.ROOT, " (target %.2f, %.1f blocks/s)", curve.target(sec), liveBps()));
         }
@@ -566,14 +566,14 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         if (curve.speedRamp) {
             if (sec == 0) nextSpeedAlertBps = Math.floor(curve.speedStart) + 2;
             if (liveBps() >= nextSpeedAlertBps && liveBps() < curve.speedMax + 0.001) {
-                alert("Wall speed increased! (" + (int) Math.floor(liveBps()) + " blocks/s)");
+                alert("Wall speed increased! (" + (int) Math.floor(liveBps()) + " blocks/s)", McmGameContext.BANNER_SPEED, "WALL SPEED\nINCREASED!");
                 nextSpeedAlertBps += 2;
             }
         }
         // platform shrink: MCC turns the floor red with "Platform shrinking!", then it goes
         for (int s : shrinkSeconds) {
             if (sec == s && arena.stage() < arena.maxStage()) {
-                alert("Platform shrinking!");
+                alert("Platform shrinking!", McmGameContext.BANNER_SHRINK, "PLATFORM\nSHRINKING!");
                 arena.warnShrink();
                 soundAll(Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
                 if (shrinkWarnSeconds == 0) doShrink();
@@ -602,13 +602,13 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         Step st = step();
         if (!warnedDouble && st.dbl() > 0) {
             warnedDouble = true;
-            titleAll("§c§lDOUBLE WALLS", "§fWalls can now come from two sides at once!", 5, 50, 10);
+            ctx.banner(audience(), McmGameContext.BANNER_WALL, "DOUBLE\nWALLS!");   // owner 2026-12-16: MCC event banner (was a title)
             ctx.broadcast("§c⚠ Double walls! §fFrom now on two walls can come at once, from two sides.");
             soundAll(Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f, 1.3f);
         }
         if (!warnedTriple && st.dbl() > 0 && st.triple() > 0) {
             warnedTriple = true;
-            titleAll("§4§lTRIPLE WALLS", "§fWalls can now come from three sides at once!", 5, 50, 10);
+            ctx.banner(audience(), McmGameContext.BANNER_WALL, "TRIPLE\nWALLS!");   // owner 2026-12-16: MCC event banner (was a title)
             ctx.broadcast("§4⚠ Triple walls! §fFrom now on three walls can come at once, from three sides.");
             soundAll(Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 0.9f);
         }
@@ -647,10 +647,13 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         soundAll(Sound.BLOCK_GLASS_BREAK, 1f, 0.6f);
     }
 
-    /** MCC's red warning line (chat "⚠ Wall speed increased!" etc. and the banner at the top). */
-    private void alert(String text) {
+    /**
+     * MCC's red warning line (chat "⚠ Wall speed increased!" etc.) and, owner 2026-12-16 (refs images/88, 89), MCC's event
+     * banner at the top (icon box + red two-line text; was a red action bar).
+     */
+    private void alert(String text, String icon, String banner) {
         ctx.broadcast("§c⚠ " + text);
-        actionBarAll("§c⚠ " + text.toUpperCase(Locale.ROOT));
+        ctx.banner(audience(), icon, banner);
         soundAll(Sound.BLOCK_NOTE_BLOCK_BIT, 0.8f, 0.7f);
     }
 

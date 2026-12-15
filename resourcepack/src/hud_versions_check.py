@@ -261,6 +261,14 @@ def cases(gw, gh):
                             ('rect', a + 4, g, w, b, 1.0, (1, 1, 1))))
             out.append(Case(f'row {row} minimap shadow G {g} B {b}', quad(cx + a + 1, y0 + 1, w, b, 0.0, shadow_of((253, g, b))),
                             ('gone', -300) if g >= 24 else ('same',)))
+        # owner 2026-12-16: skin-face pixels (1 x 9 glyph, ascent 8 - 8192): top-left like the team icons, own colour kept
+        for a, rgb in ((15, (200, 150, 120)), (22, (254, 1, 100)), (16, (63, 0, 25))):
+            top = y0 + 7 - (8 - 8192)
+            out.append(Case(f'row {row} skin face pixel x {a} colour {rgb}', quad(cx + a, top, 1, 9, 0.03, rgb),
+                            ('rect', a, -1 + 7, 1, 9, 1.0, tuple(v / 255.0 for v in rgb))))
+            sh = shadow_of(rgb)
+            out.append(Case(f'row {row} skin face pixel x {a} colour {rgb} (shadow)', quad(cx + a + 1, top + 1, 1, 9, 0.0, sh),
+                            ('rect', a + 1, 7, 1, 9, 1.0, tuple(v / 255.0 for v in sh))))
         out.append(Case(f'row {row} plain text (unchanged)', quad(cx - 30, y0, 6, 8, 0.03, (255, 85, 85)), ('same',)))
         out.append(Case(f'row {row} timer label white (unchanged)', quad(cx - 10, y0, 6, 8, 0.03, (255, 255, 255)), ('same',)))
     return out
@@ -356,12 +364,12 @@ def transform_all(tmp, pack, jars):
             for i in range(len(res)):
                 a, b = to_gui(res[i], gw, gh), to_gui(ref[i], gw, gh)
                 if abs(a[0] - b[0]) > 1e-3 or abs(a[1] - b[1]) > 1e-3 or any(abs(x - y) > 1e-4 for x, y in zip(a[2], b[2])):
-                    if 'game status' in cs[i // 4].what:
+                    if 'game status' in cs[i // 4].what or 'skin face' in cs[i // 4].what:
                         fixed += 1
                     else:
                         diff.append(cs[i // 4].what)
             check(not diff, f'{tag:11s} {W}x{H}: same screen position and colour as the HEAD 1.21.1 shader for every vertex'
-                  + f' ({fixed} game-status vertices differ: the fix)' + ('' if not diff else ': ' + '; '.join(sorted(set(diff))[:6])))
+                  + f' ({fixed} game-status / skin-face vertices differ: the fix / new)' + ('' if not diff else ': ' + '; '.join(sorted(set(diff))[:6])))
     # world text (perspective projection) keeps the vanilla position for marker colours too
     gw, gh = 640.0, 360.0
     world = [Case('world text with a marker colour', quad(0.2, 0.1, 0.1, 0.1, -2.0, MARK[k]), ('same',)) for k in MARK] + \

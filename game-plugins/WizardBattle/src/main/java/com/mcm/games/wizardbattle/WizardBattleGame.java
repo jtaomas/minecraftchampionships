@@ -309,7 +309,7 @@ public final class WizardBattleGame implements McmGame {
         lastSegment = Integer.MIN_VALUE;
         updateBorder();
         // owner 2026-12-15: border banner bar, shown now so it sits right under the core's timer bar
-        borderBanner = new BorderBanner(plugin, p -> 1);
+        borderBanner = new BorderBanner(plugin, () -> ctx);
         borderBanner.prepare(ctx.participants());
         tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         if (settings.borderEnabled && settings.particlesDistance > 0) {
@@ -394,7 +394,7 @@ public final class WizardBattleGame implements McmGame {
         if (settings.graceSeconds > 0) {
             if (elapsed == settings.graceSeconds) {
                 ctx.broadcast(ChatColor.RED + "" + ChatColor.BOLD + "PvP is now ON!");
-                McmFx.title(ctx.participants(), "", ChatColor.RED + "PvP is now ON", 5, 40, 10);
+                ctx.banner(ctx.participants(), McmGameContext.BANNER_SWORDS, "PVP IS\nNOW ON!");   // owner 2026-12-16: MCC event banner
                 McmFx.sound(ctx.participants(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.2f);
             } else if (settings.graceSeconds - elapsed == 10) {
                 ctx.broadcast(ChatColor.YELLOW + "PvP turns on in 10 seconds.");
@@ -422,7 +422,7 @@ public final class WizardBattleGame implements McmGame {
             }
             if (settings.lastStandSeconds > 0 && elapsed == settings.lastStandAt) {
                 ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "LAST STAND! " + ChatColor.RED + fmt(settings.lastStandSeconds) + " to go!");
-                McmFx.title(ctx.participants(), ChatColor.DARK_RED + "" + ChatColor.BOLD + "LAST STAND", "", 5, 40, 10);
+                ctx.banner(ctx.participants(), McmGameContext.BANNER_SKULL, "LAST\nSTAND!");   // owner 2026-12-16: MCC event banner
             }
             return;
         }
@@ -436,11 +436,11 @@ public final class WizardBattleGame implements McmGame {
                         + " blocks from the centre over " + fmt((int) secs) + ")");
                 // owner 2026-12-15: MCC's BORDER SHRINKING! banner (sound included; plain subtitle without the pack)
                 if (borderBanner != null) borderBanner.show(ctx.participants(), BorderBanner.Kind.SHRINKING);
-                else McmFx.title(ctx.participants(), "", ChatColor.RED + "Border shrinking", 5, 40, 10);
+                else ctx.banner(ctx.participants(), McmGameContext.BANNER_SHRINK, "BORDER\nSHRINKING!");
             }
             if (settings.lastStandSeconds > 0 && elapsed == settings.lastStandAt) {
                 ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "LAST STAND! " + ChatColor.RED + fmt(settings.lastStandSeconds) + " to go!");
-                McmFx.title(ctx.participants(), ChatColor.DARK_RED + "" + ChatColor.BOLD + "LAST STAND", ChatColor.RED + "Border shrinking", 5, 40, 10);
+                ctx.banner(ctx.participants(), McmGameContext.BANNER_SKULL, "LAST STAND!\nBORDER SHRINKING");   // owner 2026-12-16: MCC event banner
             }
         } else {
             wb.setSize(2 * border.radiusAt(elapsed));
@@ -865,7 +865,7 @@ public final class WizardBattleGame implements McmGame {
         if (state == State.LIVE && settings != null && !pvpOn()) {
             settings.graceSeconds = elapsed;   // settings are reloaded every start, so this only affects this game
             ctx.broadcast(ChatColor.RED + "" + ChatColor.BOLD + "PvP is now ON!" + ChatColor.GRAY + " (grace skipped by an admin)");
-            McmFx.title(ctx.participants(), "", ChatColor.RED + "PvP is now ON", 5, 40, 10);
+            ctx.banner(ctx.participants(), McmGameContext.BANNER_SWORDS, "PVP IS\nNOW ON!");   // owner 2026-12-16: MCC event banner
             McmFx.sound(ctx.participants(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.2f);
             updateSidebar();
             return true;

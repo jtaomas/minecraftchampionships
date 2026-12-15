@@ -751,6 +751,15 @@ final class DomeSession {
     private void showMultiplierTitle() {
         multiplierShown = true;
         String value = RollCall.multiplier(coinMultiplier);
+        // owner 2026-12-16: when the multiplier changes from the last game's, the core's animated COIN MULTIPLIER splash
+        // (pack font mcc:coinmult, coins bursting out) replaces the plain title below
+        if (!testMode && com.mcm.api.McmApi.coinMultiplierChanges(coinMultiplier)) {
+            List<Player> viewers = new ArrayList<>();
+            for (Player p : Bukkit.getOnlinePlayers()) if (isVenueWorld(p.getWorld())) viewers.add(p);
+            com.mcm.api.CoinMultiplierSplash.play(plugin, viewers, coinMultiplier);
+            domeSay("Coin multiplier for the next game: §6§l" + value);
+            return;
+        }
         Title title = Title.title(c("§b§lCOIN MULTIPLIER"), c("§6§l" + value),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(1600), Duration.ofMillis(300)));
         for (Player p : Bukkit.getOnlinePlayers()) {

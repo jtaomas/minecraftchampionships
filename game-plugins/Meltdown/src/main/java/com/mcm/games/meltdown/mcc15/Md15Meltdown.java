@@ -1,6 +1,7 @@
 package com.mcm.games.meltdown.mcc15;
 
 import com.mcm.api.McmFx;
+import com.mcm.api.McmGameContext;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
@@ -159,28 +160,28 @@ final class Md15Meltdown {
             for (Door d : doors)
                 if ((d.def.kind() == Md15Map.DoorKind.LOCKED || d.def.kind() == Md15Map.DoorKind.CUT) && d.state == DoorState.CLOSED) open(d);
             for (String id : g.layout.innerZones) { Md15Zone z = byId.get(id); if (z != null) z.locked = false; }
-            g.announce("§b§lDoors to the inner ring are now open!", Sound.BLOCK_PISTON_CONTRACT);
+            g.announce("§b§lDoors to the inner ring are now open!", Sound.BLOCK_PISTON_CONTRACT, McmGameContext.BANNER_DOOR, "INNER RING\nDOORS OPEN!");
         }
         if (!captureOpen && clock >= g.captureAt) {
             captureOpen = true;
             g.crates.unlockCapturePoints();
-            g.announce("§b§lCapture crates are now accessible!", Sound.BLOCK_NOTE_BLOCK_PLING);   // MCC: aqua bold (frame 015605)
+            g.announce("§b§lCapture crates are now accessible!", Sound.BLOCK_NOTE_BLOCK_PLING, McmGameContext.BANNER_CHEST, "CAPTURE CRATES\nUNLOCKED!");   // MCC: aqua bold (frame 015605)
         }
         if (!coreDoorsOpen && clock >= g.coreDoorsAt) {
             coreDoorsOpen = true;
             openCoreCase();
             for (Door d : doors) if (d.def.kind() == Md15Map.DoorKind.CORE && d.state == DoorState.CLOSED) open(d);
             byId.get("CORE").locked = false;
-            g.announce("§b§lDoors to the central core are now open!", Sound.BLOCK_PISTON_CONTRACT);
+            g.announce("§b§lDoors to the central core are now open!", Sound.BLOCK_PISTON_CONTRACT, McmGameContext.BANNER_DOOR, "CORE DOORS\nOPEN!");
         }
         if (!coreCratesOpen && clock >= g.coreCratesAt) {
             coreCratesOpen = true;
             g.crates.unlockCore();
-            g.announce("§b§lCapture crates are now accessible!", Sound.BLOCK_NOTE_BLOCK_PLING);
+            g.announce("§b§lCapture crates are now accessible!", Sound.BLOCK_NOTE_BLOCK_PLING, McmGameContext.BANNER_CHEST, "CAPTURE CRATES\nUNLOCKED!");
         }
         if (!fullMeltdown && clock >= g.fullMeltdownAt) {
             fullMeltdown = true;
-            g.announce("§c§lFULL MELTDOWN IMMINENT! §fProtective doors are lowering.", Sound.ENTITY_WITHER_SPAWN);
+            g.announce("§c§lFULL MELTDOWN IMMINENT! §fProtective doors are lowering.", Sound.ENTITY_WITHER_SPAWN, McmGameContext.BANNER_FIRE, "FULL MELTDOWN\nIMMINENT!");
             for (Door d : doors) if (d.state == DoorState.OPEN) startLowering(d, clock);
         }
         tickZones(clock);
@@ -228,10 +229,8 @@ final class Md15Meltdown {
     private void enterWarn(Md15Zone z) {
         z.stage = Md15Zone.Stage.WARN;
         g.sirens.activate(z);                                  // owner 2026-12-15: door sirens light up, spin and wail
-        for (Player p : playersIn(z)) {
-            McmFx.title(p, "", "§6§l⚠ §cMELTDOWN WARNING §6§l⚠", 5, 50, 10);
-            g.alarm(p, true);
-        }
+        g.ctx.banner(playersIn(z), McmGameContext.BANNER_FIRE, "MELTDOWN\nWARNING!");   // owner 2026-12-16: MCC event banner (was a subtitle)
+        for (Player p : playersIn(z)) g.alarm(p, true);
     }
 
     private void enterMelting(Md15Zone z, int clock) {
@@ -241,6 +240,7 @@ final class Md15Meltdown {
             BlockData d = lamp.getBlockData();
             if (d instanceof Lightable lt && !lt.isLit()) { lt.setLit(true); g.journal.set(lamp, lt); }
         }
+        g.ctx.banner(playersIn(z), McmGameContext.BANNER_FIRE, "ROOM\nMELTING!");   // owner 2026-12-16: MCC event banner
         for (Player p : playersIn(z)) {
             p.sendMessage("§e[▶] §c§lROOM MELTDOWN ALERT! §6Melting has begun.");
             g.alarm(p, true);

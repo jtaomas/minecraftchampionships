@@ -1130,6 +1130,7 @@ public final class Md15Game implements McmGame {
             if (phase == Phase.RUNNING && roundClock >= roundSeconds) {
                 phase = Phase.OVERTIME;
                 ctx.broadcast("§e[▶] §c§lOVERTIME! §fThe central core is melting down.");
+                if (world != null) ctx.banner(world.getPlayers(), McmGameContext.BANNER_CLOCK, "OVERTIME!");   // owner 2026-12-16
                 // FX audit 2026-12-15: the alarm sting marks overtime (pack: meltdown alarm, PACK_ASSETS.md suggests it)
                 if (world != null) for (Player op : world.getPlayers()) alarm(op, true);
             }
@@ -1348,8 +1349,12 @@ public final class Md15Game implements McmGame {
     }
 
     /** Broadcast an MCC event line ({@code [▶] ...}) with a sound for everyone in the facility. */
-    void announce(String text, Sound sound) {
+    void announce(String text, Sound sound) { announce(text, sound, null, null); }
+
+    /** owner 2026-12-16: {@link #announce} plus MCC's event banner (refs images/88, 89) for everyone in the facility. */
+    void announce(String text, Sound sound, String icon, String banner) {
         ctx.broadcast("§e[▶] " + text);
+        if (banner != null && world != null) ctx.banner(world.getPlayers(), icon, banner);
         if (world != null && sound != null) for (Player p : world.getPlayers()) p.playSound(p.getLocation(), sound, 0.8f, 1f);
     }
 

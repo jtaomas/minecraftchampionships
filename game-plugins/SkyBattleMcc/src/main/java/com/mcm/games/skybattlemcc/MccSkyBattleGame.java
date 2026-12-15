@@ -122,7 +122,7 @@ public final class MccSkyBattleGame implements McmGame {
                 () -> ctx == null ? List.<Player>of() : ctx.participants(),
                 p -> sideOf.get(p.getUniqueId()),
                 p -> (state == State.COUNTDOWN || state == State.LIVE) && alive.contains(p.getUniqueId()));
-        this.borderBanner = new BorderBanner(plugin, p -> 1 + (SkyHud.statusBarShown(ctx, p) ? 1 : 0));
+        this.borderBanner = new BorderBanner(plugin, () -> ctx);
     }
 
     /** Owner 2026-12-07: living teammates glow for each other (per viewer, config team-glow). */
@@ -572,7 +572,7 @@ public final class MccSkyBattleGame implements McmGame {
         overtimeElapsed = 0;
         ctx.setTimerLabel("OVERTIME!", false);
         List<Player> all = new ArrayList<>(ctx.participants());
-        McmFx.title(all, ChatColor.RED + "" + ChatColor.BOLD + "OVERTIME!", ChatColor.GRAY + "No border - last team standing wins", 5, 50, 10);
+        ctx.banner(all, McmGameContext.BANNER_CLOCK, "OVERTIME!");   // owner 2026-12-16: MCC event banner (was a title)
         ctx.broadcast(ChatColor.RED + "" + ChatColor.BOLD + "OVERTIME! " + ChatColor.GRAY + "The border is gone. Last team standing wins the round.");
         McmFx.sound(all, Sound.ENTITY_ENDER_DRAGON_GROWL, 0.7f, 1.0f);
         lastSegment = Integer.MIN_VALUE;
@@ -675,11 +675,12 @@ public final class MccSkyBattleGame implements McmGame {
         borderBanner.show(ctx.participants(), kind);
     }
 
-    private void banner(String chat, String title) {
+    /** owner 2026-12-16: chat line + the core's MCC event banner (was a red subtitle) + the border sound. */
+    private void banner(String chat, String icon, String title) {
         plugin.getLogger().info("[SBM] banner at " + elapsed + "s: " + title);
         List<Player> all = new ArrayList<>(ctx.participants());
         ctx.broadcast(ChatColor.RED + "" + ChatColor.BOLD + chat);
-        McmFx.title(all, "", ChatColor.RED + "" + ChatColor.BOLD + title, 5, 45, 10);
+        ctx.banner(all, icon, title);
         McmFx.sound(all, Sound.BLOCK_BEACON_DEACTIVATE, 0.8f, 0.7f);
     }
 
@@ -699,11 +700,11 @@ public final class MccSkyBattleGame implements McmGame {
                 ctx.setTimerLabel("HEIGHT LIMIT LOWERING", false);
                 plugin.getLogger().info("[SBM] height limit y " + Math.round(heightStartY()) + " -> " + Math.round(heightEndY())
                         + " over " + Math.round(heightSeconds()) + "s");
-            } else banner("THE BORDER REACHED THE MIDDLE!", "BORDER REACHED THE MIDDLE");
+            } else banner("THE BORDER REACHED THE MIDDLE!", McmGameContext.BANNER_SHRINK, "BORDER REACHED\nTHE MIDDLE!");
         }
         if (heightLimitOn() && !heightSynced() && !heightDoneAnnounced && elapsed >= settings.wallMid + heightSeconds()) {
             heightDoneAnnounced = true;
-            banner("THE HEIGHT LIMIT REACHED THE MIDDLE ISLAND! Final fight!", "FINAL FIGHT!");
+            banner("THE HEIGHT LIMIT REACHED THE MIDDLE ISLAND! Final fight!", McmGameContext.BANNER_SWORDS, "FINAL\nFIGHT!");
         }
         if (elapsed == settings.wallFinalStart) { borderNotice("THE BORDER IS CLOSING IN!", BorderBanner.Kind.SHRINKING); ctx.setTimerLabel("BORDER CLOSING IN", false); }
         if (elapsed == settings.finalEnd) ctx.setTimerLabel("LAST TEAM STANDING", false);

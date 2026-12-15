@@ -515,14 +515,18 @@ final class McmHud {
      * (mcc:pos spaces) so both are equally wide and the client's centring keeps the timer in the middle.
      */
     void bossBar(Player p, boolean show, String label, int seconds, float progress, TextColor fill, Component overlay, McmTopHud.Inline inline) {
+        lastBar.put(p.getUniqueId(), new BarArgs(show, label, seconds, progress, fill, overlay, inline));
         BossBar b = bars.get(p.getUniqueId());
         if (!McmTopHud.packReady) { overlay = null; inline = null; }   // owner 2026-12-15: an older pack has no mcc:pos glyphs
-        if (!McmFx.hasPack(p) || (!show && overlay == null && inline == null)) { if (b != null) p.hideBossBar(b); return; }
+        // owner 2026-12-16: MCC event banner (McmBanner), drawn in this bar's name under the timer
+        McmBanner.Built banner = McmBanner.packReady && McmTopHud.packReady ? banners.current(p) : null;
+        if (!McmFx.hasPack(p) || (!show && overlay == null && inline == null && banner == null)) { if (b != null) p.hideBossBar(b); return; }
         if (b == null) { b = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS); bars.put(p.getUniqueId(), b); }
         Component timer = show ? McmFx.topBar(label, seconds, progress, fill) : Component.empty();
         Component name = timer;
+        int nameW = measureBar(label, seconds, show);
         if (overlay != null) {
-            int half = measureBar(label, seconds, show) / 2;
+            int half = nameW / 2;
             name = Component.text(McmTopHud.space(half)).font(McmTopHud.POS).append(overlay)
                     .append(Component.text(McmTopHud.space(-half)).font(McmTopHud.POS)).append(timer);
         } else if (inline != null) {
@@ -532,10 +536,24 @@ final class McmHud {
                     .append(Component.text(McmTopHud.space(gap)).font(McmTopHud.POS)).append(timer)
                     .append(Component.text(McmTopHud.space(gap)).font(McmTopHud.POS)).append(inline.right())
                     .append(Component.text(McmTopHud.space(side - inline.rightW())).font(McmTopHud.POS));
+            nameW += 2 * side + 2 * gap;
         }
+        if (banner != null) name = Component.empty().append(McmBanner.inName(banner, nameW)).append(name);
         if (!name.equals(b.name())) b.name(name);
         b.progress(show ? Math.max(0f, Math.min(1f, progress)) : 0f);
         p.showBossBar(b);
+    }
+
+    /** owner 2026-12-16: event banners (McmGameContext.banner), drawn in the top bar's name. */
+    final McmBanner banners = new McmBanner();
+    private record BarArgs(boolean show, String label, int seconds, float progress, TextColor fill, Component overlay, McmTopHud.Inline inline) { }
+    private final Map<UUID, BarArgs> lastBar = new HashMap<>();
+
+    /** owner 2026-12-16: redraws the player's top bar now with its last state (a banner appears / goes at once). */
+    void redrawBar(Player p) {
+        BarArgs a = lastBar.get(p.getUniqueId());
+        if (a == null) bossBar(p, false, "", 0, 0f, null, null, null);
+        else bossBar(p, a.show(), a.label(), a.seconds(), a.progress(), a.fill(), a.overlay(), a.inline());
     }
 
     /** owner 2026-12-15: second per-player bar for a game's hotbar status (McmGameContext.setHotbarStatus). */
@@ -813,6 +831,8 @@ final class McmHud {
 
     void forget(Player p) {
         boards.remove(p.getUniqueId());
+        lastBar.remove(p.getUniqueId());
+        banners.forget(p);
         BossBar b = bars.remove(p.getUniqueId());
         if (b != null) p.hideBossBar(b);
         BossBar st = statusBars.remove(p.getUniqueId());

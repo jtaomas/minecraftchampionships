@@ -1185,7 +1185,7 @@ final class PyramidGame implements McmGame, Listener {
                 for (Player p : in) if (p.isOnline()) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1.2f, kk == 2 ? 1.0f : 0.8f);
             }, k * 5L));
         }
-        for (Player p : in) McmFx.actionBar(p, Items.legacy("§eThe sand timer has started!"));
+        ctx.banner(in, McmGameContext.BANNER_CLOCK, "SAND TIMER\nSTARTED!");   // owner 2026-12-16: MCC event banner (was an action bar)
     }
 
     private void playTick() {
@@ -1205,7 +1205,10 @@ final class PyramidGame implements McmGame, Listener {
         int left = hardCap - playSec;
         if (left <= 60 && left > 0) {
             ctx.setTimer(left, 60, "PYRAMID SEALS IN");
-            if (left == 60 || left == 30) ctx.broadcast("§6Sands of Time: Pyramid §7— every pyramid seals in §c" + left + "s§7!");
+            if (left == 60 || left == 30) {
+                ctx.broadcast("§6Sands of Time: Pyramid §7— every pyramid seals in §c" + left + "s§7!");
+                ctx.banner(ctx.participants(), McmGameContext.BANNER_DOOR, "PYRAMIDS SEAL\nIN " + left + "S!");   // owner 2026-12-16
+            }
         }
         if (left <= 0) {
             for (PyramidTeam t : teams.values()) if (t.state == PyramidTeam.State.INSIDE) lockIn(t);

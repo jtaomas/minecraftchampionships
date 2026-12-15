@@ -954,7 +954,7 @@ public final class ParkourWarriorGame implements McmGame {
             Player p = Bukkit.getPlayer(r.id);
             if (p != null && r.online && r.status == Run.Status.ACTIVE) act.add(p);
         }
-        McmFx.title(act, ChatColor.RED + "" + ChatColor.BOLD + "OVERTIME", ChatColor.YELLOW + "One fall ends your run!", 5, 40, 10);
+        ctx.banner(act, McmGameContext.BANNER_CLOCK, "OVERTIME!\nONE FALL ENDS IT");   // owner 2026-12-16: MCC event banner (was a title)
         McmFx.sound(act, Sound.BLOCK_BELL_USE, 1f, 0.8f);
         for (Player p : act) p.sendMessage(ChatColor.RED + "" + ChatColor.BOLD + "OVERTIME! " + ChatColor.YELLOW + s.overtime + " s left. You can still complete challenges, but a fall ends your run.");
     }

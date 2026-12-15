@@ -2067,6 +2067,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         mccContext = mcc;
         playlistIndex = 0;
         declaredChampionSide = null;
+        McmApi.setPreviousCoinMultiplier(1.0);   // owner 2026-12-16: the COIN MULTIPLIER splash compares with this
         scoring.resetScores();
         if (results != null) results.begin(mcc);
         broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + (mcc ? "MINECRAFT CHAMPIONSHIPS" : "MINECRAFT MONDAY CHAMPIONSHIP") + " starting!");
@@ -2424,16 +2425,60 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         final long revealTicks = shownTeams == 0 ? 0L : 60L;
         final long holdTicks = (wasChampionship && !championshipOver && !McmApi.isFastTest()) ? Math.max(0L, 400L - revealTicks) : 0L;
         final List<net.kyori.adventure.text.Component> topLines = (wasChampionship && !recappedFinal) ? topPlayersLines() : List.of();
-        final Runnable afterReveal = () -> {
+        // owner 2026-12-16: after the last game before the finale, MCC's "FINAL DUELISTS" reveal (top 2 teams) comes first
+        final boolean duelists = wasChampionship && !championshipOver && playlistIndex < playlist.size() && isFinale(playlist.get(playlistIndex))
+                && scoring.getStandings().size() >= 2 && !McmApi.isFastTest();
+        final Runnable afterReveal0 = () -> {
             try { for (net.kyori.adventure.text.Component c : topLines) Bukkit.broadcast(c); } catch (RuntimeException ex) { getLogger().warning("top players list: " + ex); }
             if (holdTicks <= 0) { afterOnce.run(); return; }
             pendingTransitionTask = new BukkitRunnable() { @Override public void run() { afterOnce.run(); } }.runTaskLater(this, holdTicks);
         };
+        final Runnable afterReveal = duelists ? () -> finalDuelists(afterReveal0) : afterReveal0;
         pendingRevealAfter = afterOnce;
         // McmFx.placementReveal shortens itself to ~1 s in fast-test mode
         pendingTransitionTask = McmFx.placementReveal(this, new CoreView(), placeKeys, placeDetails, !recappedFinal, afterReveal);
         setPendingWait("results reveal", afterOnce);
         domeClockEndMs = (wasChampionship && !championshipOver) ? System.currentTimeMillis() + (revealTicks + holdTicks) * 50L : 0L;
+    }
+
+    /**
+     * owner 2026-12-16: MCC's finale reveal. "FINAL DUELISTS" alone, 5 s later "<icon> Team A vs.", 5 s later
+     * "<icon> Team A vs. <icon> Team B!", held 5 s; then {@code then} runs (top-players list, hold, the finale).
+     */
+    private void finalDuelists(Runnable then) {
+        List<Map.Entry<String, Integer>> st = scoring.getStandings();
+        String a = st.get(0).getKey(), b = st.get(1).getKey();
+        net.kyori.adventure.text.Component head = net.kyori.adventure.text.Component.text("FINAL DUELISTS", net.kyori.adventure.text.format.NamedTextColor.WHITE)
+                .decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
+        java.util.function.BiFunction<Player, Integer, net.kyori.adventure.text.Component> sub = (p, step) -> {
+            boolean pack = McmFx.hasPack(p);
+            net.kyori.adventure.text.Component c = net.kyori.adventure.text.Component.empty();
+            if (step >= 1) c = c.append(hud.teamIcon(a, pack)).append(net.kyori.adventure.text.Component.space())
+                    .append(net.kyori.adventure.text.Component.text(a, McmHud.color(scoring.teamColor(a))))
+                    .append(net.kyori.adventure.text.Component.text(" vs. ", net.kyori.adventure.text.format.NamedTextColor.WHITE));
+            if (step >= 2) c = c.append(hud.teamIcon(b, pack)).append(net.kyori.adventure.text.Component.space())
+                    .append(net.kyori.adventure.text.Component.text(b, McmHud.color(scoring.teamColor(b))))
+                    .append(net.kyori.adventure.text.Component.text("!", net.kyori.adventure.text.format.NamedTextColor.WHITE));
+            return c;
+        };
+        broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + "FINAL DUELISTS: " + ChatColor.RESET + scoring.teamColor(a) + a
+                + ChatColor.WHITE + " vs. " + scoring.teamColor(b) + b + ChatColor.WHITE + "!");
+        final int[] step = {0};
+        pendingTransitionTask = new BukkitRunnable() {
+            @Override public void run() {
+                if (step[0] > 3) { cancel(); pendingTransitionTask = null; then.run(); return; }
+                if (step[0] <= 2) {
+                    for (Player p : Bukkit.getOnlinePlayers()) {
+                        p.showTitle(net.kyori.adventure.title.Title.title(head, sub.apply(p, step[0]),
+                                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(step[0] == 0 ? 500 : 0),
+                                        java.time.Duration.ofMillis(step[0] == 2 ? 5000 : 5500), java.time.Duration.ofMillis(step[0] == 2 ? 1000 : 0))));
+                        if (!McmFx.packSound(p, step[0] == 2 ? "mcc.victory.end" : "mcc.ui.coins_big", 0.6f, 1f))
+                            p.playSound(p.getLocation(), step[0] == 2 ? org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE : org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, step[0] == 0 ? 0.8f : 1.2f);
+                    }
+                }
+                step[0]++;
+            }
+        }.runTaskTimer(this, 0L, 100L);   // 5 s steps; the last step waits out the 5 s hold
     }
 
     /** Between events of a championship (playlistIndex already points at the next event). */
@@ -2517,6 +2562,15 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         }
         String next = playlist.get(playlistIndex);
         long interTicks = Waits.ticks(200L); // fast-test: <= 1 s
+        // owner 2026-12-16: no vote (one game left / no dome): the COIN MULTIPLIER splash plays here, in the intermission
+        // before the game, when the next game's multiplier differs from the last one's (with a vote the dome plays it)
+        if (McmApi.game(next) != null && !isNoCoinGame(next)) {
+            double nextMult = computeCoinMultiplier(next);
+            if (McmApi.coinMultiplierChanges(nextMult)) {
+                try { com.mcm.api.CoinMultiplierSplash.play(this, Bukkit.getOnlinePlayers(), nextMult); }
+                catch (RuntimeException ex) { getLogger().log(Level.WARNING, "coin multiplier splash failed", ex); }
+            }
+        }
         broadcast(ChatColor.AQUA + "Next event (" + McmApi.displayName(next) + ") starting in " + secondsLabel(interTicks) + "! (/mcm skipwait to start sooner)");
         Runnable go = () -> {
             pendingTransitionTask = null;
@@ -4458,7 +4512,15 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         int tabBlockLines = Math.max(2, Math.min(5, getConfig().getInt("hud.tab-block-lines", 3)));
         final boolean pvpHud = activeCtx != null && !activeCtx.done && activeExternal != null && gameListed("hud.pvp-games", activeExternal.id(), PVP_HUD_GAMES);
         final boolean deathHud = pvpHud && gameListed("hud.death-games", activeExternal.id(), DEATH_HUD_GAMES);
+        // owner 2026-12-16 ("build that thing into every single game mode, even bingo"): the team row in every game;
+        // elimination games (config hud.elim-games) also cross out teams with nobody left standing
+        final boolean rowHud = activeCtx != null && !activeCtx.done && activeExternal != null && getConfig().getBoolean("hud.team-row-all-games", true) || pvpHud;
+        final boolean elimHud = rowHud && activeExternal != null && (pvpHud || gameListed("hud.elim-games", activeExternal.id(), ELIM_HUD_GAMES));
         final List<Player> parts = activeCtx != null ? new ArrayList<>(activeCtx.participants()) : List.of();
+        if (McmTopHud.skins == null) {   // owner 2026-12-16: teammates' skin faces (team row, McmFx.head)
+            McmTopHud.skins = new SkinFaces(this);
+            McmFx.headRenderer(topHud::head);
+        }
         for (Player p : Bukkit.getOnlinePlayers()) {
             hud.tab(p, tabTitle, tabGame, tabTeams, tabBlockLines);
             if (hideList) unlistAll(p);
@@ -4471,10 +4533,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             boolean gameOn = activeCtx != null && !activeCtx.done;
             if (pack && getConfig().getBoolean("hud.top-overlay", true)) {
                 boolean onTeam = !isStaff(p) && scoring.getTeam(p.getUniqueId()) != null;
-                if (shader) overlay = topHud.overlay(p, pvpHud, deathHud, parts, onTeam);
+                if (shader) overlay = topHud.overlay(p, rowHud, pvpHud, deathHud, elimHud, parts, onTeam);
                 // owner 2026-12-15 ("every version 1.21.1+"): a client without the HUD shader gets the same pieces as
                 // plain text in the top boss bar, left and right of the timer (McmTopHud.inline)
-                else inline = topHud.inline(p, pvpHud, deathHud, parts, onTeam, gameOn);
+                else inline = topHud.inline(p, rowHud, pvpHud, deathHud, elimHud, parts, onTeam, gameOn);
             }
             // owner 2026-12-15: a game's hotbar status (Sky Battle gold / diamonds) right of the team logo
             hud.statusBar(p, shader && gameOn ? topHud.status(p.getUniqueId()) : null);
@@ -4494,11 +4556,36 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
     private int hudTicks;
 
+    /**
+     * owner 2026-12-16: MCC event banner (McmGameContext.banner): pack players (with the mcm:banner font) get it in their
+     * top bar at once, everyone else a red bold subtitle; the bar is redrawn without it when it runs out.
+     */
+    private void showBanner(java.util.Collection<? extends Player> players, String icon, String text, int ticks) {
+        if (players == null || text == null) return;
+        long ms = Math.max(10, ticks) * 50L;
+        for (Player p : players) {
+            if (p == null || !p.isOnline()) continue;
+            if (McmBanner.packReady && McmTopHud.packReady && McmFx.hasPack(p)) {
+                hud.banners.show(p, icon, text, ms);
+                hud.redrawBar(p);
+                final UUID id = p.getUniqueId();
+                Bukkit.getScheduler().runTaskLater(this, () -> {
+                    Player q = Bukkit.getPlayer(id);
+                    if (q != null && hud.banners.expired(q)) { hud.banners.current(q); hud.redrawBar(q); }
+                }, ms / 50 + 1);
+            } else {
+                p.showTitle(McmBanner.fallback(text));
+            }
+        }
+    }
+
     /** owner 2026-12-15: games with the team row + kill counter (config hud.pvp-games overrides). */
     private static final List<String> PVP_HUD_GAMES = List.of("mccskybattle", "skybattle", "hungergames", "sg", "survival", "battlebox",
             "wizardbattle", "skyblockle", "meltdown", "meltdown15", "dodgebolt", "rocketspleef", "kitpvp", "oneshot");
     /** owner 2026-12-15: games that also count deaths (skull): Meltdown, where a death = being frozen. */
     private static final List<String> DEATH_HUD_GAMES = List.of("meltdown", "meltdown15");
+    /** owner 2026-12-16: games besides the PvP ones where a team can be knocked out (team row: auto cross-out, skulls). */
+    private static final List<String> ELIM_HUD_GAMES = List.of("hitw", "holeinthewall");   // Parkour Tag (bye teams spectate) and Meltdown mark players out themselves (hudPlayerOut)
 
     private boolean gameListed(String key, String id, List<String> def) {
         List<String> l = getConfig().isList(key) ? getConfig().getStringList(key) : def;
@@ -4897,6 +4984,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         return McmCoins.multiplier(index, games, eight, six);
     }
 
+    /** True for games listed in coins.event-multiplier.no-coin-games (Dodgebolt, the dome): no slot, always x1.0. */
+    boolean isNoCoinGame(String gameId) {
+        String id = gameId == null ? "" : gameId.toLowerCase(Locale.ROOT);
+        for (String s : getConfig().getStringList("coins.event-multiplier.no-coin-games")) if (s.equalsIgnoreCase(id)) return true;
+        return false;
+    }
+
     /** Current game's coin multiplier (x1.0 in the lobby and in built-in games). */
     double currentCoinMultiplier() {
         return currentGame == GameType.EXTERNAL ? coinMultiplier : 1.0;
@@ -5225,6 +5319,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         McmFx.sound(Bukkit.getOnlinePlayers(), Sound.BLOCK_BELL_USE, 0.9f, 0.8f);
         broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + g.displayName());
         coinMultiplier = computeCoinMultiplier(g.id());
+        // owner 2026-12-16: the last coin game's multiplier; the COIN MULTIPLIER splash before the next vote compares with it
+        if (championshipMode && !isNoCoinGame(g.id())) McmApi.setPreviousCoinMultiplier(coinMultiplier);
         if (coinMultiplier != 1.0) broadcast(ChatColor.AQUA + "Game Coins: " + ChatColor.YELLOW + "(" + McmCoins.formatMultiplier(coinMultiplier) + ")"
                 + ChatColor.GRAY + " - every coin in this game is multiplied.");
         briefThenStart(g);
@@ -5413,6 +5509,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         @Override public void hudTeamEliminated(String sideKey) { if (!done) topHud.teamEliminated(sideKey); }
         @Override public void hudTeamRevived(String sideKey) { if (!done) topHud.teamRevived(sideKey); }
         @Override public void hudDeath(UUID player) { if (!done) topHud.death(player); }
+        @Override public void hudPlayerOut(UUID player, boolean out) { if (!done) topHud.playerOut(player, out); }
+        @Override public void banner(java.util.Collection<? extends Player> players, String icon, String text, int ticks) {
+            if (!done) showBanner(players, icon, text, ticks);
+        }
         @Override public void setHotbarStatus(Player p, net.kyori.adventure.text.Component c) { if (!done && p != null) topHud.setStatus(p.getUniqueId(), c, null); }
         @Override public void setHotbarStatus(Player p, net.kyori.adventure.text.Component c, net.kyori.adventure.text.Component plain) { if (!done && p != null) topHud.setStatus(p.getUniqueId(), c, plain); }
 

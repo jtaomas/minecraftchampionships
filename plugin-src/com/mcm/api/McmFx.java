@@ -264,6 +264,23 @@ public final class McmFx {
     /** True when the player's client has the server resource pack (so "mcc.*" sounds are audible). */
     public static boolean hasPack(Player p) { return p != null && PACK.contains(p.getUniqueId()); }
 
+    private static volatile java.util.function.BiFunction<Player, Boolean, Component> heads;
+
+    /** Core only (owner 2026-12-16): draws player heads for {@link #head}. */
+    public static void headRenderer(java.util.function.BiFunction<Player, Boolean, Component> r) { heads = r; }
+
+    /**
+     * owner 2026-12-16: an 8 x 8 player head for HUD lines (boss bars, sidebar): the player's real skin face (pack font
+     * mcc:pos, 64 coloured 1 px glyphs, the same on every client 1.21.1 .. 26.3), a dull skull when {@code dead}, a person
+     * in the team colour while the skin is still loading. Net advance 9 GUI px, sits like an 8 px icon on the text line.
+     * Null when it cannot be drawn (no core, an older pack): use your own glyph then. Pack players only.
+     */
+    public static Component head(Player p, boolean dead) {
+        java.util.function.BiFunction<Player, Boolean, Component> r = heads;
+        if (r == null || p == null) return null;
+        try { return r.apply(p, dead); } catch (RuntimeException e) { return null; }
+    }
+
     /** Plays a pack sound (e.g. "mcc.go") to one player if they have the pack. Returns false if they do not. */
     public static boolean packSound(Player p, String key, float volume, float pitch) {
         // The kill sound is now built by the core (CoinFeedback: award ding + orb) when addKillCoins runs. Games still call

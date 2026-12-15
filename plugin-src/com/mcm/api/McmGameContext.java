@@ -316,6 +316,47 @@ public interface McmGameContext {
     default void hudDeath(java.util.UUID player) { }
 
     /**
+     * owner 2026-12-16: a player is out without being a spectator (Meltdown: frozen; Parkour Tag: tagged) or back in. The
+     * top-left team row shows their skin face as a skull until {@code out = false} or the next {@link #hudRoundStart()}.
+     * (Dead players and spectators are skulls by themselves in elimination games.) @since 3.12.0
+     */
+    default void hudPlayerOut(java.util.UUID player, boolean out) { }
+
+    // ---------------------------------------------------------------------------------------------
+    // owner 2026-12-16 ("every single time wall speed increase or wall difficulty increases, make the notifications look
+    // like that ... audit every single game"): MCC's event banner (refs images/88, 89): a dark-red rounded icon box with a
+    // pixel icon and a dark panel with red pixel text on one or two lines, at the top centre under the timer, ~3 s. Pack
+    // players on every version 1.21.1 .. 26.3 get the banner (font mcm:banner, resourcepack/src/event_banner.py);
+    // others a red bold subtitle. The text is upper-cased and split onto two lines at the best space ("\n" forces the
+    // split). Sounds and chat lines stay the game's own. The full list per game: game-plugins/research/BANNER_AUDIT.md.
+    // ---------------------------------------------------------------------------------------------
+
+    /** Banner icons (pack glyphs; an unknown name draws the warning icon). @since 3.12.0 */
+    String BANNER_SPEED = "speed", BANNER_DIFFICULTY = "difficulty", BANNER_SHRINK = "shrink", BANNER_LOWER = "lower",
+            BANNER_WARNING = "warning", BANNER_SWORDS = "swords", BANNER_FIRE = "fire", BANNER_SNOW = "snow",
+            BANNER_DOOR = "door", BANNER_CLOCK = "clock", BANNER_CHEST = "chest", BANNER_STAR = "star",
+            BANNER_SKULL = "skull", BANNER_BOLT = "bolt", BANNER_WALL = "wall", BANNER_TNT = "tnt", BANNER_FLAG = "flag",
+            BANNER_HEART = "heart", BANNER_EYE = "eye";
+
+    /** Shows the MCC event banner to these players for {@code ticks} (default 60). @since 3.12.0 */
+    default void banner(Collection<? extends Player> players, String icon, String text, int ticks) {
+        if (players == null || text == null) return;
+        net.kyori.adventure.title.Title t = net.kyori.adventure.title.Title.title(net.kyori.adventure.text.Component.empty(),
+                net.kyori.adventure.text.Component.text(text.replace('\n', ' ').toUpperCase(java.util.Locale.ROOT),
+                        net.kyori.adventure.text.format.NamedTextColor.RED, net.kyori.adventure.text.format.TextDecoration.BOLD));
+        for (Player p : players) if (p != null) p.showTitle(t);
+    }
+
+    /** {@link #banner(Collection, String, String, int)} for 3 seconds. @since 3.12.0 */
+    default void banner(Collection<? extends Player> players, String icon, String text) { banner(players, icon, text, 60); }
+
+    /** {@link #banner(Collection, String, String, int)} to everyone taking part, for 3 seconds. @since 3.12.0 */
+    default void banner(String icon, String text) { banner(participants(), icon, text, 60); }
+
+    /** {@link #banner(Collection, String, String, int)} to one player, for 3 seconds. @since 3.12.0 */
+    default void banner(Player p, String icon, String text) { if (p != null) banner(List.of(p), icon, text, 60); }
+
+    /**
      * owner 2026-12-15: a per-player status line on the hearts / armour row, starting right of the team logo and running
      * over the hunger bar (MCC Sky Battle's gold and diamond counters; ref skybattle_refs/01_hotbar_gold_diamond_hud).
      * Pack players on 1.21/1.21.1 only. Laid out as one line of text from the screen centre + 10 px: default-font text

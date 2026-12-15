@@ -2,6 +2,7 @@ package com.mcm.games.meltdown.mcc15;
 
 import com.mcm.api.McmCoins;
 import com.mcm.api.McmFx;
+import com.mcm.api.McmGameContext;
 import com.mcm.api.McmSpectator;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
@@ -142,6 +143,7 @@ final class Md15Combat {
         freezes.merge(sid, 1, Integer::sum);
         frozenCount.merge(vid, 1, Integer::sum);
         try { g.ctx.hudDeath(vid); } catch (NoSuchMethodError | AbstractMethodError ignored) { }   // owner 2026-12-15: core HUD deaths
+        try { g.ctx.hudPlayerOut(vid, true); } catch (NoSuchMethodError | AbstractMethodError ignored) { }   // owner 2026-12-16: skull in the team row
         String vn = t.names.getOrDefault(vid, v.getName());
         if (g.freezeCoins() != 0) {
             // owner 2026-12-15: a thaw must cancel the freeze exactly. The core boosts gains by the team factor (short team /
@@ -205,6 +207,7 @@ final class Md15Combat {
         if (fz == null) return;
         clearFrozenVisual(id);
         frozen.remove(id);
+        try { g.ctx.hudPlayerOut(id, false); } catch (NoSuchMethodError | AbstractMethodError ignored) { }   // owner 2026-12-16: face again
         // credit the owners of the own-side heaters that warmed this player
         String thawSide = g.teams.sideOf.get(id);
         double r2 = g.heaterRadius * g.heaterRadius;

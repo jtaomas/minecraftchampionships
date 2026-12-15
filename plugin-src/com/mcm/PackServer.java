@@ -97,6 +97,11 @@ final class PackServer implements Listener {
             // pack would show missing-glyph boxes, so they stay off until the served zip has it
             McmTopHud.packReady = containsEntry(bytes, "assets/mcc/font/pos.json");
             if (!McmTopHud.packReady) plugin.getLogger().info("[pack] no mcc:pos font in the pack (run resourcepack/src/overlay_hud.py --write): top HUD overlay off");
+            // owner 2026-12-16: the full MCC team row (teammate faces, skulls, VS) and the event banners need new glyphs
+            McmTopHud.rowReady = containsEntry(bytes, "assets/mcc/textures/font/pos/vs.png");
+            McmBanner.packReady = containsEntry(bytes, "assets/mcm/font/banner.json");
+            if (!McmTopHud.rowReady) plugin.getLogger().info("[pack] no teammate glyphs in mcc:pos (run resourcepack/src/overlay_hud.py --write): team row without teammates / VS");
+            if (!McmBanner.packReady) plugin.getLogger().info("[pack] no mcm:banner font (run resourcepack/src/event_banner.py --write): event banners shown as subtitles");
             splitOverlay(c);
             sha1 = MessageDigest.getInstance("SHA-1").digest(bytes);
             StringBuilder sb = new StringBuilder();

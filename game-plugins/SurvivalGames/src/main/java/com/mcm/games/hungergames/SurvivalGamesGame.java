@@ -1039,7 +1039,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         phase = Phase.GRACE;
         // owner 2026-12-15: border banner bar, shown now so it sits right under the core's timer bar
         if (borderBanner != null) borderBanner.clear();
-        borderBanner = new BorderBanner(plugin, p -> 1);
+        borderBanner = new BorderBanner(plugin, () -> ctx);
         borderBanner.prepare(ctx.participants());
         phaseSecondsLeft = grace;
         phaseTotalSeconds = grace;
@@ -1056,6 +1056,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void startActivePhase() {
         phase = Phase.ACTIVE;
         ctx.broadcast(ChatColor.RED + "[⚠] The grace period has ended. PvP enabled!");   // MCC FS frame 024355
+        ctx.banner(ctx.participants(), McmGameContext.BANNER_SWORDS, "GRACE PERIOD\nOVER!");   // owner 2026-12-16: MCC event banner
         for (Player p : ctx.participants()) {
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.0f);
         }
@@ -1113,11 +1114,9 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 stageWarned = true;
                 int secs = stageSecondsLeft;
                 ctx.broadcast(ChatColor.RED + "[⚠] The border will start shrinking in " + secs + " seconds.");   // MCC: whole line red, [⚠] prefix
-                for (Player p : ctx.participants()) {
-                    McmFx.title(p, "", ChatColor.GOLD + (isFinalStage() ? "Final shrink" : "Border shrinking")
-                            + " in " + secs + "s", 0, 30, 10);
-                    gameSound(p, "border_siren", 0.8f, Sound.BLOCK_BELL_USE, 0.8f, 1.0f);
-                }
+                // owner 2026-12-16: MCC event banner (was a gold subtitle)
+                ctx.banner(ctx.participants(), McmGameContext.BANNER_WARNING, (isFinalStage() ? "FINAL SHRINK" : "BORDER SHRINKS") + "\nIN " + secs + "S");
+                for (Player p : ctx.participants()) gameSound(p, "border_siren", 0.8f, Sound.BLOCK_BELL_USE, 0.8f, 1.0f);
             }
             if (stageSecondsLeft <= 0) {
                 stageShrinking = true;
@@ -1136,18 +1135,15 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 if (borderBanner != null) {
                     borderBanner.show(ctx.participants(), BorderBanner.Kind.SHRINKING);
                     if (fin) {
-                        McmFx.title(ctx.participants(), ChatColor.RED + "" + ChatColor.BOLD + "FINAL SHRINK!", ChatColor.YELLOW + "Get inside the border", 0, 50, 15);
+                        ctx.banner(ctx.participants(), McmGameContext.BANNER_SHRINK, "FINAL\nSHRINK!");   // owner 2026-12-16 (was a title)
                         if (plugin.getConfig().getBoolean("border.height-limit.with-final-shrink", true)) {
                             BorderBanner bb = borderBanner;
                             Bukkit.getScheduler().runTaskLater(plugin, () -> { if (borderBanner == bb) bb.show(ctx.participants(), BorderBanner.Kind.LOWERING); }, 70L);
                         }
                     }
                 } else {
-                    for (Player p : ctx.participants()) {
-                        McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + (fin ? "FINAL SHRINK!" : "BORDER SHRINKING!"),
-                                ChatColor.YELLOW + "Get inside the border", 0, 50, 15);
-                        gameSound(p, "border_shrink", 0.9f, Sound.EVENT_RAID_HORN, 0.8f, 1.0f);
-                    }
+                    ctx.banner(ctx.participants(), McmGameContext.BANNER_SHRINK, fin ? "FINAL\nSHRINK!" : "BORDER\nSHRINKING!");
+                    for (Player p : ctx.participants()) gameSound(p, "border_shrink", 0.9f, Sound.EVENT_RAID_HORN, 0.8f, 1.0f);
                 }
             }
         } else if (stageSecondsLeft <= 0) {
@@ -1232,8 +1228,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     private void startOvertime() {
         overtime = true;
         ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "OVERTIME! " + ChatColor.RED + "The game goes on until one team is left!");
+        ctx.banner(ctx.participants(), McmGameContext.BANNER_CLOCK, "OVERTIME!");   // owner 2026-12-16: MCC event banner (was a title)
         for (Player p : ctx.participants()) {
-            McmFx.title(p, ChatColor.DARK_RED + "" + ChatColor.BOLD + "OVERTIME!", ChatColor.RED + "Last team standing wins", 0, 50, 15);
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.6f, 0.8f);
         }
     }
@@ -1340,8 +1336,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             chestsRefilled = true;
             refillActiveChests();
             ctx.broadcast(ChatColor.RED + "[⚠] The middle chests have been restocked!");
+            ctx.banner(ctx.participants(), McmGameContext.BANNER_CHEST, "MIDDLE CHESTS\nREFILLED!");   // owner 2026-12-16 (was a title)
             for (Player p : ctx.participants()) {
-                McmFx.title(p, ChatColor.AQUA + "" + ChatColor.BOLD + "MIDDLE CHESTS REFILLED!", ChatColor.YELLOW + "New loot in the centre", 0, 50, 15);
                 p.playSound(p.getLocation(), Sound.BLOCK_CHEST_OPEN, 1.0f, 1.0f);
             }
         }
@@ -1459,9 +1455,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         activeCrates.add(crate);
 
         airdropChat("incoming", chosen, null);
+        ctx.banner(ctx.participants(), McmGameContext.BANNER_STAR, "COIN CRATE\nINCOMING!");   // owner 2026-12-16 (was a title)
         for (Player p : ctx.participants()) {
-            McmFx.title(p, ChatColor.GOLD + "" + ChatColor.BOLD + "COIN CRATE INCOMING",
-                    ChatColor.YELLOW + "" + fmt(crateCoins()) + " coins for your team " + ChatColor.GRAY + "· follow the beam", 5, 50, 10);
             gameSound(p, "airdrop_incoming", 0.8f, Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 0.8f);
         }
     }
@@ -1494,10 +1489,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
         airdropChat("landed", crate.loc, null);
         gameSoundAt(crate.center(), "airdrop_land", 1.2f, null, 0f, 1f);   // heavy thud everyone near the drop hears
-        for (Player p : ctx.participants()) {
-            McmFx.title(p, ChatColor.GREEN + "" + ChatColor.BOLD + "COIN CRATE LANDED",
-                    ChatColor.YELLOW + "" + fmt(crateCoins()) + " coins " + ChatColor.GRAY + "· your compass points to it", 5, 50, 10);
-        }
+        ctx.banner(ctx.participants(), McmGameContext.BANNER_STAR, "COIN CRATE\nLANDED!");   // owner 2026-12-16 (was a title)
     }
 
     /** [MCC] Coins in one crate: 180 team pool, split across rounds like every other SG award (a whole game = MCC's one game). */
@@ -1711,8 +1703,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         int interval = Math.max(1, plugin.getConfig().getInt("timings.last-stand-decay-interval-seconds", 3));
         ctx.broadcast(ChatColor.DARK_RED + "⚔ LAST STAND! " + ChatColor.RED
                 + "Max health now decays by 0.5❤ every " + interval + "s down to 1❤!");
+        ctx.banner(ctx.participants(), McmGameContext.BANNER_HEART, "LAST STAND!\nHEALTH DRAINING");   // owner 2026-12-16 (was a title)
         for (Player p : ctx.participants()) {
-            McmFx.title(p, ChatColor.DARK_RED + "" + ChatColor.BOLD + "LAST STAND", ChatColor.RED + "Max health is draining", 0, 50, 15);
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_AMBIENT, 0.7f, 1.0f);
         }
         startHeightLimit();
@@ -1791,8 +1783,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 + (int) Math.floor(heightEndY) + " in " + seconds + "s. Get off the roofs and fight!");
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!heightLimitOn() || ctx == null) return;
+            ctx.banner(ctx.participants(), McmGameContext.BANNER_LOWER, "HEIGHT LIMIT\nCOMING DOWN!");   // owner 2026-12-16 (was a title)
             for (Player p : ctx.participants()) {
-                McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + "HEIGHT LIMIT", ChatColor.GOLD + "is coming down - get low!", 0, 45, 10);
                 p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.8f, 0.7f);
             }
         }, 60L);

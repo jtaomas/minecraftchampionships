@@ -478,12 +478,12 @@ public final class RocketSpleefGame implements McmGame, Listener {
         }
         if (phase == Phase.ACTIVE && roundTick == (cfg.tntTimeAtSeconds - 5) * 20) {
             ctx.broadcast("§c§lElytras break in 5 seconds! §eLand now or fall.");
+            List<Player> flyers = new ArrayList<>();
+            for (UUID id : alive) { Player q = Bukkit.getPlayer(id); if (q != null) flyers.add(q); }
+            ctx.banner(flyers, McmGameContext.BANNER_WARNING, "ELYTRAS BREAK\nIN 5S!");   // owner 2026-12-16: MCC event banner (was a title)
             for (UUID id : alive) {
                 Player p = Bukkit.getPlayer(id);
                 if (p == null) continue;
-                McmFx.title(p, Title.title(Component.text("Elytras break in 5s", NamedTextColor.RED, TextDecoration.BOLD),
-                        Component.text("Land on a block now!", NamedTextColor.YELLOW),
-                        Title.Times.times(Duration.ZERO, Duration.ofMillis(2000), Duration.ofMillis(400))));
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
             }
         }
@@ -536,12 +536,10 @@ public final class RocketSpleefGame implements McmGame, Listener {
             if (chest != null && chest.getType() == Material.ELYTRA) p.getInventory().setItem(EquipmentSlot.CHEST, null);
             if (p.isGliding()) p.setGliding(false);
             p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 0.8f);
-            McmFx.title(p, Title.title(Component.text("TNT Time!", NamedTextColor.RED, TextDecoration.BOLD),
-                    Component.text("Elytras broke · fireworks removed", NamedTextColor.YELLOW),
-                    Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(400))));
             if (!McmFx.packSound(p, "mcc.rocket_spleef.tnt_time", 0.9f, 1f)) p.playSound(p.getLocation(), Sound.ENTITY_TNT_PRIMED, 1f, 0.8f);
         }
         ctx.broadcast("§c§lTNT TIME! §eElytras broke, fireworks are gone and TNT is falling!");
+        ctx.banner(ctx.participants(), McmGameContext.BANNER_TNT, "TNT\nTIME!");   // owner 2026-12-16: MCC event banner (was a title)
     }
 
     // ------------------------------------------------------------------ launcher

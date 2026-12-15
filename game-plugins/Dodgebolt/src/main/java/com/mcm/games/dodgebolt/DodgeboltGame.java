@@ -1020,6 +1020,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         shrinkWarnTicks = warnTicks;
         // MCC chat line, sent once per one-block shrink (so twice in a row for a two-block shrink).
         for (Player p : world.getPlayers()) p.sendMessage(ChatColor.RED + "⚠ " + ChatColor.RED + "The arena is about to shrink!");
+        ctx.banner(world.getPlayers(), McmGameContext.BANNER_SHRINK, "ARENA\nSHRINKING!");   // owner 2026-12-16: MCC event banner
         // (the first red pulse beeps here, with the chat line; the second at tick 2 x blink-ticks)
         playShrinkSounds(shrinkWarnSounds, "shrink_warning", 0.7f);
     }
@@ -1308,10 +1309,21 @@ public final class DodgeboltGame implements McmGame, Listener {
         Component row = Component.empty();
         for (int g = 0; g < 2; g++) {
             Component heads = Component.empty(), pip = Component.empty();
-            int tot = onlineMembers(g).size();
-            int al = (state == State.LIVE || state == State.COUNTDOWN || state == State.ROUND_END) ? aliveCount(g) : tot;
-            for (int i = 0; i < tot; i++) heads = heads.append(Component.text(String.valueOf(PLAYER_PIP),
-                    i < al ? net.kyori.adventure.text.format.TextColor.color(McmFx.colorOf(groups[g].color).asRGB()) : NamedTextColor.DARK_GRAY));
+            List<Player> ms = onlineMembers(g);
+            int tot = ms.size();
+            boolean live = state == State.LIVE || state == State.COUNTDOWN || state == State.ROUND_END;
+            int al = live ? aliveCount(g) : tot;
+            // owner 2026-12-16 ("make this show but with the player heads instead of just the default characters"): each
+            // player's real skin face (McmFx.head), a skull once they are out; the old player pip if the core cannot draw heads
+            ms.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+            for (int i = 0; i < tot; i++) {
+                Player m = ms.get(i);
+                boolean out = live && !alive.contains(m.getUniqueId());
+                Component h = McmFx.head(m, out);
+                if (h != null) heads = heads.append(h).append(Component.text(" "));
+                else heads = heads.append(Component.text(String.valueOf(PLAYER_PIP),
+                        i < al ? net.kyori.adventure.text.format.TextColor.color(McmFx.colorOf(groups[g].color).asRGB()) : NamedTextColor.DARK_GRAY));
+            }
             for (int i = 0; i < roundsToWin; i++) {
                 boolean won = g == 0 ? i < score[0] : i >= roundsToWin - score[1];
                 pip = pip.append(Component.text(String.valueOf(won ? PIP_WON : PIP_EMPTY), NamedTextColor.WHITE));
