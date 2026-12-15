@@ -35,7 +35,8 @@ import java.util.UUID;
 /**
  * Skymart (spec sections 3 and 4): gold and diamonds from mined nodes (+1 diamond per kill), a team-wide upgrade shop
  * (sword, chestplate, leggings, boots, pickaxe), bow / crossbow / fishing rod, and one hat per player and round.
- * Gold is one pool per team, diamonds are per player; upgrades apply to the whole team and persist for the round (also for dead teammates, who can shop).
+ * Gold and diamonds are one pool per team (hats stay personal); upgrades apply to the whole team and persist for the round
+ * (also for dead teammates, who can shop). Prices and ore values: game-plugins/SkyBattleMcc/SKYMART_PRICES.md.
  */
 final class Skymart {
     static final int SWORD = 0, CHEST = 1, LEGS = 2, BOOTS = 3, PICK = 4;
@@ -43,14 +44,14 @@ final class Skymart {
     private static final int[][] PRICE = {
             {40, 80, 160, 300},       // golden, stone, iron, diamond sword
             {30, 60, 120, 240},       // leather, chainmail, iron, diamond chestplate
-            {60, 120, 240},           // chainmail, iron, diamond leggings
+            {30, 60, 120, 240},       // leather, chainmail, iron, diamond leggings (owner 2026-12-15: wiki + ref 06, no starter pants)
             {30, 60, 120},            // chainmail FF I, iron FF II, diamond FF III
             {50, 100}};               // diamond Eff III, golden Eff X
     // owner 2026-12-15: MCC's item names (refs 06/07, chat "purchased Leather Tunic for 30 Gold!"); enchantments show on the item
     private static final String[][] TIER_NAME = {
             {"Wooden Sword", "Golden Sword", "Stone Sword", "Iron Sword", "Diamond Sword"},
             {"No Chestplate", "Leather Tunic", "Chainmail Chestplate", "Iron Chestplate", "Diamond Chestplate"},
-            {"Leather Pants", "Chainmail Leggings", "Iron Leggings", "Diamond Leggings"},
+            {"No Leggings", "Leather Pants", "Chainmail Leggings", "Iron Leggings", "Diamond Leggings"},
             {"Leather Boots", "Chainmail Boots", "Iron Boots", "Diamond Boots"},
             {"Iron Pickaxe", "Diamond Pickaxe", "Golden Pickaxe"}};
     private static final String[] HATS = {"Archer's Hood", "Foam Helmet", "Sharp Helmet"};
@@ -60,9 +61,9 @@ final class Skymart {
     private final NamespacedKey toolKey, hatKey;
     private final Map<String, int[]> tiers = new HashMap<>();
     // owner 2026-12-09 (MCC accuracy): gold is one pool per team (two teammates mining 30 each = 60 team gold, spendable by
-    // anyone on the team); diamonds stay per player (hats are personal).
-    private final Map<String, int[]> teamGold = new HashMap<>(); // side -> {gold}
-    private final Map<UUID, int[]> diamonds = new HashMap<>();   // player -> {diamonds}
+    // anyone on the team). owner 2026-12-15: diamonds are a team pool too (a hat is still bought for yourself only).
+    private final Map<String, int[]> teamGold = new HashMap<>();     // side -> {gold}
+    private final Map<String, int[]> teamDiamonds = new HashMap<>(); // side -> {diamonds}
     private final Map<UUID, Integer> hat = new HashMap<>();    // 0..2 once bought this round
     private final Map<UUID, Integer> arrowClock = new HashMap<>();
     private int tickCount;
@@ -77,7 +78,7 @@ final class Skymart {
         this.button = new ShopButton(game.plugin);
     }
 
-    void resetRound() { tiers.clear(); hat.clear(); arrowClock.clear(); teamGold.clear(); diamonds.clear(); }
+    void resetRound() { tiers.clear(); hat.clear(); arrowClock.clear(); teamGold.clear(); teamDiamonds.clear(); }
     void resetAll() { resetRound(); }
 
     private static String sideKey(MccSkyBattleGame g, UUID u) {
@@ -91,12 +92,12 @@ final class Skymart {
     }
 
     private int[] goldOf(UUID u) { return teamGold.computeIfAbsent(sideKey(game, u), k -> new int[1]); }
-    private int[] diamondsOf(UUID u) { return diamonds.computeIfAbsent(u, k -> new int[1]); }
+    private int[] diamondsOf(UUID u) { return teamDiamonds.computeIfAbsent(sideKey(game, u), k -> new int[1]); }
 
-    /** {team gold, own diamonds} - a read-only snapshot. */
+    /** {team gold, team diamonds} - a read-only snapshot. */
     int[] walletOf(UUID u) { return new int[]{goldOf(u)[0], diamondsOf(u)[0]}; }
 
-    /** Adds to the player's team gold pool and own diamonds (admin /sbm give, nodes, kills). */
+    /** Adds to the player's team gold and diamond pools (admin /sbm give, nodes, kills). */
     void add(UUID u, int gold, int dia) {
         int[] g = goldOf(u);
         g[0] = Math.max(0, g[0] + gold);
@@ -157,7 +158,8 @@ final class Skymart {
 
     private ItemStack legsItem(Player p) {
         int t = tiersOf(p.getUniqueId())[LEGS];
-        return armour(new Material[]{Material.LEATHER_LEGGINGS, Material.CHAINMAIL_LEGGINGS, Material.IRON_LEGGINGS, Material.DIAMOND_LEGGINGS}[t], p, null, 0);
+        if (t == 0) return null;   // owner 2026-12-15: MCC starts without leggings (Leather Pants cost 30, wiki + ref 06)
+        return armour(new Material[]{null, Material.LEATHER_LEGGINGS, Material.CHAINMAIL_LEGGINGS, Material.IRON_LEGGINGS, Material.DIAMOND_LEGGINGS}[t], p, null, 0);
     }
 
     private ItemStack bootsItem(Player p) {
@@ -311,7 +313,8 @@ final class Skymart {
     // owner 2026-12-15: MCC's SKYMART menu (refs 05-07): a 9x5 menu whose background is one pack glyph (the title,
     // resourcepack/src/skybattle_hud.py): red upgrade column (the next tier of each item), HATS box, ITEMS box. Slots
     // must match the generator (SK_UPGRADES / SK_HATS / SK_ITEMS). Tooltips: name, "Cost: have/price <icon>" and
-    // "Left-Click to Buy" only; hats keep a short description.
+    // "Left-Click to Buy"; hats keep a short description. owner 2026-12-15: upgrades also say what they do, in MCC's
+    // words (refs 06/07): "Upgrades your Golden Sword into a Stone Sword." / "Buy a Leather Pants for your whole team."
 
     private static final int[] UPGRADE_SLOTS = {2, 11, 20, 29, 38};   // sword, chestplate, leggings, boots, pickaxe
     private static final int[] HAT_SLOTS = {14, 15, 16};
@@ -343,6 +346,37 @@ final class Skymart {
                 .append(diamonds ? SkyHud.diamondIcon(p) : SkyHud.goldIcon(p));
     }
 
+    /** True for a tier that is "no item" (the starter chestplate / leggings slot is empty). */
+    private static boolean none(int s, int tier) { return tier == 0 && (s == CHEST || s == LEGS); }
+
+    /**
+     * MCC's upgrade sentence (refs 06/07) on one line: yellow text, item names in white. "Upgraded" / "Bought" for the
+     * purchase feedback in chat (the tooltip uses {@link #upgradeTooltip}).
+     */
+    private static Component upgradeLine(int s, int cur, boolean done) {
+        Component next = Component.text(TIER_NAME[s][cur + 1], NamedTextColor.WHITE);
+        if (none(s, cur)) {
+            return SkyHud.plain(done ? "Bought a " : "Buy a ", YELLOW).append(next)
+                    .append(Component.text(" for your whole team.", YELLOW));
+        }
+        return SkyHud.plain(done ? "Upgraded your " : "Upgrades your ", YELLOW)
+                .append(Component.text(TIER_NAME[s][cur], NamedTextColor.WHITE))
+                .append(Component.text(" into a ", YELLOW)).append(next).append(Component.text(".", YELLOW));
+    }
+
+    /** The tooltip version, wrapped where MCC wraps it (refs 06/07): "...into a" / "Stone Sword.", "...whole" / "team.". */
+    private static List<Component> upgradeTooltip(int s, int cur) {
+        Component next = SkyHud.plain(TIER_NAME[s][cur + 1], NamedTextColor.WHITE);
+        if (none(s, cur)) {
+            return List.of(SkyHud.plain("Buy a ", YELLOW).append(next.color(NamedTextColor.WHITE))
+                            .append(Component.text(" for your whole", YELLOW)),
+                    SkyHud.plain("team.", YELLOW));
+        }
+        return List.of(SkyHud.plain("Upgrades your ", YELLOW)
+                        .append(Component.text(TIER_NAME[s][cur], NamedTextColor.WHITE)).append(Component.text(" into a", YELLOW)),
+                next.append(Component.text(".", YELLOW)));
+    }
+
     private static Component buyLine() {
         return SkyHud.plain("> ", NamedTextColor.GRAY).append(Component.text("Left-Click to Buy", YELLOW));
     }
@@ -363,7 +397,7 @@ final class Skymart {
         Material m = switch (s) {
             case SWORD -> new Material[]{Material.WOODEN_SWORD, Material.GOLDEN_SWORD, Material.STONE_SWORD, Material.IRON_SWORD, Material.DIAMOND_SWORD}[tier];
             case CHEST -> new Material[]{Material.LEATHER_CHESTPLATE, Material.LEATHER_CHESTPLATE, Material.CHAINMAIL_CHESTPLATE, Material.IRON_CHESTPLATE, Material.DIAMOND_CHESTPLATE}[tier];
-            case LEGS -> new Material[]{Material.LEATHER_LEGGINGS, Material.CHAINMAIL_LEGGINGS, Material.IRON_LEGGINGS, Material.DIAMOND_LEGGINGS}[tier];
+            case LEGS -> new Material[]{Material.LEATHER_LEGGINGS, Material.LEATHER_LEGGINGS, Material.CHAINMAIL_LEGGINGS, Material.IRON_LEGGINGS, Material.DIAMOND_LEGGINGS}[tier];
             case BOOTS -> new Material[]{Material.LEATHER_BOOTS, Material.CHAINMAIL_BOOTS, Material.IRON_BOOTS, Material.DIAMOND_BOOTS}[tier];
             default -> new Material[]{Material.IRON_PICKAXE, Material.DIAMOND_PICKAXE, Material.GOLDEN_PICKAXE}[tier];
         };
@@ -386,7 +420,8 @@ final class Skymart {
                         List.of(SkyHud.plain("Fully upgraded!", NamedTextColor.GREEN))));
             } else {
                 inv.setItem(UPGRADE_SLOTS[s], entry(tierItem(p, s, cur + 1), TIER_NAME[s][cur + 1],
-                        List.of(costLine(p, w[0], PRICE[s][cur], false), Component.empty(), buyLine())));
+                        List.of(upgradeTooltip(s, cur).get(0), upgradeTooltip(s, cur).get(1), Component.empty(),
+                                costLine(p, w[0], PRICE[s][cur], false), Component.empty(), buyLine())));
             }
         }
         inv.setItem(ROD_SLOT, entry(new ItemStack(Material.FISHING_ROD), "Fishing Rod",
@@ -438,6 +473,13 @@ final class Skymart {
                 if (mp != null && game.alive.contains(m)) refresh(mp, s);
             }
             purchased(p, TIER_NAME[s][cur + 1], price, false);
+            // owner 2026-12-15: say what the upgrade did, in MCC's words (refs 06/07), to the whole team
+            Component did = Component.text("[▶] ", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false)
+                    .append(upgradeLine(s, cur, true));
+            for (UUID m : side == null ? List.of(u) : game.sideMembers.getOrDefault(side, List.of(u))) {
+                Player mp = Bukkit.getPlayer(m);
+                if (mp != null) mp.sendMessage(did);
+            }
         } else if (slot == ARROW_SLOT) {
             if (w[0] < ARROW_PRICE) { deny(p, "Not enough team gold (" + ARROW_PRICE + " needed)."); return; }
             g[0] -= ARROW_PRICE;
@@ -512,6 +554,9 @@ final class Skymart {
         McmFx.sound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
     }
 
-    /** Spawn-side gold nodes (spec: gold-block stops beside barrels) - added by the runtime, the map has almost no gold. */
-    static Set<Material> nodeMaterials() { return new HashSet<>(List.of(Material.GOLD_BLOCK, Material.GOLD_ORE, Material.DIAMOND_ORE, Material.DEEPSLATE_DIAMOND_ORE)); }
+    /** Blocks that pay currency when mined ({@link #onBreak}; MCC wiki: gold ore 5, raw gold 10, gold block 25; diamond ore 1, block 9). */
+    static Set<Material> nodeMaterials() {
+        return new HashSet<>(List.of(Material.GOLD_ORE, Material.DEEPSLATE_GOLD_ORE, Material.NETHER_GOLD_ORE, Material.RAW_GOLD_BLOCK,
+                Material.GOLD_BLOCK, Material.DIAMOND_ORE, Material.DEEPSLATE_DIAMOND_ORE, Material.DIAMOND_BLOCK));
+    }
 }

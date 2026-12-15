@@ -188,7 +188,7 @@ public final class MccSkyBattleGame implements McmGame {
         context.setSidebarFooter(u -> {
             if (skymart == null) return List.of();
             int[] w = skymart.walletOf(u);
-            return List.of(ChatColor.GOLD + "Team Gold: " + ChatColor.WHITE + w[0], ChatColor.AQUA + "Diamonds: " + ChatColor.WHITE + w[1]);
+            return List.of(ChatColor.GOLD + "Team Gold: " + ChatColor.WHITE + w[0], ChatColor.AQUA + "Team Diamonds: " + ChatColor.WHITE + w[1]);
         });
         settings = loadSettings();
         final int myToken = ++token;
@@ -1232,7 +1232,7 @@ public final class MccSkyBattleGame implements McmGame {
 
     Material blockMaterial(UUID u) { return McmFx.concreteOf(colourOfPlayer(u)); }
 
-    /** Start kit (spec section 2): wooden sword, leather leggings + boots, iron pickaxe Efficiency III, team concrete. */
+    /** Start kit (spec section 2): wooden sword, leather boots, iron pickaxe Efficiency III, team concrete (owner 2026-12-15: no leggings, MCC sells Leather Pants for 30). */
     void giveKit(Player p) {
         skymart.applyKit(p);
     }

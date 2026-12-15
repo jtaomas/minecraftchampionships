@@ -1,8 +1,8 @@
 """owner 2026-12-15: MCC Sky Battle HUD, Skymart, restyled player inventory and border banners.
 
-Recreated from the owner's MCC Sky Battle screenshots (scratchpad skybattle_refs/01..10) with our own pixels only: every
-glyph, panel and icon below is drawn by this script (vanilla item textures are read from the client jar for the
-preview sheet only, never written into the pack).
+Recreated from the owner's MCC Sky Battle screenshots (scratchpad skybattle_refs/01..10). Panels, glyphs and the cart are
+drawn by this script; owner 2026-12-15: the gold and diamond icons are MCC's plain vanilla textures, copied from the
+1.21.1 client jar (item/gold_ingot.png, item/diamond.png) into the counters and the text-size icons.
 
     python resourcepack/src/skybattle_hud.py            build + validate against a temp copy of the live zip, preview
     python resourcepack/src/skybattle_hud.py --write    also patch plugins/MinecraftMondayCore/pack/BlockShowdown_Pack.zip
@@ -12,9 +12,10 @@ Idempotent: every earlier file of ours (assets/mcmsky/..., the vanilla paths lis
 
 Adds:
   * font mcmsky:sky (com.mcm.games.skybattlemcc.SkyHud, codepoints must match it):
-      E000 gold counter (ingot + plate), E001 diamond counter (gem + plate), E010..E019 status digits (baked shadow);
-      these sit on McmGameContext.setHotbarStatus's row (ascent 14: top at gui height - 55)
-      E020 small gold ingot, E021 small diamond (text size: popups, tooltips, chat)
+      E000 gold counter (vanilla ingot + plate), E001 diamond counter (vanilla gem + plate), E010..E019 status digits
+      (baked shadow); these sit on McmGameContext.setHotbarStatus's row (16 px canvas, ascent 16: top at gui height - 57,
+      plate and digits 2 rows down, so they sit where the 14 px canvas had them)
+      E020 gold ingot, E021 diamond (vanilla 16x16 textures at text size, height 8: popups, tooltips, chat)
       E030 Skymart menu background (chest title glyph, 176 x 204, generic 9x5 + player inventory)
       E040 / E041 BORDER SHRINKING! / BORDER LOWERING! banner, E042 / E043 the same one boss-bar row lower,
       E044 / E045 two rows lower (com.mcm.games.skybattlemcc.BorderBanner picks the row)
@@ -24,7 +25,8 @@ Adds:
   * gui sprites container/slot/{helmet,chestplate,leggings,boots,shield} (outlined empty-slot icons),
       recipe_book/button(_highlighted) (navy book button)
   * paper custom_model_data 16400 = Sky Battle "Item Shop" cart button (2.5x model drawn from crafting slot 1 over the
-      whole 2x2 grid), 16401 = invisible filler for crafting slots 2-4
+      whole 2x2 grid), 16401 = invisible filler for crafting slots 2-4. items/paper.json gets "oversized_in_gui": true:
+      1.21.6+ clients (ViaVersion) clip GUI item models to their 16x16 slot without it, which cut the button down.
 """
 import io
 import json
@@ -207,64 +209,29 @@ def text_width(text, font, gap=1):
 
 
 # ====================================================================== icons
-GOLD_PAL = {'K': (92, 46, 4), 'O': (214, 128, 18), 'Y': (250, 196, 38), 'L': (255, 232, 104), 'W': (255, 252, 214)}
-DIA_PAL = {'K': (10, 58, 66), 'D': (26, 150, 150), 'C': (74, 222, 208), 'L': (158, 246, 236), 'W': (236, 255, 252)}
 
-INGOT_BIG = [   # 16 x 10 (status counter, ref 01: slanted bar, light top face)
-    '.....KKKKKKKKKK.',
-    '...KKLLLLLLLLWLK',
-    '.KKLLWWLLLLLLLYK',
-    'KLLLLLLLLLLLLYYK',
-    'KYYYYYYYYYYYYOOK',
-    'KYYYYYYYYYYYYOOK',
-    'KOYYYYYYYYYYYOK.',
-    'KOOOOOOOOOOOOK..',
-    '.KKKKKKKKKKKKK..',
-]
-DIAMOND_BIG = [  # 11 x 10 (round cut gem, ref 01)
-    '...KKKKK...',
-    '..KCLLWCK..',
-    '.KCLWWLCCK.',
-    'KCCLWLCCCDK',
-    'KCLLCCCCCDK',
-    'KCCCCCCCDDK',
-    'KDCCCCCDDDK',
-    '.KDCCCDDDK.',
-    '..KDDDDDK..',
-    '...KKKKK...',
-]
-INGOT_SMALL = [  # 9 x 6 (text size)
-    '...KKKKK.',
-    '.KKLLLWLK',
-    'KLLLLLLYK',
-    'KYYYYYYOK',
-    'KOOOOOOK.',
-    '.KKKKKK..',
-]
-DIAMOND_SMALL = [  # 8 x 8 (text size)
-    '..KKKK..',
-    '.KLLWCK.',
-    'KLLWCCCK',
-    'KCLCCCDK',
-    'KCCCCCDK',
-    'KDCCCDDK',
-    '.KDDDDK.',
-    '..KKKK..',
-]
+def vanilla_icon(name):
+    """owner 2026-12-15: MCC shows the plain Minecraft textures; the 16x16 item texture from the 1.21.1 client jar."""
+    return Image.open(io.BytesIO(zipfile.ZipFile(JAR).read(f'assets/minecraft/textures/item/{name}.png'))).convert('RGBA')
 
-# status canvas: 14 px tall, top at gui height - 55 (setHotbarStatus: default text top at -48, ascent 7)
-STATUS_H, STATUS_ASCENT = 14, 14
+
+# status canvas: 16 px tall (room for the 16 px vanilla icons), top at gui height - 57 (setHotbarStatus: default text
+# top at -48, ascent 7); everything else sits SDY rows down, i.e. where the old 14 px canvas (top -55) had it
+STATUS_H, STATUS_ASCENT = 16, 16
+SDY = 2
 PLATE = (0, 0, 0, 112)
 ELEM_W = 40
 
 
-def counter_bg(icon_rows, pal, plate_from, icon_y):
-    """One 40 px counter: dark translucent plate (rows 2..10) with the icon over its left end."""
+def counter_bg(icon, plate_from):
+    """One 40 px counter: dark translucent plate (rows 2..10 of the old canvas) with the vanilla icon (1:1, its
+    transparent side columns trimmed) over its left end, centred on the plate like ref 01."""
     arr = new_arr(ELEM_W, STATUS_H)
-    arr[2:11, plate_from:ELEM_W] = PLATE
-    ico = np.array(mask_img(icon_rows, pal))
+    arr[2 + SDY:11 + SDY, plate_from:ELEM_W] = PLATE
+    x0, _, x1, _ = icon.getbbox()
+    ico = np.array(icon.crop((x0, 0, x1, 16)))
     h, w = ico.shape[:2]
-    sub = arr[icon_y:icon_y + h, 0:w]
+    sub = arr[0:h, 0:w]
     a = ico[..., 3:4] > 0
     sub[:] = np.where(a, ico, sub)
     return advance_pin(to_img(arr))
@@ -276,11 +243,11 @@ def status_digit(d):
     for j, row in enumerate(g):
         for i, c in enumerate(row):
             if c == '#':
-                arr[4 + j + 1, i + 1] = (30, 30, 36, 255)
+                arr[4 + SDY + j + 1, i + 1] = (30, 30, 36, 255)
     for j, row in enumerate(g):
         for i, c in enumerate(row):
             if c == '#':
-                arr[4 + j, i] = (255, 255, 255, 255)
+                arr[4 + SDY + j, i] = (255, 255, 255, 255)
     return advance_pin(to_img(arr))
 
 
@@ -587,35 +554,47 @@ def skymart_texture():
 
 # ====================================================================== the cart button (refs 03, 04)
 def cart_button():
-    """40x40: the orange Item Shop button drawn over the 2x2 crafting grid (gui px 96..135, 15..54)."""
+    """40x40: MCC's orange Item Shop button over the whole 2x2 crafting area (gui px 96..135, 15..54), redrawn
+    2026-12-15 from refs 03/04 (measured at ~4.5 ref px per gui px): rounded orange tile, lighter upper half, darker
+    lower half and bottom lip; a white shopping cart: handle dots top-left, top rail running into the right side,
+    four basket bars, a bottom rail turned up at the front, two square wheels."""
     arr = new_arr(40, 40)
     m = rect_mask((40, 40), 0, 0, 39, 39, round_=3)
     e1 = _erode_open(m)
     e2 = _erode_open(e1)
-    arr[m & ~e1] = rgba((110, 40, 8))
+    split = 19                                          # ref 03: the light upper half ends about half way down
+    arr[m & ~e1] = rgba((104, 38, 10))
     ys, xs = np.nonzero(e1)
     for y, x in zip(ys, xs):
-        arr[y, x] = rgba((236, 110, 34) if y < 22 else (206, 89, 14))
+        arr[y, x] = rgba((238, 112, 34) if y < split else (214, 94, 18))
     ring = e1 & ~e2
-    arr[ring & (np.arange(40)[:, None] < 22)] = rgba((252, 150, 74))
-    arr[ring & (np.arange(40)[:, None] >= 22)] = rgba((180, 72, 10))
-    arr[35:38, 2:38][e2[35:38, 2:38]] = rgba((166, 64, 8))
-    arr[1, 1] = arr[2, 2] = rgba(CORNER)
-    cart = ['#...........',
-            '.#..........',
-            '.##########.',
-            '..#.#.#.#.#.',
-            '..#.#.#.#.#.',
-            '...########.',
-            '...#........',
-            '....#....#..']
-    m2 = np.kron(bool_mask(cart).astype(int), np.ones((2, 2), int)).astype(bool)   # 2 px strokes
-    hh, ww = m2.shape
-    ox, oy = 8, 7
-    sh = arr[oy + 1:oy + 1 + hh, ox + 1:ox + 1 + ww]
-    sh[m2] = rgba((170, 66, 10))
-    sub = arr[oy:oy + hh, ox:ox + ww]
-    sub[m2] = rgba((255, 238, 214))
+    rows = np.arange(40)[:, None]
+    arr[ring & (rows < split)] = rgba((252, 148, 72))
+    arr[ring & (rows >= split)] = rgba((188, 76, 12))
+    arr[35:38, :][e2[35:38, :]] = rgba((176, 68, 10))   # bottom lip
+    # cart: '#' = white, '+' = the shaded lower half of the basket bars (refs: bars lighter at the top)
+    cart = ['#.....................',     # y 10: handle
+            '.#....................',
+            '...##################.',     # y 12: top rail
+            '...................##.',
+            '...................##.',
+            '...##..##..##..##..##.',     # y 15..20: four bars + right side
+            '...##..##..##..##..##.',
+            '...##..##..##..##..##.',
+            '...++..++..++..++..##.',
+            '...++..++..++..++..##.',
+            '#..++..++..++..++..##.',     # y 20: front of the bottom rail turns up
+            '#####################.',     # y 21..22: bottom rail
+            '.####################.',
+            '......................',
+            '...##..........##.....',     # y 24..25: wheels
+            '...##..........##.....']
+    ox, oy = 9, 10
+    cells = [(ox + i, oy + j, ch) for j, row in enumerate(cart) for i, ch in enumerate(row) if ch != '.']
+    for x, y, _ in cells:                               # 1 px drop shadow first...
+        arr[y + 1, x + 1] = rgba((150, 56, 8))
+    for x, y, ch in cells:                              # ...then the cart over it
+        arr[y, x] = rgba((255, 240, 228) if ch == '#' else (232, 214, 206))
     return to_img(arr)
 
 
@@ -658,16 +637,16 @@ def build():
 
     prov = [{'type': 'space', 'advances': {**{chr(0xF000 + k): 1 << k for k in range(9)},
                                            **{chr(0xF010 + k): -(1 << k) for k in range(9)}}}]
-    gold = counter_bg(INGOT_BIG, GOLD_PAL, 6, 1)
-    dia = counter_bg(DIAMOND_BIG, DIA_PAL, 4, 1)
+    gold = counter_bg(vanilla_icon('gold_ingot'), 6)
+    dia = counter_bg(vanilla_icon('diamond'), 4)
     prov.append({'type': 'bitmap', 'file': tex('status_gold', gold), 'ascent': STATUS_ASCENT, 'height': STATUS_H, 'chars': ['']})
     prov.append({'type': 'bitmap', 'file': tex('status_diamond', dia), 'ascent': STATUS_ASCENT, 'height': STATUS_H, 'chars': ['']})
     for d in range(10):
         prov.append({'type': 'bitmap', 'file': tex(f'status_digit_{d}', status_digit(str(d))), 'ascent': STATUS_ASCENT,
                      'height': STATUS_H, 'chars': [chr(0xE010 + d)]})
-    si = mask_img(INGOT_SMALL, GOLD_PAL)
-    sd = mask_img(DIAMOND_SMALL, DIA_PAL)
-    prov.append({'type': 'bitmap', 'file': tex('icon_gold', si), 'ascent': 6, 'height': 6, 'chars': ['']})
+    si = vanilla_icon('gold_ingot')   # 16x16 shown at text height 8 (like an item in chat)
+    sd = vanilla_icon('diamond')
+    prov.append({'type': 'bitmap', 'file': tex('icon_gold', si), 'ascent': 7, 'height': 8, 'chars': ['']})
     prov.append({'type': 'bitmap', 'file': tex('icon_diamond', sd), 'ascent': 7, 'height': 8, 'chars': ['']})
     sk = advance_pin(skymart_texture())
     prov.append({'type': 'bitmap', 'file': tex('skymart', sk), 'ascent': 13, 'height': sk.height, 'chars': ['']})
@@ -711,6 +690,7 @@ def patch_paper(models_json, items_json, entries):
     ents += [{'threshold': float(c), 'model': {'type': 'minecraft:model', 'model': f'{NS}:item/{p}'}} for c, p in entries]
     ents.sort(key=lambda e: e['threshold'])
     it['model']['entries'] = ents
+    it['oversized_in_gui'] = True   # 1.21.6+: do not clip the 40x40 Item Shop button to its slot
     return jbytes(m), jbytes(it)
 
 
@@ -755,7 +735,7 @@ def verify(path):
             im = Image.open(io.BytesIO(z.read(tp)))
             if p['ascent'] > p['height']:
                 bad.append(f'ascent > height in {f}')
-            if im.height != p['height']:
+            if im.height != p['height'] and not (rel.startswith('font/icon_') and im.height == 2 * p['height']):
                 bad.append(f'height {p["height"]} != image {im.height} in {f}')
             for c in p['chars']:
                 if c in seen:
@@ -784,6 +764,12 @@ def verify(path):
         for f in VANILLA_FILES:
             if f not in names:
                 bad.append('missing ' + f)
+        if not it.get('oversized_in_gui'):
+            bad.append('items/paper.json: oversized_in_gui missing (1.21.6+ clients clip the Item Shop button)')
+        if os.path.exists(JAR):
+            for ours_name, van in (('icon_gold', 'gold_ingot'), ('icon_diamond', 'diamond')):
+                if z.read(TEXF + ours_name + '.png') != png_bytes(vanilla_icon(van)):
+                    bad.append(f'{ours_name} is not the vanilla {van} texture')
         inv = Image.open(io.BytesIO(z.read(GUI + 'container/inventory.png'))).convert('RGBA')
         bad += check_layout(inv)
     return bad
@@ -921,14 +907,16 @@ def preview(images):
     rows.append(('Hotbar gold / diamond counters', ours, ref('01_hotbar_gold_diamond_hud.png', (420, 160, 890, 310))))
 
     # ---- 2. popups (refs 02, 09): subtitle scale 2
+    # text at subtitle size 1, then x2 (the subtitle scale): the 16 px vanilla icons (font height 8) land 1:1
     pop = Image.new('RGBA', (90, 22), (60, 80, 120, 255))
-    xx = font.draw(pop, 2, 2, '[+50 ', (255, 178, 26))
-    paste_glyph(pop, images['icon_gold'], xx, 2 + 7 - 6, shadow=True)
-    font.draw(pop, xx + 10, 2, ']', (255, 178, 26))
-    xx = font.draw(pop, 2, 12, '[-2 ', (255, 140, 140))
-    paste_glyph(pop, images['icon_diamond'], xx, 12 + 7 - 7, shadow=True)
-    font.draw(pop, xx + 9, 12, ']', (255, 140, 140))
-    ours = scaled(pop, K * 2 // 2 * 2)
+    xg = font.draw(pop, 2, 2, '[+50 ', (255, 178, 26))
+    font.draw(pop, xg + 9, 2, ']', (255, 178, 26))
+    xd = font.draw(pop, 2, 12, '[-2 ', (255, 140, 140))
+    font.draw(pop, xd + 9, 12, ']', (255, 140, 140))
+    pop = scaled(pop, 2)
+    paste_glyph(pop, images['icon_gold'], 2 * xg, 2 * (2 + 7 - 7), shadow=True)
+    paste_glyph(pop, images['icon_diamond'], 2 * xd, 2 * (12 + 7 - 7), shadow=True)
+    ours = scaled(pop, K)
     r2 = ref('02_gold_pickup_popup_plus50.webp', (820, 570, 1180, 670))
     r9 = ref('09_diamond_spent_popup_minus2.png', (200, 200, 520, 290))
     if r2 is not None and r9 is not None:
@@ -969,19 +957,26 @@ def preview(images):
     for c, it in enumerate(['wooden_sword', 'snowball', None, 'golden_apple', None, None, None, 'cooked_beef', 'iron_pickaxe']):
         if it:
             skm.alpha_composite(item_tex(it), (8 + 18 * c, 18 * 5 + 31 + 58))
-    # tooltip like refs 06/07, trimmed to name, cost and the buy line (owner)
-    tip = Image.new('RGBA', (120, 46), (16, 0, 16, 240))
-    font.draw(tip, 4, 4, 'Stone Sword', (255, 255, 255))
-    xx = font.draw(tip, 4, 18, 'Cost: ', (170, 170, 170))
-    xx = font.draw(tip, xx, 18, '240', (85, 255, 85))
-    xx = font.draw(tip, xx, 18, '/80 ', (255, 255, 255))
-    paste_glyph(tip, images['icon_gold'], xx, 18 + 1, shadow=True)
-    font.draw(tip, 4, 32, '> Left-Click to Buy', (255, 226, 74))
-    sk_with_tip = Image.new('RGBA', (176 + 70, SK_H), (0, 0, 0, 0))
+    # tooltip like refs 06/07: name, MCC's upgrade sentence (owner 2026-12-15), cost, the buy line
+    yel, wht = (255, 226, 74), (255, 255, 255)
+    tip = Image.new('RGBA', (190, 80), (16, 0, 16, 240))
+    font.draw(tip, 4, 4, 'Stone Sword', wht)
+    xx = font.draw(tip, 4, 18, 'Upgrades your ', yel)
+    xx = font.draw(tip, xx, 18, 'Golden Sword', wht)
+    font.draw(tip, xx, 18, ' into a', yel)
+    xx = font.draw(tip, 4, 28, 'Stone Sword', wht)
+    font.draw(tip, xx, 28, '.', yel)
+    xx = font.draw(tip, 4, 48, 'Cost: ', (170, 170, 170))
+    xx = font.draw(tip, xx, 48, '240', (85, 255, 85))
+    xi = font.draw(tip, xx, 48, '/80 ', wht)
+    font.draw(tip, 4, 66, '> Left-Click to Buy', yel)
+    sk_with_tip = Image.new('RGBA', (120 + 190, SK_H), (0, 0, 0, 0))
     sk_with_tip.alpha_composite(skm, (0, 0))
     sk_with_tip.alpha_composite(tip, (120, 40))
-    rows.append(('Skymart (9x5 menu, title glyph) + trimmed tooltip', scaled(sk_with_tip, K),
-                 ref('05_skymart_menu.png', (90, 80, 890, 1000))))
+    sk_with_tip = scaled(sk_with_tip, 2)              # gui x2: the vanilla icon (font height 8) lands 1:1
+    paste_glyph(sk_with_tip, images['icon_gold'], 2 * (120 + xi), 2 * (40 + 48 - 0), shadow=True)
+    rows.append(('Skymart (9x5 menu, title glyph) + upgrade tooltip', scaled(sk_with_tip, K // 2),
+                 ref('07_skymart_sword_tooltip.webp', (170, 120, 1380, 1040))))
 
     # ---- 5. banners
     bs = Image.new('RGBA', (240, 40), (70, 90, 140, 255))

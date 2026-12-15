@@ -61,11 +61,13 @@ final class MccLoot {
         generation++;
         barrels.clear();
         counts.clear();
+        nodeGoldBlocks.clear();
         for (MapModel.ChestSpot c : m.chests) {
             String tier = "mid".equals(c.variant()) ? "centre" : "spawn".equals(c.variant()) ? "spawn" : "outer";
             put(w, c.x(), baseY + c.y(), c.z(), tier);
         }
         if (m.sky != null) for (SkyModel.Dungeon d : m.sky.dungeons) put(w, d.chestX(), baseY + d.chestY(), d.chestZ(), "outer");
+        diamondsUnderGold(w, baseY, m);
     }
 
     private void put(World w, int x, int y, int z, String tier) {
@@ -80,21 +82,79 @@ final class MccLoot {
         counts.merge(tier, 1, Integer::sum);
     }
 
-    /** Skymart gold nodes beside the barrels (gold block = 25 gold, gold ore = 5 gold). */
+    /** Gold blocks this class placed beside barrels this round (world coordinates), for {@link #diamondsUnderGold}. */
+    private final List<int[]> nodeGoldBlocks = new ArrayList<>();
+
+    /**
+     * Skymart gold nodes beside the barrels, MCC's three gold blocks (wiki: gold ore = 5, raw gold = 10, gold block = 25).
+     * owner 2026-12-15 ("raw gold blocks must actually be on the map"): spawn barrels get a gold ore and a raw gold block,
+     * outer barrels a gold block (as before), centre barrels two raw gold blocks (were two gold ores).
+     */
     private void addNodes(World w, int x, int y, int z, String tier) {
-        int placed = 0, want = "outer".equals(tier) ? 1 : "centre".equals(tier) ? 2 : 1;
-        Material mat = "outer".equals(tier) ? Material.GOLD_BLOCK : Material.GOLD_ORE;
+        Material[] want = switch (tier) {
+            case "outer" -> new Material[]{Material.GOLD_BLOCK};
+            case "centre" -> new Material[]{Material.RAW_GOLD_BLOCK, Material.RAW_GOLD_BLOCK};
+            default -> new Material[]{Material.GOLD_ORE, Material.RAW_GOLD_BLOCK};
+        };
+        int placed = 0;
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         for (int[] d : dirs) {
-            if (placed >= want) break;
+            if (placed >= want.length) break;
             Block n = w.getBlockAt(x + d[0], y, z + d[1]);
             if (!n.getType().isAir()) continue;
             if (!w.getBlockAt(x + d[0], y - 1, z + d[1]).getType().isSolid()) continue;
+            Material mat = want[placed];
             n.setType(mat, false);
             placed++;
-            counts.merge("gold-node", 1, Integer::sum);
+            if (mat == Material.GOLD_BLOCK) nodeGoldBlocks.add(new int[]{n.getX(), n.getY(), n.getZ()});
+            counts.merge(mat == Material.GOLD_ORE ? "gold-ore" : mat == Material.RAW_GOLD_BLOCK ? "raw-gold" : "gold-block", 1, Integer::sum);
         }
     }
+
+    /**
+     * owner 2026-12-15: MCC hides a diamond node under (nearly) every large gold deposit. Every deposit = a gold block or a
+     * group of touching gold blocks (the map's own gold plus the barrel-side gold blocks); its lowest block whose support
+     * is plain solid map floor gets that support swapped for diamond ore (1 diamond, mined like the gold). Deposits that
+     * float (nothing solid under them) get none.
+     */
+    private void diamondsUnderGold(World w, int baseY, MapModel m) {
+        Map<Long, int[]> gold = new java.util.HashMap<>();
+        m.blocks.forEach((x, y, z, b) -> {
+            if (b.endsWith("gold_block") && !b.contains("raw_gold")) gold.put(key(x, baseY + y, z), new int[]{x, baseY + y, z});
+        });
+        for (int[] g : nodeGoldBlocks) gold.put(key(g[0], g[1], g[2]), g);
+        Set<Long> seen = new HashSet<>();
+        for (Map.Entry<Long, int[]> start : gold.entrySet()) {
+            if (!seen.add(start.getKey())) continue;
+            // flood the deposit (26-neighbourhood)
+            List<int[]> dep = new ArrayList<>();
+            java.util.ArrayDeque<int[]> todo = new java.util.ArrayDeque<>();
+            todo.add(start.getValue());
+            while (!todo.isEmpty()) {
+                int[] c = todo.poll();
+                dep.add(c);
+                for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                    long k = key(c[0] + dx, c[1] + dy, c[2] + dz);
+                    int[] n = gold.get(k);
+                    if (n != null && seen.add(k)) todo.add(n);
+                }
+            }
+            dep.sort(java.util.Comparator.comparingInt((int[] c) -> c[1]).thenComparingInt(c -> c[0]).thenComparingInt(c -> c[2]));
+            for (int[] c : dep) {
+                Block g = w.getBlockAt(c[0], c[1], c[2]);
+                if (g.getType() != Material.GOLD_BLOCK) continue;
+                Block under = g.getRelative(org.bukkit.block.BlockFace.DOWN);
+                Material t = under.getType();
+                if (!t.isSolid() || !t.isOccluding() || t == Material.BARREL || NODE.contains(t)) continue;
+                under.setType(Material.DIAMOND_ORE, false);
+                counts.merge("diamond-ore", 1, Integer::sum);
+                break;
+            }
+        }
+    }
+
+    private static final Set<Material> NODE = Set.of(Material.GOLD_BLOCK, Material.RAW_GOLD_BLOCK, Material.GOLD_ORE,
+            Material.DEEPSLATE_GOLD_ORE, Material.DIAMOND_ORE, Material.DEEPSLATE_DIAMOND_ORE, Material.DIAMOND_BLOCK);
 
     // ------------------------------------------------------------------ tables (1.21 MCC variety)
 
