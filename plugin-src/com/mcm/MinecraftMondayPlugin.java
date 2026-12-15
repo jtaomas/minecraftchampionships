@@ -591,14 +591,14 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                     @Override public int teamMembers(int idx) { return idx < 0 || idx >= TeamScoring.TEAM_NAMES.length ? 0 : scoring.registeredCount(TeamScoring.TEAM_NAMES[idx]); }
                     @Override public List<HubStandings.Row> players() {
                         Map<UUID, HubStandings.Row> rows = new LinkedHashMap<>();
-                        for (Map.Entry<UUID, Integer> e : scoring.getRawStandings()) {   // owner 2026-12-09: lobby boards use raw coins
+                        for (Map.Entry<UUID, Integer> e : scoring.getBaseStandings()) {   // owner 2026-12-16: plaza top 10 = raw coins without the game multiplier
                             UUID id = e.getKey();
                             rows.put(id, new HubStandings.Row(id, scoring.nameOf(id), e.getValue(), standingsTeamIndex(id), Bukkit.getPlayer(id) != null));
                         }
                         for (Player op : Bukkit.getOnlinePlayers()) {
                             UUID id = op.getUniqueId();
                             if (rows.containsKey(id) || scoring.isExcluded(id) || isStaff(op)) continue;
-                            rows.put(id, new HubStandings.Row(id, op.getName(), scoring.getRawPoints(id), standingsTeamIndex(id), true));
+                            rows.put(id, new HubStandings.Row(id, op.getName(), scoring.getBasePoints(id), standingsTeamIndex(id), true));
                         }
                         return new ArrayList<>(rows.values());
                     }
@@ -5364,12 +5364,14 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
 
         @Override public void addTeamOnlyCoins(UUID player, double coins, String reason) {
             if (done || player == null || coins == 0) return;
-            scoring.addCoins(player, coins * coinMultiplier, reason, true, false);
+            scoring.setGameMultiplier(coinMultiplier);
+            try { scoring.addCoins(player, coins * coinMultiplier, reason, true, false); } finally { scoring.setGameMultiplier(1.0); }
         }
 
         private void pay(UUID player, double coins, String reason, boolean teamBonus) {
             if (done || player == null || coins == 0) return;
-            scoring.addCoins(player, coins * coinMultiplier, reason, teamBonus);
+            scoring.setGameMultiplier(coinMultiplier);   // owner 2026-12-16: base coins (plaza top 10) leave the multiplier out
+            try { scoring.addCoins(player, coins * coinMultiplier, reason, teamBonus); } finally { scoring.setGameMultiplier(1.0); }
         }
 
         @Override public double teamCoinFactor(UUID player) { return scoring.teamCoinFactor(player); }

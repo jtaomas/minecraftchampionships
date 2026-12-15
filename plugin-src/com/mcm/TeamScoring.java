@@ -45,6 +45,14 @@ public class TeamScoring {
      */
     private final Map<UUID, Integer> rawPoints = new HashMap<>();
     private final Map<UUID, Double> rawCarry = new HashMap<>();
+    /**
+     * owner 2026-12-16: BASE coins - raw coins without the game multiplier (later games pay x1.5, x2...), for the plaza
+     * top-10 only. Kept beside the raw count; nothing else reads it. {@link #gameMultiplier} is set by the core only for
+     * the duration of one game award.
+     */
+    private final Map<UUID, Integer> basePoints = new HashMap<>();
+    private final Map<UUID, Double> baseCarry = new HashMap<>();
+    private double gameMultiplier = 1.0;
     /** Last known names of registered players, so offline members can be listed. */
     private final Map<UUID, String> knownNames = new HashMap<>();
     /** Players marked as spectators/staff with /mcm spectate (persisted). */
@@ -605,6 +613,7 @@ public class TeamScoring {
     public void ensurePlayer(UUID id) {
         playerPoints.putIfAbsent(id, 0);
         rawPoints.putIfAbsent(id, 0);
+        basePoints.putIfAbsent(id, 0);
     }
 
     public void resetScores() {
@@ -613,6 +622,32 @@ public class TeamScoring {
         coinCarry.clear();
         rawPoints.clear();
         rawCarry.clear();
+        basePoints.clear();
+        baseCarry.clear();
+    }
+
+    /** owner 2026-12-16: the multiplier of the award being paid right now (1 outside a game award). */
+    public void setGameMultiplier(double m) { gameMultiplier = m > 0 && !Double.isNaN(m) && !Double.isInfinite(m) ? m : 1.0; }
+
+    /** owner 2026-12-16: raw coins without the game multiplier (plaza top 10). */
+    public int getBasePoints(UUID id) { return basePoints.getOrDefault(id, 0); }
+
+    /** owner 2026-12-16: players by base coins, highest first (plaza top 10). */
+    public List<Map.Entry<UUID, Integer>> getBaseStandings() {
+        Set<UUID> ids = new HashSet<>(playerPoints.keySet());
+        ids.addAll(basePoints.keySet());
+        return ids.stream()
+                .filter(u -> !excluded.test(u))
+                .map(u -> Map.entry(u, basePoints.getOrDefault(u, 0)))
+                .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
+                .collect(Collectors.toList());
+    }
+
+    private void addBase(UUID id, double coins) {
+        double exact = baseCarry.getOrDefault(id, 0.0) + coins / gameMultiplier;
+        int whole = com.mcm.api.McmCoins.whole(exact);
+        baseCarry.put(id, exact - whole);
+        basePoints.put(id, Math.max(0, basePoints.getOrDefault(id, 0) + whole));
     }
 
     /** Coins credited to the player's team from this player (with boosts and nerf): team maths only. */
@@ -660,7 +695,8 @@ public class TeamScoring {
      */
     public int addCoins(UUID id, double coins, String reason, boolean teamBonus, boolean countRaw) {
         if (coins == 0 || Double.isNaN(coins) || Double.isInfinite(coins)) return 0;
-        int rawWhole = countRaw ? addRaw(id, coins) : 0;                     // owner 2026-12-09: individual skill, before boost and nerf
+        int rawWhole = countRaw ? addRaw(id, coins) : 0;
+        if (countRaw) addBase(id, coins);   // owner 2026-12-16: plaza top 10 without the game multiplier                     // owner 2026-12-09: individual skill, before boost and nerf
         double boost = coins > 0 ? (teamBonus ? teamCoinFactor(id) : splitCoinFactor(id)) : 1.0;
         double nerf = teamNerfFactor(id);   // owner 2026-12-07 ELO-cap nerf; 2026-12-15: losses shrink by the same % (a freeze + thaw cancel out)
         coins *= boost * nerf;

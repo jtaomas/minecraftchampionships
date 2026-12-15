@@ -361,12 +361,19 @@ function rawPay(d,p){
   if(d.boostRecorded)return p.coins/((p.boost||1)*(p.nerf||1));
   if(!d._fac){var fac={};d.games.forEach(function(g){var c={},pt=g.playerTeams||{};for(var u in pt){c[pt[u]]=(c[pt[u]]||0)+1}fac[g.index]=c});d._fac=fac}
   var ts=d.teamSize||4,f=1;if(p.coins>0){var n=(d._fac[p.game]||{})[p.team]||ts;f=Math.max(1,ts/n)}if(p.nerf)f*=p.nerf;return p.coins/f}
+/* owner 2026-12-16: the individual coin standings leave the game multiplier out (later games pay x1.5, x2...), like the
+   plaza top 10; team totals and the per-game coin logs keep it. */
 function baseCoins(d){
-  if(d._b)return d._b;
-  if(d.rawRecorded){var R={};d.games.forEach(function(g){R[g.index]=PC(d,g)});d._b=R;d._bExact=true;return R}
+  if(d._b)return d._b;var B0=baseCoinsMult(d),M={};
+  d.games.forEach(function(g){M[g.index]=g.multiplier>0?g.multiplier:1});
+  var R={};for(var gk in B0){var m=M[gk]||1,o=R[gk]={};for(var u in B0[gk])o[u]=Math.round(B0[gk][u]/m)}
+  d._b=R;return R}
+function baseCoinsMult(d){
+  if(d._bm)return d._bm;
+  if(d.rawRecorded){var R={};d.games.forEach(function(g){R[g.index]=PC(d,g)});d._bm=R;d._bExact=true;return R}
   var B={};(d.payments||[]).forEach(function(p){var m=B[p.game]||(B[p.game]={});m[p.uuid]=(m[p.uuid]||0)+rawPay(d,p)});
   for(var gk in B)for(var u in B[gk])B[gk][u]=Math.round(B[gk][u]);
-  d._b=B;d._bExact=!!d.boostRecorded;return B}
+  d._bm=B;d._bExact=!!d.boostRecorded;return B}
 /* owner 2026-12-07: a team whose average ELO was over the cap earns fewer coins (5% per started 100 over); the core records it per team */
 function nerfOf(d,team){var t=(d.teams||[]).filter(function(x){return x.name===team})[0];return t&&t.eloNerfPercent?t:null}
 function baseOf(d,uuid,G,cum){var B=baseCoins(d),s=0;
