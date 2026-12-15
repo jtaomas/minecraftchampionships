@@ -25,7 +25,7 @@ import java.util.Set;
  */
 public final class Md15LabGen {
     /** Bump after any geometry change: the plugin then deletes and rebuilds the lab world. */
-    public static final int VERSION = 6;   // owner 2026-12-15: 6 = rebuilt rooms with connected panes and bars; 4 = short (~5-block) tunnels; 5 = MCC shell (two-storey walls, 3x3 doors, brick floor)
+    public static final int VERSION = 7;   // owner 2026-12-15: 7 = room audit 2 (wider core balcony, MCC props per ROOM_AUDIT_2.md); 6 = rebuilt rooms with connected panes and bars; 4 = short (~5-block) tunnels; 5 = MCC shell (two-storey walls, 3x3 doors, brick floor)
 
     public static final int P = 36, S = 33, IN = 31;   // owner 2026-12-15: map ~15% bigger (was 32/29/27); templates drawn on 29 are centred (T.o)
     public static final int BASIN = 58, LAVA_LO = 59, LAVA_HI = 60, ZONE_Y1 = 61, FLOOR = 63, WALK = 64, DOOR_TOP = 66, ROOF = 82;   // owner 2026-12-15: rooms 18 clear (MCC 16-20), doors 3 high

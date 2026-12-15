@@ -23,6 +23,15 @@ final class Md15LabRooms {
                     t.s(x + dx, W + y, z + dz, ((dx + dz + y) & 1) == 0 ? "oak_planks" : "stripped_oak_wood[axis=y]");
     }
 
+    /** A 2x2 oak crate standing on a deck or platform: bottom at y0, h high (audit 2: MCC stacks crates on its ledges). */
+    static void deckCrate(Md15LabGen.T t, int x, int y0, int z, int h) {
+        for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) if (!t.free(x + dx, z + dz) || !t.empty(x + dx, y0, z + dz)) return;
+        for (int dx = 0; dx < 2; dx++)
+            for (int dz = 0; dz < 2; dz++)
+                for (int y = 0; y < h; y++)
+                    t.s(x + dx, y0 + y, z + dz, ((dx + dz + y) & 1) == 0 ? "oak_planks" : "stripped_oak_wood[axis=y]");
+    }
+
     /** Cover for a corner whose big prop was cut by a double doorway: a crate stack and two lab tanks just outside the door lanes. */
     static void cornerCover(Md15LabGen.T t, int cx, int cz) {
         int x = cx < 14 ? 7 : 20, z = cz < 14 ? 7 : 20;
@@ -141,6 +150,11 @@ final class Md15LabRooms {
             for (int a = ca - 3; a <= ca + 2; a++) {
                 for (int y = W; y < W + k; y++) f.s(a, y, b, "smooth_quartz");
                 f.stair(a, W + k, b, Frame.AWAY, a == ca - 3 || a == ca + 2 ? "stone_brick" : "quartz");
+            }
+            // audit 2 (spawn board 2, 3, 6, 7): MCC's staircase runs between solid navy balustrades with a white cap, not open sides
+            for (int a : new int[]{ca - 4, ca + 3}) {
+                for (int y = W; y <= W + k; y++) f.s(a, y, b, "blue_concrete");
+                f.s(a, W + k + 1, b, "smooth_quartz_slab[type=bottom]");
             }
         }
         // 2x2 lime tank columns either side of the staircase
@@ -290,7 +304,11 @@ final class Md15LabRooms {
                 String cur = g.get(t.wx(x, z), F, t.wz(x, z));
                 if (cur.contains("yellow_concrete") || cur.contains("black_concrete")) continue;
                 int patch = Math.floorMod(x / 3 * 5 + z / 4 * 3 + (x * z) % 3, 7), h = Math.floorMod(x * 31 + z * 17, 13);
-                t.sf(x, F, z, patch == 0 ? "grass_block" : patch == 1 ? "moss_block" : h < 4 ? "mud_bricks" : h < 6 ? "coarse_dirt" : "packed_mud");
+                // audit 2 (capture_greenhouse 3-6, 9, 12): the floor is mostly orange terracotta and packed mud in big
+                // patches, with grass and moss between
+                int big = Math.floorMod(x / 5 * 7 + z / 5 * 11 + (x / 5) * (z / 5), 5);
+                t.sf(x, F, z, patch == 0 ? "grass_block" : patch == 1 ? "moss_block" : big <= 1 ? (h < 2 ? "terracotta" : "orange_terracotta")
+                        : h < 3 ? "mud_bricks" : h < 5 ? "coarse_dirt" : "packed_mud");
             }
         capturePad(t, c);
         // glass greenhouse roof
@@ -304,7 +322,7 @@ final class Md15LabRooms {
                 for (int z = z1; z <= z2; z++) {
                     t.sf(x, W + 4, z, z == front ? "smooth_quartz" : "white_concrete");
                     boolean stairGap = x >= s1 && x <= s2;
-                    if (z == front && !stairGap) t.sf(x, W + 5, z, "white_stained_glass_pane");
+                    if (z == front && !stairGap) t.sf(x, W + 5, z, "iron_bars");   // audit 2: dark railings (board 2, 5, 9)
                     if (z == front && x % 4 == 1) for (int y = W; y < W + 4; y++) t.s(x, y, z, "quartz_pillar");
                 }
             // wide white quartz stairs (5 wide) down into the room
@@ -320,8 +338,17 @@ final class Md15LabRooms {
             for (int x = 3; x <= e - 2; x += 3) t.s(x, W, front == z2 ? z1 + 1 : z2 - 1, "flowering_azalea");
         }
         // small trees, planters and bushes
-        int[][] trees = {{c + 9, c - 5}, {c - 9, c + 5}, {c - 5, c + 6}, {c + 5, c - 6}};   // owner 2026-12-15: none in the stairs
-        for (int i = 0; i < trees.length; i++) smallTree(t, trees[i][0], trees[i][1], i < 2 ? 5 : 3);
+        int[][] trees = {{c + 9, c - 6}, {c - 9, c + 6}, {c - 5, c + 6}, {c + 5, c - 6}};   // owner 2026-12-15: none in the stairs
+        for (int i = 0; i < trees.length; i++) if (i < 2) oakTree(g, t, trees[i][0], trees[i][1], 6); else smallTree(t, trees[i][0], trees[i][1], 4);
+        // cacti on sand beds (board 4)
+        for (int[] p : new int[][]{{c - 6, c - 2}, {c + 6, c + 2}, {c + 2, c + 6}}) {
+            if (!t.area(p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1)) continue;
+            boolean clear = true;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int y = W; y <= W + 2; y++) if (!t.empty(p[0] + dx, y, p[1] + dz)) clear = false;
+            if (!clear) continue;
+            t.s(p[0], F, p[1], "sand");
+            for (int y = W; y < W + 2 + (p[0] & 1); y++) t.s(p[0], y, p[1], "cactus");
+        }
         planter(t, c - 3, c - 9); planter(t, c + 1, c + 7); planter(t, c + 7, c - 1); planter(t, c - 9, c - 1);
         for (int x = 2; x <= e - 1; x++)
             for (int z = 9; z <= e - 9; z++) {
@@ -345,7 +372,19 @@ final class Md15LabRooms {
 
     /** A raised corner (deck at +4, stand at +5) with a 3-wide stone stair down its inner face along z (dir +1: corner at low x/z). */
     static void raisedCorner(Md15LabGen.T t, int x1, int z1, int x2, int z2, int dir) {
-        platform(t, x1, z1, x2, z2, 5, "gray_concrete", "polished_andesite");
+        // audit 2 (capture_mcc26 3, 8, 15): a dark ledge (deepslate faces, a stone-brick deck with a dark border), not a
+        // flat grey block
+        platform(t, x1, z1, x2, z2, 5, "deepslate_bricks", "stone_bricks");
+        for (int x = x1 + 1; x < x2; x++)
+            for (int z = z1 + 1; z < z2; z++)
+                if (x == x1 + 1 || x == x2 - 1 || z == z1 + 1 || z == z2 - 1) t.s(x, W + 4, z, "polished_deepslate");
+                else if (((x * 7 + z * 13) % 11) == 0) t.s(x, W + 4, z, "cracked_stone_bricks");
+        // crates and a barrel cluster on the ledge, in the wall-side corner (the crate spot and the stair landing stay clear)
+        int wx = dir > 0 ? x1 : x2 - 1, wz = dir > 0 ? z1 : z2 - 1;
+        deckCrate(t, wx, W + 5, wz, 2);
+        deckCrate(t, wx + (dir > 0 ? 3 : -3), W + 5, wz, 1);
+        deckCrate(t, wx, W + 5, wz + (dir > 0 ? 3 : -3), 1);
+        for (int k = 0; k < 3; k++) t.s(wx + (dir > 0 ? 6 + k : -6 - k), W + 5, wz, "barrel[facing=up]");
         int sx1 = dir > 0 ? x2 - 3 : x1 + 1, edge = dir > 0 ? z2 : z1;
         for (int k = 0; k < 5; k++) {
             int z = edge + dir * (5 - k);
@@ -405,6 +444,24 @@ final class Md15LabRooms {
                     t.s(x + dx, W + y, z + dz, Math.floorMod(dx + dz + y, 3) == 0 ? "flowering_azalea_leaves[persistent=true]" : "azalea_leaves[persistent=true]");
                 }
         t.s(x, W + h + 1, z, "azalea_leaves[persistent=true]");
+    }
+
+    /** Oak tree (audit 2, capture_greenhouse 3-5, 10-12): trunk h high, a round 5x5 crown on the top three levels, 3x3 cap. */
+    static void oakTree(Md15LabGen g, Md15LabGen.T t, int x, int z, int h) {
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int y = W + h - 3; y <= W + h + 1; y++)
+            if (!t.free(x + dx, z + dz) || !(t.empty(x + dx, y, z + dz) || g.get(t.wx(x + dx, z + dz), y, t.wz(x + dx, z + dz)).startsWith("minecraft:light")))
+                { smallTree(t, x, z, Math.min(h, 4)); return; }
+        for (int y = W; y < W + h - 3; y++) if (!t.empty(x, y, z)) return;
+        t.s(x, F, z, "grass_block");
+        for (int y = 0; y < h; y++) t.s(x, W + y, z, "oak_log[axis=y]");
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+                for (int y = h - 3; y <= h + 1; y++) {
+                    int r = Math.abs(dx) + Math.abs(dz);
+                    boolean in = y <= h - 1 ? r <= 3 : y == h ? r <= 2 : r <= 1;
+                    if (!in || (dx == 0 && dz == 0 && y < h)) continue;
+                    t.s(x + dx, W + y, z + dz, Math.floorMod(dx * 3 + dz + y, 5) == 0 ? "azalea_leaves[persistent=true]" : "oak_leaves[persistent=true]");
+                }
     }
 
     /** Wooden planter 3x3, 2 high, with moss and leaves on top. */
@@ -684,6 +741,14 @@ final class Md15LabRooms {
                 h.crate(q == 0 ? a1 + 3 : a2 - 3, W, B.applyAsInt(10));
             }
             h.crate(5, W + 5, B.applyAsInt(3)); h.crate(L - 6, W + 5, B.applyAsInt(3));
+            // audit 2 (arm 4, 5): a dark navy floor band along the long wall under the gallery, ragged at its edge
+            for (int a = 1; a <= L - 2; a++)
+                for (int b = 2; b <= 6 + (Md15LabGen.hash(a, sd, 3) % 3 == 0 ? 1 : 0); b++) h.s(a, F, B.applyAsInt(b), "blue_terracotta");
+            // oak crates on the gallery deck (arm 1, 7)
+            for (int a : new int[]{ca - 9, ca + 7}) {
+                int b1 = Math.min(B.applyAsInt(2), B.applyAsInt(3));
+                deckCrate(t, along ? a : b1, W + 5, along ? b1 : a, a < ca ? 2 : 1);
+            }
         }
         // ---- bridge across the middle from gallery to gallery (4 clear below)
         for (int a = ca - 2; a <= ca + 2; a++)
@@ -788,8 +853,24 @@ final class Md15LabRooms {
                 t.s(x, W + 4, z, mid ? "sea_lantern" : "light_blue_stained_glass");
                 t.s(x, W + 5, z, "gray_concrete");
             }
-        for (int y = W + 6; y <= W + 9; y++) t.s(c, y, c, "waxed_oxidized_cut_copper");
-        t.s(c, W + 10, c, "lightning_rod");
+        // audit 2 (ring_chem 2): a 3x3 teal column from the reactor to the ceiling, not a 1-wide chimney; copper bands
+        // with cyan glass windows, a light ring every 4
+        for (int y = W + 6; y < Md15LabGen.ROOF; y++)
+            for (int x = c - 1; x <= c + 1; x++)
+                for (int z = c - 1; z <= c + 1; z++) {
+                    boolean mid = x == c && z == c, ring = (y - W) % 4 == 2;
+                    t.sf(x, y, z, mid ? "sea_lantern" : ring ? "light_gray_concrete"
+                            : (x == c || z == c) && (y - W) % 4 != 0 ? "cyan_stained_glass" : "waxed_oxidized_cut_copper");
+                }
+        // orange L-beams across the four upper corners (ring_chem 2, 3, 9), 2 high, under the niche storey's top
+        for (int cx2 : new int[]{0, 1})
+            for (int cz2 : new int[]{0, 1})
+                for (int k = 1; k <= 9; k++)
+                    for (int y = W + 11; y <= W + 12; y++) {
+                        int bx = cx2 == 0 ? 9 : n - 10, bz = cz2 == 0 ? 9 : n - 10;
+                        t.sf(cx2 == 0 ? k : n - 1 - k, y, bz, "orange_concrete");
+                        t.sf(bx, y, cz2 == 0 ? k : n - 1 - k, "orange_concrete");
+                    }
         // ---- the long lab bench between the stairs, in front of the gallery
         int b1 = 11, b2 = n - 12;
         if (t.area(b1, 6, b2, 7)) {
@@ -921,9 +1002,14 @@ final class Md15LabRooms {
                 if (r == 2 && x != c && z != c) { t.s(x, W, z, "light_gray_concrete"); t.s(x, W + 1, z, "daylight_detector"); }
                 else if (r == 1) t.s(x, F, z, "black_concrete");
             }
-        t.s(c, W, c, "sea_lantern");
-        for (int y = W + 1; y <= W + 6; y++) t.s(c, y, c, y % 2 == 0 ? "sea_lantern" : "light_blue_stained_glass");
-        t.s(c, W + 7, c, "end_rod[facing=up]");
+        // audit 2 (ring_server 2-4): a 3x3 black server tower with lit blue panels instead of the hologram column (no frame
+        // shows one), stepped: 7 high in the middle, 5 at the sides, 3 at the corners
+        for (int x = c - 1; x <= c + 1; x++)
+            for (int z = c - 1; z <= c + 1; z++) {
+                int hgt = x == c && z == c ? 7 : x == c || z == c ? 5 : 3;
+                for (int y = W; y < W + hgt; y++)
+                    t.s(x, y, z, y == W + hgt - 1 ? "gray_concrete" : (y - W) % 2 == 1 && (x == c || z == c) ? "light_blue_stained_glass" : "black_concrete");
+            }
         // ---- rack rows along the south wall
         rack(t, 2, 12, last - 1); rack(t, n - 13, last - 1, last - 1);
         rack(t, 2, 12, last - 4); rack(t, n - 13, last - 1, last - 4);
@@ -1078,7 +1164,7 @@ final class Md15LabRooms {
             for (int x = 2; x <= ex; x++)
                 for (int z = 2; z <= ez; z++) {
                     boolean edge = x == ex || z == ez;
-                    t.sf(X.applyAsInt(x), deck, Z.applyAsInt(z), edge ? "spruce_planks" : "oak_planks");
+                    t.sf(X.applyAsInt(x), deck, Z.applyAsInt(z), edge || x % 4 == 0 ? "spruce_planks" : "oak_planks");   // audit 2: plank seams (ring_store 4)
                     boolean landing = z == ez && x >= ex - 2;
                     if (edge && !landing) t.sf(X.applyAsInt(x), deck + 1, Z.applyAsInt(z), "spruce_fence");
                     boolean post = (x == ex || x == 2) && (z == ez || z == 2 || z % 4 == 2) || (z == ez && x % 4 == 2);
@@ -1109,6 +1195,9 @@ final class Md15LabRooms {
             for (int x = ex + 1; x <= cx - 4; x++)
                 for (int z = 2; z <= ez - 2; z++)
                     for (int y = W; y <= W + 1; y++) t.s(X.applyAsInt(x), y, Z.applyAsInt(z), y == W ? "barrel[facing=up]" : z % 2 == 0 ? "barrel[facing=up]" : "spruce_slab[type=bottom]");
+            // audit 2 (ring_store 2, 5): the mezzanines carry crate stacks and barrels too, not bare planks
+            deckCrate(t, Math.min(X.applyAsInt(7), X.applyAsInt(8)), W + 5, Math.min(Z.applyAsInt(6), Z.applyAsInt(7)), 2);
+            for (int[] b : new int[][]{{3, 8}, {3, 9}, {4, 9}}) if (t.free(X.applyAsInt(b[0]), Z.applyAsInt(b[1]))) t.s(X.applyAsInt(b[0]), W + 5, Z.applyAsInt(b[1]), "barrel[facing=up]");
             // coin crate spots: on the deck, under it
             t.crate(X.applyAsInt(5), W + 5, Z.applyAsInt(5));
             t.crate(X.applyAsInt(6), W, Z.applyAsInt(6));
@@ -1188,9 +1277,12 @@ final class Md15LabRooms {
                         if (apron) { if (t.free(tx, tz)) t.s(tx, F, tz, ((tx + tz) / 2 & 1) == 0 ? "yellow_concrete" : "black_concrete"); continue; }
                         for (int y = W; y <= W + 5; y++) {
                             boolean edge = x == 3 || x == ex - 1 || z == 6 || z == ez - 1;
-                            t.s(tx, y, tz, y <= W + 2 ? (y == W + 2 && edge ? "orange_concrete" : "yellow_concrete") : "white_concrete");
+                            // audit 2 (ring_gen 1, 5): yellow/black hazard stripes round the foot of the machine
+                            String foot = edge && y == W ? (((tx + tz) / 2 & 1) == 0 ? "yellow_concrete" : "black_concrete") : null;
+                            t.s(tx, y, tz, foot != null ? foot : y <= W + 2 ? (y == W + 2 && edge ? "orange_concrete" : "yellow_concrete") : "white_concrete");
                         }
-                        t.s(tx, W + 6, tz, (x + z) % 3 == 0 ? "light_gray_concrete" : "daylight_detector");
+                        // blue solar panels in a grey frame grid (ring_gen 1), not pale daylight detectors
+                        t.s(tx, W + 6, tz, x % 3 == 0 || z % 3 == 0 ? "light_gray_concrete" : "blue_stained_glass");
                     }
                 woodCrate(t, Math.min(X.applyAsInt(ex - 2), X.applyAsInt(ex - 1)), Math.min(Z.applyAsInt(ez + 1), Z.applyAsInt(ez + 2)), 2);
                 woodCrate(t, Math.min(X.applyAsInt(3), X.applyAsInt(4)), Math.min(Z.applyAsInt(ez + 1), Z.applyAsInt(ez + 2)), 2);
@@ -1279,6 +1371,14 @@ final class Md15LabRooms {
                 if (edge) t.sf(x, deck + 1, z, "light_gray_stained_glass_pane");
             }
         t.crate(cx, W + 5, 3); t.crate(cx, W + 5, d - 4); t.crate(cx, W + 5, cz);
+        // audit 2 (ring_bio 1, 3, 5, 8): moss and leaves overgrow the top of the walls, hanging in clumps down the niche storey
+        for (int i = 1; i <= Math.max(w, d) - 2; i++)
+            for (int[] p : new int[][]{{i, 1}, {i, d - 2}, {1, i}, {w - 2, i}}) {
+                if (p[0] < 1 || p[0] > w - 2 || p[1] < 1 || p[1] > d - 2) continue;
+                int hsh = Md15LabGen.hash(t.wx(p[0], p[1]), 5, t.wz(p[0], p[1])) % 6;
+                for (int y = W + 13; y >= W + 13 - hsh / 2 && y >= W + 11; y--)
+                    if (t.empty(p[0], y, p[1])) t.sf(p[0], y, p[1], y == W + 13 && hsh % 2 == 0 ? "moss_block" : "azalea_leaves[persistent=true]");
+            }
     }
 
     /** White-panelled planter box x1..x2 / z1..z2 (template, mirrored by X/Z): 3 high, moss top, a leaf rim. */

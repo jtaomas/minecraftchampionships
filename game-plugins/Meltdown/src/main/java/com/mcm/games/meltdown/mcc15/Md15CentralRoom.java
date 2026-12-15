@@ -67,7 +67,10 @@ final class Md15CentralRoom {
             half = c;                                   // centre to wall
             h = Math.max(4, (int) Math.round(half * 0.3));   // deck half-size: 5 at 35 wide (11x11), 7 at 45
             pit = half - 2;                            // floor from this octagon distance out: 15 at 35, 20 at 45
-            rb = half - 2.5;                           // round balcony railing radius
+            // round balcony railing radius. Owner 2026-12-15: at half - 2.5 the walkway was 1-2 blocks wide in the middle of
+            // each wall (x136 y72 z109) and the wall stairs cut it; MCC's gallery (rebuild_refs/core 1-3, mcc31_000048) is a
+            // wide ring: half - 5.5 leaves 4 walkable at mid-wall (3 past a wall pillar or a stairwell)
+            rb = half - 5.5;
             gy = W + 7;
             kind = new int[n][n];
             wSide = new int[n][n];
