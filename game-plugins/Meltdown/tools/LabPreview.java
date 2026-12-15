@@ -166,6 +166,49 @@ public final class LabPreview {
         return problems;
     }
 
+    /** Room templates already rebuilt to the phase 3 targets (REBUILD_PLAN.md); each new one is added here. */
+    static final java.util.Set<Md15LabGen.Tpl> REBUILT = java.util.EnumSet.of(Md15LabGen.Tpl.CHEM);
+
+    /**
+     * Phase 3 targets per rebuilt room: at least half the floor used (a block somewhere in y WALK..WALK+5), a walkway at +5
+     * (a deck at WALK+4 with 2 clear above, 40+ cells) reached by 8+ stair blocks, a piece 6+ high off the walls, and coin
+     * crate spots on the floor and on the walkway.
+     */
+    static int fillAudit(Md15LabGen g) {
+        int problems = 0;
+        int w = Md15LabGen.WALK;
+        for (Md15LabGen.Room rm : g.rooms.values()) {
+            if (!REBUILT.contains(rm.tpl)) continue;
+            int cells = 0, used = 0, deck = 0, stairs = 0, tall = 0;
+            for (int x = rm.x0 + 1; x < rm.x0 + rm.sizeX - 1; x++)
+                for (int z = rm.z0 + 1; z < rm.z0 + rm.sizeZ - 1; z++) {
+                    cells++;
+                    boolean any = false;
+                    for (int y = w; y <= w + 5; y++) {
+                        String st = g.get(x, y, z);
+                        if (!g.air(x, y, z) && !st.startsWith("minecraft:light[")) any = true;
+                        if (st.contains("_stairs")) stairs++;
+                    }
+                    if (any) used++;
+                    if (!g.air(x, w + 4, z) && g.air(x, w + 5, z) && g.air(x, w + 6, z)) deck++;
+                    boolean inner = x > rm.x0 + 3 && x < rm.x0 + rm.sizeX - 4 && z > rm.z0 + 3 && z < rm.z0 + rm.sizeZ - 4;
+                    if (inner && !g.air(x, w + 6, z) && !g.get(x, w + 6, z).startsWith("minecraft:light[")) tall++;
+                }
+            int floorCrates = 0, deckCrates = 0;
+            for (int[] c : rm.crates) { if (c[1] == w) floorCrates++; else if (c[1] >= w + 5) deckCrates++; }
+            double cover = used / (double) cells;
+            String why = "";
+            if (cover < 0.5) why += " cover " + Math.round(cover * 100) + "%";
+            if (deck < 40) why += " deck " + deck;
+            if (stairs < 8) why += " stairs " + stairs;
+            if (tall == 0) why += " no tall piece";
+            if (floorCrates == 0 || deckCrates == 0) why += " crates floor " + floorCrates + " deck " + deckCrates;
+            System.out.println("fill " + rm.id + " " + rm.tpl + ": cover " + Math.round(cover * 100) + "%, deck " + deck + ", stairs " + stairs + ", crates " + floorCrates + "+" + deckCrates);
+            if (!why.isEmpty()) { System.out.println("AUDIT fill " + rm.id + ":" + why); problems++; }
+        }
+        return problems;
+    }
+
     /** Checks the things the per-room audit needs: doors line up and are clear, floors walkable, crates placeable, spawns, stacks, floaters. */
     static void audit(Md15LabGen g) {
         int problems = 0;
@@ -203,6 +246,7 @@ public final class LabPreview {
         problems += shellAudit(g);
         problems += sizeAudit(g);
         problems += bandAudit(g);
+        problems += fillAudit(g);
         // spawns
         for (Md15LabGen.Spawn s : g.spawns) {
             for (int dx = -1; dx <= 1; dx++)

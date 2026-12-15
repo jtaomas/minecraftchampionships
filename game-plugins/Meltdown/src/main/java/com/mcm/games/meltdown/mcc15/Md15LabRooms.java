@@ -450,34 +450,136 @@ final class Md15LabRooms {
 
     // ================================================================== ring rooms (12, 6 templates)
 
-    /** Chemistry lab: fume hoods, 4 lab benches, tank rows, cauldrons and brewing stands. */
+    /**
+     * Chemistry lab, rebuilt 2026-12-15 against previews/rebuild_refs/ring_chem (MCC 28 frames lab_mcc28b/006-009,
+     * lab_mcc28a/042-047): full room size ({@code t.m} = 33, interior 1..31), template north = the doorless outer wall.
+     * <ul>
+     * <li>a white gallery at +5 (deck at WALK+4) along the north wall with arms down both side walls, quartz columns, iron
+     *     railings, two quartz stair runs (board 1, 2);</li>
+     * <li>fume hoods under the gallery, a lime tank row on it;</li>
+     * <li>a blue reactor block in the middle on a hazard-striped apron with a teal copper chimney 10 high (board 1, 2, 4);</li>
+     * <li>a long lab bench, a white office with 2x2 window grids (board 3, 5) and a red-brick lab (board 4, 6, 7) in the
+     *     south corners, each with a 3-wide doorway;</li>
+     * <li>big oak crates; coin crate spots on the floor, on the gallery and in both sub-rooms.</li>
+     * </ul>
+     * Kept clear: the cross from every door to the reactor apron (door lanes are skipped by {@code t.s} anyway).
+     */
     static void chem(Md15LabGen g, Md15LabGen.T t) {
-        for (int[] h : new int[][]{{2, 8}, {20, 26}}) {
-            if (!t.area(h[0], 1, h[1], 2)) continue;
-            for (int x = h[0]; x <= h[1]; x++) {
-                t.s(x, W, 1, "white_concrete"); t.s(x, W, 2, "white_concrete");
-                t.s(x, W + 1, 1, (x & 1) == 0 ? "brewing_stand" : "air");
-                t.s(x, W + 1, 2, "light_blue_stained_glass"); t.s(x, W + 2, 2, "light_blue_stained_glass");
-                t.s(x, W + 3, 1, "light_gray_concrete"); t.s(x, W + 3, 2, "light_gray_concrete");
-                t.s(x, W + 4, 1, "gray_concrete");
+        int n = t.m, c = n / 2, last = n - 2;          // 33: c 16, last 31
+        int deck = W + 4, arm = 11;                      // gallery deck height and how far its side arms reach south
+        // ---- gallery: north band z 1..4, side arms x 1..4 / last-3..last down to z = arm; columns hold its front edge
+        for (int x = 1; x <= last; x++)
+            for (int z = 1; z <= arm; z++) {
+                boolean north = z <= 4, side = x <= 4 || x >= last - 3;
+                if (!north && !side) continue;
+                t.sf(x, deck, z, z == 1 || x == 1 || x == last ? "light_gray_concrete" : "smooth_quartz");
+                boolean front = (north && z == 4 && x > 4 && x < last - 3) || (!north && (x == 4 || x == last - 3)) || (z == arm && side);
+                if (front) t.sf(x, deck + 1, z, "iron_bars");
             }
-        }
-        for (int[] b : new int[][]{{8, 13, 9}, {15, 20, 9}, {8, 13, 18}, {15, 20, 18}}) {
-            if (!t.area(b[0], b[2], b[1], b[2] + 1)) continue;
-            bench(t, b[0], b[2], b[1], b[2] + 1);
-            for (int x = b[0]; x <= b[1]; x++) {
-                t.s(x, W + 1, b[2], "white_concrete");
-                t.s(x, W + 2, b[2], "smooth_quartz_slab[type=bottom]");
+        for (int x : new int[]{5, 11, c - 1, c + 1, n - 12, n - 6}) for (int y = W; y < deck; y++) t.s(x, y, 4, "smooth_quartz");
+        for (int z : new int[]{7, arm}) for (int y = W; y < deck; y++) { t.s(4, y, z, "smooth_quartz"); t.s(last - 3, y, z, "smooth_quartz"); }
+        // two stair runs up to the gallery front (open the railing where they land)
+        for (int sx : new int[]{7, n - 9})
+            for (int k = 0; k < 5; k++) {
+                int z = 9 - k;                            // z 9 (floor step) .. z 5 (top step, level with the deck)
+                for (int x = sx; x <= sx + 1; x++) {
+                    for (int y = W; y < W + k; y++) t.s(x, y, z, "smooth_quartz");
+                    stair(t, x, W + k, z, "north", "quartz");
+                    if (k == 4) t.sf(x, deck + 1, 4, "air");
+                }
             }
-            t.s(b[0] + 2, W + 1, b[2] + 1, "cauldron");
-            t.s(b[0] + 4, W + 1, b[2] + 1, "brewing_stand");
+        // fume hoods under the gallery (north wall), a walkway behind the columns
+        for (int x = 2; x <= last - 1; x++) {
+            t.s(x, W, 1, "white_concrete");
+            t.s(x, W + 1, 1, x % 3 == 0 ? "brewing_stand" : x % 3 == 1 ? "cauldron" : "smooth_quartz_slab[type=bottom]");
+            t.s(x, W, 2, "white_concrete");
+            t.s(x, W + 1, 2, "light_blue_stained_glass");
+            t.s(x, W + 2, 2, "light_blue_stained_glass");
+            t.s(x, W + 3, 1, "light_gray_concrete");
+            t.s(x, W + 3, 2, "light_gray_concrete");
         }
-        for (int x = 2; x <= 8; x += 2) { tank(t, x, 26, "lime_concrete", "lime_stained_glass"); tank(t, 28 - x, 26, "lime_concrete", "lime_stained_glass"); }
-        woodCrate(t, 2, 19, 2);
-        woodCrate(t, 25, 8, 1);
-        woodCrate(t, 13, 13, 1);
-        t.crate(5, W, 4); t.crate(23, W, 4); t.crate(9, W + 1, 10); t.crate(18, W + 1, 10);
-        t.crate(9, W + 1, 19); t.crate(18, W + 1, 19); t.crate(3, W, 24); t.crate(25, W, 24); t.crate(16, W, 14);
+        // lime tank row on the gallery, against the north wall
+        for (int x = 3; x <= last - 2; x += 2) {
+            t.sf(x, deck + 1, 1, "gray_concrete");
+            t.sf(x, deck + 2, 1, "lime_concrete");
+            t.sf(x, deck + 3, 1, "lime_stained_glass");
+            t.sf(x, deck + 4, 1, "lime_stained_glass");
+            t.sf(x, deck + 5, 1, "polished_blackstone");
+        }
+        // ---- the reactor: hazard apron 9x9, white base 5x5, blue body, glass tank, teal copper chimney (10 high)
+        for (int x = c - 4; x <= c + 4; x++)
+            for (int z = c - 4; z <= c + 4; z++)
+                if (Math.max(Math.abs(x - c), Math.abs(z - c)) == 4) t.s(x, F, z, ((x + z) / 2 & 1) == 0 ? "yellow_concrete" : "black_concrete");
+        for (int x = c - 2; x <= c + 2; x++)
+            for (int z = c - 2; z <= c + 2; z++) {
+                boolean rim = Math.max(Math.abs(x - c), Math.abs(z - c)) == 2;
+                t.s(x, W, z, rim ? "white_concrete" : "light_gray_concrete");
+                if (rim) continue;
+                boolean mid = x == c && z == c;
+                t.s(x, W + 1, z, "blue_concrete");
+                t.s(x, W + 2, z, mid ? "sea_lantern" : "blue_concrete");
+                t.s(x, W + 3, z, mid ? "sea_lantern" : "light_blue_stained_glass");
+                t.s(x, W + 4, z, mid ? "sea_lantern" : "light_blue_stained_glass");
+                t.s(x, W + 5, z, "gray_concrete");
+            }
+        for (int y = W + 6; y <= W + 9; y++) t.s(c, y, c, "waxed_oxidized_cut_copper");
+        t.s(c, W + 10, c, "lightning_rod");
+        // ---- the long lab bench between the stairs, in front of the gallery
+        int b1 = 11, b2 = n - 12;
+        if (t.area(b1, 6, b2, 7)) {
+            bench(t, b1, 6, b2, 7);
+            for (int x = b1 + 1; x < b2; x += 3) { t.s(x, W + 2, 6, "brewing_stand"); t.s(x + 1, W + 2, 7, "flower_pot"); }
+        }
+        // ---- south corners: a white office (west) and a red-brick lab (east), 10x11, 3-wide doorway in the north face
+        subRoom(t, 2, c + 5, c - 5, last, false);
+        subRoom(t, c + 5, c + 5, last - 1, last, true);
+        // ---- chemical drums beside each stair, shelves along the side walls between the door lanes and the sub-rooms
+        for (int x : new int[]{9, 10, n - 11, n - 10})
+            for (int z = 5; z <= 8; z++) { t.s(x, W, z, "barrel[facing=up]"); if (z <= 6) t.s(x, W + 1, z, "barrel[facing=up]"); }
+        for (int x : new int[]{1, 2, last - 1, last})
+            for (int z = c + 4; z <= c + 4; z++) for (int y = W; y <= W + 2; y++) t.s(x, y, z, y == W + 1 ? "barrel[facing=up]" : "spruce_slab[type=top]");
+        // ---- big oak crates
+        woodCrate(t, 2, 8, 1);
+        woodCrate(t, last - 2, 8, 1);
+        woodCrate(t, 8, c + 3, 2);
+        woodCrate(t, n - 10, c + 3, 3);
+        // ---- coin crate spots: floor, gallery (deck top = W+5), inside both sub-rooms
+        t.crate(c - 4, W, 10); t.crate(c + 4, W, 10); t.crate(c, W, c + 6); t.crate(6, W, c - 4); t.crate(n - 7, W, c - 4);
+        t.crate(c - 3, W, c + 6); t.crate(c + 3, W, c + 6);
+        t.crate(3, W + 5, 3); t.crate(last - 2, W + 5, 3); t.crate(c, W + 5, 3); t.crate(2, W + 5, 9); t.crate(last - 1, W + 5, 9);
+        t.crate(6, W, n - 5); t.crate(n - 7, W, n - 5);
+    }
+
+    /**
+     * A 9x9 lab sub-room (x1..x2, z1..z2): walls 5 high with a 3-wide doorway in the middle of its north face, a flat roof
+     * at WALK+5. White with 2x2 glass windows (office, ring_chem 3/5) or red brick with darker pilasters (ring_chem 4/6/7).
+     */
+    static void subRoom(Md15LabGen.T t, int x1, int z1, int x2, int z2, boolean brick) {
+        if (!t.area(x1, z1, x2, z2)) return;
+        int mx = (x1 + x2) / 2;
+        for (int x = x1; x <= x2; x++)
+            for (int z = z1; z <= z2; z++) {
+                boolean edge = x == x1 || x == x2 || z == z1 || z == z2;
+                t.s(x, W + 5, z, edge ? (brick ? "red_terracotta" : "smooth_quartz") : (brick ? "gray_concrete" : "light_gray_concrete"));
+                if (!edge) continue;
+                boolean door = z == z1 && Math.abs(x - mx) <= 1;
+                for (int y = W; y < W + 5; y++) {
+                    if (door && y <= W + 2) continue;
+                    int along = (z == z1 || z == z2) ? x - x1 : z - z1;
+                    String st;
+                    if (brick) st = along % 3 == 0 || y == W + 4 ? "red_terracotta" : "red_concrete";
+                    else {
+                        boolean corner = (x == x1 || x == x2) && (z == z1 || z == z2);
+                        boolean win = !corner && (y == W + 1 || y == W + 2) && along % 3 != 0;
+                        st = win ? "glass" : y == W ? "light_gray_concrete" : "white_concrete";
+                    }
+                    t.s(x, y, z, st);
+                }
+            }
+        // inside: a bench along the back wall and a tank (office) or two oak crates (brick lab)
+        if (brick) { woodCrate(t, x1 + 1, z2 - 2, 2); tank(t, x2 - 1, z2 - 1, "lime_concrete", "lime_stained_glass"); tank(t, x2 - 2, z2 - 1, "lime_concrete", "lime_stained_glass"); }
+        else { bench(t, x1 + 1, z2 - 1, x2 - 1, z2 - 1); tank(t, x1 + 1, z1 + 2, "light_blue_concrete", "light_blue_stained_glass"); }
+        hazardFloor(t, mx - 2, z1 - 1, mx + 2, z1 - 1);
     }
 
     /** Server room: rack rows in the four corners, a central console ring round a hologram column. */
