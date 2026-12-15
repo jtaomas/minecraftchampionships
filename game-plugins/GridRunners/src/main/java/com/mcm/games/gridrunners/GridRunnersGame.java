@@ -685,7 +685,7 @@ public final class GridRunnersGame implements McmGame {
             for (Room r : lane.rooms) if (r.state == Room.State.ACTIVE && r.type != RoomType.FINISH) active.add(r);
         }
         if (active.isEmpty()) return false;
-        ctx.broadcast("§7An admin skipped the active room(s) (no points).");
+        ctx.broadcast("§7An admin skipped the active room(s) (no coins).");
         for (Room r : active) roomCompleted(r, true);
         return true;
     }

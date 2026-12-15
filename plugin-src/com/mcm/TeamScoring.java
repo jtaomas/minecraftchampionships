@@ -587,6 +587,11 @@ public class TeamScoring {
         return team == null ? 0 : teamBank.getOrDefault(team, 0);
     }
 
+    /** owner 2026-12-15: every team that holds credited coins (a team's coins stay with it when a member is moved). */
+    public Set<String> bankedTeams() {
+        return new HashSet<>(teamBank.keySet());
+    }
+
     private void bank(UUID id, int delta) {
         if (delta == 0) return;
         String t = playerTeams.get(id);

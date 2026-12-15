@@ -39,6 +39,15 @@ public interface McmGame {
     /** A player joined the server mid-game. Default: the core puts them in spectator mode. Return true if you handled it. */
     default boolean onLateJoin(Player player, McmGameContext ctx) { return false; }
 
+    /**
+     * An admin moves a participant to another team while this game runs. Called before the core changes the team.
+     * Return true if the game moved the player itself (its side lists, scoreboard teams, kit colours); the core then
+     * applies the move at once. Default false: the core holds the move until the game ends (unless the admin adds
+     * "now"), so the game, the sidebar and everyone's screen keep showing the same team.
+     * @param oldSideKey "TEAM:Red" / "SOLO:uuid"   @param newSideKey the same form ("SOLO:uuid" = no team)
+     */
+    default boolean onTeamChange(Player player, String oldSideKey, String newSideKey, McmGameContext ctx) { return false; }
+
     // ---------------------------------------------------------------------------------------------
     // Admin testing hooks (core 3.2.0+). All optional; the defaults mean "not supported".
     // ---------------------------------------------------------------------------------------------

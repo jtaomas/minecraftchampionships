@@ -510,7 +510,7 @@ public final class BattleBoxGame implements McmGame {
                 m.done = true;          // no winner, no points
                 m.result = "skipped by admin";
             }
-            ctx.broadcast(ChatColor.GRAY + "Round " + (round + 1) + " was skipped by an admin (no points).");
+            ctx.broadcast(ChatColor.GRAY + "Round " + (round + 1) + " was skipped by an admin (no coins).");
             phase = Phase.END;
             fillRoundResult();
         }

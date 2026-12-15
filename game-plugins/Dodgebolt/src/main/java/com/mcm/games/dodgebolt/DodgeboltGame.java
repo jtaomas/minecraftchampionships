@@ -671,7 +671,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         if (state != State.COUNTDOWN && state != State.LIVE) return false;
         state = State.ROUND_END;
         clearRoundObjects();
-        ctx.broadcast(ChatColor.GRAY + "Round " + round + " was skipped by an admin (no score, no points).");
+        ctx.broadcast(ChatColor.GRAY + "Round " + round + " was skipped by an admin (no score, no coins).");
         recordRound(-1, "Skipped by an admin", true);
         phaseSeconds = 0;
         secondTick();   // the normal intermission end: startRound()

@@ -493,7 +493,7 @@ final class FindTheButtonGame implements McmGame {
         List<Player> winners = new ArrayList<>();
         for (int i = 0; i < Math.min(3, top.size()); i++) {
             UUID id = top.get(i).getKey();
-            finderLines.add(ChatColor.WHITE + "" + (i + 1) + ". " + names.getOrDefault(id, "?") + "  " + top.get(i).getValue() + " pts");
+            finderLines.add(ChatColor.WHITE + "" + (i + 1) + ". " + names.getOrDefault(id, "?") + "  " + Math.round(top.get(i).getValue() * ctx.coinMultiplier()) + " coins");   // owner 2026-12-15: coins, not points
             Player p = Bukkit.getPlayer(id);
             if (i == 0 && p != null && p.isOnline()) winners.add(p);
         }

@@ -94,18 +94,17 @@ final class EndGameRecap {
      * back to its plain "OVER" line.
      * @param standings add "The current event standings:" (championship games)
      */
-    boolean print(Map<UUID, Integer> startPoints, Map<UUID, Integer> startRaw, double multiplier, boolean standings, Map<String, Integer> overallSides) {
+    boolean print(Map<UUID, Integer> startPoints, Map<UUID, Integer> startRaw, Map<String, Integer> sideDeltas, double multiplier,
+                  boolean standings, Map<String, Integer> overallSides) {
         Map<UUID, Integer> delta = new HashMap<>();
         Map<String, Integer> teamDelta = new LinkedHashMap<>();
         boolean anyCredit = false;
         for (String t : scoring.registeredTeams().values()) if (t != null && !t.isBlank()) teamDelta.putIfAbsent(t, 0);
-        // team rows: coins credited to the team (with boosts / nerf)
-        for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) {
-            int d = e.getValue() - startPoints.getOrDefault(e.getKey(), 0);
-            if (d == 0) continue;
-            if (d > 0) anyCredit = true;
-            String t = scoring.getTeam(e.getKey());
-            if (t != null) teamDelta.merge(t, d, Integer::sum);
+        // team rows: coins credited to the team this game (with boosts / nerf). owner 2026-12-15: from the team bank, so a
+        // player moved mid-game leaves the coins he earned with the team that was credited them
+        for (Map.Entry<String, Integer> e : sideDeltas.entrySet()) {
+            if (e.getValue() > 0) anyCredit = true;
+            if (e.getKey().startsWith("TEAM:")) teamDelta.merge(e.getKey().substring(5), e.getValue(), Integer::sum);
         }
         // owner 2026-12-09: player rows ("Best players in your team", "Top players this game") use RAW coins - no boost, no nerf
         for (Map.Entry<UUID, Integer> e : scoring.getRawStandings()) {

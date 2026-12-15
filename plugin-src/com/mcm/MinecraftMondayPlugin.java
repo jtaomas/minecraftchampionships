@@ -221,6 +221,11 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     private final Map<UUID, Integer> gameStartPoints = new HashMap<>();
     // owner 2026-12-09: raw coins (no boost / nerf) at the start of the game, for the individual "top players" lists
     private final Map<UUID, Integer> gameStartRaw = new HashMap<>();
+    // owner 2026-12-15: team coins at the start of the game, so "this game" team rows count the coins each team was
+    // actually credited (a player moved mid-game leaves his earlier coins with his old team)
+    private final Map<String, Integer> gameStartTeams = new HashMap<>();
+    // owner 2026-12-15: team moves an admin made during a game that cannot move players live; applied when it ends ("" = no team)
+    private final Map<UUID, String> heldTeamMoves = new LinkedHashMap<>();
     private Runnable pendingRevealAfter;
     // Admin testing hooks: the core wait that is running now (round break, intermission, vote, reveal) and how to finish it
     private String pendingWaitLabel;
@@ -877,6 +882,68 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         s.sendMessage(ChatColor.RED + "Teams are locked during the championship." + (s.isOp() ? ChatColor.GRAY + " Ops: /mcm team set <player> <team|none>." : ""));
     }
 
+    /**
+     * owner 2026-12-15 (MCC 4: a player moved mid-game showed his old team on everyone's screen while the server had
+     * the new one). A move of a player who is playing the running game: the game moves him itself if it can
+     * ({@link McmGame#onTeamChange}); otherwise the move waits until the game ends, unless the admin adds "now".
+     * Returns true when the move was held (nothing changed yet).
+     */
+    private boolean holdMidGameMove(CommandSender s, UUID id, String name, String team, boolean now) {
+        if (activeExternal == null || activeCtx == null || !externalParticipants.contains(id)) {
+            heldTeamMoves.remove(id);
+            return false;
+        }
+        String old = scoring.getTeam(id);
+        if (java.util.Objects.equals(old, team)) { heldTeamMoves.remove(id); return false; }
+        String game = activeExternal.displayName();
+        String oldName = old == null ? "no team" : scoring.teamColor(old) + old + " Team" + ChatColor.YELLOW;
+        String newName = team == null ? "no team" : scoring.teamColor(team) + team + " Team" + ChatColor.YELLOW;
+        Player online = Bukkit.getPlayer(id);
+        boolean handled = false;
+        if (online != null) {
+            try {
+                handled = activeExternal.onTeamChange(online, scoring.getSideKey(id), team == null ? "SOLO:" + id : "TEAM:" + team, activeCtx);
+            } catch (Throwable t) { getLogger().log(Level.WARNING, "onTeamChange failed", t); }
+        }
+        if (handled) {
+            heldTeamMoves.remove(id);
+            s.sendMessage(ChatColor.YELLOW + game + " moved " + name + " to " + newName + " in the running game too. The coins they already earned stay with " + oldName + ".");
+            return false;
+        }
+        if (!now) {
+            heldTeamMoves.put(id, team == null ? "" : team);
+            s.sendMessage(ChatColor.YELLOW + name + " is playing " + game + " for " + oldName + ", and this game can't move players mid-game. "
+                    + "They move to " + newName + " when it ends, so the game, the sidebar and everyone's screen keep showing the same team. "
+                    + "Coins they earn until then go to " + oldName + ".");
+            s.sendMessage(ChatColor.GRAY + "To move them right now anyway: /mcm team set " + name + " " + (team == null ? "none" : team) + " force now");
+            return true;
+        }
+        heldTeamMoves.remove(id);
+        hud.markMovedMidGame(name);
+        s.sendMessage(ChatColor.GOLD + "Moved mid-game: name tags and coins switch to " + newName + ChatColor.GOLD + " now, but " + game
+                + " keeps its own team rules (teammates, win check) for " + name + " as " + oldName + ChatColor.GOLD + " until it ends. "
+                + "The coins they already earned stay with " + oldName + ChatColor.GOLD + ".");
+        return false;
+    }
+
+    /** A game ended: apply the team moves that were held for it. */
+    private void applyHeldTeamMoves() {
+        hud.clearMovedMidGame();
+        if (heldTeamMoves.isEmpty()) return;
+        Map<UUID, String> moves = new LinkedHashMap<>(heldTeamMoves);
+        heldTeamMoves.clear();
+        for (Map.Entry<UUID, String> e : moves.entrySet()) {
+            String team = e.getValue().isEmpty() ? null : e.getValue();
+            scoring.setTeam(e.getKey(), team);
+            String name = scoring.nameOf(e.getKey());
+            String tn = team == null ? "no team" : scoring.teamColor(team) + team + " Team" + ChatColor.YELLOW;
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (p != null) p.sendMessage(ChatColor.YELLOW + "An admin put you on " + tn + ".");
+            for (Player op : Bukkit.getOnlinePlayers()) if (op.isOp()) op.sendMessage(ChatColor.GRAY + "Held team move done: " + name + " is now on " + tn + ChatColor.GRAY + ".");
+        }
+        refreshTeamViews();
+    }
+
     private void refreshTeamViews() {
         scoring.applyTabNames();
         refreshLobbyItems();
@@ -1011,13 +1078,18 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 refreshTeamViews();
             }
             case "set" -> {
-                if (args.length < 4) { s.sendMessage(ChatColor.YELLOW + "Usage: /mcm team set <player> <team|none> [force]"); return; }
+                if (args.length < 4) { s.sendMessage(ChatColor.YELLOW + "Usage: /mcm team set <player> <team|none> [force] [now]"); return; }
                 UUID id = scoring.findByName(args[2]);
                 if (id == null) { s.sendMessage(ChatColor.RED + "Unknown player: " + args[2] + " (they must have joined once)."); return; }
                 String name = scoring.nameOf(id);
                 Player online = Bukkit.getPlayer(id);
-                boolean force = args.length > 4 && args[4].equalsIgnoreCase("force");
+                boolean force = false, now = false;
+                for (int i = 4; i < args.length; i++) {
+                    if (args[i].equalsIgnoreCase("force")) force = true;
+                    else if (args[i].equalsIgnoreCase("now")) now = true;
+                }
                 if (args[3].equalsIgnoreCase("none") || args[3].equalsIgnoreCase("solo")) {
+                    if (holdMidGameMove(s, id, name, null, now)) return;
                     scoring.setTeam(id, null);
                     s.sendMessage(ChatColor.GREEN + name + " has no team now.");
                 } else {
@@ -1032,6 +1104,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                         s.sendMessage(ChatColor.RED + name + " is staff/spectator (/mcm spectate off first).");
                         return;
                     }
+                    if (!force && scoring.isFullFor(id, team)) {
+                        s.sendMessage(ChatColor.RED + team + " is full (" + scoring.registeredCount(team) + "/" + scoring.getMaxTeamSize()
+                                + " registered, online or not). Remove someone first or add 'force'.");
+                        return;
+                    }
+                    if (holdMidGameMove(s, id, name, team, now)) return;
                     if (!force && !scoring.trySetTeam(id, team)) {
                         s.sendMessage(ChatColor.RED + team + " is full (" + scoring.registeredCount(team) + "/" + scoring.getMaxTeamSize()
                                 + " registered, online or not). Remove someone first or add 'force'.");
@@ -2328,7 +2406,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         boolean recapped = false;
         if (getConfig().getBoolean("recap.enabled", true)) {
             try {
-                recapped = recap.print(gameStartPoints, gameStartRaw, recapMult, wasChampionship, overallSideTotals());
+                recapped = recap.print(gameStartPoints, gameStartRaw, gameSideDeltas(), recapMult, wasChampionship, overallSideTotals());
             } catch (RuntimeException ex) { getLogger().log(Level.WARNING, "end-of-game recap failed", ex); }
         }
         if (!recapped) broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + finishedName + " is over! (" + reason + ")");
@@ -4468,10 +4546,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             coins.putAll(totals);
         } else {
             for (String k : totals.keySet()) coins.put(k, 0);
-            for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) {
-                int d = e.getValue() - gameStartPoints.getOrDefault(e.getKey(), 0);
-                if (d != 0) coins.merge(scoring.getSideKey(e.getKey()), d, Integer::sum);
-            }
+            coins.putAll(gameSideDeltas());
         }
         LinkedHashMap<String, Integer> ranked = new LinkedHashMap<>();
         coins.entrySet().stream().sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
@@ -5093,6 +5168,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         activeCtx = null;
         scoring.clearOpponents();
         try { g.stop(); } catch (Throwable t) { getLogger().log(Level.SEVERE, "Game '" + g.id() + "' failed to stop cleanly", t); }
+        applyHeldTeamMoves();
     }
 
     @EventHandler
@@ -5108,6 +5184,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             scoring.clearOpponents();
             championshipMode = false;
             returnToLobby(ChatColor.RED + "The running game's plugin was disabled. Returned to lobby.");
+            applyHeldTeamMoves();
         }
     }
 
@@ -5333,6 +5410,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                     activeCtx = null;
                     finishedNameOverride = game.displayName();
                     endCurrentEvent(reason == null ? "Finished" : reason);
+                    applyHeldTeamMoves();   // after the recap / results, which still show the game's teams
                 }
             };
             if (Bukkit.isPrimaryThread()) end.run();
@@ -5349,13 +5427,21 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) gameStartPoints.put(e.getKey(), e.getValue());
         gameStartRaw.clear();
         for (Map.Entry<UUID, Integer> e : scoring.getRawStandings()) gameStartRaw.put(e.getKey(), e.getValue());
+        gameStartTeams.clear();
+        for (String t : scoring.bankedTeams()) gameStartTeams.put(t, scoring.getTeamPoints(t));
     }
 
-    /** Sum of points per side key, highest first. */
+    /**
+     * Coins per side key: a team is its credited (boosted) team total, a solo player his own coins.
+     * owner 2026-12-15: teams come from the team bank, not from summing the current members, so a player moved to
+     * another team does not take the coins he earned for his old team with him.
+     */
     private LinkedHashMap<String, Integer> overallSideTotals() {
         Map<String, Integer> m = new HashMap<>();
         for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) {
-            m.merge(scoring.getSideKey(e.getKey()), e.getValue(), Integer::sum);
+            String k = scoring.getSideKey(e.getKey());
+            if (k.startsWith("TEAM:")) m.putIfAbsent(k, scoring.getTeamPoints(k.substring(5)));
+            else m.merge(k, e.getValue(), Integer::sum);
         }
         LinkedHashMap<String, Integer> out = new LinkedHashMap<>();
         m.entrySet().stream().sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
@@ -5388,12 +5474,27 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         return out;
     }
 
-    private void computeGamePlacements(List<String> keys, List<String> details) {
+    /**
+     * Coins each side earned this game: teams = coins credited to the team since the game started (boosted), solo
+     * players = their own coins. owner 2026-12-15: credited team, not the team a player is on at the end.
+     */
+    private Map<String, Integer> gameSideDeltas() {
         Map<String, Integer> delta = new HashMap<>();
-        for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) {
-            int d = e.getValue() - gameStartPoints.getOrDefault(e.getKey(), 0);
-            if (d != 0) delta.merge(scoring.getSideKey(e.getKey()), d, Integer::sum);
+        for (String t : scoring.bankedTeams()) {
+            int d = scoring.getTeamPoints(t) - gameStartTeams.getOrDefault(t, 0);
+            if (d != 0) delta.put("TEAM:" + t, d);
         }
+        for (Map.Entry<UUID, Integer> e : scoring.getIndividualStandings()) {
+            String k = scoring.getSideKey(e.getKey());
+            if (k.startsWith("TEAM:")) continue;
+            int d = e.getValue() - gameStartPoints.getOrDefault(e.getKey(), 0);
+            if (d != 0) delta.merge(k, d, Integer::sum);
+        }
+        return delta;
+    }
+
+    private void computeGamePlacements(List<String> keys, List<String> details) {
+        Map<String, Integer> delta = gameSideDeltas();
         List<Map.Entry<String, Integer>> ranked = new ArrayList<>(delta.entrySet());
         ranked.removeIf(e -> e.getValue() <= 0);
         ranked.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));

@@ -107,6 +107,8 @@ final class TgttosGame implements McmGame {
 
     private final Map<UUID, Racer> racers = new LinkedHashMap<>();
     private final Map<String, List<UUID>> sideMembers = new LinkedHashMap<>();
+    /** owner 2026-12-15: each side's credited (boosted) coins when the game started, for the end-of-game team ranking. */
+    private final Map<String, Integer> sideStart = new HashMap<>();
     /** owner 2026-12-12: this round's finish times (ms since GO), fastest first, for the round-end top 5. */
     private final Map<UUID, Long> roundTimes = new LinkedHashMap<>();
     private final List<UUID> finishOrder = new ArrayList<>();
@@ -227,6 +229,8 @@ final class TgttosGame implements McmGame {
             for (Player p : e.getValue()) ids.add(p.getUniqueId());
             sideMembers.put(e.getKey(), ids);
         }
+        sideStart.clear();
+        for (String k : ctx.sides().keySet()) sideStart.put(k, ctx.sidePoints(k));
         tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::onTick, 1L, 1L);
         secondTask = Bukkit.getScheduler().runTaskTimer(plugin, this::onSecond, 20L, 20L);
         ctx.broadcast("§6§lTo Get To The Other Side §7- " + s.rounds + " rounds. Cross the map and §ewhack a chicken§7!");
@@ -457,8 +461,8 @@ final class TgttosGame implements McmGame {
             if (!mf.refills.isEmpty()) ft.append(" §6Gold rings refill rockets.");
             if (!mf.depots.isEmpty()) ft.append(" §bLost your boat? Depots give a fresh one.");
             if (!mf.checkpoints.isEmpty()) ft.append(" §bCheckpoints save your progress.");
-            if (!mf.gates.isEmpty() && s.bonusEnabled) ft.append(" §aLime = easy§7, §6orange = medium +" + s.tierPoints(1) + "§7, §cred = hard +" + s.tierPoints(2)
-                    + " §7per section (best per section, max " + s.bonusCap + ", paid if you finish)!");
+            if (!mf.gates.isEmpty() && s.bonusEnabled) ft.append(" §aLime = easy§7, §6orange = medium +" + coins(s.tierPoints(1)) + "§7, §cred = hard +" + coins(s.tierPoints(2))
+                    + " §7per section (best per section, max " + coins(s.bonusCap) + " coins, paid if you finish)!");
             if (mf.crashKills && s.crashKills) ft.append(" §cCrashing into a wall or a hard landing sends you back to your checkpoint!");
             if (!mf.movers.isEmpty() || !mf.toggles.isEmpty()) ft.append(" §cMind the moving traps.");
         }
@@ -534,15 +538,15 @@ final class TgttosGame implements McmGame {
         for (int i = 0; !timesShown && i < Math.min(5, finishOrder.size()); i++) {
             Racer r = racers.get(finishOrder.get(i));
             sb.append("\n §e").append(ordinal(i + 1)).append(" §f").append(r.name);
-            if (r.roundBonus > 0) sb.append(" §6+").append(r.roundBonus).append(" line");
+            if (r.roundBonus > 0) sb.append(" §6+").append(coins(r.roundBonus)).append(" line");
         }
         List<String> bl = new ArrayList<>();
-        for (UUID id : finishOrder) { Racer r = racers.get(id); if (r != null && r.roundBonus > 0) bl.add(r.name + " +" + r.roundBonus); }
+        for (UUID id : finishOrder) { Racer r = racers.get(id); if (r != null && r.roundBonus > 0) bl.add(r.name + " +" + coins(r.roundBonus)); }
         if (!bl.isEmpty()) sb.append("\n §6Line bonus: §e").append(String.join("§7, §e", bl));
         int dnf = 0;
         for (Player p : online) { Racer r = racers.get(p.getUniqueId()); if (r != null && !r.finished) dnf++; }
         if (finishOrder.isEmpty()) sb.append("\n §7Nobody made it to the other side.");
-        if (dnf > 0) sb.append("\n §8").append(dnf).append(" did not finish (0 points)");
+        if (dnf > 0) sb.append("\n §8").append(dnf).append(" did not finish (0 coins)");
         String extra = sb.toString().strip();
         if (!extra.isEmpty()) ctx.broadcast(extra);
         wholeTeamLine();
@@ -568,22 +572,24 @@ final class TgttosGame implements McmGame {
 
     private void finalResults() {
         phase = Phase.RESULTS;
+        // owner 2026-12-15: team ranking = coins credited to each team this game (with the short-team boost),
+        // the same numbers as the sidebar and the end-of-game recap
         Map<String, Integer> sidePts = new HashMap<>();
-        for (Racer r : racers.values()) sidePts.merge(r.side, r.points, Integer::sum);
+        for (Racer r : racers.values()) if (r.side != null) sidePts.put(r.side, ctx.sidePoints(r.side) - sideStart.getOrDefault(r.side, 0));
         List<String> order = new ArrayList<>(sidePts.keySet());
         order.sort((a, b) -> Integer.compare(sidePts.get(b), sidePts.get(a)));
         List<String> det = new ArrayList<>();
-        for (String k : order) det.add(sidePts.get(k) + " pts");
+        for (String k : order) det.add(sidePts.get(k) + " coins");
         List<Racer> top = new ArrayList<>(racers.values());
         top.sort((a, b) -> Integer.compare(b.points, a.points));
         // owner 2026-12-15: keep this top-5 list (owner likes it)
-        StringBuilder sb = new StringBuilder("§6§lTGTTOS - final §7(points this game):");
+        StringBuilder sb = new StringBuilder("§6§lTGTTOS - final §7(coins this game):");
         for (int i = 0; i < Math.min(5, top.size()); i++)
-            sb.append("\n §e#").append(i + 1).append(" §f").append(top.get(i).name).append(" §7- §a").append(top.get(i).points);
+            sb.append("\n §e#").append(i + 1).append(" §f").append(top.get(i).name).append(" §7- §6").append(coins(top.get(i).points));
         ctx.broadcast(sb.toString());
         for (Player p : participants()) {
             Racer r = racers.get(p.getUniqueId());
-            if (r != null) p.sendMessage("§7Your rounds: " + placesText(r) + " §8| §7points: §a" + r.points);
+            if (r != null) p.sendMessage("§7Your rounds: " + placesText(r) + " §8| §7coins: §6" + coins(r.points));
         }
         if (fastTest()) { delay(10, this::endGame); return; }
         revealTask = McmFx.placementReveal(plugin, ctx, order, det, () -> { revealTask = null; endGame(); });
@@ -835,7 +841,7 @@ final class TgttosGame implements McmGame {
     private String bonusText(Racer r) {
         List<String> l = new ArrayList<>();
         for (Map.Entry<String, Integer> e : r.bonus.entrySet()) l.add(e.getKey() + " " + TIER_NAME[Math.min(3, e.getValue())]);
-        return String.join(", ", l) + (bonusTotal(r) >= s.bonusCap ? ", capped at " + s.bonusCap : "");
+        return String.join(", ", l) + (bonusTotal(r) >= s.bonusCap ? ", capped at " + coins(s.bonusCap) : "");
     }
 
     /** Does the segment a-b (local) pass through the box (block-inclusive region)? */
@@ -1721,6 +1727,31 @@ final class TgttosGame implements McmGame {
      * the current map's overview point, confined to its play box. Between rounds (map still loading) the core default
      * is used; participants are placed automatically when the next round starts.
      */
+    /** owner 2026-12-15: a racer's own coins (the game's points times the game's coin multiplier; no team boost). */
+    private int coins(int pts) {
+        return (int) Math.round(pts * (ctx == null ? 1.0 : ctx.coinMultiplier()));
+    }
+
+    /**
+     * owner 2026-12-15: an admin moved a player to another team mid-game. The race only keeps a racer's side (team
+     * finish bonus, colours), so it moves him at once; coins he already earned stay with his old team.
+     */
+    @Override
+    public boolean onTeamChange(Player p, String oldSideKey, String newSideKey, McmGameContext c) {
+        if (!running) return false;
+        if (newSideKey != null && ctx != null) sideStart.putIfAbsent(newSideKey, ctx.sidePoints(newSideKey));
+        Racer r = racers.get(p.getUniqueId());
+        if (r == null) return true;
+        if (r.side != null) { List<UUID> old = sideMembers.get(r.side); if (old != null) old.remove(p.getUniqueId()); }
+        r.side = newSideKey;
+        if (newSideKey != null) {
+            List<UUID> ids = sideMembers.computeIfAbsent(newSideKey, k -> new ArrayList<>());
+            if (!ids.contains(p.getUniqueId())) ids.add(p.getUniqueId());
+        }
+        plugin.getLogger().info("TGTTOS team change: " + p.getName() + " " + oldSideKey + " -> " + newSideKey);
+        return true;
+    }
+
     @Override
     public boolean onLateJoin(Player p, McmGameContext c) {
         if (!running || data == null || cur == null || world == null) return false;
@@ -1849,9 +1880,9 @@ final class TgttosGame implements McmGame {
             else if (phase == Phase.PRE) msg = "§7Map: §f" + cur.map.displayName();   // countdown lives on the top bar only
             else if (phase == Phase.RUNNING && r.finished) msg = "§aFinished " + ordinal(r.places[round - 1]) + " §8| §7Rounds: " + placesText(r);
             else if (phase == Phase.RUNNING) msg = (s.kEnabled ? "§7Karma: " + karmaText(r) + " §8| " : "")
-                    + (fx != null && !fx.features().gates.isEmpty() && s.bonusEnabled ? "§6Line bonus §f" + bonusTotal(r) + "§7/" + s.bonusCap + " §8| " : "")
+                    + (fx != null && !fx.features().gates.isEmpty() && s.bonusEnabled ? "§6Line bonus §f" + coins(bonusTotal(r)) + "§7/" + coins(s.bonusCap) + " §8| " : "")
                     + "§7Rounds: " + placesText(r);
-            else msg = "§7Rounds: " + placesText(r) + " §8| §7Points: §a" + r.points;
+            else msg = "§7Rounds: " + placesText(r) + " §8| §7Coins: §6" + coins(r.points);
             McmFx.actionBar(p, msg);
         }
     }
@@ -1955,7 +1986,7 @@ final class TgttosGame implements McmGame {
             for (Racer r : racers.values()) if (round >= 1 && round <= r.places.length) r.places[round - 1] = 0;
             roundPts.clear(); roundSidePts.clear(); sideShare.clear();
             finishOrder.clear();
-            ctx.broadcast("§c§lRound " + round + " skipped by an admin §7(no points).");
+            ctx.broadcast("§c§lRound " + round + " skipped by an admin §7(no coins).");
             for (Player p : participants()) {
                 Racer r = racers.get(p.getUniqueId());
                 if (p.isInsideVehicle()) p.leaveVehicle();

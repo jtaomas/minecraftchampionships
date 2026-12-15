@@ -575,6 +575,11 @@ final class McmHud {
         return sb;
     }
 
+    /** owner 2026-12-15: players an admin moved mid-game with "now": their name tag follows the new team even while the game's own team still lists them. */
+    private final java.util.Set<String> movedMidGame = new java.util.HashSet<>();
+    void markMovedMidGame(String name) { if (name != null) movedMidGame.add(name); }
+    void clearMovedMidGame() { movedMidGame.clear(); }
+
     void nametags(Player viewer) {
         try {
             Scoreboard sb = viewer.getScoreboard();
@@ -593,7 +598,8 @@ final class McmHud {
                 }
                 org.bukkit.scoreboard.Team owner = sb.getEntryTeam(o.getName());
                 if (owner != null && !owner.getName().startsWith("mcmn_")) {
-                    boolean collisionOnly = owner.getName().equals("tg_nc");   // Race / TGTTOS no-collision team
+                    boolean collisionOnly = owner.getName().equals("tg_nc")   // Race / TGTTOS no-collision team
+                            || movedMidGame.contains(o.getName());              // moved mid-game: show the team the server has
                     if (!collisionOnly) {
                         if (sameMccTeam(owner)) {
                             owner.prefix(teamIcon(t, true).append(Component.space()));

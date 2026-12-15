@@ -813,7 +813,7 @@ public final class WizardBattleGame implements McmGame {
             Integer place = sidePlace.get(e.getValue());
             if (place != null) p.sendMessage(ChatColor.YELLOW + "You finished in " + ordinal(place) + " place!");
             p.sendMessage(ChatColor.YELLOW + "You eliminated " + kills.getOrDefault(e.getKey(), 0) + " opponent" + (kills.getOrDefault(e.getKey(), 0) == 1 ? "" : "s") + ".");
-            p.sendMessage(ChatColor.YELLOW + "You earned " + earned.getOrDefault(e.getKey(), 0) + " points this round.");
+            p.sendMessage(ChatColor.YELLOW + "You earned " + Math.round(earned.getOrDefault(e.getKey(), 0) * ctx.coinMultiplier()) + " coins this round.");
         }
         McmFx.sound(everyone, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         List<Player> winnerPlayers = new ArrayList<>();
