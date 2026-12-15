@@ -227,6 +227,7 @@ final class Md15Meltdown {
 
     private void enterWarn(Md15Zone z) {
         z.stage = Md15Zone.Stage.WARN;
+        g.sirens.activate(z);                                  // owner 2026-12-15: door sirens light up, spin and wail
         for (Player p : playersIn(z)) {
             McmFx.title(p, "", "§6§l⚠ §cMELTDOWN WARNING §6§l⚠", 5, 50, 10);
             g.alarm(p, true);
@@ -318,6 +319,7 @@ final class Md15Meltdown {
 
     private void enterGone(Md15Zone z) {
         z.stage = Md15Zone.Stage.GONE;
+        g.sirens.remove(z);
         sweeps.add(new Sweep(z));
         g.crates.removeZone(z.id);
         g.combat.beginBatch();
@@ -396,6 +398,7 @@ final class Md15Meltdown {
             if (d.rows >= h) {
                 d.state = DoorState.SHUT;
                 g.gameSoundAt(new Location(g.world, box.cx(), box.y1() + 1, box.cz()), "door_close", 1.2f, 64);   // pack: the shutter slams home
+                g.sirens.onDoorShut(d);                                // owner 2026-12-15: the room's last door: heavy clank
             }
         }
     }

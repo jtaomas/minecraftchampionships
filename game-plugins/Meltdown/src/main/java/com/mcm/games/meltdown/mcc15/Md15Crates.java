@@ -33,6 +33,8 @@ final class Md15Crates {
     /** Per zone: walkable cells a crate may go on, computed once per game. */
     private final Map<String, List<int[]>> candidates = new HashMap<>();
     final Map<Long, Crate> crates = new LinkedHashMap<>();
+    /** owner 2026-12-15: the coin-crate model over each crate block (pack players; pack-less see the raw gold block). */
+    private final Map<Long, org.bukkit.entity.ItemDisplay> skins = new HashMap<>();
     /** Capture groups still behind their barrier ("CP_N".., "CORE"). */
     final Set<String> locked = new HashSet<>();
     private final Map<String, List<Block>> shells = new HashMap<>();
@@ -47,6 +49,8 @@ final class Md15Crates {
     }
 
     void resetRound() {
+        for (org.bukkit.entity.ItemDisplay d : skins.values()) d.remove();
+        skins.clear();
         crates.clear();
         locked.clear();
         shells.clear();
@@ -173,7 +177,29 @@ final class Md15Crates {
 
     private void place(World w, int x, int y, int z, String group, String zone) {
         g.journal.set(w.getBlockAt(x, y, z), CRATE);
-        crates.put(Md15Journal.key(x, y, z), new Crate(x, y, z, group, zone));
+        long k = Md15Journal.key(x, y, z);
+        crates.put(k, new Crate(x, y, z, group, zone));
+        // owner 2026-12-15: gold coin crate (meltdown_refs/coin_crate_1.png, coin_crate_2.png), a hair bigger than the block
+        org.bukkit.entity.ItemDisplay old = skins.remove(k);
+        if (old != null) old.remove();
+        skins.put(k, Md15Displays.spawn(w, new org.bukkit.Location(w, x + 0.5, y + 0.5, z + 0.5),
+                Md15Displays.item(CRATE, Md15Displays.CRATE), Md15Displays.tf(0, 0, 0, new org.joml.Quaternionf(), 1.004f, 1.004f, 1.004f),
+                Md15Displays.lightAround(w, x, y, z)));
+    }
+
+    private void dropSkin(long k) {
+        org.bukkit.entity.ItemDisplay d = skins.remove(k);
+        if (d != null) d.remove();
+    }
+
+    /** owner 2026-12-15: every second: no crate model may outlive its crate (melts, zone removal, anything missed). */
+    void sweepSkins() {
+        skins.entrySet().removeIf(e -> {
+            Crate c = crates.get(e.getKey());
+            boolean keep = c != null && e.getValue().isValid() && g.world != null && g.world.getBlockAt(c.x(), c.y(), c.z()).getType() == CRATE;
+            if (!keep) e.getValue().remove();
+            return !keep;
+        });
     }
 
     void unlockCapturePoints() {
@@ -207,9 +233,12 @@ final class Md15Crates {
 
     int total() { return crates.size(); }
 
-    void onMelted(int x, int y, int z) { crates.remove(Md15Journal.key(x, y, z)); }
+    void onMelted(int x, int y, int z) { long k = Md15Journal.key(x, y, z); crates.remove(k); dropSkin(k); }
 
-    void removeZone(String zoneId) { crates.values().removeIf(c -> c.zone().equals(zoneId)); }
+    void removeZone(String zoneId) {
+        crates.values().removeIf(c -> c.zone().equals(zoneId));
+        sweepSkins();
+    }
 
     // ================================================================== telepickaxe
 
@@ -343,6 +372,7 @@ final class Md15Crates {
         if (c == null || !mayMine(p, c, false)) return;
         Block b = e.getBlock();
         crates.remove(Md15Journal.key(c.x(), c.y(), c.z()));
+        dropSkin(Md15Journal.key(c.x(), c.y(), c.z()));
         g.journal.set(b, Material.AIR);
         mined.merge(p.getUniqueId(), 1, Integer::sum);
         Md15Teams.Side s = g.teams.side(p.getUniqueId());

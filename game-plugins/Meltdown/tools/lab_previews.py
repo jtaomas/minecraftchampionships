@@ -53,7 +53,7 @@ def sh(cmd):
 def build():
     os.makedirs(CLS, exist_ok=True)
     sh([java("javac"), "-d", CLS, os.path.join(SRC, "Md15LabGen.java"), os.path.join(SRC, "Md15LabRooms.java"),
-        os.path.join(HERE, "LabPreview.java")])
+        os.path.join(SRC, "Md15CentralRoom.java"), os.path.join(HERE, "LabPreview.java")])
     return sh([java("java"), "-cp", CLS, "LabPreview", OUT])
 
 

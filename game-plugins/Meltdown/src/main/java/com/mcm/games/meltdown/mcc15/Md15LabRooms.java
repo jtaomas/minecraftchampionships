@@ -336,7 +336,8 @@ final class Md15LabRooms {
         // 12 white columns on the floor just outside the rim (not where a blade lands), up to the roof
         for (int a = 0; a < 12; a++) {
             double ang = Math.toRadians(15 + 30 * a);
-            int x = c + (int) Math.round(19 * Math.cos(ang)), z = c + (int) Math.round(19 * Math.sin(ang));
+            double cr = n / 2.0 - 3.5;                       // owner 2026-12-15: 19 at the old 45-wide core, scales with CS
+            int x = c + (int) Math.round(cr * Math.cos(ang)), z = c + (int) Math.round(cr * Math.sin(ang));
             if (!ledge[x][z] || bladeEnd(x, z, c)) continue;
             for (int y = W; y < top; y++)
                 t.s(x, y, z, y == gy || y == gy + 1 ? "light_gray_concrete" : y == top - 1 ? "gray_concrete" : "white_concrete");
@@ -374,7 +375,8 @@ final class Md15LabRooms {
         int d = Math.min(Math.min(x, z), Math.min(n - 1 - x, n - 1 - z));
         if (d <= 3) return true;
         int dx = x - c, dz = z - c;
-        if (dx * dx + dz * dz >= 306) return true;          // 17.5^2 = 306.25
+        double rr = (n - 10) / 2.0;                           // owner 2026-12-15: pit radius scales with the core (17.5 at 45, 12.5 at 35)
+        if (dx * dx + dz * dz >= rr * rr) return true;
         boolean midX = x >= c - 4 && x <= c + 4, midZ = z >= c - 4 && z <= c + 4;
         return midX && (z <= 7 || z >= n - 8) || midZ && (x <= 7 || x >= n - 8);
     }

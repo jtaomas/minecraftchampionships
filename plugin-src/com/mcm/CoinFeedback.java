@@ -121,7 +121,7 @@ final class CoinFeedback {
         if (name == null) name = "";
         String word = freeze ? "FREEZE!" : "ELIMINATION!";
         String title = (tier == 1 ? "" : tier == 2 ? "DOUBLE " : "TRIPLE ") + word;
-        char icon = freeze ? Callout.FREEZE : tier == 1 ? Callout.SINGLE : tier == 2 ? Callout.DOUBLE : Callout.TRIPLE;
+        char icon = freeze ? (tier == 1 ? Callout.FREEZE : tier == 2 ? Callout.FREEZE2 : Callout.FREEZE3) : tier == 1 ? Callout.SINGLE : tier == 2 ? Callout.DOUBLE : Callout.TRIPLE;
         killChime(killer);
         int team = victimTeam == null ? -1 : Math.max(-1, McmHud.teamIndex(victimTeam));
         show(killer, new Callout.Spec(icon, freeze ? Callout.CYAN : Callout.RED, title, name, team));

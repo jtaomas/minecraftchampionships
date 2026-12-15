@@ -85,6 +85,13 @@ mcc15:
     freeze-seconds: 10
     mob-damage: 3.0
   pack-sounds: true               # mcc15:md.* sounds from the live pack (PACK_ASSETS.md); players without the pack hear vanilla sounds
+  brittle-ice:                    # owner 2026-12-15: MCC Absolute Zero brittle ice patches (laboratory floors over the lava)
+    enabled: true
+    patches: 14                   # 2x2..3x3 patches per round in outer/inner/arm rooms (not spawns, capture labs, core, door lanes)
+    crack-ticks: 24               # vanilla brittle ice: one crack stage per 24 ticks stood on; 4 stages, then it breaks
+  minimap:                        # owner 2026-12-15: top-left room minimap (pack players on 1.21/1.21.1 clients)
+    enabled: true                 # owner 2026-12-15: the pack's HUD text shader (overlay_hud.py) carries the minimap line
+    top: 24                       # GUI px from the top of the screen (below the core's team row)
   debug: false
   coins:
     crate: 10                     # MCC: team pool per coin crate

@@ -353,9 +353,8 @@ lighting (`startMelt` - lamps use `journal.set(lamp, litData)`) with journal cal
 5. `roundClock == round-seconds` -> `phase = OVERTIME`, top bar `OVERTIME!`.
 6. `checkRoundEnd()` (also called right after any elimination):
    - `aliveSides = sides not eliminated with >= 1 alive member`.
-   - If `initialSides >= 2` and `aliveSides.size() <= 1`: end now, **unless** exactly one side is alive, the core crates
-     are accessible (t >= 200) and core crates remain -> keep running until they are mined, the core is GONE, or that
-     side dies (MCC trivia). Note the remaining side keeps mining in that case.
+   - If `initialSides >= 2` and `aliveSides.size() <= 1`: end now. (owner 2026-12-15: the old exception "one side left
+     but core crates remain -> keep running" is gone; the last team must not mine the core alone.)
    - If `initialSides == 1` (solo test): end when that side is eliminated or CORE is GONE.
    - If CORE is GONE: everyone still alive is eliminated by the melt (falls into lava) - they get the tied placement.
 7. `endRound()`: `phase = ROUND_END`; pay placements for still-alive sides (all alive sides tie for place 1..k:

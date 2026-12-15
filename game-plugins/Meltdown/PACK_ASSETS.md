@@ -131,3 +131,17 @@ p.sendActionBar(heat);
 ```
 
 Wiring checklist: (1) track pack state with `PlayerResourcePackStatusEvent` -> `McmFx.packLoaded` (the core already does); (2) every sound call needs a vanilla fallback; (3) glyph text only for `McmFx.hasPack(p)` players; (4) models/CMDs are harmless without the pack (players just see the base item).
+
+## owner 2026-12-15: Meltdown HUD / model assets (resourcepack/src/meltdown_hud.py)
+
+| What | Base item | custom_model_data | Model | Java |
+|---|---|---|---|---|
+| Coin crate skin (item display over the raw gold block) | raw_gold_block | 15601 | mcmmd:item/coin_crate | Md15Crates / Md15Displays.CRATE |
+| Door siren bracket / lens off / lens lit | red_stained_glass | 15610 / 15611 / 15612 | mcmmd:item/siren_* | Md15Sirens |
+| Frozen-player ice block (1 x 1.875) | ice | 15620 | mcmmd:item/frozen_ice | Md15Combat.spawnIce |
+
+Fonts: `mcmmd:chat` (E000 game icon, E001 sword, E002 ice; Md15Chat), `mcmmd:minimap` (Md15Minimap; needs the HUD shader
+line `MINIMAP_GLSL` in overlay_hud.py, then `mcc15.minimap.enabled: true`). Callout: `mcc:callout/icon_freeze` redrawn,
+new E007/E008 (double/triple freeze, for the core). Sounds: `mcc.meltdown.alarm`, `mcc.meltdown.room_shut`
+(resourcepack/sounds_game/meltdown, `python resourcepack/src/meltdown_hud.py --sounds` then add_game_sounds.py).
+Pack order: `meltdown_hud.py --write` after callout_pack/overlay_hud (it rewrites mcc:callout.json's freeze entries).

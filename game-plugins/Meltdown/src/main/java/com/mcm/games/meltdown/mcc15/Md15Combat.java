@@ -17,7 +17,6 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Campfire;
-import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -44,7 +43,7 @@ final class Md15Combat {
     static final class Frozen {
         final UUID shooter;
         final ItemStack[] saved;
-        BlockDisplay ice;
+        Display ice;
         double heat;
         boolean heating;
         Frozen(UUID shooter, ItemStack[] saved) { this.shooter = shooter; this.saved = saved; }
@@ -78,6 +77,8 @@ final class Md15Combat {
     final Map<UUID, Integer> heatersPlaced = new HashMap<>();
     /** Round clock at which a player went out this round (absent = still alive). */
     final Map<UUID, Integer> diedAt = new HashMap<>();
+    /** owner 2026-12-15: players this player froze who were then eliminated this round (round chat summary "Eliminated N"). */
+    final Map<UUID, Integer> roundElims = new HashMap<>();
 
     /** Side wipes collected during a batch so sides wiped in the same tick tie. */
     private final List<Md15Teams.Side> pendingWipes = new ArrayList<>();
@@ -93,6 +94,7 @@ final class Md15Combat {
         heaterOf.clear();
         heaterReturnAt.clear();
         diedAt.clear();
+        roundElims.clear();
         pendingWipes.clear();
         batchDepth = 0;
     }
@@ -137,6 +139,7 @@ final class Md15Combat {
         g.world.spawnParticle(Particle.SNOWFLAKE, v.getLocation().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.05);
         freezes.merge(sid, 1, Integer::sum);
         frozenCount.merge(vid, 1, Integer::sum);
+        try { g.ctx.hudDeath(vid); } catch (NoSuchMethodError | AbstractMethodError ignored) { }   // owner 2026-12-15: core HUD deaths
         String vn = t.names.getOrDefault(vid, v.getName());
         if (g.freezeCoins() != 0) g.ctx.addKillCoins(sid, g.freezeCoins(), vid, vn, "You froze " + vn + "!");
         else s.playSound(s.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.6f);
@@ -149,18 +152,15 @@ final class Md15Combat {
         checkSideWipe(side);
     }
 
-    private BlockDisplay spawnIce(Location at) {
-        Location l = at.clone();
-        l.setYaw(0f);
-        l.setPitch(0f);
-        return g.world.spawn(l, BlockDisplay.class, d -> {
-            d.setBlock(Material.ICE.createBlockData());
-            d.setTransformation(new Transformation(new Vector3f(-0.45f, 0f, -0.45f), new AxisAngle4f(),
-                    new Vector3f(0.9f, 1.9f, 0.9f), new AxisAngle4f()));
-            d.setPersistent(false);
-            d.setTeleportDuration(2);
-            d.addScoreboardTag(FX_TAG);
-        });
+    /**
+     * owner 2026-12-15: the frozen player's ice block, 1:1 with meltdown_refs/frozen_player_ice_block.png: one player-sized
+     * (1 x 1.875) translucent block, light-blue/white crystal with white cracks and a pink/purple tint at the bottom, lit
+     * full bright so the edges glow; the player stays faintly visible inside. Pack model mcmmd:item/frozen_ice on ICE
+     * (custom_model_data 15620, translucent like ice); pack-less players see a stretched vanilla ice block as before.
+     */
+    private Display spawnIce(Location at) {
+        return Md15Displays.spawn(g.world, at.clone().add(0, 0.9375, 0), Md15Displays.item(Material.ICE, Md15Displays.FROZEN_ICE),
+                Md15Displays.tf(0, 0, 0, new org.joml.Quaternionf(), 1.0f, 1.875f, 1.0f), new Display.Brightness(15, 15));
     }
 
     /** Fast tick: ice blocks follow their player (they still fall), vanilla powder-snow vignette stays on. */
@@ -172,7 +172,7 @@ final class Md15Combat {
             Frozen f = e.getValue();
             if (f.ice == null || !f.ice.isValid()) f.ice = spawnIce(p.getLocation());
             else {
-                Location l = p.getLocation();
+                Location l = p.getLocation().add(0, 0.9375, 0);   // the display's centre: the block stands on the feet
                 l.setYaw(0f);
                 l.setPitch(0f);
                 f.ice.teleport(l);
@@ -407,6 +407,8 @@ final class Md15Combat {
 
     private void eliminateSide(Md15Teams.Side side) {
         side.eliminated = true;
+        // owner 2026-12-15: cross the team out in the core's top-left team row (a wiped side never comes back this round)
+        try { g.ctx.hudTeamEliminated(side.key); } catch (NoSuchMethodError | AbstractMethodError ignored) { }
         beginBatch();
         try {
             pendingWipes.add(side);
@@ -460,6 +462,9 @@ final class Md15Combat {
         if (!t.alive.remove(id)) return;
         diedAt.put(id, g.roundClock);
         boolean wasFrozen = frozen.containsKey(id);
+        // owner 2026-12-15: an elimination counts for whoever froze the player (round summary, image round_summary_chat)
+        Frozen fzr = frozen.get(id);
+        if (fzr != null && fzr.shooter != null && !fzr.shooter.equals(id)) roundElims.merge(fzr.shooter, 1, Integer::sum);
         clearFrozenVisual(id);
         frozen.remove(id);                                    // the shooter keeps the 25
         Heater h = heaterOf.get(id);

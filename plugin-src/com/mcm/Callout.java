@@ -25,7 +25,7 @@ final class Callout {
     static final Key LINE2 = Key.key("mcc", "callout_t2");
 
     static final char SINGLE = '\uE000', DOUBLE = '\uE001', TRIPLE = '\uE002', FREEZE = '\uE003', LAP = '\uE004', ROOM = '\uE005',
-            OBJECTIVE = '\uE006';
+            OBJECTIVE = '\uE006', FREEZE2 = '\uE007', FREEZE3 = '\uE008'; // owner 2026-12-15: winged double/triple freeze icons (meltdown_hud.py)
     private static final char SILHOUETTE = '\uE020', DOT = '\uE010', STAR = '\uE011', RING = '\uE012', BOX = '\uE030';
     private static final char TEAM_BASE = '\uE900', NO_TEAM = '\uE90A';
 

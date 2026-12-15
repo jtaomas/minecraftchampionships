@@ -25,12 +25,13 @@ import java.util.Set;
  */
 public final class Md15LabGen {
     /** Bump after any geometry change: the plugin then deletes and rebuilds the lab world. */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;   // owner 2026-12-15: 4 = short (~5-block) tunnels
 
     public static final int P = 32, S = 29, IN = 27;
     public static final int BASIN = 58, LAVA_LO = 59, LAVA_HI = 60, ZONE_Y1 = 61, FLOOR = 63, WALK = 64, DOOR_TOP = 67, ROOF = 79;
-    /** Extra width of the centre column/row on each side; the core is {@code CS} = 45 wide and {@code CORE_ROOF} high. */
-    public static final int WIDEN = 8, CS = S + 2 * WIDEN, CORE_ROOF = 93;
+    /** Extra width of the centre row round the core on each side; the core is {@code CS} = 35 wide and {@code CORE_ROOF} high. */
+    // owner 2026-12-15: WIDEN 8 -> 3 (core 45 -> 35): with ~5-block tunnels a 45-wide core overlapped the four capture rooms' corners
+    public static final int WIDEN = 3, CS = S + 2 * WIDEN, CORE_ROOF = 93;
     public static final int MIN_X = -16, MAX_X = 6 * P + 2 * WIDEN + S - 1 + 20, MIN_Y = 58, MAX_Y = CORE_ROOF + 2, MIN_Z = -16, MAX_Z = MAX_X;
     private static final int SX = MAX_X - MIN_X + 1, SY = MAX_Y - MIN_Y + 1, SZ = MAX_Z - MIN_Z + 1;
     /** Door width/height and the start offset of a centred door along a wall. */
@@ -47,7 +48,7 @@ public final class Md15LabGen {
         public final String id;
         public String name;
         public final int r, c, x0, z0;
-        /** Outer width (29, the core 45) and roof height. */
+        /** Outer width (29, the core CS = 35) and roof height. */
         public final int size, roof;
         public final Type type;
         public Tpl tpl;
@@ -114,10 +115,16 @@ public final class Md15LabGen {
         };
     }
 
-    /** West wall x of room (r, c): columns east of the centre move out by 2*WIDEN; centre-column rooms other than the core are centred. */
-    public static int originX(int r, int c) { return c * P + (c > 3 ? 2 * WIDEN : 0) + (c == 3 && r != 3 ? WIDEN : 0); }
+    /**
+     * West wall x of room (r, c). owner 2026-12-15: every connector tunnel is MCC's ~5 blocks (wall, 3-block gap, wall; image
+     * meltdown_refs/minimap_melting_door_siren). Only the centre row (the row of the 45-wide core) spreads out round the core;
+     * every other row keeps the plain 32-block pitch, shifted by WIDEN so its centre-column room stays centred on the core.
+     * Neighbours in different rows may sit up to WIDEN blocks apart sideways: their doorways are centred on the shared wall
+     * span (see {@link #plan}). Was: the whole centre column/row widened, which gave 11-block gaps (13-block tunnels).
+     */
+    public static int originX(int r, int c) { return r == 3 ? c * P + (c > 3 ? 2 * WIDEN : 0) : c * P + WIDEN; }
 
-    public static int originZ(int r, int c) { return r * P + (r > 3 ? 2 * WIDEN : 0) + (r == 3 && c != 3 ? WIDEN : 0); }
+    public static int originZ(int r, int c) { return c == 3 ? r * P + (r > 3 ? 2 * WIDEN : 0) : r * P + WIDEN; }
 
     public static String id(int r, int c) { return r == 3 && c == 3 ? "CORE" : "L" + r + c; }
 
@@ -195,17 +202,19 @@ public final class Md15LabGen {
                 int br = a.r + (side == SO ? 1 : 0), bc = a.c + (side == E ? 1 : 0);
                 if (!exists(br, bc)) continue;
                 Room b = rooms.get(id(br, bc));
+                // owner 2026-12-15: doorways sit in the middle of the wall span both rooms share (rooms of different rows can
+                // be offset sideways since the tunnels were shortened); 29 shared blocks = the old centred door at DC
+                int lo = side == E ? Math.max(a.z0, b.z0) : Math.max(a.x0, b.x0);
+                int hi = side == E ? Math.min(a.z0 + a.size, b.z0 + b.size) - 1 : Math.min(a.x0 + a.size, b.x0 + b.size) - 1;
                 List<Integer> spans = new ArrayList<>();
                 // tip spawn rooms have one neighbour: two doorways into it (MCC 26: spawn rooms have 2 doors)
-                if (tipSpawn(a) || tipSpawn(b)) { spans.add(6); spans.add(18); } else spans.add(DC);
+                if (tipSpawn(a) || tipSpawn(b)) { spans.add(6); spans.add(18); } else spans.add((hi - lo) / 2 - DW / 2);
                 String kind = "RING";
                 boolean armA = a.type == Type.ARM, armB = b.type == Type.ARM;
                 if ((a.type == Type.CORE && armB) || (b.type == Type.CORE && armA)) kind = "CORE";
                 else if (armA || armB) kind = "LOCKED";
-                // offsets count from the narrower room's wall (the core is wider than its arms)
-                int base = side == E ? (a.size <= b.size ? a.z0 : b.z0) : (a.size <= b.size ? a.x0 : b.x0);
                 for (int s : spans) {
-                    int w0 = base + s;
+                    int w0 = lo + s;
                     a.doors[side].add(w0 - (side == E ? a.z0 : a.x0));
                     b.doors[(side + 2) % 4].add(w0 - (side == E ? b.z0 : b.x0));
                     int[] box;
@@ -606,7 +615,7 @@ public final class Md15LabGen {
     /** Template-space writer for one room: (tx, tz) in 0..28, rotated by rm.rot about the centre; skips reserved door lanes. */
     final class T {
         final Room rm;
-        /** Room width (29; the core 45). */
+        /** Room width (29; the core CS = 35). */
         final int n;
         final boolean[][] reserved;
         T(Room rm) {
@@ -714,7 +723,7 @@ public final class Md15LabGen {
     private void interior(Room rm) {
         T t = new T(rm);
         switch (rm.tpl) {
-            case CORE -> Md15LabRooms.core(this, t);
+            case CORE -> Md15CentralRoom.build(this, t);   // owner 2026-12-15: central room rebuilt after the MCC reference shots (was Md15LabRooms.core)
             case CAPTURE -> Md15LabRooms.capture(this, t);
             case ARM -> Md15LabRooms.arm(this, t);
             case SPAWN -> Md15LabRooms.spawn(this, t);

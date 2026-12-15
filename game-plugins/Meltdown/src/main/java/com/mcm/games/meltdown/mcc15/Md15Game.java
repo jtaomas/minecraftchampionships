@@ -116,7 +116,6 @@ public final class Md15Game implements McmGame {
     private int preLeft, preTotal, breakLeft;
     int initialSides;
     private int lastAliveTotal;
-    private boolean lastTeamNotice;
     private final Map<UUID, Integer> roundsSurvived = new HashMap<>();
     private final Set<UUID> rejoined = new HashSet<>();
 
@@ -128,6 +127,12 @@ public final class Md15Game implements McmGame {
     final Md15Combat combat = new Md15Combat(this);
     final Md15Crates crates = new Md15Crates(this);
     final Md15Mobs mobs = new Md15Mobs(this);
+    /** owner 2026-12-15: brittle ice floor patches (laboratory). */
+    final Md15BrittleIce brittle = new Md15BrittleIce(this);
+    /** owner 2026-12-15: door sirens (pack models, alarm and clank). */
+    final Md15Sirens sirens = new Md15Sirens(this);
+    /** owner 2026-12-15: top-left room minimap (pack players, needs the HUD shader line, see Md15Minimap). */
+    final Md15Minimap minimap = new Md15Minimap(this);
     private final Md15FacilityMap mapRenderer = new Md15FacilityMap(this);
     private MapView mapView;
     /** The map being played (facility or laboratory). */
@@ -474,6 +479,11 @@ public final class Md15Game implements McmGame {
             mobFreezeSeconds = Math.max(1, c.getInt("mobs.freeze-seconds", c.getInt("freeze-seconds", 10)));
             mobDamage = Math.max(0, c.getDouble("mobs.mob-damage", c.getDouble("mob-damage", 3.0)));
             packSounds = c.getBoolean("pack-sounds", true);
+            brittle.enabled = c.getBoolean("brittle-ice.enabled", true);
+            minimap.enabled = c.getBoolean("minimap.enabled", false);
+            minimap.top = Math.max(0, Math.min(150, c.getInt("minimap.top", 24)));
+            brittle.patches = Math.max(0, c.getInt("brittle-ice.patches", 14));
+            brittle.crackTicks = Math.max(2, c.getInt("brittle-ice.crack-ticks", 24));
             coinsCrate = c.getDouble("coins.crate", 10);
             coinsFreeze = c.getDouble("coins.freeze", 25);
             coinsShatter = Math.max(0, c.getDouble("coins.shatter", 3));
@@ -723,7 +733,6 @@ public final class Md15Game implements McmGame {
         meltdown.resetRound();
         phase = Phase.PRE_ROUND;
         roundClock = 0;
-        lastTeamNotice = false;
 
         Set<UUID> present = new HashSet<>();
         for (Player p : ctx.participants()) present.add(p.getUniqueId());
@@ -748,6 +757,8 @@ public final class Md15Game implements McmGame {
         teams.assignSpawns(layout, round, playing, plugin.getLogger());
         if (layout.cages) for (Md15Teams.Side s : playing) teams.buildCage(world, journal, s);
         crates.setupRound();
+        brittle.setupRound();
+        sirens.setupRound();
 
         for (Md15Teams.Side s : playing) {
             int slot = 0;
@@ -804,6 +815,7 @@ public final class Md15Game implements McmGame {
 
     private void startRound() {
         for (Md15Teams.Side s : teams.sides.values()) teams.removeCage(world, journal, s);
+        try { ctx.hudRoundStart(); } catch (NoSuchMethodError | AbstractMethodError ignored) { }   // owner 2026-12-15: core HUD row reset
         meltdown.release();
         phase = Phase.RUNNING;
         roundClock = 0;
@@ -839,13 +851,8 @@ public final class Md15Game implements McmGame {
         if (core.gone()) { endRound("The facility has melted down"); return; }
         if (initialSides >= 2) {
             if (aliveSides.size() > 1) return;
-            if (aliveSides.size() == 1 && meltdown.coreCratesOpen && crates.remaining("CORE") > 0 && !core.gone()) {
-                if (!lastTeamNotice) {
-                    lastTeamNotice = true;
-                    ctx.broadcast("§e[▶] " + ctx.sideLabel(aliveSides.get(0).key) + " §fis the last team standing, but core crates remain!");
-                }
-                return;
-            }
+            // owner 2026-12-15 (bug): the round ends the moment one team is left, as in MCC. Was: the last team kept playing
+            // while core crates remained ("last team standing, but core crates remain!") and mined the whole core alone.
             endRound(aliveSides.isEmpty() ? "Nobody survived" : "Last team standing");
         } else if (aliveSides.isEmpty()) {
             endRound("Round over");
@@ -896,8 +903,12 @@ public final class Md15Game implements McmGame {
             if (!(teams.alive.contains(id) && packSound(p, "md.room_clear")))
                 p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
         }
+        roundSummary();
         fillResultRound();
         combat.resetRound();
+        brittle.resetRound();
+        sirens.resetRound();
+        minimap.hideAll();
         mobs.resetRound();
         for (UUID id : new ArrayList<>(teams.alive)) {
             Player p = Bukkit.getPlayer(id);
@@ -1014,6 +1025,24 @@ public final class Md15Game implements McmGame {
         }, 1L, 1L);
     }
 
+    /**
+     * owner 2026-12-15: MCC's per-round chat summary, 1:1 with meltdown_refs/round_summary_chat.png:
+     * aqua "[icon] Here's how you did this round:" then grey "  ↳ [sword] Eliminated N players." / "  ↳ [ice] Froze N players.".
+     * Icons are glyphs of the pack font mcmmd:chat; without the pack the client would show boxes, so plain text is sent.
+     * Call before combat.resetRound() (it reads the round's eliminations and the freeze snapshot).
+     */
+    private void roundSummary() {
+        for (UUID id : teams.sideOf.keySet()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null) continue;
+            boolean pack = McmFx.hasPack(p);
+            int elims = combat.roundElims.getOrDefault(id, 0), froze = delta(combat.freezes, baseFreezes, id);
+            p.sendMessage(Md15Chat.header(pack));
+            p.sendMessage(Md15Chat.line(pack, Md15Chat.SWORD, "Eliminated " + elims + (elims == 1 ? " player." : " players.")));
+            p.sendMessage(Md15Chat.line(pack, Md15Chat.ICE, "Froze " + froze + (froze == 1 ? " player." : " players.")));
+        }
+    }
+
     private void finalSummary() {
         for (UUID id : teams.sideOf.keySet()) {
             Player p = Bukkit.getPlayer(id);
@@ -1108,6 +1137,7 @@ public final class Md15Game implements McmGame {
             if (phase != Phase.RUNNING && phase != Phase.OVERTIME) return;
             combat.second();
             crates.enforceSingle();
+            crates.sweepSkins();
             mobs.second(roundClock);
         } finally {
             combat.endBatch();
@@ -1129,6 +1159,9 @@ public final class Md15Game implements McmGame {
         if (phase != Phase.RUNNING && phase != Phase.OVERTIME) return;
         combat.fastTick();
         meltdown.fastTick();
+        brittle.fastTick();
+        sirens.fastTick();
+        minimap.fastTick();
         combat.beginBatch();
         try {
             for (UUID id : new ArrayList<>(teams.alive)) {
@@ -1176,8 +1209,12 @@ public final class Md15Game implements McmGame {
         lines.add("§fRound: §a" + round + "/" + rounds);
         // owner 2026-12-04: MCC Meltdown: Round + the Team dots row only (Teams alive / Players alive / Next are not MCC)
         ctx.setSidebarLines(lines);
+        // owner 2026-12-15: the team dots go into the per-viewer rows, not the footer. While a footer is set the core cuts
+        // the coin block down to the viewer's own team (that is why Meltdown only showed "your" coins); with rows the
+        // coin block stays the normal "Game Coins" standings of every other game.
         try {
-            ctx.setSidebarFooter(id -> teams.sideOf.containsKey(id) ? List.of(teams.dots(id, combat::isFrozen)) : List.of());
+            ctx.setSidebarFooter(null);
+            ctx.setSidebarRows(id -> teams.sideOf.containsKey(id) ? List.of(teams.dots(id, combat::isFrozen)) : List.of());
         } catch (AbstractMethodError | NoSuchMethodError ignored) {
             // older core
         }

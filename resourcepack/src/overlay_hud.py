@@ -315,6 +315,17 @@ void main() {
             mode = (c.b - 24) / 3;
             shadow = true;
         }
+        // Meltdown minimap (Md15Minimap): R=253, G = glyph top (GUI px), B = glyph height; laid out from the screen
+        // centre with a total advance of 0, pinned 4 px from the left edge. Its shadow (R 63, B = height/4) is hidden.
+        if (c.r == 253 && c.b > 0) {
+            float mmCx = floor(ceil(2.0 / ProjMat[0][0] - 0.01) / 2.0);
+            int corner = gl_VertexID % 4;
+            pos.x = pos.x - mmCx + 4.0;
+            pos.y = float(c.g) + ((corner == 0 || corner == 3) ? 0.0 : float(c.b));
+            vertexColor = vec4(1.0, 1.0, 1.0, Color.a) * texelFetch(Sampler2, UV2 / 16, 0);
+        } else if (c.r == 63 && c.g >= 6 && (c.b == 22 || c.b == 2 || c.b == 1)) {
+            pos.y = -300.0;
+        }
         if (mode >= 0) {
             float gw = 2.0 / ProjMat[0][0];
             float gh = -2.0 / ProjMat[1][1];
