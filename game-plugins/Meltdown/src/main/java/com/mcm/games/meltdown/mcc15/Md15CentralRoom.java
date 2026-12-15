@@ -186,28 +186,24 @@ final class Md15CentralRoom {
             }
         }
 
-        /** The dark deck: white quartz rim, dark-grey/silver checker, blue ice under the crate stack. */
+        /** The dark deck: white quartz rim, dark-grey/silver checker, dark deck under the crate stack. */
         void deck(int x, int z) {
             int ax = Math.abs(x - c), az = Math.abs(z - c), o = oct(ax, az), m = Math.max(ax, az);
             String st;
             if (o == h) st = "smooth_quartz";
-            else if (m <= 2) st = "blue_ice";
+            else if (m <= 2) st = "polished_deepslate";   // owner 2026-12-15: no ice (that was the Absolute Zero event)
             else st = ((x + z) & 1) == 0 ? "light_gray_concrete" : "gray_concrete";
             put(x, W, z, st);
             put(x, F, z, "gray_concrete");
             for (int y = LAVA; y < F; y++) put(x, y, z, "polished_deepslate");
         }
 
-        /** Floor round the pit: stone-brick tiles, a quartz kerb at the pit edge, packed/blue ice patches away from the edge. */
+        /** Floor round the pit: stone-brick tiles, a quartz kerb at the pit edge. */
         String floorTile(int x, int z) {
             int o = oct(Math.abs(x - c), Math.abs(z - c));
             if (o == pit) return "smooth_quartz";
-            if (o >= pit + 2) {
-                double ice = icePatch(x, z, pit + 3.5, 8, 22.5);
-                if (ice > 1.1) return "blue_ice";
-                if (ice > 0) return "packed_ice";
-            }
-            return "stone_bricks";
+            // owner 2026-12-15: no ice patches (ice only appeared in the Absolute Zero event)
+            return Md15LabGen.hash(x, 7, z) % 100 < 7 ? "cracked_stone_bricks" : "stone_bricks";
         }
 
         /** > 0 inside one of {@code count} irregular ice patches on a circle of radius {@code ring} (larger = nearer the middle). */
@@ -258,7 +254,7 @@ final class Md15CentralRoom {
                 int tile = Math.floorDiv(u, 3);
                 int pick = Md15LabGen.hash(tile, side, 5) % 3;
                 if (pick == 0) { top = "iron_trapdoor[facing=north,half=top,open=false]"; under = "shroomlight"; }
-                else top = pick == 1 ? "blue_ice" : "packed_ice";
+                else top = pick == 1 ? "polished_andesite" : "light_gray_concrete";   // owner 2026-12-15: no ice
             }
             put(x, ty - 1, z, under);
             put(x, ty, z, top);
@@ -319,8 +315,7 @@ final class Md15CentralRoom {
                         put(x, gy + 2, z, "smooth_quartz_slab[type=bottom]");
                     } else {
                         if (r < rb + 1.5) put(x, gy - 1, z, "blue_concrete");
-                        double ice = icePatch(x, z, rb + 3, 6, 0);
-                        put(x, gy, z, ice > 1.1 ? "blue_ice" : ice > 0 ? "packed_ice" : ((x + z) & 3) == 0 ? "light_gray_concrete" : "smooth_stone");
+                        put(x, gy, z, ((x + z) & 3) == 0 ? "light_gray_concrete" : "smooth_stone");   // owner 2026-12-15: no ice
                     }
                 }
         }

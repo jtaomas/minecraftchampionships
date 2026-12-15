@@ -81,6 +81,50 @@ public final class LabPreview {
         return n.equals("air") || n.contains("slab") || n.equals("fern");
     }
 
+    /** World block at a room wall side: along the wall, depth into the room (same maths as Md15LabGen.setLocal). */
+    static String local(Md15LabGen g, Md15LabGen.Room rm, int side, int along, int depth, int y) {
+        int a = rm.x0, b = rm.z0, n = rm.size;
+        return switch (side) {
+            case Md15LabGen.N -> g.get(a + along, y, b + depth);
+            case Md15LabGen.SO -> g.get(a + along, y, b + n - 1 - depth);
+            case Md15LabGen.W -> g.get(a + depth, y, b + along);
+            default -> g.get(a + n - 1 - depth, y, b + along);
+        };
+    }
+
+    /**
+     * Shell rules from the rebuild boards (previews/rebuild_refs/door, walls_ceiling; owner 2026-12-15): no ice anywhere;
+     * every door is 3x3 in a 2-block orange portal that stops 2 above the opening, an alarm lamp just above each top
+     * corner, no hazard stripes on the sill; rooms are 18 clear.
+     */
+    static int shellAudit(Md15LabGen g) {
+        int problems = 0;
+        int ice = 0;
+        for (String st : g.palette()) if (st.endsWith("_ice") || st.equals("minecraft:ice")) ice++;
+        if (ice > 0) { System.out.println("AUDIT shell: ice in the palette"); problems++; }
+        if (Md15LabGen.DW != 3 || Md15LabGen.DOOR_TOP - Md15LabGen.WALK + 1 != 3) { System.out.println("AUDIT shell: doors not 3x3"); problems++; }
+        if (Md15LabGen.ROOF - Md15LabGen.WALK != 18) { System.out.println("AUDIT shell: rooms not 18 clear"); problems++; }
+        int top = Md15LabGen.DOOR_TOP, w = Md15LabGen.WALK, dw = Md15LabGen.DW;
+        for (Md15LabGen.Room rm : g.rooms.values()) {
+            int bad = 0;
+            for (int side = 0; side < 4; side++)
+                for (int s : rm.doors[side]) {
+                    for (int y = w; y <= top + 2; y++)
+                        for (int k : new int[]{-2, -1, dw, dw + 1}) if (!local(g, rm, side, s + k, 1, y).endsWith("orange_concrete")) bad++;
+                    for (int k = -2; k <= dw + 1; k++)
+                        for (int y = top + 1; y <= top + 2; y++) if (!local(g, rm, side, s + k, 1, y).endsWith("orange_concrete")) bad++;
+                    for (int k = 0; k < dw; k++) if (local(g, rm, side, s + k, 1, top + 4).endsWith("orange_concrete")) bad++;
+                    for (int k : new int[]{-2, dw + 1}) if (!local(g, rm, side, s + k, 1, top + 3).endsWith("redstone_lamp")) bad++;
+                    for (int k = 0; k < dw; k++) {
+                        String sill = local(g, rm, side, s + k, 1, Md15LabGen.FLOOR);
+                        if (sill.endsWith("yellow_concrete") || sill.endsWith("black_concrete")) bad++;
+                    }
+                }
+            if (bad > 0) { System.out.println("AUDIT shell " + rm.id + ": " + bad + " door portal cells wrong"); problems++; }
+        }
+        return problems;
+    }
+
     /** Checks the things the per-room audit needs: doors line up and are clear, floors walkable, crates placeable, spawns, stacks, floaters. */
     static void audit(Md15LabGen g) {
         int problems = 0;
@@ -115,6 +159,7 @@ public final class LabPreview {
                 if (clearBad > 0) { System.out.println("AUDIT door " + d.id + " approach side " + side + " has " + clearBad + " blocked/holed cells"); problems++; }
             }
         }
+        problems += shellAudit(g);
         // spawns
         for (Md15LabGen.Spawn s : g.spawns) {
             for (int dx = -1; dx <= 1; dx++)

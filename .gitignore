@@ -67,3 +67,7 @@ tools/mcc_results/yearbook/
 # owner 2026-12-15: third-party MCC footage for the dome research, local only
 game-plugins/research/decision_dome_real/frames/
 game-plugins/research/decision_dome_real/raw/
+
+# Meltdown rebuild: third-party MCC reference frames and boards (local only)
+game-plugins/Meltdown/previews/audit_2026-12-15/refs/
+game-plugins/Meltdown/previews/rebuild_refs/

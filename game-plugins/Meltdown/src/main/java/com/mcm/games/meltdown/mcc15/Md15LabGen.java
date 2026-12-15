@@ -25,17 +25,17 @@ import java.util.Set;
  */
 public final class Md15LabGen {
     /** Bump after any geometry change: the plugin then deletes and rebuilds the lab world. */
-    public static final int VERSION = 4;   // owner 2026-12-15: 4 = short (~5-block) tunnels
+    public static final int VERSION = 5;   // owner 2026-12-15: 4 = short (~5-block) tunnels; 5 = MCC shell (two-storey walls, 3x3 doors, brick floor)
 
     public static final int P = 32, S = 29, IN = 27;
-    public static final int BASIN = 58, LAVA_LO = 59, LAVA_HI = 60, ZONE_Y1 = 61, FLOOR = 63, WALK = 64, DOOR_TOP = 67, ROOF = 79;
+    public static final int BASIN = 58, LAVA_LO = 59, LAVA_HI = 60, ZONE_Y1 = 61, FLOOR = 63, WALK = 64, DOOR_TOP = 66, ROOF = 82;   // owner 2026-12-15: rooms 18 clear (MCC 16-20), doors 3 high
     /** Extra width of the centre row round the core on each side; the core is {@code CS} = 35 wide and {@code CORE_ROOF} high. */
     // owner 2026-12-15: WIDEN 8 -> 3 (core 45 -> 35): with ~5-block tunnels a 45-wide core overlapped the four capture rooms' corners
     public static final int WIDEN = 3, CS = S + 2 * WIDEN, CORE_ROOF = 93;
     public static final int MIN_X = -16, MAX_X = 6 * P + 2 * WIDEN + S - 1 + 20, MIN_Y = 58, MAX_Y = CORE_ROOF + 2, MIN_Z = -16, MAX_Z = MAX_X;
     private static final int SX = MAX_X - MIN_X + 1, SY = MAX_Y - MIN_Y + 1, SZ = MAX_Z - MIN_Z + 1;
     /** Door width/height and the start offset of a centred door along a wall. */
-    public static final int DW = 5, DH = 4, DC = 12;
+    public static final int DW = 3, DH = 3, DC = (S - DW) / 2;   // owner 2026-12-15: MCC doors are 3x3 (rebuild_refs/door)
 
     public enum Type { SPAWN, CAPTURE, CORE, ARM, INNER, OUTER }
 
@@ -419,11 +419,11 @@ public final class Md15LabGen {
     /** Floor, walls with door openings, roof with lights, door girders and alarm lamps, light blocks. */
     private void shell(Room rm) {
         int a = rm.x0, b = rm.z0, n = rm.size, roof = rm.roof;
-        // floor (tiles with darker seams every 4 blocks)
+        // floor: stone-brick tiles with the odd cracked brick, no seam grid (owner 2026-12-15, rebuild_refs/ring_store, arm)
         for (int x = 1; x < n - 1; x++)
             for (int z = 1; z < n - 1; z++) {
-                boolean seam = (x - 2) % 4 == 0 || (z - 2) % 4 == 0;
-                set(a + x, FLOOR, b + z, seam ? "light_gray_concrete" : "smooth_stone");
+                int h = hash(a + x, FLOOR, b + z) % 100;
+                set(a + x, FLOOR, b + z, h < 7 ? "cracked_stone_bricks" : h < 10 ? "polished_andesite" : "stone_bricks");
             }
         // walls: x/z = 0 or n-1, from the lava up to the roof
         for (int i = 0; i < n; i++)
@@ -433,12 +433,19 @@ public final class Md15LabGen {
                 set(a, y, b + i, wall(rm, i, y, W));
                 set(a + n - 1, y, b + i, wall(rm, i, y, E));
             }
-        // roof: grey with a sea lantern grid, a darker rim
+        // roof: a dark coffered ceiling, light-grey beams every 4 with lamps where they cross (rebuild_refs/walls_ceiling);
+        // the core keeps its own light ceiling
+        boolean dark = rm.type != Type.CORE;
         for (int x = 0; x < n; x++)
             for (int z = 0; z < n; z++) {
                 boolean rim = x == 0 || z == 0 || x == n - 1 || z == n - 1;
-                boolean lamp = !rim && x % 6 == 2 && z % 6 == 2;
-                set(a + x, roof, b + z, rim ? "gray_concrete" : lamp ? "sea_lantern" : "light_gray_concrete");
+                String st;
+                if (!dark) st = rim ? "gray_concrete" : x % 6 == 2 && z % 6 == 2 ? "sea_lantern" : "light_gray_concrete";
+                else {
+                    boolean bx = x % 4 == 2, bz = z % 4 == 2;
+                    st = rim ? "gray_concrete" : bx && bz && x % 8 == 6 && z % 8 == 6 ? "sea_lantern" : bx || bz ? "light_gray_concrete" : "gray_concrete";
+                }
+                set(a + x, roof, b + z, st);
                 if (rim) set(a + x, roof + 1, b + z, "blue_concrete");
             }
         // invisible light grid (every 8 blocks of height: rooms are 15 tall, the core 30)
@@ -451,19 +458,27 @@ public final class Md15LabGen {
                 for (int k = 0; k < DW; k++)
                     for (int y = WALK; y <= DOOR_TOP; y++) setLocal(rm, side, s + k, 0, y, "air");
                 boolean entrance = side == rm.entranceSide && s == DC;
-                for (int y = WALK; y < ROOF; y++) {
+                // MCC door portal (rebuild_refs/door 6-9): 2-block orange sides and a 2-block lintel that stop 2 above the
+                // opening, an alarm lamp on the wall just above each top corner, a plain light sill (no hazard stripes)
+                for (int y = WALK; y <= DOOR_TOP + 2; y++)
                     for (int k : new int[]{-2, -1, DW, DW + 1}) setLocal(rm, side, s + k, 1, y, "orange_concrete");
-                }
-                for (int k = 0; k < DW; k++) setLocal(rm, side, s + k, 1, DOOR_TOP + 1, "orange_concrete");
-                setLocal(rm, side, s - 1, 1, DOOR_TOP + 2, "redstone_lamp");
-                setLocal(rm, side, s + DW, 1, DOOR_TOP + 2, "redstone_lamp");
-                // floor threshold: hazard stripes in front of the door
-                for (int k = -1; k <= DW; k++) {
-                    String st = ((s + k) & 1) == 0 ? "yellow_concrete" : "black_concrete";
-                    setLocal(rm, side, s + k, 1, FLOOR, st);
-                }
+                for (int k = -2; k <= DW + 1; k++)
+                    for (int y = DOOR_TOP + 1; y <= DOOR_TOP + 2; y++) setLocal(rm, side, s + k, 1, y, "orange_concrete");
+                setLocal(rm, side, s - 2, 1, DOOR_TOP + 3, "redstone_lamp");
+                setLocal(rm, side, s + DW + 1, 1, DOOR_TOP + 3, "redstone_lamp");
+                for (int k = 0; k < DW; k++) setLocal(rm, side, s + k, 1, FLOOR, "smooth_stone");
                 if (entrance) stub(rm);
             }
+        // free-standing orange girders against the walls every 8 blocks, floor to roof (rebuild_refs/ring_server 2-4,
+        // ring_tank 2-3); not in the core or the low-ceilinged capture rooms, never within 3 blocks of a door
+        if (rm.type != Type.CORE && rm.type != Type.CAPTURE)
+            for (int side = 0; side < 4; side++)
+                for (int i = 4; i < n - 3; i += 8) {
+                    boolean near = false;
+                    for (int s : rm.doors[side]) if (i >= s - 3 && i <= s + DW + 2) near = true;
+                    if (near) continue;
+                    for (int y = WALK; y < roof; y++) setLocal(rm, side, i, 1, y, "orange_concrete");
+                }
     }
 
     /** Wall block at position i along the wall, height y. Bands: grey base, light-grey panels, blue stripe, white, light-blue stripe. */
@@ -482,16 +497,20 @@ public final class Md15LabGen {
             }
             if (y == WALK + 7) return "gray_concrete";
         }
+        // owner 2026-12-15, MCC two-storey wall (rebuild_refs/walls_ceiling, spawn 10/12, ring_server 1-4): grey skirting,
+        // white panels, a dark band, a navy storey with white-framed niches every 5, a light trim, dark up to the roof
         if (y == WALK) return "gray_concrete";
-        if (y <= WALK + 3) return i % 4 == 2 ? "white_concrete" : "light_gray_concrete";
-        if (y == WALK + 4) return "blue_concrete";
-        if (y <= WALK + 8) {
-            if (rm.type == Type.SPAWN && side == rm.entranceSide && y >= WALK + 6 && y <= WALK + 7 && (i % 6 == 3 || i % 6 == 4) && (i < 9 || i > 19))
-                return "light_blue_stained_glass";   // windows (frame rules_000337)
-            return "white_concrete";
+        if (y <= WALK + 4) return i % 4 == 2 ? "light_gray_concrete" : "white_concrete";
+        if (y == WALK + 5) return "gray_concrete";
+        if (y <= WALK + 12) {
+            int m = i % 5;
+            boolean in = (m == 2 || m == 3) && y >= WALK + 7 && y <= WALK + 10;
+            boolean frame = (m >= 1 && m <= 4) && y >= WALK + 6 && y <= WALK + 11;
+            if (in) return rm.type == Type.SPAWN && side == rm.entranceSide ? "light_blue_stained_glass" : "light_gray_concrete";
+            if (frame) return "smooth_quartz";
+            return "blue_concrete";
         }
-        if (y == WALK + 9) return "light_blue_concrete";
-        if (y < ROOF - 1) return i % 4 == 2 ? "gray_concrete" : "blue_concrete";
+        if (y == WALK + 13) return "light_gray_concrete";
         return "gray_concrete";
     }
 
