@@ -46,6 +46,8 @@ public final class SkyBlockleGame implements McmGame {
             ChatColor.AQUA, ChatColor.BLUE, ChatColor.DARK_PURPLE, ChatColor.LIGHT_PURPLE, ChatColor.WHITE, ChatColor.GRAY};
 
     final JavaPlugin plugin;
+    /** owner 2026-12-15: MCC border banner (BORDER SHRINKING! / BORDER LOWERING!). */
+    private BorderBanner borderBanner;
     final MapWorld map;
     private final Random random = new Random();
 
@@ -320,6 +322,9 @@ public final class SkyBlockleGame implements McmGame {
         }
         lastSegment = Integer.MIN_VALUE;
         updateBorder();
+        // owner 2026-12-15: border banner bar, shown now so it sits right under the core's timer bar
+        borderBanner = new BorderBanner(plugin, p -> 1);
+        borderBanner.prepare(ctx.participants());
         tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         if (settings.borderEnabled && settings.particlesDistance > 0) {
             particleTask = Bukkit.getScheduler().runTaskTimer(plugin, this::borderParticles, 10L, 10L);
@@ -350,6 +355,7 @@ public final class SkyBlockleGame implements McmGame {
         }
         tickTask = finishTask = countdownTask = introTask = celebrateTask = particleTask = null;
         teamGlow.stop();
+        if (borderBanner != null) { borderBanner.clear(); borderBanner = null; }   // owner 2026-12-15
     }
 
     private void resetData() {
@@ -452,6 +458,7 @@ public final class SkyBlockleGame implements McmGame {
         ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH! " + ChatColor.RED + aliveSides().size()
                 + " teams alive: the sky comes down to the top of the island, then the border closes to ONE block. Last team standing wins!");
         McmFx.title(ctx.participants(), ChatColor.DARK_RED + "" + ChatColor.BOLD + "SUDDEN DEATH", ChatColor.RED + "The sky is coming down", 5, 50, 10);
+        if (borderBanner != null) borderBanner.show(ctx.participants(), BorderBanner.Kind.LOWERING);   // owner 2026-12-15: the ceiling comes down
         McmFx.sound(ctx.participants(), Sound.ENTITY_WITHER_SPAWN, 0.7f, 1f);
     }
 
@@ -467,7 +474,8 @@ public final class SkyBlockleGame implements McmGame {
         }
         ctx.setTimerLabel("BORDER CLOSING IN", false);
         ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "THE BORDER IS CLOSING IN! " + ChatColor.RED + "It closes to one block.");
-        McmFx.title(ctx.participants(), "", ChatColor.RED + "" + ChatColor.BOLD + "THE BORDER IS CLOSING IN!", 5, 40, 10);
+        if (borderBanner != null) borderBanner.show(ctx.participants(), BorderBanner.Kind.SHRINKING);   // owner 2026-12-15
+        else McmFx.title(ctx.participants(), "", ChatColor.RED + "" + ChatColor.BOLD + "THE BORDER IS CLOSING IN!", 5, 40, 10);
     }
 
     private void updateBorder() {
@@ -497,8 +505,9 @@ public final class SkyBlockleGame implements McmGame {
             if (elapsed > 0) {
                 ctx.broadcast(ChatColor.RED + "[!] Border shrinking! " + ChatColor.GRAY + "(to " + (int) Math.round(border.segmentEndRadius(seg))
                         + " blocks from the centre over " + fmt((int) secs) + ")");
-                McmFx.title(ctx.participants(), "", ChatColor.RED + "Border shrinking", 5, 40, 10);
-                McmFx.sound(ctx.participants(), Sound.BLOCK_BEACON_DEACTIVATE, 0.8f, 0.7f);
+                // owner 2026-12-15: MCC's BORDER SHRINKING! banner (sound included; plain subtitle without the pack)
+                if (borderBanner != null) borderBanner.show(ctx.participants(), BorderBanner.Kind.SHRINKING);
+                else McmFx.title(ctx.participants(), "", ChatColor.RED + "Border shrinking", 5, 40, 10);
             }
             if (settings.lastStandSeconds > 0 && elapsed == settings.lastStandAt) {
                 ctx.broadcast(ChatColor.DARK_RED + "" + ChatColor.BOLD + "LAST STAND! " + ChatColor.RED + fmt(settings.lastStandSeconds) + " to go!");

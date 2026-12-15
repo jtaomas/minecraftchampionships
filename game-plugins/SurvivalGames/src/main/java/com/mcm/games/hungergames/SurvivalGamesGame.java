@@ -164,6 +164,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     );
 
     private final SurvivalGamesPlugin plugin;
+    /** owner 2026-12-15: MCC border banner (BORDER SHRINKING! / BORDER LOWERING!). */
+    private BorderBanner borderBanner;
     private final ArenaBuilder arenaBuilder = new ArenaBuilder();
     /** The square wall (owner 2026-12-09: particles, not a vanilla world border). */
     private final SoftBorder border = new SoftBorder();
@@ -1029,6 +1031,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             return;
         }
         phase = Phase.GRACE;
+        // owner 2026-12-15: border banner bar, shown now so it sits right under the core's timer bar
+        if (borderBanner != null) borderBanner.clear();
+        borderBanner = new BorderBanner(plugin, p -> 1);
+        borderBanner.prepare(ctx.participants());
         phaseSecondsLeft = grace;
         phaseTotalSeconds = grace;
         ctx.broadcast(ChatColor.GREEN + "GO! " + ChatColor.YELLOW + "Grace period active for " + grace + "s! Enchanting & anvils have infinite levels!");
@@ -1119,10 +1125,23 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 if (fin && plugin.getConfig().getBoolean("border.height-limit.with-final-shrink", true))
                     startHeightLimit(Math.max(5, st.shrinkSeconds()));
                 ctx.broadcast(ChatColor.RED + "[⚠] " + (fin ? "The border is making its final shrink!" : "The border is shrinking!"));   // MCC FS frame 024855
-                for (Player p : ctx.participants()) {
-                    McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + (fin ? "FINAL SHRINK!" : "BORDER SHRINKING!"),
-                            ChatColor.YELLOW + "Get inside the border", 0, 50, 15);
-                    gameSound(p, "border_shrink", 0.9f, Sound.EVENT_RAID_HORN, 0.8f, 1.0f);
+                // owner 2026-12-15: MCC's BORDER SHRINKING! banner (it plays the border_shrink sound); the final shrink
+                // keeps its FINAL SHRINK! title and also shows BORDER LOWERING! when the height limit comes down with it
+                if (borderBanner != null) {
+                    borderBanner.show(ctx.participants(), BorderBanner.Kind.SHRINKING);
+                    if (fin) {
+                        McmFx.title(ctx.participants(), ChatColor.RED + "" + ChatColor.BOLD + "FINAL SHRINK!", ChatColor.YELLOW + "Get inside the border", 0, 50, 15);
+                        if (plugin.getConfig().getBoolean("border.height-limit.with-final-shrink", true)) {
+                            BorderBanner bb = borderBanner;
+                            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (borderBanner == bb) bb.show(ctx.participants(), BorderBanner.Kind.LOWERING); }, 70L);
+                        }
+                    }
+                } else {
+                    for (Player p : ctx.participants()) {
+                        McmFx.title(p, ChatColor.RED + "" + ChatColor.BOLD + (fin ? "FINAL SHRINK!" : "BORDER SHRINKING!"),
+                                ChatColor.YELLOW + "Get inside the border", 0, 50, 15);
+                        gameSound(p, "border_shrink", 0.9f, Sound.EVENT_RAID_HORN, 0.8f, 1.0f);
+                    }
                 }
             }
         } else if (stageSecondsLeft <= 0) {
@@ -2356,6 +2375,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
 
     private void cleanupWorldState() {
         clearGlowingAll();
+        if (borderBanner != null) { borderBanner.clear(); borderBanner = null; }   // owner 2026-12-15
         resetHeightLimit();
         if (ctx != null) {
             for (Player p : ctx.participants()) {
