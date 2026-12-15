@@ -25,7 +25,7 @@ import java.util.Set;
  */
 public final class Md15LabGen {
     /** Bump after any geometry change: the plugin then deletes and rebuilds the lab world. */
-    public static final int VERSION = 5;   // owner 2026-12-15: 4 = short (~5-block) tunnels; 5 = MCC shell (two-storey walls, 3x3 doors, brick floor)
+    public static final int VERSION = 6;   // owner 2026-12-15: 6 = rebuilt rooms with connected panes and bars; 4 = short (~5-block) tunnels; 5 = MCC shell (two-storey walls, 3x3 doors, brick floor)
 
     public static final int P = 36, S = 33, IN = 31;   // owner 2026-12-15: map ~15% bigger (was 32/29/27); templates drawn on 29 are centred (T.o)
     public static final int BASIN = 58, LAVA_LO = 59, LAVA_HI = 60, ZONE_Y1 = 61, FLOOR = 63, WALK = 64, DOOR_TOP = 66, ROOF = 82;   // owner 2026-12-15: rooms 18 clear (MCC 16-20), doors 3 high
@@ -171,7 +171,53 @@ public final class Md15LabGen {
         for (Room rm : g.rooms.values()) g.interior(rm);
         for (Door d : g.doors) g.doorway(d);
         g.markers();
+        g.connectPanes();
         return g;
+    }
+
+    /**
+     * Owner 2026-12-15: glass panes and iron bars were written without connection properties, so every one stood alone as
+     * a post. Last pass: each pane / bars gets north/east/south/west set like the game would (towards other panes, bars,
+     * walls and full blocks).
+     */
+    void connectPanes() {
+        boolean[] pane = new boolean[palette.size()];
+        for (int i = 0; i < palette.size(); i++) pane[i] = isPane(palette.get(i));
+        int[][] dir = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};   // north, east, south, west
+        String[] name = {"north", "east", "south", "west"};
+        for (int x = MIN_X; x <= MAX_X; x++)
+            for (int z = MIN_Z; z <= MAX_Z; z++)
+                for (int y = MIN_Y; y <= MAX_Y; y++) {
+                    int i = data[idx(x, y, z)];
+                    if (i == 0 || i >= pane.length || !pane[i]) continue;
+                    String st = palette.get(i);
+                    int b = st.indexOf('[');
+                    StringBuilder sb = new StringBuilder(b < 0 ? st : st.substring(0, b)).append('[');
+                    for (int k = 0; k < 4; k++)
+                        sb.append(name[k]).append('=').append(connects(get(x + dir[k][0], y, z + dir[k][1]))).append(',');
+                    set(x, y, z, sb.append("waterlogged=false]").toString());
+                }
+    }
+
+    private static boolean isPane(String st) {
+        String b = st.contains("[") ? st.substring(0, st.indexOf('[')) : st;
+        return b.endsWith("_pane") || b.endsWith("glass_pane") || b.equals("minecraft:iron_bars");
+    }
+
+    /** Would a pane connect to this neighbour: panes, bars, walls and full solid blocks. */
+    static boolean connects(String st) {
+        String b = st.contains("[") ? st.substring(0, st.indexOf('[')) : st;
+        if (b.equals("minecraft:air") || b.equals("minecraft:light") || b.equals("minecraft:lava") || b.equals("minecraft:water")) return false;
+        if (isPane(b) || b.endsWith("_wall")) return true;
+        for (String part : new String[]{"stairs", "_slab", "carpet", "_door", "trapdoor", "button", "torch", "lantern", "chain",
+                "sapling", "rail", "sign", "banner", "fence", "pressure_plate", "lever", "daylight_detector", "_bed", "flower_pot",
+                "potted_", "candle", "_head", "skull", "snow", "rod", "ladder", "scaffolding", "hopper", "cauldron", "anvil",
+                "grindstone", "chest", "lectern", "campfire", "bell", "dripleaf", "fern", "vine", "coral"})
+            if (b.contains(part)) return false;
+        if (b.equals("minecraft:azalea") || b.equals("minecraft:flowering_azalea") || b.equals("minecraft:short_grass")
+                || b.equals("minecraft:tall_grass") || b.endsWith("_flower") || b.endsWith("tulip") || b.equals("minecraft:poppy")
+                || b.equals("minecraft:dandelion")) return false;
+        return true;
     }
 
     /** Rooms, door spans, doors, spawns, capture points. */
@@ -723,6 +769,8 @@ public final class Md15LabGen {
                 for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) if (!free(x, z)) return false;
             return true;
         }
+        /** True when nothing stands at (tx, y, tz) yet. */
+        boolean empty(int tx, int y, int tz) { int[] w = wl(tx, tz); return air(rm.x0 + w[0], y, rm.z0 + w[1]); }
         boolean free(int tx, int tz) {
             int[] w = wl(tx, tz);
             return w[0] > 0 && w[0] < nx - 1 && w[1] > 0 && w[1] < nz - 1 && !reserved[w[0]][w[1]];

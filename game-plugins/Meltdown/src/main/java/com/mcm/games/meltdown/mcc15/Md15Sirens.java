@@ -32,6 +32,8 @@ final class Md15Sirens {
         final float yaw;          // radians, model -Z (lens) turned to face the room
         ItemDisplay bracket, lens;
         int spin;
+        boolean lit;
+        final List<Siren> partners = new ArrayList<>();   // the sirens on the other side of the same doorway
         Siren(String zone, Location at, float yaw) { this.zone = zone; this.at = at; this.yaw = yaw; }
     }
 
@@ -51,15 +53,19 @@ final class Md15Sirens {
             Md15Map.Box b = z.box;
             roomCentre.put(z.id, new Location(g.world, (b.x1() + b.x2()) / 2.0 + 0.5, Md15LabGen.WALK + 3, (b.z1() + b.z2()) / 2.0 + 0.5));
             for (Block lamp : z.lamps) {
+                // owner 2026-12-15: the siren goes on the door frame's top corner, facing into the room (MCC:
+                // meltdown_refs/minimap_melting_door_siren), not on the lamp above it. The room face is the one whose
+                // opposite side is the wall; the frame block is 2 under the lamp (the lintel band, DOOR_TOP + 1).
+                Block frame = lamp.getRelative(BlockFace.DOWN, 2);
                 BlockFace face = null;
                 for (BlockFace f : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST}) {
-                    Block n = lamp.getRelative(f);
-                    if (n.getType().isAir() && n.getRelative(BlockFace.DOWN).getType().isAir()) { face = f; break; }
+                    Block n = frame.getRelative(f);
+                    if (n.getType().isAir() && !frame.getRelative(f.getOppositeFace()).getType().isAir()) { face = f; break; }
                 }
                 if (face == null) continue;
                 // model lens points along +Z after the item display's own half turn; turn it to the free face
                 float yaw = (float) Math.atan2(face.getModX(), face.getModZ());
-                Location at = lamp.getLocation().add(0.5 + face.getModX() * 0.5, 0.5, 0.5 + face.getModZ() * 0.5);
+                Location at = frame.getLocation().add(0.5 + face.getModX() * 0.5, 0.5, 0.5 + face.getModZ() * 0.5);
                 Siren s = new Siren(z.id, at, yaw);
                 Display.Brightness dim = new Display.Brightness(7, 0);
                 s.bracket = Md15Displays.spawn(g.world, at, Md15Displays.item(Material.RED_STAINED_GLASS, Md15Displays.SIREN_BRACKET),
@@ -69,7 +75,29 @@ final class Md15Sirens {
                 sirens.add(s);
             }
         }
+        pairAcrossDoors();
         hidePackless();
+    }
+
+    /** Sirens facing each other through one doorway (opposite faces, same column, at most 10 blocks apart) are partners. */
+    private void pairAcrossDoors() {
+        for (Siren a : sirens)
+            for (Siren b : sirens) {
+                if (a == b || a.zone.equals(b.zone) || Math.abs(Math.abs(a.yaw - b.yaw) - Math.PI) > 0.01) continue;
+                double dx = Math.abs(a.at.getX() - b.at.getX()), dz = Math.abs(a.at.getZ() - b.at.getZ());
+                boolean alongX = Math.abs(Math.sin(a.yaw)) > 0.5;   // facing east/west: the doorway runs along x
+                double lateral = alongX ? dz : dx, normal = alongX ? dx : dz;
+                if (lateral < 0.1 && normal <= 10 && Math.abs(a.at.getY() - b.at.getY()) < 0.1) a.partners.add(b);
+            }
+    }
+
+    private void setLit(Siren s, boolean on) {
+        if (s.lit == on || s.lens == null) return;
+        s.lit = on;
+        s.lens.setItemStack(Md15Displays.item(Material.RED_STAINED_GLASS, on ? Md15Displays.SIREN_ON : Md15Displays.SIREN_OFF));
+        s.lens.setBrightness(on ? new Display.Brightness(15, 15) : new Display.Brightness(7, 0));
+        s.lens.setGlowing(on);
+        if (on) s.lens.setGlowColorOverride(org.bukkit.Color.RED);
     }
 
     /** Players without the pack would see a grey block and a red glass cube stuck to the lamp: the sirens are hidden from them. */
@@ -101,12 +129,11 @@ final class Md15Sirens {
     /** The room starts to melt down: its sirens light up and spin. */
     void activate(Md15Zone z) {
         if (!active.add(z.id)) return;
+        // its own sirens and, owner 2026-12-15, the ones on the far side of its doors (seen from the rooms next door)
         for (Siren s : sirens) {
-            if (!s.zone.equals(z.id) || s.lens == null) continue;
-            s.lens.setItemStack(Md15Displays.item(Material.RED_STAINED_GLASS, Md15Displays.SIREN_ON));
-            s.lens.setBrightness(new Display.Brightness(15, 15));
-            s.lens.setGlowing(true);
-            s.lens.setGlowColorOverride(org.bukkit.Color.RED);
+            if (!s.zone.equals(z.id)) continue;
+            setLit(s, true);
+            for (Siren p : s.partners) setLit(p, true);
         }
         alarm(z.id);
     }
@@ -114,6 +141,8 @@ final class Md15Sirens {
     /** The room is gone: its sirens go with it. */
     void remove(Md15Zone z) {
         active.remove(z.id);
+        for (Siren s : sirens)
+            if (s.zone.equals(z.id)) for (Siren p : s.partners) if (!active.contains(p.zone)) setLit(p, false);
         sirens.removeIf(s -> {
             if (!s.zone.equals(z.id)) return false;
             if (s.bracket != null) s.bracket.remove();
@@ -129,7 +158,7 @@ final class Md15Sirens {
         if (active.isEmpty()) return;
         if (ticks % 10 == 0) {
             for (Siren s : sirens) {
-                if (!active.contains(s.zone) || s.lens == null || !s.lens.isValid()) continue;
+                if (!s.lit || s.lens == null || !s.lens.isValid()) continue;
                 s.spin++;
                 s.lens.setInterpolationDelay(0);
                 s.lens.setInterpolationDuration(10);

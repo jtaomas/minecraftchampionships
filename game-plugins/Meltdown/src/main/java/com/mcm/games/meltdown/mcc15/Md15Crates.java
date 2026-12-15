@@ -25,7 +25,9 @@ import java.util.UUID;
 
 /** Coin crates, capture points, the core stack and the telepickaxe (PLAN 3.4, 3.5, 6.7, 6.8). */
 final class Md15Crates {
-    static final Material CRATE = Material.RAW_GOLD_BLOCK;
+    /** owner 2026-12-15: a real block the pack retextures as the MCC coin crate (blockstate raw_copper_block, resourcepack/src/
+     *  meltdown_hud.py), so mining shows the normal crack stages; raw copper has raw gold's hardness 5. */
+    static final Material CRATE = Material.RAW_COPPER_BLOCK;
 
     record Crate(int x, int y, int z, String group, String zone) {}
 
@@ -180,11 +182,9 @@ final class Md15Crates {
         long k = Md15Journal.key(x, y, z);
         crates.put(k, new Crate(x, y, z, group, zone));
         // owner 2026-12-15: gold coin crate (meltdown_refs/coin_crate_1.png, coin_crate_2.png), a hair bigger than the block
+        // owner 2026-12-15: no display skin any more (it hid the crack stages); the pack draws the block itself
         org.bukkit.entity.ItemDisplay old = skins.remove(k);
         if (old != null) old.remove();
-        skins.put(k, Md15Displays.spawn(w, new org.bukkit.Location(w, x + 0.5, y + 0.5, z + 0.5),
-                Md15Displays.item(CRATE, Md15Displays.CRATE), Md15Displays.tf(0, 0, 0, new org.joml.Quaternionf(), 1.004f, 1.004f, 1.004f),
-                Md15Displays.lightAround(w, x, y, z)));
     }
 
     private void dropSkin(long k) {
@@ -243,7 +243,10 @@ final class Md15Crates {
     // ================================================================== telepickaxe
 
     ItemStack pickItem() {
-        return g.tagged(Material.DIAMOND_PICKAXE, "pick", "§6Telepickaxe", "§7Mine coin crates for your team.");
+        // owner 2026-12-15: Efficiency II (diamond 8 -> 13 mining speed), so a crate takes ~0.9 s instead of 1.5 s
+        org.bukkit.inventory.ItemStack it = g.tagged(Material.DIAMOND_PICKAXE, "pick", "§6Telepickaxe", "§7Mine coin crates for your team.");
+        it.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.EFFICIENCY, 2);
+        return it;
     }
 
     ItemStack callItem() {
@@ -376,8 +379,8 @@ final class Md15Crates {
         g.journal.set(b, Material.AIR);
         mined.merge(p.getUniqueId(), 1, Integer::sum);
         Md15Teams.Side s = g.teams.side(p.getUniqueId());
-        List<UUID> online = new ArrayList<>();
-        for (UUID m : s.members) if (Bukkit.getPlayer(m) != null) online.add(m);
+        // owner 2026-12-15: MCC pays the crate to every member of the team, not only those online
+        List<UUID> online = new ArrayList<>(s.members);
         if (online.isEmpty()) online.add(p.getUniqueId());
         double each = g.ctx.teamShare(g.crateCoins(), online.size());
         if (each > 0) for (UUID m : online) g.ctx.addCoins(m, each, "Coin crate");

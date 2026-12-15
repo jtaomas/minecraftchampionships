@@ -320,7 +320,7 @@ final class Md15LabRooms {
             for (int x = 3; x <= e - 2; x += 3) t.s(x, W, front == z2 ? z1 + 1 : z2 - 1, "flowering_azalea");
         }
         // small trees, planters and bushes
-        int[][] trees = {{c - 8, c - 4}, {c + 8, c + 4}, {c - 5, c + 6}, {c + 5, c - 6}, {c - 11, c + 3}, {c + 11, c - 3}};
+        int[][] trees = {{c + 9, c - 5}, {c - 9, c + 5}, {c - 5, c + 6}, {c + 5, c - 6}};   // owner 2026-12-15: none in the stairs
         for (int i = 0; i < trees.length; i++) smallTree(t, trees[i][0], trees[i][1], i < 2 ? 5 : 3);
         planter(t, c - 3, c - 9); planter(t, c + 1, c + 7); planter(t, c + 7, c - 1); planter(t, c - 9, c - 1);
         for (int x = 2; x <= e - 1; x++)
@@ -395,6 +395,7 @@ final class Md15LabRooms {
     /** Small azalea tree: oak trunk h high, a 3x3 leaf crown on the top two levels, one leaf on top. */
     static void smallTree(Md15LabGen.T t, int x, int z, int h) {
         if (!t.area(x - 1, z - 1, x + 1, z + 1)) return;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int y = W; y <= W + h + 1; y++) if (!t.free(x + dx, z + dz) || !t.empty(x + dx, y, z + dz)) return;   // never in stairs or props
         t.s(x, F, z, "grass_block");
         for (int y = 0; y < h; y++) t.s(x, W + y, z, "oak_log[axis=y]");
         for (int dx = -1; dx <= 1; dx++)
