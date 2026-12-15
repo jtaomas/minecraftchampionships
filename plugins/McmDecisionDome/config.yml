@@ -26,7 +26,7 @@ powerups:
   exclude-first-vote: true    # no power-ups on the Game 1 vote
   exclude-audience: true      # no power-ups on an audience vote
   max-per-team: 1             # owner 2026-12-04: 1 power-up per team per vote (was 2 from vote 4)
-  phase-2: false              # Levitas, Infernus, Petrify, Transmutation, Cage, Freezing, Dunking
+  phase-2: true               # owner 2026-12-16: on for Curse of Dunking only (the others are weighted 0 below)
   weights:                    # drop weight per power-up (MCC rarity: common 3, uncommon 2, rare 1, epic 0.5; 0 = never)
     glacia: 3.0
     waxing: 3.0
@@ -40,5 +40,12 @@ powerups:
     coin_of_fate: 1.0
     spellcheck: 0.5
     swinging_watch: 0.5
+    dunking: 2.0              # owner 2026-12-16: teams can dunk each other
+    levitas: 0
+    infernus: 0
+    petrify: 0
+    transmutation: 0
+    cage: 0
+    freezing: 0
 
 debug: false
