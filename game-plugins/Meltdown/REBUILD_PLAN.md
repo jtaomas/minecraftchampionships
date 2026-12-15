@@ -114,7 +114,7 @@ crates; crate spots on both levels. The exact props come from that room's board.
 - [x] **T3.5 Ring room: Generator** (done 2026-12-15: whole-room; yellow/white generators on hazard aprons, hollow brick buildings whose roofs join +5 walkways, oak stairs, orange beams)
 - [x] **T3.6 Ring room: Bio** (greenery, planters) (done 2026-12-15: whole-room; planter galleries, green stepped ramps, planter boxes, lime tubes, catwalk over the middle)
 - [x] **T3.7 Plus arms (Reactor Wings)**, now 45 x 31 halls (done 2026-12-15: hall coordinates on the whole room; glass-fronted bench galleries both sides, dark stairs, lime tank rail, bridge, bench islands and conduits)
-- [ ] **T3.8 Spawn rooms (P6):** a dark entrance alcove with a 3x3 door, 7-9 lime tanks on a ledge, a white-railed
+- [x] **T3.8 Spawn rooms (P6):** a dark entrance alcove with a 3x3 door, 7-9 lime tanks on a ledge, a white-railed (done 2026-12-15: whole room in entrance coordinates; dark alcove, white U balcony at +5 with a 6-wide quartz staircase, 9 lime tanks on the back ledge, tank columns, bench rows, cyan meander, hazard machine)
   balcony at +4 with grey stairs, the cyan pipe meander, a hazard machine
 - [ ] **T3.9 Capture room, MCC 26 (P7):** the pad and stack as now, a window wall and a partition instead of two of the
   identical corner platforms, bigger crates

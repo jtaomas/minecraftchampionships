@@ -196,7 +196,7 @@ public final class Md15LabGen {
                 case SPAWN -> {
                     rm.tpl = Tpl.SPAWN;
                     rm.entranceSide = SPAWN_SIDE.get(rm.r * 10 + rm.c);
-                    rm.rot = rotFor(rm.entranceSide);
+                    rm.rot = 0;   // drawn on the whole room in entrance coordinates (Md15LabRooms.Frame)
                     rm.name = compass(rm.r, rm.c) + " Entrance Lab";
                 }
                 default -> {
@@ -785,7 +785,7 @@ public final class Md15LabGen {
             case CORE -> Md15CentralRoom.build(this, t);   // owner 2026-12-15: central room rebuilt after the MCC reference shots (was Md15LabRooms.core)
             case CAPTURE -> Md15LabRooms.capture(this, t);
             case ARM -> Md15LabRooms.arm(this, new T(rm, true));
-            case SPAWN -> Md15LabRooms.spawn(this, t);
+            case SPAWN -> Md15LabRooms.spawn(this, new T(rm, true));
             case CHEM -> Md15LabRooms.chem(this, new T(rm, Math.min(rm.sizeX, rm.sizeZ)));
             case SERVER -> Md15LabRooms.server(this, new T(rm, Math.min(rm.sizeX, rm.sizeZ)));
             case TANK -> Md15LabRooms.tank(this, new T(rm, true));   // drawn on the whole room (45 x 33 in the centre column)
