@@ -61,9 +61,12 @@ public final class DecisionDomePlugin extends JavaPlugin implements Listener {
         if (McmApi.voteProvider() == controller) McmApi.setVoteProvider(null);
         if (controller != null) controller.stopAll();
         if (arena != null) arena.removeStrayEntities();
+        try { CeilingFixtures.restorePending(this); } catch (Throwable ignored) { }
     }
 
     private void sweepStale() {
+        // ceiling boxes left as barriers by a crash mid-vote go back to gold/grey
+        try { CeilingFixtures.restorePending(this); } catch (Throwable ignored) { }
         try {
             if (arena != null && arena.world() != null) ChickenService.sweepStale(arena.world(), this);
             McmLobby.Venue v = McmLobby.venue();

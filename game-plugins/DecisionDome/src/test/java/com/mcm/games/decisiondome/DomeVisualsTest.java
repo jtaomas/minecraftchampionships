@@ -15,6 +15,7 @@ public final class DomeVisualsTest {
         gantryEight();
         gantrySix();
         gantryFallback();
+        hangingBoxes();
         rollCallTiming();
         rollCallDue();
         multiplierText();
@@ -77,6 +78,53 @@ public final class DomeVisualsTest {
         check("fallback dial: cube over the wedge", g.cubeRadius > DomeArena.HUB_R && g.cubeRadius < DomeArena.WEDGE_R,
                 "r=" + g.cubeRadius);
         check("fallback dial: full-size cubes", Math.abs(g.cubeScale - 3.0) < 1e-9, "s=" + g.cubeScale);
+    }
+
+    /** The hub's eight ceiling boxes (dial-local centres, from the recreation data): pairs either side of each axis. */
+    static final double[][] HUB_BOXES = {{-7, -2}, {-7, 2}, {7, -2}, {7, 2}, {-2, -7}, {2, -7}, {-2, 7}, {2, 7}};
+
+    private static void hangingBoxes() {
+        double[] ang = new double[HUB_BOXES.length];
+        for (int i = 0; i < ang.length; i++) ang[i] = Math.atan2(HUB_BOXES[i][1], HUB_BOXES[i][0]);
+        double base8 = Math.toRadians(67.5);
+        int[] slot8 = GantryLayout.assign(ang, 8, base8);
+        boolean inside = slot8 != null;
+        java.util.Set<Integer> distinct = new java.util.HashSet<>();
+        for (int s = 0; slot8 != null && s < 8; s++) {
+            distinct.add(slot8[s]);
+            inside &= GantryLayout.angDist(ang[slot8[s]], base8 + s * Math.PI / 4.0) < Math.PI / 8.0;
+        }
+        check("8 wedges: every wedge gets the box inside it", inside && distinct.size() == 8, java.util.Arrays.toString(slot8));
+        int[] slot6 = GantryLayout.assign(ang, 6, Math.toRadians(90));
+        distinct.clear();
+        boolean near = slot6 != null;
+        for (int s = 0; slot6 != null && s < 6; s++) {
+            distinct.add(slot6[s]);
+            near &= GantryLayout.angDist(ang[slot6[s]], Math.toRadians(90) + s * Math.PI / 3.0) < Math.PI / 6.0;
+        }
+        check("6 wedges: six different boxes, each inside its wedge", near && distinct.size() == 6, java.util.Arrays.toString(slot6));
+        check("too few boxes -> gantry", GantryLayout.assign(new double[]{0, 1}, 8, base8) == null, "");
+
+        double[][] spots = new double[8][];
+        for (int s = 0; s < 8; s++) spots[s] = HUB_BOXES[slot8[s]];
+        GantryLayout g = GantryLayout.hanging(8, base8, spots, 3.0, 14.5);
+        check("hanging: cube at its box", g.hanging() && g.cube(3)[0] == spots[3][0] && g.cube(3)[1] == spots[3][1], "");
+        check("hanging: lid at the box top", Math.abs(g.cubeTop - 14.5) < 1e-9 && Math.abs(g.cubeY + 3.0 * 8.5 / 16.0 - 14.5) < 1e-9,
+                "y=" + g.cubeY);
+        boolean aligned = true;
+        for (int s = 0; s < 8; s++) {
+            double q = g.faceAngle(s) / (Math.PI / 2.0);
+            aligned &= Math.abs(q - Math.round(q)) < 1e-9;
+        }
+        check("hanging: cubes stay block-aligned", aligned, "");
+        double[] boards = g.boardAngles();
+        check("hanging: two boards on opposite axes", boards.length == 2
+                        && Math.abs(GantryLayout.angDist(boards[0], boards[1]) - Math.PI) < 1e-6
+                        && Math.abs(Math.sin(2 * boards[0])) < 1e-6,
+                Math.toDegrees(boards[0]) + " / " + Math.toDegrees(boards[1]));
+        double[] b0 = g.boardPoint(0);
+        check("hanging: board just outside its box pair, above the lids", Math.abs(Math.hypot(b0[0], b0[2]) - 8.75) < 1e-6
+                && b0[1] > g.cubeTop, java.util.Arrays.toString(b0));
     }
 
     private static void rollCallTiming() {

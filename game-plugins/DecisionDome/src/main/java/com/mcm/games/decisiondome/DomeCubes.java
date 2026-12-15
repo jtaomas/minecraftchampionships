@@ -33,8 +33,10 @@ import static com.mcm.games.decisiondome.DomeArena.c;
 
 /**
  * owner 2026-12-15: the game cubes, the white cross gantry and the two Coin Modifier boards over the dial
- * (REPORT 7.2/7.3 step 2; frames 02, 03, 23-25, 29b-29e). Everything is a non-persistent display entity, so no
- * block of the world changes. Shared by {@link HubDialView} and {@link FallbackDialView}.
+ * (REPORT 7.2/7.3 step 2; frames 02, 03, 23-25, 29b-29e). Everything is a non-persistent display entity. Shared by
+ * {@link HubDialView} and {@link FallbackDialView}. In the hub the cubes take the place of the dome's own hanging
+ * ceiling boxes ({@link GantryLayout#hanging}); {@link CeilingFixtures} swaps those boxes for barrier blocks while the
+ * cubes are up, so the cubes are solid, and puts them back afterwards.
  *
  * <p>Pack players see the textured cube / board models (paper + custom_model_data, {@link DomeCubeModels}).
  * Players without the pack see what the dome showed before: the game's vanilla icon item, its name on a text
@@ -137,6 +139,9 @@ final class DomeCubes {
     }
 
     private void buildGantry() {
+        // owner 2026-12-15 (2nd pass): in the hub the cubes ARE the dome's hanging ceiling boxes, which already hang
+        // from the dome's own cross and chains, so no separate low frame, chains or lanterns are built
+        if (g.hanging()) return;
         double y = g.armY;
         float t = (float) g.beam;
         for (int k = 0; k < g.arms(); k++) {
@@ -160,10 +165,10 @@ final class DomeCubes {
     }
 
     private void buildBoards() {
-        int[] arms = g.boardArms();
-        for (int j = 0; j < Math.min(2, arms.length); j++) {
-            double a = g.armAngle(arms[j]);
-            double[] p = g.boardCentre(arms[j]);
+        double[] angles = g.boardAngles();
+        for (int j = 0; j < Math.min(2, angles.length); j++) {
+            double a = angles[j];
+            double[] p = g.boardPoint(j);
             Location at = loc(p[0], p[1], p[2]);
             // model face normal is +Z: turn it to point out along the arm, then tip it ~12 degrees down at the pods
             Quaternionf q = new Quaternionf().rotateY((float) Math.atan2(Math.cos(a), Math.sin(a))).rotateX((float) Math.toRadians(12));
@@ -353,7 +358,7 @@ final class DomeCubes {
 
     private Transformation cubeTransform(int slot, float extraDeg, float pop) {
         // face normal +X turned onto the wedge bisector, so a face looks straight out at the pods
-        float yaw = (float) -g.wedgeAngle(slot) + (float) Math.toRadians(extraDeg);
+        float yaw = (float) -g.faceAngle(slot) + (float) Math.toRadians(extraDeg);
         float s = (float) g.cubeScale * pop;
         return new Transformation(new Vector3f(), new Quaternionf().rotateY(yaw), new Vector3f(s, s, s), new Quaternionf());
     }

@@ -29,6 +29,7 @@ final class HubDialView implements DomeVenue {
     private final McmLobby.Venue venue;
     private final String sessionId;
     private DomeCubes cubes;
+    private CeilingFixtures hiddenBoxes;
     private TextDisplay timer;
     private TextDisplay revealText;
     private int capacity;
@@ -83,8 +84,7 @@ final class HubDialView implements DomeVenue {
         // replaces the per-wedge TextDisplay + vanilla item. Display entities only: no block of the hub changes.
         DialGeometry g = geometry();
         Location c = venue.domeCenter();
-        cubes = new DomeCubes(plugin, uiTag(), venue.world(), c.getX(), c.getZ(), g.floorY(),
-                GantryLayout.of(capacity, g.baseAngle(), g.innerRadius(), g.outerRadius()));
+        cubes = new DomeCubes(plugin, uiTag(), venue.world(), c.getX(), c.getZ(), g.floorY(), layout(c, g));
         cubes.build(dial, shown);
         for (int i = 0; i < capacity; i++) {
             Wedge wedge = dial.wedge(i);
@@ -118,6 +118,41 @@ final class HubDialView implements DomeVenue {
     @Override
     public void setCoinMultiplier(double multiplier) {
         if (cubes != null) cubes.setMultiplier(multiplier);
+    }
+
+    /**
+     * owner 2026-12-15 (2nd pass): the cubes take the place of the dome's own hanging ceiling boxes (one box per
+     * wedge, nearest by angle), and those boxes become barrier blocks while the cubes are up so the cubes are solid.
+     * Without enough boxes in the ceiling (older hub build) the cubes hang on the plugin's own gantry as before.
+     */
+    private GantryLayout layout(Location c, DialGeometry g) {
+        GantryLayout gantry = GantryLayout.of(capacity, g.baseAngle(), g.innerRadius(), g.outerRadius());
+        World w = venue.world();
+        CeilingFixtures.restorePending(plugin);
+        java.util.List<CeilingFixtures.Fixture> found = CeilingFixtures.scan(w, c.getX(), c.getZ(), g.floorY());
+        double[] angles = new double[found.size()];
+        for (int i = 0; i < angles.length; i++) {
+            CeilingFixtures.Fixture f = found.get(i);
+            angles[i] = Math.atan2(f.centreZ() - c.getZ(), f.centreX() - c.getX());
+        }
+        int[] slotOf = GantryLayout.assign(angles, capacity, g.baseAngle());
+        if (slotOf == null) {
+            plugin.getLogger().info("Decision Dome: " + found.size() + " ceiling boxes for " + capacity
+                    + " games; cubes hang on the plugin gantry instead.");
+            return gantry;
+        }
+        double[][] spots = new double[capacity][];
+        java.util.List<CeilingFixtures.Fixture> used = new java.util.ArrayList<>();
+        int width = Integer.MAX_VALUE, top = Integer.MIN_VALUE;
+        for (int s = 0; s < capacity; s++) {
+            CeilingFixtures.Fixture f = found.get(slotOf[s]);
+            spots[s] = new double[]{f.centreX() - c.getX(), f.centreZ() - c.getZ()};
+            used.add(f);
+            width = Math.min(width, f.width());
+            top = Math.max(top, f.topFace());
+        }
+        hiddenBoxes = CeilingFixtures.hide(plugin, w, used);
+        return GantryLayout.hanging(capacity, g.baseAngle(), spots, width, top - g.floorY());
     }
 
     private DialGeometry computeGeometry() {
@@ -223,6 +258,8 @@ final class HubDialView implements DomeVenue {
     private void clearLabels() {
         if (cubes != null) cubes.clear();
         cubes = null;
+        if (hiddenBoxes != null) hiddenBoxes.restore();
+        hiddenBoxes = null;
         if (timer != null && timer.isValid()) timer.remove();
         if (revealText != null && revealText.isValid()) revealText.remove();
         timer = null;
