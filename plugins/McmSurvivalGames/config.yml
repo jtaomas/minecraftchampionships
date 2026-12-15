@@ -5,15 +5,15 @@ prefer-imported-maps: true
 default-map: ""
 
 rounds: 3                     # owner 2026-12-07: 3 rounds (was 2); coins are split by the rounds played
-round-maps: # owner 2026-12-04: Balrog removed
+round-maps: # owner 2026-12-04: Balrog removed; owner 2026-12-14: Imaginaerum + Disney Pixar out, Survival Games 7 + SG4 Revamped in
   - winter_wonderland
-  - imaginaerum
-  - pixar               # owner 2026-12-07: Disney Pixar, no cornucopia (open plaza round the pool)
+  - survival_games_7    # whole sky city, 496 start border (map.yml radius 248)
+  - sg4_revamped        # whole map, 432 start border (map.yml radius 216); cornucopia = construction-site pit
 
 timings:
   countdown-seconds: 12
   grace-seconds: 25                     # owner 2026-12-01: 25 s (was 20); the timers below lost 5 s so the round still ends at the same clock
-  game-seconds: 350                     # owner 2026-12-07: faster round; Last Stand starts at 290 s, 60 s before the timer ends (round ends 6:15 after GO)
+  game-seconds: 425                     # owner 2026-12-07: Last Stand at 6:30 after GO, 60 s before the timer ends (round timer ends 7:30 after GO)
   round-intermission-seconds: 8
   refill-middle: false                  # owner 2026-12-07: middle-chest refill removed (too strong); true = refill + announcement again
   refill-at-elapsed-seconds: 263        # only used when refill-middle is true: MIDDLE (cornucopia) chests, seconds after PvP starts
@@ -26,11 +26,10 @@ border:
   initial-radius: 124
   last-stand-radius: 20
   stages:
-    # Owner 2026-12-07: ~28 % faster to make up for the removed middle refill. Waits count from the end of the 25 s grace.
-    # After GO: 1:45 shrink to 55 % (45 s, done 2:30), 2:45 warning, 3:15 final shrink to the Last Stand radius,
-    # Last Stand at 5:15 (was 7:18), round timer ends 6:15 (game-seconds 350), then overtime if 2+ teams are left.
-    - { wait: 80, shrink: 45, radius-percent: 55 }
-    - { wait: 45, shrink: 120, radius-percent: 0 }
+    # Owner 2026-12-07 (evening): one continuous shrink, no stages. Waits count from the end of the 25 s grace.
+    # After GO: 1:15 warning, 1:45 the border starts shrinking and keeps shrinking steadily to the Last Stand radius,
+    # Last Stand at 6:30 (height limit then comes down over 60 s), round timer ends 7:30 (game-seconds 425), then overtime if 2+ teams are left.
+    - { wait: 80, shrink: 285, radius-percent: 0 }
   # Height limit after the final shrink (owner 2026-12-07, like Sky Battle): when Last Stand starts, a ceiling comes down
   # from just above the highest block in the Last Stand area to a few blocks above its ground, so nobody can camp on a
   # roof. Living players whose feet are above it take damage (like outside the border) and get a TOO HIGH title +
@@ -40,9 +39,11 @@ border:
     enabled: true
     start-above-top: 2          # start Y = the highest block inside the border + 1 + this
     end-above-ground: 3         # end Y = the map centre's standing level (pad floor + 1) + this: everyone fights on the ground
-    with-final-shrink: true     # owner 2026-12-09: starts with the FINAL SHRINK and reaches the end as Last Stand starts (over the
-                                # shrink's seconds), from above the highest block inside the border (trees, circus top...)
-    seconds: 75                 # only used when with-final-shrink is false (then it starts at Last Stand)
+    with-final-shrink: false    # owner 2026-12-14 (SG4 test): the outer border arrives first, THEN the ceiling comes down. It starts at
+                                # Last Stand (6:30), from 3 above the highest block inside the final border, and is down at 7:30.
+                                # (2026-12-09..14 it was true: it started with the shrink at 1:45 and cut players off the high
+                                # ground before the outer border got there.)
+    seconds: 60                 # used when with-final-shrink is false: Last Stand 6:30 -> on the ground as the round timer ends 7:30
     damage-hp: 1.0              # hp per damage tick while above it (1 hp = half a heart)...
     damage-interval-ticks: 10   # ...every this many ticks (-> 1 heart per second)
 

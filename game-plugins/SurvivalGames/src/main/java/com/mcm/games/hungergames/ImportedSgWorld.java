@@ -27,7 +27,8 @@ public record ImportedSgWorld(
         List<int[]> borderSchedule,
         List<BlockSpec> anvils,
         List<BlockSpec> enchantingTables,
-        List<BlockSpec> craftingTables
+        List<BlockSpec> craftingTables,   // owner 2026-12-15: map.yml crafting_tables
+        int extraSeconds    // owner 2026-12-14: map.yml extra_seconds, a big map plays this much longer (border + Last Stand + timer)
 ) {
     /** A block the plugin adds to the round's world copy at round start (map.yml {@code anvils:} / {@code enchanting_tables:}). */
     public record BlockSpec(int x, int y, int z, String facing) {}

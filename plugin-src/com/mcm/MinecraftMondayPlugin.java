@@ -6152,8 +6152,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 : new MenuEntry(makeItem(Material.NETHER_STAR, ChatColor.GOLD + "" + ChatColor.BOLD + getConfig().getString("hud.event-name", "MINECRAFT CHAMPIONSHIPS"),
                         ChatColor.GRAY + "Your coins: " + ChatColor.GOLD + scoring.getRawPoints(p.getUniqueId())), null);
         MenuEntry[] controls = new MenuEntry[9];
-        controls[0] = new MenuEntry(makeItem(Material.GRASS_BLOCK, ChatColor.GREEN + "" + ChatColor.BOLD + "Minecraft Monday Lobby",
-                ChatColor.GRAY + "Switch to the Minecraft Monday games", ChatColor.YELLOW + "Click to teleport"), () -> travelToMm(p));
+        // owner 2026-12-14: the "Minecraft Monday Lobby" (switch to the Minecraft Monday games) button is removed from this menu
+        // so nobody wanders off to the MM lobby during the championship.
         if (op) {
             // team size, team count and auto-balance moved to the Admin Tools feather (Teams row)
             controls[5] = new MenuEntry(makeItem(Material.BARRIER, ChatColor.RED + "" + ChatColor.BOLD + "STOP / RETURN TO LOBBY", ChatColor.GRAY + "/mcm stop"),
