@@ -1682,6 +1682,12 @@ public final class BuildMartGame implements McmGame, Listener, CommandExecutor {
 
     private boolean ours(World w) { return running && w == world; }
 
+    /** owner 2026-12-15: the build-room furnaces smelt instantly (1 tick per item). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFurnaceStart(org.bukkit.event.inventory.FurnaceStartSmeltEvent e) {
+        if (ours(e.getBlock().getWorld())) e.setTotalCookTime(1);
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onBreak(BlockBreakEvent e) {
         Player p = e.getPlayer();

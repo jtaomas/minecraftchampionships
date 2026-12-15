@@ -30,7 +30,7 @@ import java.util.*;
  */
 final class MallMap {
     static final int FY = 64;              // floor block level (stand at 65)
-    static final int VERSION = 14;          // bump to force regeneration
+    static final int VERSION = 15;          // bump to force regeneration
     static final int FALL_Y = 55;
     static final int ROOMS = 10;
     static final int ROOM_Z = 300;
@@ -629,13 +629,15 @@ final class MallMap {
         for (int z = p.z1; z <= p.z2; z++) for (int y = FY + 1; y <= FY + 5; y++) set(p.x1, y, z, portal);
         // crafting tables, stonecutters and furnaces along the east wall ("use the provided furnaces and crafting table")
         int ex = b.x2 - 1;
-        Material[] st = {Material.CRAFTING_TABLE, Material.CRAFTING_TABLE, Material.STONECUTTER, Material.FURNACE,
-                Material.FURNACE, Material.FURNACE, Material.CRAFTING_TABLE};
-        for (int k = 0; k < st.length; k++) {
-            BlockData bd = st[k].createBlockData();
-            if (bd instanceof org.bukkit.block.data.Directional dir) dir.setFacing(BlockFace.WEST);
-            set(ex, FY + 1, cz - 9 + k * 3, bd);
-        }
+        // owner 2026-12-15: 5 furnaces (they smelt instantly), 5 crafting tables and 5 stonecutters, in three rows of five
+        // with a one-block gap between the groups (z = cz-8 .. cz+8)
+        Material[] groups = {Material.FURNACE, Material.CRAFTING_TABLE, Material.STONECUTTER};
+        for (int g = 0; g < groups.length; g++)
+            for (int k = 0; k < 5; k++) {
+                BlockData bd = groups[g].createBlockData();
+                if (bd instanceof org.bukkit.block.data.Directional dir) dir.setFacing(BlockFace.WEST);
+                set(ex, FY + 1, cz - 8 + g * 6 + k, bd);
+            }
         // block catalogue board on the back wall (021920 / zz_detail_orig_buildarea_block_catalogue)
         int zw = b.z1;
         int col = cx - 23;                         // full inner wall: ten departments need the width
