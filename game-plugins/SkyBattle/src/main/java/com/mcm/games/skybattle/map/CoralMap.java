@@ -67,6 +67,7 @@ public final class CoralMap {
     public static SkyModel generate(int teams, long seed) {
         SkyModel m = new SkyModel(Math.max(1, teams), seed);
         new CoralMap(m).build(Math.max(1, teams));
+        Settle.apply(m);   // panes / bars / fences connect, bubble columns (blocks are placed without updates)
         return m;
     }
 

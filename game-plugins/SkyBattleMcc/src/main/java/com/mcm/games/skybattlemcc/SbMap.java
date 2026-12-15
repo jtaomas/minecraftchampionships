@@ -70,7 +70,7 @@ final class SbMap {
         return m;
     }
 
-    private static final String[] NOT_FLOOR = {"water", "lava", "leaves", "glass", "pane", "fence", "_wall", "slab", "stairs",
+    private static final String[] NOT_FLOOR = {"water", "bubble_column", "soul_sand", "lava", "leaves", "glass", "pane", "fence", "_wall", "slab", "stairs",
             "carpet", "door", "button", "pressure_plate", "torch", "lantern", "seagrass", "coral", "kelp", "flower", "bush",
             "rail", "ladder", "vine", "chain", "iron_bars", "sign", "barrel", "chest", "campfire", "sapling", "short_grass",
             "tall_grass", "fern", "snow[", "head", "skull", "pot", "candle", "banner", "scaffolding", "cobweb", "bars", "rod"};

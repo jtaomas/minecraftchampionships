@@ -62,6 +62,7 @@ public final class BlizzardMap {
         SkyModel m = new SkyModel(Math.max(1, teams), seed);
         BlizzardMap b = new BlizzardMap(m);
         b.build(Math.max(1, teams));
+        Settle.apply(m);   // panes / bars / fences connect, bubble columns (blocks are placed without updates)
         return m;
     }
 

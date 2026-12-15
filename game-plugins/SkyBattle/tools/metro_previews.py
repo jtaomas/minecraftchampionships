@@ -23,6 +23,7 @@ OUT = os.path.join(HERE, "out", "metro")
 CLS = os.path.join(OUT, "cls")
 DUMP = os.path.join(OUT, "metro.mcmdump.gz")
 PREV = os.path.join(ROOT, "previews")
+CMP = os.path.join(OUT, "cmp")
 RES = os.path.join(ROOT, "..", "research", "mcc_archive")
 SB2 = os.path.join(RES, "sky_battle", "sb-2", "frames")
 MREF = os.path.join(RES, "sky_battle", "map_refs", "metro")
@@ -49,6 +50,9 @@ VIEWS = {
     "white_plat":  (os.path.join(MREF, "000512_metro_white-platform.jpg"), (-15.8, -0.4, 63.6), (0, 1, 60), 75),
     "towers_ring": (os.path.join(MREF, "000042_metro_tower-balloons.jpg"), (-12, -2.4, 56), (-6, 22, 22), 75),
     "skyline":     (os.path.join(MREF, "000915_metro_skyline-from-walkway.jpg"), (-13.7, 10.6, 37.6), (-35, 4, 50), 75),
+    # audit 2: the colonnade under the rim (yellow pillars, pit beyond) and a tower elevator pool from above
+    "colonnade":   (os.path.join(SB2, "000119_metro_rail-bridge.jpg"), (-9.5, 18.6, 3.0), (2, 16.5, -1), 75),
+    "elevator":    (os.path.join(MREF, "000068_metro_drum-water-column.jpg"), (-1.0, 44.0, 13.0), (-4.5, 39, 18), 75),
 }
 
 
@@ -62,6 +66,7 @@ def sh(cmd):
 def build():
     os.makedirs(CLS, exist_ok=True)
     sh(["javac", "-d", CLS, os.path.join(SRC, "SkyModel.java"), os.path.join(SRC, "map", "Noise.java"),
+        os.path.join(SRC, "map", "Bs.java"), os.path.join(SRC, "map", "Settle.java"),
         os.path.join(SRC, "map", "MetroMap.java"), os.path.join(HERE, "MetroPreview.java")])
     out = sh(["java", "-cp", CLS, "MetroPreview", DUMP, "10"])
     first = out.splitlines()[0]
@@ -95,7 +100,9 @@ def compare(name):
     d = ImageDraw.Draw(im)
     d.text((6, 7), "REFERENCE " + os.path.basename(VIEWS[name][0]) + " (MCC, Noxcrew)", fill=(230, 230, 230))
     d.text((ref.width + 14, 7), "OURS metro_" + name + ".png (MetroMap)", fill=(230, 230, 230))
-    im.save(os.path.join(PREV, "metro_cmp_" + name + ".jpg"), quality=88)
+    # side-by-sides contain MCC frames: they stay local (tools/out is git-ignored), never in previews/
+    os.makedirs(CMP, exist_ok=True)
+    im.save(os.path.join(CMP, "metro_cmp_" + name + ".jpg"), quality=88)
 
 
 def main():
@@ -106,7 +113,8 @@ def main():
     _grid["g"] = persp_mod.load(DUMP)
     with ThreadPoolExecutor(3) as ex:
         for n in ex.map(lambda v: persp(v, origin), jobs):
-            compare(n)
+            if VIEWS[n][0]:
+                compare(n)
             print("rendered", n)
     if "top" in views:
         sh([sys.executable, RP, DUMP, os.path.join(PREV, "metro_top.png"), "--top"])

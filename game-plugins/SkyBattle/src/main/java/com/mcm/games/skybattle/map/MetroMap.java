@@ -35,12 +35,13 @@ public final class MetroMap {
     static final int Y_WHITE = 0;           // white platform top over the trough
     static final int Y_CAGE_DECK = 9;       // stone-brick deck on top of the blue pillar
     static final int Y_DRUM_TOP = 7;        // drum roof underside (posts y 1..6)
-    static final int Y_PLAZA = 21;          // amphitheatre rim top (render: ~7 above the cage tops)
+    static final int Y_PLAZA = 22;          // amphitheatre rim / colonnade roof top (render: ~7 above the cage tops; config end-y 26 = 22 + 4)
+    static final int Y_COLON = 17;          // colonnade floor under the rim (sb-2 000113 / 000119: yellow pillars, stone ceiling)
     static final int Y_CONC = 18;           // concourse deck round the amphitheatre, under the towers
     static final double PLAZA_R = 14.5;     // amphitheatre outer foot
     static final double CONC_R = 25.0;      // concourse deck radius
     static final int TOWER_R = 26;          // unused: towers now stand on two rings (r 21 / 31), see tower()
-    static final int TOWERS = 12;
+    static final int TOWERS = 18;           // 12 on two rings + 6 hugging the bowl (MASTER: dense cluster round the amphitheatre)
     static final int BALLOON_R = 37;
 
     // ---- palette
@@ -62,6 +63,7 @@ public final class MetroMap {
     public static SkyModel generate(int teams, long seed) {
         SkyModel m = new SkyModel(Math.max(1, teams), seed);
         new MetroMap(m).build(Math.max(1, teams));
+        Settle.apply(m);   // panes / bars / fences connect, bubble-column elevators (blocks are placed without updates)
         return m;
     }
 
@@ -114,6 +116,7 @@ public final class MetroMap {
             drum(k, owner[k]);
         }
         for (int w = 0; w < teams; w++) spawnsOnDrum(w, drumOf(w, teams));
+        for (Tower t : towers) elevator(t);
         finish();
     }
 
@@ -130,18 +133,25 @@ public final class MetroMap {
                     - (int) Math.round(Noise.value2(x * 0.35, z * 0.35, SEED + 3) * 2);
             int top = plazaTop(r, a);
             for (int y = bottom; y <= top; y++) {
+                if (colonnade(r, y)) continue;
                 String b;
                 if (y <= bottom + 1) b = h(x, y, z, 5) < 0.6 ? DIRT : DIRT_DARK;
                 else if (y == top) b = plazaSurface(x, z, r, a, top);
+                else if (y == Y_COLON && r >= 5.5 && r < 11.5) b = h(x, y, z, 6) < 0.45 ? PLAZA2 : PLAZA;   // colonnade floor
+                else if (y == Y_PLAZA - 1 && r >= 5.5 && r < 11.5) b = BRICK;                              // colonnade ceiling
                 else b = PLAZA2;
                 set(x, y, z, b);
             }
         }
-        // gold: six on the ledge ring, four in the pit on white bases (frame 000119: yellow posts with white feet)
-        for (int i = 0; i < 6; i++) {
-            double a = 30 + 60 * i;
-            set(px(a, 7), plazaTop(7, a) + 1, pz(a, 7), GOLD);
+        // colonnade: 12 yellow pillars under the rim (sb-2 000113 / 000119); six carry a gold block that pokes up
+        // through the inner lip of the roof (MASTER: yellow blocks in a ring just inside the rim)
+        for (int i = 0; i < 12; i++) {
+            double a = 30 * i;
+            int x = px(a, 6), z = pz(a, 6);
+            for (int y = Y_COLON + 1; y <= Y_PLAZA - 2; y++) set(x, y, z, "yellow_concrete");
+            if (i % 2 == 1) set(x, Y_PLAZA, z, GOLD);
         }
+        // gold: four in the pit on white bases (frame 000119: yellow posts with white feet); six more on the roof lip above
         for (int i = 0; i < 4; i++) {
             double a = 45 + 90 * i;
             int x = px(a, 3), z = pz(a, 3), y = plazaTop(3, a);
@@ -163,21 +173,32 @@ public final class MetroMap {
         m.chests.add(new SkyModel.Chest(-2, py, 0, "mid", "mid"));
     }
 
-    /** Plaza surface height: flat outer band, ring of steps down, ledge ring, then the pit (render centre crop). */
+    /**
+     * Plaza surface height: flat concourse, outer steps up to the rim, the rim roof over a pillared colonnade, a one-step
+     * inner lip, then the open pit (render centre crop; sb-2 000113 / 000119 show the colonnade under the rim).
+     */
     int plazaTop(double r, double a) {
-        // a 3-wide notch through the rim towards +Z (render: gap in the front of the amphitheatre ring)
-        boolean cut = angDiff(a, 0) * Math.PI / 180 * Math.max(r, 1) <= 1.6;
+        // a 3-wide notch towards +Z (render: gap in the front of the ring) = a walk-in entrance to the colonnade
+        // audit 2: two more walk-ins at 120 / 240 degrees, so the colonnade reads open like sb-2 000119 (sky past the pillars)
+        double ac = Math.min(angDiff(a, 0), Math.min(angDiff(a, 120), angDiff(a, 240)));
+        boolean cut = ac * Math.PI / 180 * Math.max(r, 1) <= 1.6;
         if (r >= PLAZA_R) return Y_CONC;                      // concourse
-        if (r >= 12.5) return Y_CONC + (int) Math.floor(PLAZA_R - r) + 1;   // outer steps up (19, 20)
-        if (r >= 11) return cut ? Y_CONC + 2 : Y_PLAZA;       // rim
-        if (r >= 8.5) return Y_CONC + Math.max(0, (int) Math.floor(r - 8));  // inner steps down (20, 19, 18)
-        if (r >= 5.5) return Y_CONC;                          // ledge ring with the gold
+        if (cut && r >= 11.5) return Y_COLON;                 // entrance trench, level with the colonnade floor
+        if (r >= 11.5) return Y_CONC + (int) Math.floor(PLAZA_R - r) + 1;   // outer steps up (19, 20, 21)
+        if (r >= 6.5) return Y_PLAZA;                         // rim / colonnade roof
+        if (r >= 5.5) return Y_PLAZA - 1;                     // inner lip
         return Y_CONC - 3;                                     // pit floor
+    }
+
+    /** Open space of the colonnade under the rim roof (floor {@link #Y_COLON}, ceiling {@code Y_PLAZA - 1}). */
+    static boolean colonnade(double r, int y) {
+        return r >= 5.5 && r < 11.5 && y > Y_COLON && y < Y_PLAZA - 1;
     }
 
     String plazaSurface(int x, int z, double r, double a, int top) {
         if (r < 5.5 && top == Y_CONC - 3) return PLANK;       // pit floor (render: brown; frame 000119: spruce)
-        if (r >= 8.5 && r < PLAZA_R) return BRICK;            // the steps and the rim
+        if (top == Y_COLON) return h(x, top, z, 6) < 0.45 ? PLAZA2 : PLAZA;   // entrance trench floor
+        if (r >= 5.5 && r < PLAZA_R) return BRICK;            // the steps, the rim and the lip
         double q = h(x, top, z, 7);
         if (r >= PLAZA_R && Noise.value2(x * 0.25, z * 0.25, SEED + 9) > 0.78) return "polished_deepslate";  // MASTER: dark grey blocks on the deck
         return q < 0.35 ? PLAZA2 : q < 0.55 ? WALL : PLAZA;
@@ -200,7 +221,9 @@ public final class MetroMap {
                 if (d > 1) continue;
                 int x = cx + u, y = cy + w, z = cz + v;
                 String cur = m.blocks.get(x, y, z);
-                if (cur != null && !cur.startsWith("andesite") && !cur.equals(PLAZA2)) continue; // never eat towers
+                if (cur != null && !cur.equals("minecraft:" + PLAZA) && !cur.equals("minecraft:" + PLAZA2)
+                        && !cur.equals("minecraft:polished_deepslate")) continue;   // never eat towers (smooth stone)
+                if (cur != null && Math.hypot(x, z) < PLAZA_R + 1) continue;     // keep the amphitheatre intact
                 double t = h(x, y, z, 85);
                 set(x, y, z, t < 0.55 ? DIRT : t < 0.85 ? DIRT_DARK : "rooted_dirt");
             }
@@ -210,7 +233,7 @@ public final class MetroMap {
                 for (int y = cy + R; y >= cy; y--) {
                     String b = m.blocks.get(x, y, z);
                     if (b == null) continue;
-                    if (b.equals(DIRT) || b.equals(DIRT_DARK) || b.equals("rooted_dirt")) {
+                    if (b.equals("minecraft:" + DIRT) || b.equals("minecraft:" + DIRT_DARK) || b.equals("minecraft:rooted_dirt")) {
                         if (h(x, y, z, 87) < 0.45) set(x, y, z, "grass_block");
                         if (h(x, y, z, 89) < 0.30 && air(x, y + 1, z)) set(x, y + 1, z, "short_grass");
                     }
@@ -222,14 +245,38 @@ public final class MetroMap {
 
     // ------------------------------------------------------------------ graffiti towers
 
+    /** One graffiti tower, kept for the elevator pass. */
+    record Tower(int i, int cx, int cz, int hw, int top, int bottom) {}
+
+    final java.util.List<Tower> towers = new java.util.ArrayList<>();
+
     private void tower(int i) {
-        double a = 15 + 30.0 * i;
-        boolean inner = (i % 2 == 0);
-        int rr = inner ? 21 : 31;                                   // two rings (MASTER: towers hug the bowl + stand further out)
+        double a;
+        int rr, top, bottom, hw;
+        if (i < 12) {
+            a = 15 + 30.0 * i;
+            boolean inner = (i % 2 == 0);
+            rr = inner ? 21 : 31;                                   // two rings (MASTER: towers hug the bowl + stand further out)
+            top = (inner ? 31 : 28) + (int) Math.floor(h(i, 1, 0, 11) * 4) * 3;   // 28..40
+            bottom = 4 - (int) Math.floor(h(i, 2, 0, 11) * 6);
+            hw = (i % 3 == 1) ? 2 : 3;                              // a few 5x5 towers among the 7x7 ones
+        } else {
+            // audit 2 (MASTER centre crop): the towers stand almost wall to wall round the bowl; six more fill the
+            // gaps of the inner ring, a little lower than their neighbours
+            a = 45 + 60.0 * (i - 12);
+            rr = 20;
+            top = 27 + (int) Math.floor(h(i, 1, 0, 11) * 4) * 2;   // 27..33
+            bottom = 6 - (int) Math.floor(h(i, 2, 0, 11) * 5);
+            hw = (i % 2 == 0) ? 3 : 2;
+        }
         int cx = px(a, rr), cz = pz(a, rr);
-        int top = (inner ? 31 : 28) + (int) Math.floor(h(i, 1, 0, 11) * 4) * 3;   // 28..40
-        int bottom = 4 - (int) Math.floor(h(i, 2, 0, 11) * 6);
-        int hw = (i % 3 == 1) ? 2 : 3;                              // a few 5x5 towers among the 7x7 ones
+        // never cut a balloon or its string: a tower under a balloon stops 3 below it, one on its string is dropped
+        for (int[] bl : BALLOONS) {
+            int bx = px(bl[0], bl[1]), bz = pz(bl[0], bl[1]);
+            if (Math.abs(bx - cx) <= hw + 1 && Math.abs(bz - cz) <= hw + 1) return;
+            if (Math.abs(bx - cx) <= hw + 5 && Math.abs(bz - cz) <= hw + 5) top = Math.min(top, bl[2] - 3);
+        }
+        towers.add(new Tower(i, cx, cz, hw, top, bottom));
         for (int y = bottom; y <= top; y++) for (int u = -hw; u <= hw; u++) for (int v = -hw; v <= hw; v++) {
             int x = cx + u, z = cz + v;
             boolean shell = Math.abs(u) == hw || Math.abs(v) == hw;
@@ -257,6 +304,77 @@ public final class MetroMap {
             int dep = 1 + (int) Math.round(4 * Math.sqrt(1 - d) * (0.6 + 0.6 * h(cx + u, 3, cz + v, 15)));
             for (int y = bottom + 1 - dep; y <= bottom + 1; y++) setIfAir(cx + u, y, cz + v, h(cx + u, y, cz + v, 13) < 0.6 ? DIRT : DIRT_DARK);
         }
+    }
+
+    // ------------------------------------------------------------------ tower elevators
+
+    static boolean softCell(String b) {
+        if (b == null) return true;
+        String id = Bs.id(b);
+        return id.contains("dirt") || id.equals("grass_block") || id.equals("short_grass") || id.equals("fern")
+                || id.equals("tall_grass") || id.equals("polished_deepslate") || id.equals("gray_concrete");
+    }
+
+    /**
+     * Soul-sand bubble-column elevator inside a graffiti tower (owner 2026-12-16: every building round the centre has
+     * one in MCC; frame map_refs/metro/000068 shows the bubbling pool at the top). A 2x1 shaft runs just behind the
+     * tower face that looks at the centre, from soul sand near the foot up to the planter level; the top water cell is
+     * open, so a rider pops out into the planter well on the roof. Two walk-in doors (open spruce doors hold the water
+     * back): one at concourse level (y 19) with a stone-brick bridge to the concourse when the tower stands off it,
+     * one at the foot facing outwards with a small landing for players coming up from the ring. The water is written
+     * as plain water here; {@link Settle} turns every cell above the soul sand into {@code bubble_column[drag=false]}.
+     */
+    private void elevator(Tower t) {
+        String face = inwardFacing(t.cx(), t.cz());
+        int nx = face.equals("east") ? 1 : face.equals("west") ? -1 : 0;
+        int nz = face.equals("south") ? 1 : face.equals("north") ? -1 : 0;
+        int tx = nz != 0 ? 1 : 0, tz = nx != 0 ? 1 : 0;        // along the face
+        int hw = t.hw();
+        int lowY = t.bottom() + 3, topY = t.top() - 1;          // ride from lowY to the planter level
+        if (topY < Y_CONC + 6) return;                          // too short to need one
+        for (int s = 0; s <= 1; s++) {
+            int x = t.cx() + nx * (hw - 1) + tx * s, z = t.cz() + nz * (hw - 1) + tz * s;
+            set(x, lowY - 1, z, "soul_sand");
+            for (int y = lowY; y <= topY; y++) set(x, y, z, "water");
+            for (int y = topY + 1; y <= topY + 3; y++) if (softCell(m.blocks.get(x, y, z)) || Bs.passable(m.blocks.get(x, y, z))) set(x, y, z, null);
+        }
+        // upper door (concourse level), facing the centre
+        int dx = t.cx() + nx * hw, dz = t.cz() + nz * hw;
+        door(dx, Y_CONC + 1, dz, face);
+        // landing / bridge from the door towards the centre until it meets the concourse
+        for (int k = 1; k <= 14; k++) {
+            boolean done = true;
+            for (int w = -1; w <= 1; w++) {
+                int x = dx + nx * k + tx * w, z = dz + nz * k + tz * w;
+                if (m.blocks.get(x, Y_CONC, z) == null) {
+                    done = false;
+                    set(x, Y_CONC, z, BRICK);
+                    set(x, Y_CONC - 1, z, WALL);
+                }
+                for (int y = Y_CONC + 1; y <= Y_CONC + 2; y++) if (softCell(m.blocks.get(x, y, z))) set(x, y, z, null);
+            }
+            if (done && k >= 2) break;
+        }
+        // lower door at the foot, facing outwards, with a 3x2 landing
+        if (lowY + 1 < Y_CONC) {
+            String out = face.equals("east") ? "west" : face.equals("west") ? "east" : face.equals("south") ? "north" : "south";
+            int ldx = t.cx() - nx * hw, ldz = t.cz() - nz * hw;
+            // the lower door opens onto the shaft from the back: carve a 1-wide passage through the tower core
+            for (int k = -hw + 1; k <= hw - 2; k++) for (int y = lowY; y <= lowY + 1; y++)
+                set(t.cx() + nx * k, y, t.cz() + nz * k, "water");
+            door(ldx, lowY, ldz, out);
+            for (int k = 1; k <= 2; k++) for (int w = -1; w <= 1; w++) {
+                int x = ldx - nx * k + tx * w, z = ldz - nz * k + tz * w;
+                set(x, lowY - 1, z, BRICK);
+                for (int y = lowY; y <= lowY + 1; y++) if (softCell(m.blocks.get(x, y, z))) set(x, y, z, null);
+            }
+        }
+    }
+
+    /** Open spruce door, two halves; {@code facing} = the way a player walks out of it. */
+    private void door(int x, int y, int z, String facing) {
+        set(x, y, z, "spruce_door[facing=" + facing + ",half=lower,hinge=left,open=true,powered=false]");
+        set(x, y + 1, z, "spruce_door[facing=" + facing + ",half=upper,hinge=left,open=true,powered=false]");
     }
 
     // 7 wide, top row first. '.' = leave the wall. Pictures approximate the reference towers (see METRO_FIXLIST.md item 3).
@@ -554,7 +672,9 @@ public final class MetroMap {
             if (d > DRUM_RAD) continue;
             int x = cx + u, z = cz + v;
             // ---- lower deck (spawn floor y = 0)
-            String floor = d < 0.5 ? "soul_sand" : d < 3.6 ? GLASS : (h(x, 0, z, 71) < 0.3 ? "stone" : DECK);
+            // white grid over glass round the tube (000024: white lines, the brown underside showing through the cells)
+            String floor = d < 0.5 ? "soul_sand" : d < 3.6 ? ((Math.floorMod(u, 2) == 0 || Math.floorMod(v, 2) == 0) ? "white_concrete" : "glass")
+                    : (h(x, 0, z, 71) < 0.3 ? "stone" : DECK);
             set(x, 0, z, floor);
             boolean rim = d > DRUM_RAD - 1.2;
             set(x, -1, z, rim ? (((int) Math.floor(angleOf(u, v) / 12)) % 3 == 0 ? GLASS : PLANK) : PLANK);
@@ -580,14 +700,20 @@ public final class MetroMap {
             for (int y = 1; y < Y_DRUM_TOP; y++) set(x0, y, z0, POST);
         }
         // iron-bar rail round the deck edge, open on the ring side so players drop into the trough (000030, 000855)
+        int lx = Integer.MIN_VALUE, lz = 0;
         for (double t = 0; t < 360; t += 2) {
             // direction from the drum towards the map centre is angle a + 180
-            if (angDiff(t, a + 180) < 40) continue;
+            if (angDiff(t, a + 180) < 40) { lx = Integer.MIN_VALUE; continue; }
             int x = cx + (int) Math.round(-Math.sin(Math.toRadians(t)) * (DRUM_RAD - 0.6));
             int z = cz + (int) Math.round(Math.cos(Math.toRadians(t)) * (DRUM_RAD - 0.6));
+            // no diagonal-only steps: iron bars only join edge to edge, so fill the corner (audit 2)
+            if (lx != Integer.MIN_VALUE && x != lx && z != lz) setIfAir(x, 1, lz, BARS);
             setIfAir(x, 1, z, BARS);
+            lx = x;
+            lz = z;
         }
-        // water column in a glass tube from the deck to the roof (000020, 000068), bubbles from the soul sand
+        // water column in a glass tube from the deck to the roof (000020, 000024), bubbles from the soul sand: the water
+        // (y 1..7) is turned into bubble_column[drag=false] by Settle, as a block update would
         for (int y = 1; y < Y_DRUM_TOP; y++) for (int u = -1; u <= 1; u++) for (int v = -1; v <= 1; v++) {
             int d = Math.abs(u) + Math.abs(v);
             if (d == 0) set(cx + u, y, cz + v, "water");

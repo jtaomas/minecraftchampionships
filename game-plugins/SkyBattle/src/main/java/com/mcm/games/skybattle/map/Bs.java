@@ -133,7 +133,7 @@ final class Bs {
 
     private static final String[] NOT_FULL = {"slab", "stairs", "carpet", "torch", "button", "trapdoor",
             "door", "rail", "sapling", "short_grass", "tall_grass", "fern", "sign", "banner", "chain", "rod", "potted",
-            "candle", "water", "lava", "pressure_plate", "vine", "lily_pad", "lily_of", "tulip", "poppy", "orchid", "allium", "bluet",
+            "candle", "water", "bubble_column", "lava", "pressure_plate", "vine", "lily_pad", "lily_of", "tulip", "poppy", "orchid", "allium", "bluet",
             "daisy", "dandelion", "cornflower", "azalea", "leaves", "campfire", "bush", "dripleaf",
             "lever", "ladder", "cake", "lichen", "frame", "hopper", "cauldron", "brewing",
             "anvil", "grindstone", "lectern", "composter", "scaffolding", "dripstone", "cluster", "bud", "pickle",
@@ -167,7 +167,7 @@ final class Bs {
     static boolean passable(String b) {
         if (isAir(b)) return true;
         String id = id(b);
-        if (id.equals("water") || id.equals("light")) return true;
+        if (id.equals("water") || id.equals("bubble_column") || id.equals("light")) return true;
         if (id.equals("lava")) return false;
         String[] open = {"torch", "sign", "banner", "rail", "button", "pressure_plate", "vine", "ladder", "flower",
                 "tulip", "poppy", "orchid", "allium", "bluet", "daisy", "dandelion", "cornflower", "sapling",
