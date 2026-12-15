@@ -154,6 +154,10 @@ def load_events():
                 for u in [u for u in players if cnt[u] <= ABSENT_PAYS and players[u] < ABSENT_COINS * med]:
                     absent.append({'game': g.get('index'), 'id': g['id'], 'name': names.get(u, u[:8]), 'coins': players[u]})
                     del players[u]
+            # owner 2026-12-16: rate on BASE coins - also without the game multiplier (later games pay x1.5, x2...), the same
+            # coins as the plaza top 10 and the results site's individual standings. Everyone in one game has the same multiplier.
+            mult = g.get('multiplier') or 1.0
+            players = {u: c / mult for u, c in players.items()}
             games.append({'id': g['id'], 'name': g.get('name', g['id']), 'coins': players,
                           'team': {u: pt[u] for u in players}})
         start = {}
