@@ -30,7 +30,7 @@ public final class LabPreview {
         stacks.add(new int[]{g.core.x(), g.core.y(), g.core.z()});
         // capture rooms have a low ceiling at WALK+8: cut them below it so the previews show the floor
         for (Md15LabGen.Room rm : g.rooms.values())
-            if (rm.type == Md15LabGen.Type.CAPTURE) LOW.add(new int[]{rm.x0, rm.z0, rm.x0 + rm.sizeX - 1, rm.z0 + rm.sizeZ - 1});
+            if (rm.type == Md15LabGen.Type.CAPTURE && !Md15LabGen.greenhouse(rm)) LOW.add(new int[]{rm.x0, rm.z0, rm.x0 + rm.sizeX - 1, rm.z0 + rm.sizeZ - 1});
         dump(g, dir + "/lab_all.mcmdump.gz", Md15LabGen.MIN_X, Md15LabGen.MIN_Z, Md15LabGen.MAX_X, Md15LabGen.MAX_Z, stacks, true, Md15LabGen.ROOF - 1);
         for (Md15LabGen.Room rm : g.rooms.values()) {
             int[] b = rm.box;
@@ -167,7 +167,7 @@ public final class LabPreview {
     }
 
     /** Room templates already rebuilt to the phase 3 targets (REBUILD_PLAN.md); each new one is added here. */
-    static final java.util.Set<Md15LabGen.Tpl> REBUILT = java.util.EnumSet.of(Md15LabGen.Tpl.CHEM, Md15LabGen.Tpl.SERVER, Md15LabGen.Tpl.TANK, Md15LabGen.Tpl.STORE, Md15LabGen.Tpl.GEN, Md15LabGen.Tpl.BIO, Md15LabGen.Tpl.ARM, Md15LabGen.Tpl.SPAWN);
+    static final java.util.Set<Md15LabGen.Tpl> REBUILT = java.util.EnumSet.of(Md15LabGen.Tpl.CHEM, Md15LabGen.Tpl.SERVER, Md15LabGen.Tpl.TANK, Md15LabGen.Tpl.STORE, Md15LabGen.Tpl.GEN, Md15LabGen.Tpl.BIO, Md15LabGen.Tpl.ARM, Md15LabGen.Tpl.SPAWN, Md15LabGen.Tpl.CAPTURE);
 
     /**
      * Phase 3 targets per rebuilt room: at least half the floor used (a block somewhere in y WALK..WALK+5), a walkway at +5

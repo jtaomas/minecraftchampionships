@@ -116,9 +116,9 @@ crates; crate spots on both levels. The exact props come from that room's board.
 - [x] **T3.7 Plus arms (Reactor Wings)**, now 45 x 31 halls (done 2026-12-15: hall coordinates on the whole room; glass-fronted bench galleries both sides, dark stairs, lime tank rail, bridge, bench islands and conduits)
 - [x] **T3.8 Spawn rooms (P6):** a dark entrance alcove with a 3x3 door, 7-9 lime tanks on a ledge, a white-railed (done 2026-12-15: whole room in entrance coordinates; dark alcove, white U balcony at +5 with a 6-wide quartz staircase, 9 lime tanks on the back ledge, tank columns, bench rows, cyan meander, hazard machine)
   balcony at +4 with grey stairs, the cyan pipe meander, a hazard machine
-- [ ] **T3.9 Capture room, MCC 26 (P7):** the pad and stack as now, a window wall and a partition instead of two of the
+- [x] **T3.9 Capture room, MCC 26 (P7):** (done 2026-12-15, L24 and L42: two big raised corners at +5, a window-wall booth and a partitioned office, 3x3 crates, pipe ring) the pad and stack as now, a window wall and a partition instead of two of the
   identical corner platforms, bigger crates
-- [ ] **T3.10 Capture room, greenhouse (MCC 27):** mud/grass floor, small trees, blue walls, wide quartz stairs to a +6
+- [x] **T3.10 Capture room, greenhouse (MCC 27):** (done 2026-12-15, L22 and L44: balconies at +5 instead of +6 so the deck check holds) mud/grass floor, small trees, blue walls, wide quartz stairs to a +6
   balcony, a 12+ ceiling; used for 2 of the 4 capture rooms
   - Accept for each: the side-by-side with its board reads as the same room; floor coverage is at least 50% (measured
     from the dump); no blocked door lane; crate spots reachable.

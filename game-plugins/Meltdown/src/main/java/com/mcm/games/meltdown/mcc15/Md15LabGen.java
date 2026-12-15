@@ -496,11 +496,22 @@ public final class Md15LabGen {
     }
 
     /** Wall block at position i along the wall, height y. Bands: grey base, light-grey panels, blue stripe, white, light-blue stripe. */
+    /** Owner 2026-12-15: two of the four capture labs (the NW and SE ones, L22 and L44) are MCC 27 greenhouses. */
+    public static boolean greenhouse(Room rm) { return rm.type == Type.CAPTURE && rm.r == rm.c; }
+
     private String wall(Room rm, int i, int y, int side) {
         boolean corner = i == 0 || i == rm.len(side) - 1;
         if (rm.type == Type.CORE) return coreWall(rm, i, y, side, corner);
         if (y <= FLOOR) return "gray_concrete";
         if (corner) return y >= ROOF - 1 ? "gray_concrete" : "light_gray_concrete";
+        if (greenhouse(rm)) {
+            // greenhouse capture lab (rebuild_refs/capture_greenhouse): blue lower storey with light-blue pilasters, a white
+            // band, then big light-blue windows in white frames up to the glass roof
+            if (y == WALK) return "gray_concrete";
+            if (y <= WALK + 5) return i % 6 == 3 ? "light_blue_concrete" : "blue_concrete";
+            if (y == WALK + 6 || y >= ROOF - 1) return "white_concrete";
+            return i % 4 == 0 || y == WALK + 11 ? "white_concrete" : "light_blue_stained_glass";
+        }
         if (rm.type == Type.CAPTURE) {
             // capture rooms: white walls painted with broad diagonal stripes under a low ceiling at WALK+8 - red/orange
             // on the north and south walls, blue on the east and west walls (frames lab_vod/015732, 015705, 015653)
@@ -783,7 +794,7 @@ public final class Md15LabGen {
         T t = new T(rm);
         switch (rm.tpl) {
             case CORE -> Md15CentralRoom.build(this, t);   // owner 2026-12-15: central room rebuilt after the MCC reference shots (was Md15LabRooms.core)
-            case CAPTURE -> Md15LabRooms.capture(this, t);
+            case CAPTURE -> { if (greenhouse(rm)) Md15LabRooms.captureGreenhouse(this, new T(rm, true)); else Md15LabRooms.capture(this, new T(rm, true)); }
             case ARM -> Md15LabRooms.arm(this, new T(rm, true));
             case SPAWN -> Md15LabRooms.spawn(this, new T(rm, true));
             case CHEM -> Md15LabRooms.chem(this, new T(rm, Math.min(rm.sizeX, rm.sizeZ)));
