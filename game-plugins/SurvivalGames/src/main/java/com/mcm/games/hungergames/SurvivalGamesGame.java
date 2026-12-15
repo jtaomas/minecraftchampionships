@@ -852,7 +852,8 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         }
         unloadPreviousRuntimeWorld();
 
-        gameTotalSeconds = Math.max(30, plugin.getConfig().getInt("timings.game-seconds", 448));
+        gameTotalSeconds = Math.max(30, plugin.getConfig().getInt("timings.game-seconds", 448)
+                + (activeImported != null ? activeImported.extraSeconds() : 0));   // owner 2026-12-14: map.yml extra_seconds
         gameSecondsLeft = gameTotalSeconds;
         activeElapsed = 0;
         overtime = false;
@@ -897,6 +898,11 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             parsed.add(new int[]{180, 120, 62, 128});
             parsed.add(new int[]{35, 40, 30, 60});
             parsed.add(new int[]{20, 35, 0, -1});
+        }
+        // owner 2026-12-14: map.yml extra_seconds lengthens the first wait (the round timer grows by the same amount)
+        int extraWait = activeImported != null ? activeImported.extraSeconds() : 0;
+        if (extraWait > 0) {
+            if (activeImported.borderSchedule().isEmpty()) parsed.get(0)[0] += extraWait;
         }
         double prev = start;
         int elapsed = 0;

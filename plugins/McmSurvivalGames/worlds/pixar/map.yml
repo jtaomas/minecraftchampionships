@@ -238,12 +238,27 @@ anvils:
   - { pos: [92, 4, 139], facing: east }
   - { pos: [21, 5, 139], facing: north }
   - { pos: [5, 5, 89], facing: north }
+  # owner 2026-12-14: more anvils (tools/SgExtras, same placement rules as map_build/anvils.py)
+  - { pos: [-11, 8, 132], facing: west }
+  - { pos: [54, 4, 54], facing: east }
+  - { pos: [36, 4, 86], facing: north }
+  - { pos: [75, 4, 117], facing: north }
+  - { pos: [29, 4, 10], facing: north }
+  - { pos: [81, 4, 63], facing: west }
+  - { pos: [94, 4, 11], facing: south }
+  - { pos: [61, 4, -17], facing: south }
+  - { pos: [142, 4, 42], facing: south }
+  - { pos: [10, 4, -18], facing: west }
 enchanting_tables:
   - { pos: [2, 4, 17] }
   - { pos: [68, 4, 9] }
   - { pos: [133, 4, -2] }
   - { pos: [115, 4, 102] }
   - { pos: [2, 5, 102] }
+  # owner 2026-12-14: more enchanting tables (no bookshelves near, low enchants only)
+  - { pos: [106, 4, 46] }
+  - { pos: [144, 4, 19] }
+  - { pos: [125, 3, 82] }
 crafting_tables:   # owner 2026-12-15: found on the map instead of handed out
   - { pos: [-14, 6, 42] }
   - { pos: [23, 4, 55] }

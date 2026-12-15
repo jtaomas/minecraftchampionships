@@ -205,9 +205,13 @@ public final class ImportedSgLoader {
         List<ImportedSgWorld.BlockSpec> anvils = parseBlockSpecs(map.get("anvils"));
         List<ImportedSgWorld.BlockSpec> tables = parseBlockSpecs(map.get("enchanting_tables"));
         List<ImportedSgWorld.BlockSpec> crafting = parseBlockSpecs(map.get("crafting_tables"));   // owner 2026-12-15
+        // extra_seconds (owner 2026-12-14): the whole round of this map is longer by this much: the first border wait and
+        // the round timer both grow, so the shrink, Last Stand, height limit and timer end all move back together
+        Integer extraObj = asInt(map.get("extra_seconds"));
+        int extra = extraObj == null ? 0 : Math.max(0, Math.min(600, extraObj));
         return new ImportedSgWorld(id, name, cx, cy, cz, radius, boat, minY, maxY, templateDir,
                 List.copyOf(pads), List.copyOf(chests), List.copyOf(crateSites), List.copyOf(carts), List.copyOf(schedule),
-                List.copyOf(anvils), List.copyOf(tables), List.copyOf(crafting));
+                List.copyOf(anvils), List.copyOf(tables), List.copyOf(crafting), extra);
     }
 
     private static List<ImportedSgWorld.BlockSpec> parseBlockSpecs(Object raw) {

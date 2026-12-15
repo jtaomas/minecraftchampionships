@@ -8,6 +8,8 @@ boat: false
 min_y: 1
 max_y: 255
 build_pads: false
+# owner 2026-12-14: big map, the whole round is 1:30 longer (border starts 3:15 instead of 1:45, Last Stand 8:00, timer 9:00)
+extra_seconds: 90
 # Survival Games 7, a sky city. Adapted by map_build/build_batch2.py (owner 2026-12-13): whole map (496 across,
 # mostly void outside the city); the round plaza is the cornucopia (12 new chests).
 pads:
@@ -269,12 +271,27 @@ anvils:
   - { pos: [-46, 23, 138], facing: north }
   - { pos: [-123, 47, -51], facing: east }
   - { pos: [-253, 66, -30], facing: east }
+  # owner 2026-12-14: more anvils (tools/SgExtras, same placement rules as map_build/anvils.py)
+  - { pos: [122, 52, -254], facing: east }
+  - { pos: [-121, 44, -258], facing: west }
+  - { pos: [-162, 65, -22], facing: north }
+  - { pos: [-90, 35, 70], facing: north }
+  - { pos: [-24, 45, -230], facing: south }
+  - { pos: [22, 54, -9], facing: south }
+  - { pos: [82, 38, 29], facing: south }
+  - { pos: [76, 52, -210], facing: east }
+  - { pos: [-13, 35, 29], facing: north }
+  - { pos: [18, 52, -145], facing: west }
 enchanting_tables:
   - { pos: [-77, 45, -194] }
   - { pos: [97, 59, -113] }
   - { pos: [34, 35, 60] }
   - { pos: [-29, 25, 112] }
   - { pos: [-127, 52, -67] }
+  # owner 2026-12-14: more enchanting tables (no bookshelves near, low enchants only)
+  - { pos: [-38, 52, -110] }
+  - { pos: [-169, 42, -96] }
+  - { pos: [4, 50, -194] }
 crafting_tables:   # owner 2026-12-15: found on the map instead of handed out
   - { pos: [-127, 52, -88] }
   - { pos: [-149, 45, -195] }
