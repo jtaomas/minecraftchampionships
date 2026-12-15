@@ -570,6 +570,12 @@ final class McmHud {
      * owner's GUI scale 3 is the same on-screen size as MCC's tab font, so each block is {@code blockLines} 9-px lines
      * (default 3: team row, members, blank = 81 screen px; members 27 px under the team, not raised any more). 2 is the
      * old compact layout (for GUI scale 4, where 3 makes 9-10 teams taller than the screen).
+     *
+     * <p>owner 2026-12-15 ("make it so its the same for all gui scales"): with the pack on a 1.21 / 1.21.1 client the
+     * core shaders (resourcepack/src/overlay_hud.py TAB_GLSL, overlay mcm_hud_1211) scale the whole tab list about its
+     * top centre so one GUI px of this layout is screen height / 360 px at every GUI scale: the list looks as it does
+     * at GUI scale 3 on 1080p everywhere (10 teams, 3 lines: 88 % of the screen). The client marks it by its HUD layer
+     * (z 2800), so nothing here changes for it; players without the pack keep the vanilla size.
      */
     void tab(Player p, String title, String game, List<TabTeam> teams, int blockLines) {
         boolean pack = McmFx.hasPack(p);

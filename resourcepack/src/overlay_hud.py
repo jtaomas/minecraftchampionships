@@ -15,7 +15,10 @@ Adds:
   * font mcc:tabname       vanilla ASCII raised 1 px (members line of the MCC tab list, McmHud.TAB_NAME)
   * overlay mcm_hud_1211   core shader rendertype_text.vsh (1.21 / 1.21.1 only, pack.mcmeta "overlays" entry):
                            text coloured with the marker colours #FE0164 / #FE0170 / #FE017C is moved to the top-left
-                           corner / top-right corner / above the hotbar and drawn in its own colours; its shadow is hidden
+                           corner / top-right corner / above the hotbar and drawn in its own colours; its shadow is hidden.
+                           The same overlay scales the TAB list to the screen (HUD layer z 2800, see TAB_GLSL) in
+                           rendertype_text, rendertype_gui (its background), position_tex / position_tex_color (heads,
+                           ping icons); their .json are vanilla 1.21.1 plus the ScreenSize uniform
   * gui sprites            hud/heart/* (every state), hud/food_*, hud/hotbar, hud/hotbar_selection,
                            hud/hotbar_offhand_left/right in MCC's style (refs minimap_starting, freeze_banner_frozen,
                            frozen_teammates)
@@ -275,6 +278,45 @@ def digits_from_ascii(ascii_png):
 
 
 # ====================================================================== shader
+# owner 2026-12-15 ("can you make it so its the same for all gui scales", game-plugins/research/TABLIST_AUDIT.md):
+# the TAB list is resized on the client so it covers the same part of the screen at every GUI scale.
+# Marker: the z of the vertex. Vanilla 1.21.1 Gui draws its HUD as LayeredDraw layers, each one 200 z above the last
+# (LayeredDraw.Z_SEPARATION). The tab list (Gui.renderTabList) is the 7th layer of the second group, after the 6 layers
+# of the first group, their group step and the sleep overlay: z = 200 * (6 + 1 + 1 + 6) = 2800. Nothing else in the HUD
+# or in a screen is drawn there (chat 2600..2700, subtitles 3000, screens/tooltips/toasts <= 800). Text (its shadow at
+# +0, glyphs at +0.03, strikethrough rules at +0.01), the black background fills (rendertype_gui) and any player
+# heads / ping icons (position_tex, position_tex_color) of the tab list all share it, so they are scaled together.
+# Transform: about the list's anchor (x = guiWidth / 2, the column every line is centred on; y = 0, the list starts
+# 10 GUI px down) by k, so one tab-list GUI px is TAB_PX screen px = min(screen h / TAB_REF_H, screen w / TAB_REF_W),
+# rounded to a whole number when it is within TAB_SNAP of one (1080p: exactly 3 = GUI scale 3, the owner's layout, at
+# every GUI scale; 720p: 2; 1440p: 4). Does not depend on the GUI scale, so the list looks the same at scales 1-4.
+TAB_Z = 2800.0
+TAB_REF_H = 360.0   # the tab list is laid out for a 360 GUI px tall screen (1080p at GUI scale 3)
+TAB_REF_W = 400.0   # narrow windows: the ~300 px wide list stays inside the width
+TAB_SNAP = 0.2
+
+TAB_GLSL = f"""
+uniform vec2 ScreenSize;
+
+// owner 2026-12-15 (resourcepack/src/overlay_hud.py TAB_GLSL): the TAB list (HUD layer z = {TAB_Z:.0f}) is scaled about its
+// top centre so it fills the same part of the screen at every GUI scale. Everything else is unchanged.
+bool mcm_is_tab(vec3 p) {{
+    return ProjMat[2][3] == 0.0 && abs(p.z - {TAB_Z}) < 1.0 && ScreenSize.y >= 1.0;
+}}
+
+vec3 mcm_tab(vec3 p) {{
+    float gw = 2.0 / ProjMat[0][0];
+    float gh = -2.0 / ProjMat[1][1];
+    float s = ScreenSize.y / gh;                                         // GUI scale
+    float t = min(ScreenSize.y / {TAB_REF_H}, ScreenSize.x / {TAB_REF_W});   // screen px per tab-list px
+    float r = floor(t + 0.5);
+    if (r >= 1.0 && abs(t - r) <= {TAB_SNAP}) t = r;                         // whole screen px: crisp text
+    float k = t / s;
+    float cx = floor(ceil(gw - 0.01) / 2.0);                             // vanilla: guiWidth / 2
+    return vec3(cx + (p.x - cx) * k, p.y * k, p.z);
+}}
+"""
+
 VSH = """#version 150
 
 #moj_import <fog.glsl>
@@ -283,7 +325,8 @@ VSH = """#version 150
 // (com.mcm.McmTopHud). GUI text (orthographic projection) coloured #FE0164 / #FE0170 / #FE017C comes from the
 // player's HUD boss bar, laid out from the screen centre; it is moved to the top-left corner, the top-right corner or
 // above the hotbar and drawn in its own colours. Its drop shadow (#3F0019 / 1C / 1F) is hidden. #FE0188 = a game's
-// hotbar status (centre + 10 px, logo row), #FE0194 = its invisible centring copy. Everything else is vanilla.
+// hotbar status (centre + 10 px, logo row), #FE0194 = its invisible centring copy. The TAB list is scaled to the screen
+// (mcm_tab). Everything else is vanilla.
 
 in vec3 Position;
 in vec4 Color;
@@ -299,11 +342,13 @@ uniform int FogShape;
 out float vertexDistance;
 out vec4 vertexColor;
 out vec2 texCoord0;
-
+""" + TAB_GLSL + """
 void main() {
     vec3 pos = Position;
     vertexColor = Color * texelFetch(Sampler2, UV2 / 16, 0);
-    if (ProjMat[2][3] == 0.0) {
+    if (mcm_is_tab(pos)) {
+        pos = mcm_tab(pos);
+    } else if (ProjMat[2][3] == 0.0) {
         ivec3 c = ivec3(round(Color.rgb * 255.0));
         int mode = -1;
         bool shadow = false;
@@ -350,6 +395,88 @@ void main() {
 }
 """
 
+# the tab list's background fills (GuiGraphics.fill -> RenderType.gui -> rendertype_gui)
+GUI_VSH = """#version 150
+
+// owner 2026-12-15 (resourcepack/src/overlay_hud.py): vanilla rendertype_gui; the TAB list's background is scaled with
+// its text (mcm_tab).
+
+in vec3 Position;
+in vec4 Color;
+
+uniform mat4 ModelViewMat;
+uniform mat4 ProjMat;
+
+out vec4 vertexColor;
+""" + TAB_GLSL + """
+void main() {
+    vec3 pos = Position;
+    if (mcm_is_tab(pos)) pos = mcm_tab(pos);
+    gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
+
+    vertexColor = Color;
+}
+"""
+
+# player heads and ping icons of listed players (GuiGraphics.blit / blitSprite -> position_tex / position_tex_color)
+POS_TEX_VSH = """#version 150
+
+// owner 2026-12-15 (resourcepack/src/overlay_hud.py): vanilla position_tex; TAB list icons are scaled with it (mcm_tab).
+
+in vec3 Position;
+in vec2 UV0;
+
+uniform mat4 ModelViewMat;
+uniform mat4 ProjMat;
+
+out vec2 texCoord0;
+""" + TAB_GLSL + """
+void main() {
+    vec3 pos = Position;
+    if (mcm_is_tab(pos)) pos = mcm_tab(pos);
+    gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
+
+    texCoord0 = UV0;
+}
+"""
+
+POS_TEX_COLOR_VSH = """#version 150
+
+// owner 2026-12-15 (resourcepack/src/overlay_hud.py): vanilla position_tex_color; TAB list icons are scaled with it
+// (mcm_tab).
+
+in vec3 Position;
+in vec2 UV0;
+in vec4 Color;
+
+uniform mat4 ModelViewMat;
+uniform mat4 ProjMat;
+
+out vec2 texCoord0;
+out vec4 vertexColor;
+""" + TAB_GLSL + """
+void main() {
+    vec3 pos = Position;
+    if (mcm_is_tab(pos)) pos = mcm_tab(pos);
+    gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
+
+    texCoord0 = UV0;
+    vertexColor = Color;
+}
+"""
+
+TAB_SHADERS = {'rendertype_text': VSH, 'rendertype_gui': GUI_VSH, 'position_tex': POS_TEX_VSH,
+               'position_tex_color': POS_TEX_COLOR_VSH}
+
+
+def shader_json(vj, name):
+    """The vanilla 1.21.1 program JSON with the ScreenSize uniform added (the client sets it on every program that
+    declares it: ShaderInstance.setDefaultUniforms). Default 0 = not set: mcm_is_tab() is then false (vanilla)."""
+    j = json.loads(vj.read(f'assets/minecraft/shaders/core/{name}.json'))
+    j['uniforms'] = [u for u in j['uniforms'] if u['name'] != 'ScreenSize'] + \
+        [{'name': 'ScreenSize', 'type': 'float', 'count': 2, 'values': [0.0, 0.0]}]
+    return jd(j)
+
 
 # ====================================================================== build
 def build(live_zip, jar):
@@ -386,7 +513,9 @@ def build(live_zip, jar):
         {'type': 'space', 'advances': {' ': 4}},
         {'type': 'bitmap', 'file': 'minecraft:font/ascii.png', 'ascent': 8, 'height': 8, 'chars': ascii_chars}]})
 
-    out[f'{OVERLAY_DIR}/assets/minecraft/shaders/core/rendertype_text.vsh'] = VSH.encode()
+    for name, src in TAB_SHADERS.items():
+        out[f'{OVERLAY_DIR}/assets/minecraft/shaders/core/{name}.vsh'] = src.encode()
+        out[f'{OVERLAY_DIR}/assets/minecraft/shaders/core/{name}.json'] = shader_json(vj, name)
 
     gui = 'assets/minecraft/textures/gui/sprites/hud/'
 

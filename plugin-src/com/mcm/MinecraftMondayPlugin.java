@@ -4453,7 +4453,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         String tabGame = lobby ? null : currentDisplay();
         List<McmHud.TabTeam> tabTeams = tabTeams();
         boolean hideList = getConfig().getBoolean("hud.tab-hide-players", true);
-        // owner 2026-12-15: 9-px lines per team block in the tab list (3 = MCC's spacing at GUI scale 3, 2 = compact)
+        // owner 2026-12-15: 9-px lines per team block in the tab list (3 = MCC's spacing; the pack's shader scales the
+        // list to the screen as at GUI scale 3 on 1080p for every GUI scale, so 3 fits 10 teams; 2 = compact)
         int tabBlockLines = Math.max(2, Math.min(5, getConfig().getInt("hud.tab-block-lines", 3)));
         final boolean pvpHud = activeCtx != null && !activeCtx.done && activeExternal != null && gameListed("hud.pvp-games", activeExternal.id(), PVP_HUD_GAMES);
         final boolean deathHud = pvpHud && gameListed("hud.death-games", activeExternal.id(), DEATH_HUD_GAMES);
