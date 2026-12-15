@@ -135,6 +135,8 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     private McmGame activeExternal;
     private ExternalContext activeCtx;
     private String finishedNameOverride;
+    /** owner 2026-12-15: id of an external game that just finished (activeExternal is already null in endCurrentEvent). */
+    private String finishedIdOverride;
     private final List<String> externalSidebar = new ArrayList<>();
     /** Per-player lines under the coin block (ctx.setSidebarFooter), e.g. Build Mart's BUILD SLOTS. */
     private java.util.function.Function<UUID, List<String>> externalFooter;
@@ -239,6 +241,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     private FeedbackLog feedback;
     private FeedbackBridge feedbackBridge;
     private ChampionshipResults results;
+    private PersonalAverageNotice personalAverage;   // owner 2026-12-15: "Moving Up!" / "Personal Best!" after each game
     int feedbackRound() { return roundNumber; }
     FeedbackBridge feedbackBridge() { return feedbackBridge; }
     private final Map<Location, BlockData> podiumOriginal = new LinkedHashMap<>();
@@ -560,6 +563,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         feedback = new FeedbackLog(this);
         results = new ChampionshipResults(this, scoring);
         scoring.setCoinListener(results::onCoins);
+        // owner 2026-12-15: personal averages from results/mcc*.json, reloaded after each championship's file is written
+        personalAverage = new PersonalAverageNotice(this, scoring);
+        personalAverage.loadAsync();
+        results.setAfterSave(personalAverage::reload);
         try { feedbackBridge = new FeedbackBridge(this); feedbackBridge.start(); }
         catch (Throwable t) { getLogger().warning("live feedback bridge failed to start: " + t); feedbackBridge = null; }
         Bukkit.getPluginManager().registerEvents(new FishHookFix(this), this);
@@ -2351,6 +2358,10 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
     }
 
     private void endCurrentEvent(String reason) {
+        // owner 2026-12-15: a real (logged) championship game, for the personal-average message after the recap
+        final boolean realEventGame = championshipMode && results != null && results.isLogging();
+        final String finishedId = finishedIdOverride != null ? finishedIdOverride : feedbackGameId();
+        finishedIdOverride = null;
         if (results != null) results.gameEnded();
         String finishedName = finishedNameOverride != null ? finishedNameOverride : currentDisplay();
         finishedNameOverride = null;
@@ -2387,6 +2398,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             } catch (RuntimeException ex) { getLogger().log(Level.WARNING, "end-of-game recap failed", ex); }
         }
         if (!recapped) broadcast(ChatColor.GOLD + "" + ChatColor.BOLD + finishedName + " is over! (" + reason + ")");
+        // owner 2026-12-15: MCC "Moving Up!" / "Personal Best!" right under the recap (last thing in chat, not buried)
+        if (realEventGame && personalAverage != null) {
+            try {
+                personalAverage.send(finishedId, finishedName, recapMult, gameStartRaw,
+                        p -> !isStaff(p) && scoring.getTeam(p.getUniqueId()) != null);
+            } catch (RuntimeException ex) { getLogger().log(Level.WARNING, "personal-average message failed", ex); }
+        }
         final boolean recappedFinal = recapped;
         Runnable after = () -> {
             pendingTransitionTask = null;
@@ -5491,6 +5509,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                     timerShowTime = true;
                     activeCtx = null;
                     finishedNameOverride = game.displayName();
+                    finishedIdOverride = game.id();
                     endCurrentEvent(reason == null ? "Finished" : reason);
                     applyHeldTeamMoves();   // after the recap / results, which still show the game's teams
                 }

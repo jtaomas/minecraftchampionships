@@ -84,6 +84,13 @@ final class ChampionshipResults {
 
     boolean enabled() { return plugin.getConfig().getBoolean("results.enabled", true); }
 
+    // owner 2026-12-15: a real (logged) championship is running - gate for the personal-average message
+    synchronized boolean isLogging() { return active; }
+
+    /** owner 2026-12-15: run on the I/O thread after a championship's results file was written (reloads personal averages). */
+    private volatile Runnable afterSave;
+    void setAfterSave(Runnable r) { afterSave = r; }
+
     // ------------------------------------------------------------------ hooks
 
     /** Championship start (after the scores were reset). */
@@ -188,6 +195,8 @@ final class ChampionshipResults {
             write(fileName, json, true);
             writeNext(next);
             deleteProgress();
+            final Runnable as = afterSave;   // owner 2026-12-15: same single I/O thread, so it runs after the write
+            if (as != null) submit(() -> { try { as.run(); } catch (Throwable t) { plugin.getLogger().warning("Championship results: after-save hook failed: " + t); } });
             if (plugin.getConfig().getBoolean("results.auto-publish", true)) {
                 final List<String> files = List.of(fileName, "index.html", prefix.equals("mcc") ? "next.txt" : "next_mm.txt");
                 final String msg = (prefix.equals("mcc") ? "MCC " : "Minecraft Monday ") + number + " results";
