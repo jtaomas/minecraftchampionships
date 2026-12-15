@@ -46,6 +46,8 @@ final class Md15Combat {
         Display ice;
         double heat;
         boolean heating;
+        /** Coins the shooter was paid for this freeze before the core's ELO-cap cut (base x team boost), taken back exactly on thaw. */
+        double paid;
         Frozen(UUID shooter, ItemStack[] saved) { this.shooter = shooter; this.saved = saved; }
     }
 
@@ -141,7 +143,14 @@ final class Md15Combat {
         frozenCount.merge(vid, 1, Integer::sum);
         try { g.ctx.hudDeath(vid); } catch (NoSuchMethodError | AbstractMethodError ignored) { }   // owner 2026-12-15: core HUD deaths
         String vn = t.names.getOrDefault(vid, v.getName());
-        if (g.freezeCoins() != 0) g.ctx.addKillCoins(sid, g.freezeCoins(), vid, vn, "You froze " + vn + "!");
+        if (g.freezeCoins() != 0) {
+            // owner 2026-12-15: a thaw must cancel the freeze exactly. The core boosts gains by the team factor (short team /
+            // admin boost) but not losses, so remember the boosted amount and take that back (the ELO cut applies to both).
+            double f;
+            try { f = g.ctx.teamCoinFactor(sid); } catch (NoSuchMethodError | AbstractMethodError e) { f = 1.0; }
+            fz.paid = g.freezeCoins() * f;
+            g.ctx.addKillCoins(sid, g.freezeCoins(), vid, vn, "You froze " + vn + "!");
+        }
         else s.playSound(s.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.6f);
         g.ctx.broadcast("§e[▶] " + t.coloredName(vid) + " §fwas frozen by " + t.coloredName(sid));
         for (UUID mate : side.members) {
@@ -211,8 +220,8 @@ final class Md15Combat {
         McmFx.title(p, "§6§lTHAWED", "", 0, 30, 10);
         p.playSound(p.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 1f, 1.2f);
         g.world.spawnParticle(Particle.CLOUD, p.getLocation().add(0, 1, 0), 20, 0.3, 0.6, 0.3, 0.02);
-        if (fz.shooter != null && g.freezeCoins() != 0 && g.isParticipantNow(fz.shooter)) {
-            g.ctx.addCoins(fz.shooter, -g.freezeCoins(), g.teams.names.getOrDefault(id, p.getName()) + " was unfrozen by their team");
+        if (fz.shooter != null && fz.paid != 0 && g.isParticipantNow(fz.shooter)) {
+            g.ctx.addCoins(fz.shooter, -fz.paid, g.teams.names.getOrDefault(id, p.getName()) + " was unfrozen by their team");
         }
     }
 
