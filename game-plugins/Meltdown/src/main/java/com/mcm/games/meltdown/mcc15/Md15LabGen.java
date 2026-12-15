@@ -154,10 +154,10 @@ public final class Md15LabGen {
 
     /** Outer and inner ring rooms: template + rotation (two of each, turned so neighbours look different). */
     private static final Map<Integer, Object[]> RING = Map.ofEntries(
-            Map.entry(12, new Object[]{Tpl.CHEM, 0}), Map.entry(14, new Object[]{Tpl.SERVER, 1}),
+            Map.entry(12, new Object[]{Tpl.CHEM, 0}), Map.entry(14, new Object[]{Tpl.SERVER, 0}),
             Map.entry(21, new Object[]{Tpl.TANK, 0}), Map.entry(25, new Object[]{Tpl.STORE, 1}),
             Map.entry(41, new Object[]{Tpl.GEN, 0}), Map.entry(45, new Object[]{Tpl.BIO, 1}),
-            Map.entry(52, new Object[]{Tpl.SERVER, 2}), Map.entry(54, new Object[]{Tpl.CHEM, 2}),   // chem: template north = the doorless outer wall
+            Map.entry(52, new Object[]{Tpl.SERVER, 2}), Map.entry(54, new Object[]{Tpl.CHEM, 2}),   // chem and server: template north = the doorless outer wall
             Map.entry(13, new Object[]{Tpl.TANK, 1}), Map.entry(31, new Object[]{Tpl.BIO, 0}),
             Map.entry(35, new Object[]{Tpl.GEN, 1}), Map.entry(53, new Object[]{Tpl.STORE, 2}));
 
@@ -782,7 +782,7 @@ public final class Md15LabGen {
             case ARM -> Md15LabRooms.arm(this, t);
             case SPAWN -> Md15LabRooms.spawn(this, t);
             case CHEM -> Md15LabRooms.chem(this, new T(rm, Math.min(rm.sizeX, rm.sizeZ)));
-            case SERVER -> Md15LabRooms.server(this, t);
+            case SERVER -> Md15LabRooms.server(this, new T(rm, Math.min(rm.sizeX, rm.sizeZ)));
             case TANK -> Md15LabRooms.tank(this, t);
             case STORE -> Md15LabRooms.store(this, t);
             case GEN -> Md15LabRooms.gen(this, t);

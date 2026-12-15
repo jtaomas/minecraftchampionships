@@ -108,7 +108,7 @@ Every ordinary room aims for: 50-60% of the floor used; a walkway at +5/+6 along
 one partition or sub-room with 3-wide inner corridors; 1-2 tall centre pieces (6-10 high); a lime tank row; 4-6 big oak
 crates; crate spots on both levels. The exact props come from that room's board.
 - [x] **T3.1 Ring room: Chemistry** (first, as the pattern for the rest) (done 2026-12-15: full-size `T(rm, m)`, `fillAudit`; cover >= 50%, +5 gallery, 14 crate spots)
-- [ ] **T3.2 Ring room: Server**
+- [x] **T3.2 Ring room: Server** (done 2026-12-15: 4 server benches with towers, +5 gallery with purple-faced arms, central stair, console, rack rows; 15 crate spots)
 - [ ] **T3.3 Ring room: Tank Hall**
 - [ ] **T3.4 Ring room: Storage Bay**
 - [ ] **T3.5 Ring room: Generator**

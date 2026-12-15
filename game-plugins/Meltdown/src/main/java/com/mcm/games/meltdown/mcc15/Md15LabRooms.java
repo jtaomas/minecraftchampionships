@@ -583,24 +583,101 @@ final class Md15LabRooms {
     }
 
     /** Server room: rack rows in the four corners, a central console ring round a hologram column. */
+    /**
+     * Server room, rebuilt 2026-12-15 against previews/rebuild_refs/ring_server (MCC 28 frames lab_mcc28c/047-070):
+     * full room size ({@code t.m} = 33), template north = the doorless outer wall.
+     * <ul>
+     * <li>four long white server benches 3 high with a yellow band, blue glass panel tops in grey frames and black server
+     *     towers on their ends (board 1-4, 6-8); dark stairs up onto each;</li>
+     * <li>a white gallery at +5 along the north wall with purple-faced arms down both side walls and a lime light strip
+     *     on the far wall, reached by a wide dark central stair (board 2-4);</li>
+     * <li>orange square pipes along the side walls (board 2-4), a console ring round a hologram column in the middle,
+     *     rack rows along the south wall.</li>
+     * </ul>
+     * Kept clear: the cross from every door to the console (door lanes are skipped by {@code t.s} anyway).
+     */
     static void server(Md15LabGen g, Md15LabGen.T t) {
-        for (int z : new int[]{2, 6, 21, 25}) { rack(t, 2, 8, z); rack(t, 20, 26, z); }
-        for (int x = 12; x <= 16; x++)
-            for (int z = 12; z <= 16; z++) {
-                boolean ring = x == 12 || x == 16 || z == 12 || z == 16;
-                if (ring && x != 14 && z != 14) { t.s(x, W, z, "light_gray_concrete"); t.s(x, W + 1, z, "daylight_detector"); }
+        int n = t.m, c = n / 2, last = n - 2;          // 33: c 16, last 31
+        int deck = W + 4, arm = 12;
+        // ---- gallery: north band z 1..4, purple-faced arms x 1..4 / last-3..last down to z = arm
+        for (int x = 1; x <= last; x++)
+            for (int z = 1; z <= arm; z++) {
+                boolean north = z <= 4, westArm = x <= 4, eastArm = x >= last - 3;
+                if (!north && !westArm && !eastArm) continue;
+                t.sf(x, deck, z, z == 1 || x == 1 || x == last ? "light_gray_concrete" : "smooth_quartz");
+                boolean face = (north && z == 4 && !westArm && !eastArm) || (!north && (x == 4 || x == last - 3)) || (z == arm && (westArm || eastArm));
+                if (!face) continue;
+                for (int y = W; y < deck; y++) {
+                    boolean win = (y == W + 1 || y == W + 2) && (x + z) % 3 == 0;
+                    t.s(x, y, z, y == W ? "gray_concrete" : win ? "light_blue_stained_glass" : "purple_concrete");
+                }
+                if (!(north && x >= c - 1 && x <= c + 1)) t.sf(x, deck + 1, z, "iron_bars");
             }
-        t.s(14, W, 14, "sea_lantern");
-        for (int y = W + 1; y <= W + 3; y++) t.s(14, y, 14, "light_blue_stained_glass");
-        t.s(14, W + 4, 14, "sea_lantern");
-        // cable trays overhead
-        for (int x = 2; x <= 26; x++) { t.s(x, W + 7, 9, "iron_bars"); t.s(x, W + 7, 19, "iron_bars"); }
-        woodCrate(t, 8, 9, 2);
-        woodCrate(t, 19, 18, 2);
-        woodCrate(t, 18, 9, 1);
-        woodCrate(t, 9, 18, 1);
-        t.crate(2, W, 4); t.crate(26, W, 5); t.crate(2, W, 23); t.crate(26, W, 24);
-        t.crate(8, W, 5); t.crate(20, W, 24); t.crate(14, W, 11); t.crate(11, W, 15); t.crate(17, W, 13);
+        for (int x = 2; x <= last - 1; x++) t.sf(x, deck + 2, 1, x % 2 == 0 ? "verdant_froglight" : "lime_stained_glass");
+        // wide dark stair from the floor up to the middle of the gallery front
+        for (int k = 0; k < 5; k++) {
+            int z = 9 - k;
+            for (int x = c - 1; x <= c + 1; x++) {
+                for (int y = W; y < W + k; y++) t.s(x, y, z, "polished_deepslate");
+                stair(t, x, W + k, z, "north", "polished_deepslate");
+            }
+        }
+        // ---- server benches: x 8..13 / n-14..n-9, z 7..11 / n-12..n-8
+        for (int[] b : new int[][]{{8, 7}, {n - 14, 7}, {8, n - 12}, {n - 14, n - 12}}) {
+            int x1 = b[0], x2 = b[0] + 5, z1 = b[1], z2 = b[1] + 4;
+            boolean west = x1 < c;
+            for (int x = x1; x <= x2; x++)
+                for (int z = z1; z <= z2; z++) {
+                    boolean edge = x == x1 || x == x2 || z == z1 || z == z2;
+                    t.s(x, W, z, "light_gray_concrete");
+                    t.s(x, W + 1, z, edge ? "yellow_concrete" : "white_concrete");
+                    t.s(x, W + 2, z, edge ? "white_concrete" : (x - x1) % 3 == 0 ? "gray_concrete" : "blue_stained_glass");
+                }
+            // black server towers on both ends (4 high on the bench)
+            for (int tx : new int[]{x1 + 1, x2 - 1})
+                for (int y = W + 3; y <= W + 6; y++) {
+                    t.s(tx, y, z1 + 1, y == W + 6 ? "gray_concrete" : "black_concrete");
+                    t.s(tx, y, z2 - 1, y == W + 6 ? "gray_concrete" : y == W + 4 ? "light_blue_stained_glass" : "black_concrete");
+                }
+            // two-step dark stair onto the outer end
+            int sx = west ? x1 - 1 : x2 + 1, ox = west ? x1 - 2 : x2 + 2;
+            String up = west ? "east" : "west";
+            for (int z = z1 + 2; z <= z1 + 2; z++) {
+                t.s(sx, W, z, "polished_deepslate");
+                stair(t, sx, W + 1, z, up, "polished_deepslate");
+                stair(t, ox, W, z, up, "polished_deepslate");
+            }
+        }
+        // ---- console ring round a hologram column in the middle
+        for (int x = c - 2; x <= c + 2; x++)
+            for (int z = c - 2; z <= c + 2; z++) {
+                int r = Math.max(Math.abs(x - c), Math.abs(z - c));
+                if (r == 2 && x != c && z != c) { t.s(x, W, z, "light_gray_concrete"); t.s(x, W + 1, z, "daylight_detector"); }
+                else if (r == 1) t.s(x, F, z, "black_concrete");
+            }
+        t.s(c, W, c, "sea_lantern");
+        for (int y = W + 1; y <= W + 6; y++) t.s(c, y, c, y % 2 == 0 ? "sea_lantern" : "light_blue_stained_glass");
+        t.s(c, W + 7, c, "end_rod[facing=up]");
+        // ---- rack rows along the south wall
+        rack(t, 2, 12, last - 1); rack(t, n - 13, last - 1, last - 1);
+        rack(t, 2, 12, last - 4); rack(t, n - 13, last - 1, last - 4);
+        // ---- orange square pipes along the side walls, with drops to the floor
+        pipeZ(t, 2, last - 1, W + 8, 1, "orange_concrete");
+        pipeZ(t, 2, last - 1, W + 8, last, "orange_concrete");
+        for (int z : new int[]{arm + 10, last - 2})
+            for (int y = W; y < W + 8; y++) { t.s(1, y, z, "orange_concrete"); t.s(last, y, z, "orange_concrete"); }
+        // ---- oak crates for cover between the benches and the walls
+        woodCrate(t, 5, c + 5, 2);
+        woodCrate(t, last - 5, c + 5, 2);
+        woodCrate(t, c - 5, 13, 1);
+        woodCrate(t, c + 4, c + 3, 1);
+        woodCrate(t, 2, last - 7, 2);
+        woodCrate(t, last - 2, last - 7, 2);
+        // ---- coin crate spots: floor, bench tops, gallery
+        t.crate(c - 4, W, c - 4); t.crate(c + 4, W, c - 3); t.crate(c - 4, W, c + 4); t.crate(c + 6, W, c + 3);
+        t.crate(10, W, last - 5); t.crate(n - 11, W, last - 5);
+        t.crate(10, W + 3, 9); t.crate(n - 11, W + 3, 9); t.crate(10, W + 3, n - 10); t.crate(n - 11, W + 3, n - 10);
+        t.crate(3, W + 5, 3); t.crate(last - 2, W + 5, 3); t.crate(c - 5, W + 5, 2); t.crate(2, W + 5, 10); t.crate(last - 1, W + 5, 10);
     }
 
     /** Tank hall: two big glass tanks on one diagonal, raised catwalk platforms on the other, copper pipes. */
