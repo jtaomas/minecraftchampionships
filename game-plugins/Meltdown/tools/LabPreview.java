@@ -167,7 +167,7 @@ public final class LabPreview {
     }
 
     /** Room templates already rebuilt to the phase 3 targets (REBUILD_PLAN.md); each new one is added here. */
-    static final java.util.Set<Md15LabGen.Tpl> REBUILT = java.util.EnumSet.of(Md15LabGen.Tpl.CHEM, Md15LabGen.Tpl.SERVER, Md15LabGen.Tpl.TANK);
+    static final java.util.Set<Md15LabGen.Tpl> REBUILT = java.util.EnumSet.of(Md15LabGen.Tpl.CHEM, Md15LabGen.Tpl.SERVER, Md15LabGen.Tpl.TANK, Md15LabGen.Tpl.STORE);
 
     /**
      * Phase 3 targets per rebuilt room: at least half the floor used (a block somewhere in y WALK..WALK+5), a walkway at +5

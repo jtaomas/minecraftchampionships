@@ -789,28 +789,68 @@ final class Md15LabRooms {
     static final int[][] FALLBACK = {{11, 11}, {17, 17}, {11, 17}, {17, 11}, {7, 14}, {21, 14}, {14, 7}, {14, 21},
             {8, 8}, {20, 20}, {8, 20}, {20, 8}, {4, 4}, {24, 24}, {4, 24}, {24, 4}};
 
-    /** Storage bay: wooden crate stacks in the corners, two shelving racks with barrels across the middle. */
+    /**
+     * Storage Bay, rebuilt 2026-12-15 against previews/rebuild_refs/ring_store (MCC 26/28/31 frames lab_mcc28a/048-050,
+     * lab_mcc31a/012-021, 015532-015547, 013442): drawn on the whole room ({@code new T(rm, true)}, 33 x 33 or 45 x 33),
+     * doors on all sides.
+     * <ul>
+     * <li>an oak mezzanine at +5 in each corner on log posts, with a white office front (2x2 window grids), oak crate stacks
+     *     and teal wall panels under it, spruce railings and an oak stair (board 2-5);</li>
+     * <li>lime tanks along the wall on the north mezzanines (board 10);</li>
+     * <li>barrel shelves along the north and south walls, a yellow pillar on a low oak island at the crossing (board 7).</li>
+     * </ul>
+     * Kept clear: a 5-wide cross from the doors to the middle (only the 3x3 island sits in it); door lanes are skipped by
+     * {@code t.s}, the mezzanine decks pass over them (forced, 2 above the door tops).
+     */
     static void store(Md15LabGen g, Md15LabGen.T t) {
-        int[][] stacks = {{2, 2, 3}, {6, 2, 2}, {2, 6, 2}, {7, 7, 1},
-                {25, 2, 2}, {21, 3, 1}, {25, 6, 3},
-                {2, 25, 2}, {6, 25, 1}, {3, 21, 3},
-                {25, 25, 3}, {21, 25, 2}, {25, 21, 1}, {20, 20, 2}};
-        for (int[] s : stacks) woodCrate(t, s[0], s[1], s[2]);
-        for (int z : new int[]{10, 18}) {
-            if (!t.area(9, z, 19, z)) continue;
-            for (int x = 9; x <= 19; x++) {
-                boolean post = x == 9 || x == 14 || x == 19;
-                if (post) { for (int y = W; y <= W + 3; y++) t.s(x, y, z, "stripped_spruce_wood[axis=y]"); continue; }
-                t.s(x, W, z, (x & 1) == 0 ? "barrel[facing=up]" : "spruce_planks");
-                t.s(x, W + 1, z, "spruce_slab[type=top]");
-                if ((x % 3) != 0) t.s(x, W + 2, z, "barrel[facing=up]");
-                t.s(x, W + 3, z, "spruce_slab[type=bottom]");
+        int w = t.nx, d = t.nz, cx = w / 2, cz = d / 2;
+        int deck = W + 4, ex = cx - 6, ez = cz - 5;           // corner mezzanine x 2..ex, z 2..ez (33: 10 / 11)
+        for (int corner = 0; corner < 4; corner++) {
+            boolean mx = (corner & 1) != 0, mz = (corner & 2) != 0;
+            java.util.function.IntUnaryOperator X = x -> mx ? w - 1 - x : x, Z = z -> mz ? d - 1 - z : z;
+            // deck (forced over door lanes), posts, railings
+            for (int x = 2; x <= ex; x++)
+                for (int z = 2; z <= ez; z++) {
+                    boolean edge = x == ex || z == ez;
+                    t.sf(X.applyAsInt(x), deck, Z.applyAsInt(z), edge ? "spruce_planks" : "oak_planks");
+                    boolean landing = z == ez && x >= ex - 2;
+                    if (edge && !landing) t.sf(X.applyAsInt(x), deck + 1, Z.applyAsInt(z), "spruce_fence");
+                    boolean post = (x == ex || x == 2) && (z == ez || z == 2 || z % 4 == 2) || (z == ez && x % 4 == 2);
+                    if (post) for (int y = W; y < deck; y++) t.s(X.applyAsInt(x), y, Z.applyAsInt(z), "stripped_oak_log[axis=y]");
+                    else if (z == ez && x < ex - 2)       // white office front with 2x2 window grids
+                        for (int y = W; y < deck; y++) t.s(X.applyAsInt(x), y, Z.applyAsInt(z), (y == W + 1 || y == W + 2) && x % 4 != 0 ? "glass" : "white_concrete");
+                    else if (x == 2 || X.applyAsInt(x) == 1)
+                        for (int y = W + 1; y < deck; y++) t.s(X.applyAsInt(1), y, Z.applyAsInt(z), "cyan_terracotta");
+                }
+            // oak crate stacks under the deck
+            for (int[] c : new int[][]{{3, 3}, {3, 6}, {6, 3}}) woodCrate(t, Math.min(X.applyAsInt(c[0]), X.applyAsInt(c[0] + 1)), Math.min(Z.applyAsInt(c[1]), Z.applyAsInt(c[1] + 1)), 3);
+            // oak stair along x, south of the deck, climbing towards the wall
+            String up = mx ? "east" : "west";
+            for (int k = 0; k < 5; k++) {
+                int x = ex + 3 - k;
+                for (int z = ez + 1; z <= ez + 2; z++) {
+                    for (int y = W; y < W + k; y++) t.s(X.applyAsInt(x), y, Z.applyAsInt(z), "oak_planks");
+                    stair(t, X.applyAsInt(x), W + k, Z.applyAsInt(z), up, "oak");
+                }
             }
+            // lime tanks along the wall on the north mezzanines
+            if (!mz) for (int x = 3; x <= ex - 1; x += 2) {
+                int tx = X.applyAsInt(x);
+                t.sf(tx, deck + 1, 2, "gray_concrete"); t.sf(tx, deck + 2, 2, "lime_concrete");
+                t.sf(tx, deck + 3, 2, "lime_stained_glass"); t.sf(tx, deck + 4, 2, "lime_stained_glass"); t.sf(tx, deck + 5, 2, "polished_blackstone");
+            }
+            // barrel shelves on the wall between the mezzanine and the door path
+            for (int x = ex + 1; x <= cx - 4; x++)
+                for (int z = 2; z <= ez - 2; z++)
+                    for (int y = W; y <= W + 1; y++) t.s(X.applyAsInt(x), y, Z.applyAsInt(z), y == W ? "barrel[facing=up]" : z % 2 == 0 ? "barrel[facing=up]" : "spruce_slab[type=bottom]");
+            // coin crate spots: on the deck, under it
+            t.crate(X.applyAsInt(5), W + 5, Z.applyAsInt(5));
+            t.crate(X.applyAsInt(6), W, Z.applyAsInt(6));
         }
-        for (int x = 12; x <= 16; x++) t.s(x, F, 14, "yellow_concrete");
-        t.crate(4, W + 3, 2); t.crate(26, W + 3, 7); t.crate(4, W + 3, 22); t.crate(26, W + 3, 26);
-        t.crate(10, W, 12); t.crate(18, W, 16); t.crate(8, W, 4); t.crate(20, W, 24); t.crate(14, W, 7);
-        t.crateFill(8, FALLBACK);
+        // ---- the crossing: low oak island with a yellow pillar to the roof
+        for (int x = cx - 1; x <= cx + 1; x++) for (int z = cz - 1; z <= cz + 1; z++) t.s(x, W, z, x == cx && z == cz ? "yellow_concrete" : "oak_planks");
+        for (int y = W + 1; y <= W + 13; y++) t.s(cx, y, cz, y % 4 == 0 ? "yellow_terracotta" : "yellow_concrete");
+        t.crate(cx - 1, W + 1, cz); t.crate(cx + 1, W + 1, cz);
     }
 
     /** Generator room: a big machine in the middle with alarm lamps, floor pipes, L-shaped corner catwalks. */

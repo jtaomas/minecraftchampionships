@@ -110,7 +110,7 @@ crates; crate spots on both levels. The exact props come from that room's board.
 - [x] **T3.1 Ring room: Chemistry** (first, as the pattern for the rest) (done 2026-12-15: full-size `T(rm, m)`, `fillAudit`; cover >= 50%, +5 gallery, 14 crate spots)
 - [x] **T3.2 Ring room: Server** (done 2026-12-15: 4 server benches with towers, +5 gallery with purple-faced arms, central stair, console, rack rows; 15 crate spots)
 - [x] **T3.3 Ring room: Tank Hall** (done 2026-12-15: drawn on the whole room via `new T(rm, true)` so the 45 x 33 hall fills too; lime pool, cyan pipe arches, +5 gallery, green machines, lime tank columns, catwalks)
-- [ ] **T3.4 Ring room: Storage Bay**
+- [x] **T3.4 Ring room: Storage Bay** (done 2026-12-15: whole-room; oak mezzanines at +5 in every corner with office fronts and crate stacks, lime tanks, barrel shelves, yellow pillar island)
 - [ ] **T3.5 Ring room: Generator**
 - [ ] **T3.6 Ring room: Bio** (greenery, planters)
 - [ ] **T3.7 Plus arms (Reactor Wings)**, now 45 x 31 halls
