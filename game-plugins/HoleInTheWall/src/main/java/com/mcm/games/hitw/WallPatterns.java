@@ -16,6 +16,9 @@ import java.util.List;
 final class WallPatterns {
     static final int COLS = 14;
     static final String[] TIER_NAMES = {"Easy", "Medium", "Difficult", "Extreme"};
+    /** owner 2026-12-15: the wall sets in play when config has no wall-sets (all official MCC Island sets; Dojo is community-made). */
+    static final List<String> DEFAULT_SETS = List.of("classic", "fishbowl", "highrise", "beach", "medieval",
+            "ice palace", "rink", "labwallatory");
 
     record Pattern(String name, int tier, String[] rows) {}
 
@@ -274,30 +277,42 @@ final class WallPatterns {
     private WallPatterns() {}
 
     /**
-     * Shuffle bag over one tier's pool (owner 2026-12-14: the same few walls kept coming back by plain random luck).
-     * Every design of the pool comes once, in random order, before any design repeats; then the bag is reshuffled.
-     * One bag per tier per game, so a whole game walks through the sets instead of drawing with replacement.
+     * Where a wall gets its pattern from. owner 2026-12-15: the per-tier shuffle bags are gone; {@link WallPicker} draws
+     * from one pool by difficulty rating. {@link Wall#carve} calls {@code next()} (possibly several times, it re-rolls
+     * patterns that cannot be passed on the shrunken platform) and {@code accept()} once with the pattern it used.
      */
-    static final class Bag {
-        private final List<Pattern> pool;
-        private final java.util.ArrayDeque<Pattern> left = new java.util.ArrayDeque<>();
-        private final java.util.Random rnd;
-        private Pattern last;
+    interface Source {
+        Pattern next();
 
-        Bag(List<Pattern> pool, java.util.Random rnd) { this.pool = pool; this.rnd = rnd; }
+        int size();
 
-        int size() { return pool.size(); }
+        /** The pattern {@code next()} gave that was really laid (counts for the repeat penalty). */
+        default void accept(Pattern p) {}
+    }
 
-        Pattern next() {
-            if (left.isEmpty()) {
-                List<Pattern> s = new ArrayList<>(pool);
-                Collections.shuffle(s, rnd);
-                if (s.size() > 1 && s.get(0) == last) Collections.swap(s, 0, s.size() - 1);   // no back-to-back repeat across a refill
-                left.addAll(s);
-            }
-            last = left.poll();
-            return last;
+    /**
+     * owner 2026-12-15: can a player get through this pattern on the full 12-wide deck (lanes 1-12) at all, walking
+     * (floor cell and the one above open) or with a jump (floor solid, the two above open)? Classic D7 cannot; it is
+     * left out of the pool instead of being drawn and re-rolled.
+     */
+    static boolean passableOnDeck(Pattern p) {
+        String[] r = p.rows();
+        int floor = r.length - 1;
+        for (int c = 1; c <= 12 && c < COLS; c++) {
+            boolean f = solidCell(r[floor].charAt(c)), a1 = solidCell(r[floor - 1].charAt(c)), a2 = solidCell(r[floor - 2].charAt(c));
+            if ((!f && !a1) || (f && !a1 && !a2)) return true;
         }
+        return false;
+    }
+
+    private static boolean solidCell(char ch) { return ch == '#' || ch == 'P'; }
+
+    /** owner 2026-12-15: every pattern of the given map sets (lower-case names); all sets when the filter leaves nothing. */
+    static List<Pattern> inSets(java.util.Set<String> sets) {
+        if (sets == null || sets.isEmpty()) return ALL;
+        List<Pattern> out = new ArrayList<>();
+        for (Pattern p : ALL) if (sets.contains(setOf(p).toLowerCase(java.util.Locale.ROOT))) out.add(p);
+        return out.isEmpty() ? ALL : out;
     }
 
     static List<Pattern> tier(int t) { return BY_TIER.get(Math.max(0, Math.min(3, t))); }

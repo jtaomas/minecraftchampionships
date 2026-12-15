@@ -44,25 +44,25 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private enum State { IDLE, COUNTDOWN, PLAYING, BREAK, ENDING }
 
     /**
-     * One difficulty step (config schedule.steps). From {@code at} seconds into the round: the MCC difficulty name,
-     * the wall set (0 Easy, 1 Medium, 2 Difficult, 3 Extreme), wall speed in ticks per cell, seconds between wall
-     * launches, and the chance that a launch is two walls (and, of those, three).
+     * One multi-wall step (config schedule.steps), only used with single-wall off. From {@code at} seconds into the
+     * round: seconds between wall launches and the chance that a launch is two walls (and, of those, three).
+     * owner 2026-12-15: the old 'walls' (tier), 'speed' and 'name' of a step are no longer read: the wall difficulty and
+     * speed come from one curve ({@link WallCurve}, config difficulty / speed-ramp).
      */
-    record Step(int at, String name, int tier, int interval, double gap, double dbl, double triple) {}
+    record Step(int at, double gap, double dbl, double triple) {}
 
     /**
-     * Owner 2026-12-04: a gentler start (Easy for 20 s, Medium walls until 1:00) and single walls only until 1:00;
-     * double walls from Challenging (1:00), triples from Difficult (1:25). Extreme at 2:20.
+     * Owner 2026-12-04: single walls only until 1:00; double walls from 1:00, triples from 1:25 (multi-wall mode only).
      */
     private static final List<Step> DEFAULT_STEPS = List.of(
-            new Step(0, "Easy", 0, 6, 6.5, 0.0, 0.0),
-            new Step(20, "Normal", 1, 6, 6.0, 0.0, 0.0),
-            new Step(40, "Moderate", 1, 6, 5.5, 0.0, 0.0),
-            new Step(60, "Challenging", 2, 5, 5.0, 0.30, 0.0),
-            new Step(85, "Difficult", 2, 5, 4.5, 0.40, 0.10),
-            new Step(110, "Very Difficult", 2, 4, 4.0, 0.50, 0.15),
-            new Step(140, "Extreme", 3, 3, 3.5, 0.55, 0.20),
-            new Step(170, "Crazy Extreme", 3, 2, 3.0, 0.60, 0.30));
+            new Step(0, 6.5, 0.0, 0.0),
+            new Step(20, 6.0, 0.0, 0.0),
+            new Step(40, 5.5, 0.0, 0.0),
+            new Step(60, 5.0, 0.30, 0.0),
+            new Step(85, 4.5, 0.40, 0.10),
+            new Step(110, 4.0, 0.50, 0.15),
+            new Step(140, 3.5, 0.55, 0.20),
+            new Step(170, 3.0, 0.60, 0.30));
 
     // ---- config (re-read at every game start)
     private int rounds = 3;
@@ -93,8 +93,20 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private final HoleInTheWallPlugin plugin;
     private final Arena arena = new Arena();
     private final Random rnd = new Random();
-    /** One shuffle bag of wall designs per difficulty tier, for the whole game (cleared at start). */
-    private final Map<Integer, WallPatterns.Bag> bags = new HashMap<>();
+    /**
+     * owner 2026-12-15: one weighted wall picker for the whole game (replaces the per-tier shuffle bags), so its
+     * repeat memory carries from round to round. Built at the first wall of a game with its own seed.
+     */
+    private WallPicker picker;
+    /** owner 2026-12-15: the round's difficulty + speed curve (config difficulty / speed-ramp). */
+    private WallCurve curve = WallCurve.defaults();
+    private double unratedRating = 6.0;
+    /** Pool of this game (wall-sets, minus walls nobody can pass on the full deck). */
+    private List<WallPatterns.Pattern> wallPool = List.of();
+    /** wall_ratings.yml (key -> rating 1-10), read with the config. */
+    private Map<String, Double> wallRatings = Map.of();
+    /** Whole rating points of the target already announced with "Wall difficulty increased!". */
+    private int announcedDifficulty;
 
     private State state = State.IDLE;
     private McmGameContext ctx;
@@ -120,9 +132,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     private int elapsedTicks;
     /** owner 2026-12-07: one wall at a time (no double/triple waves); the next wall launches once the last one is gone. */
     private boolean singleWall = true;
-    /** owner 2026-12-07: wall speed ramps up continuously (blocks per second) instead of stepping. */
-    private boolean speedRamp = true;
-    private double rampStartBps = 3.3, rampPerSecond = 0.025, rampMaxBps = 40.0, singleGapSeconds = 0.0;
+    private double singleGapSeconds = 0.0;
     private double nextSpeedAlertBps;
     private int launchCooldown;
     private int round = 1;
@@ -151,6 +161,8 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         debugWalls = c.getBoolean("debug-walls", false);
 
         steps = DEFAULT_STEPS;
+        // owner 2026-12-15: schedule.steps only drives multi-wall mode now (gap / double / triple); old 'walls', 'speed'
+        // and 'name' keys in a step are ignored (wall difficulty and speed come from the difficulty curve below)
         List<Map<?, ?>> raw = c.getMapList("schedule.steps");
         if (!raw.isEmpty()) {
             List<Step> list = new ArrayList<>();
@@ -158,20 +170,17 @@ public final class HoleInTheWallGame implements McmGame, Listener {
             for (Map<?, ?> m : raw) {
                 try {
                     int at = ((Number) m.get("at")).intValue();
-                    String name = String.valueOf(m.get("name"));
-                    int tier = tierOf(String.valueOf(m.get("walls")));
-                    int iv = clamp(((Number) m.get("speed")).intValue(), 1, 20);
-                    double gap = Math.max(0.5, ((Number) m.get("gap")).doubleValue());
+                    double gap = m.get("gap") instanceof Number n ? Math.max(0.5, n.doubleValue()) : 5.0;
                     double dbl = m.get("double") instanceof Number n ? clampD(n.doubleValue()) : 0;
                     double tri = m.get("triple") instanceof Number n ? clampD(n.doubleValue()) : 0;
                     if (!list.isEmpty() && at <= list.get(list.size() - 1).at()) ok = false;
-                    list.add(new Step(at, name, tier, iv, gap, dbl, tri));
+                    list.add(new Step(at, gap, dbl, tri));
                 } catch (RuntimeException e) {
                     ok = false;
                 }
             }
             if (ok && !list.isEmpty() && list.get(0).at() == 0) steps = list;
-            else plugin.getLogger().warning("schedule.steps ignored (needs at/name/walls/speed/gap, the first at 0, increasing) - using the MCC default");
+            else plugin.getLogger().warning("schedule.steps ignored (needs at/gap, the first at 0, increasing) - using the default");
         }
         int[] un = intList(c, "schedule.new-wall-type-seconds");
         unlockSeconds = un != null ? un : new int[]{30, 100, 140};
@@ -188,18 +197,45 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         stackChance = clampD(c.getDouble("wall-mix.stack-chance", 0.15));
         singleWall = c.getBoolean("single-wall.enabled", true);
         singleGapSeconds = Math.max(0, c.getDouble("single-wall.gap-seconds", 0.0));
-        speedRamp = c.getBoolean("speed-ramp.enabled", true);
-        rampStartBps = Math.max(0.5, c.getDouble("speed-ramp.start-blocks-per-second", 3.3));
-        rampPerSecond = Math.max(0, c.getDouble("speed-ramp.increase-per-second", 0.025));
-        rampMaxBps = Math.max(rampStartBps, c.getDouble("speed-ramp.max-blocks-per-second", 40.0));
+        // owner 2026-12-15: one curve for wall difficulty and wall speed (WALL_ALGORITHM.md). Defaults = WallCurve.defaults().
+        WallCurve d = WallCurve.defaults();
+        double rampSeconds = c.getDouble("difficulty.ramp-seconds", d.rampSeconds);
+        curve = new WallCurve(
+                rampSeconds,
+                c.getDouble("difficulty.curve-power", d.power),
+                c.getDouble("difficulty.start-rating", d.startRating),
+                c.getDouble("difficulty.end-rating", d.endRating),
+                c.getDouble("difficulty.spread", d.spread),
+                c.getDouble("difficulty.long-shot", d.longShot),
+                c.getDouble("difficulty.speed-relief", d.speedRelief),
+                c.getDouble("difficulty.repeat-penalty", d.repeatPenalty),
+                c.getInt("difficulty.repeat-memory", d.repeatMemory),
+                c.getBoolean("speed-ramp.enabled", true),
+                c.getDouble("speed-ramp.start-blocks-per-second", d.speedStart),
+                c.getDouble("speed-ramp.end-blocks-per-second", d.speedEnd),
+                c.getDouble("speed-ramp.increase-per-second", d.afterRampPerSecond),   // owner 2026-12-15: now only after the ramp
+                c.getDouble("speed-ramp.max-blocks-per-second", d.speedMax));
+        unratedRating = Math.max(1, Math.min(10, c.getDouble("difficulty.unrated-rating", 6.0)));
 
         wallSets.clear();
         for (String s : c.getStringList("wall-sets")) wallSets.add(s.toLowerCase(Locale.ROOT));
-        if (!c.contains("wall-sets")) wallSets.add("classic");
+        if (!c.contains("wall-sets")) wallSets.addAll(WallPatterns.DEFAULT_SETS);
+        // owner 2026-12-15: one pool from every listed set; walls nobody can pass on the full deck (Classic D7) are left out
+        List<WallPatterns.Pattern> pool = new ArrayList<>();
+        List<String> dropped = new ArrayList<>();
+        for (WallPatterns.Pattern p : WallPatterns.inSets(wallSets)) {
+            if (WallPatterns.passableOnDeck(p)) pool.add(p);
+            else dropped.add(p.name());
+        }
+        wallPool = pool;
+        wallRatings = WallPicker.loadRatings();
+        List<String> unrated = WallPicker.unrated(pool, wallRatings);
+        if (!unrated.isEmpty()) plugin.getLogger().warning("Hole in the Wall: " + unrated.size() + " walls have no rating in wall_ratings.yml"
+                + " and count as " + unratedRating + ": " + unrated);
         // the wall pool this server really uses (check in the console if the walls feel repetitive)
-        plugin.getLogger().info("Hole in the Wall walls: sets " + wallSets + " -> Easy " + WallPatterns.tier(0, wallSets).size()
-                + ", Medium " + WallPatterns.tier(1, wallSets).size() + ", Difficult " + WallPatterns.tier(2, wallSets).size()
-                + ", Extreme " + WallPatterns.tier(3, wallSets).size());
+        plugin.getLogger().info("Hole in the Wall walls: sets " + wallSets + " -> " + pool.size() + " walls"
+                + (dropped.isEmpty() ? "" : " (left out, no passable lane: " + dropped + ")")
+                + "; target rating " + curve.startRating + " -> " + curve.endRating + " over " + (int) curve.rampSeconds + " s");
 
         typeCaps = c.getBoolean("visuals.type-caps", false);
         announceIncoming = c.getBoolean("visuals.announce-incoming", false);
@@ -216,15 +252,6 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         fieldRef = Math.max(0, c.getInt("coins.field-reference", 0));
         List<Integer> pb = c.getIntegerList("coins.placement");
         placementBonus = pb.isEmpty() ? new int[]{100, 70, 30} : pb.stream().mapToInt(Integer::intValue).toArray();
-    }
-
-    private static int tierOf(String s) {
-        String k = s.toLowerCase(Locale.ROOT);
-        if (k.startsWith("e") && !k.startsWith("ext")) return 0;
-        if (k.startsWith("m")) return 1;
-        if (k.startsWith("d")) return 2;
-        if (k.startsWith("x") || k.startsWith("ext")) return 3;
-        throw new IllegalArgumentException("walls: " + s);
     }
 
     private int[] intList(FileConfiguration c, String path) {
@@ -508,14 +535,14 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         ctx.setTimer(sec, Math.max(1, sec), "TIME");
     }
 
-    /** Current wall speed in blocks per second with the speed ramp (owner 2026-12-07). */
+    /** Current wall speed in blocks per second (owner 2026-12-15: from the same curve as the wall difficulty). */
     double liveBps() {
-        return Math.min(rampMaxBps, rampStartBps + rampPerSecond * (elapsedTicks / 20.0));
+        return curve.speed(elapsedTicks / 20.0);
     }
 
-    /** Ticks per block for every moving wall right now, or -1 when the speed ramp is off (use the step's speed). */
+    /** Ticks per block for every moving wall right now, or -1 outside play (the wall's own launch speed). */
     double liveInterval() {
-        if (!speedRamp || state != State.PLAYING) return -1;
+        if (state != State.PLAYING) return -1;
         return 20.0 / liveBps();
     }
 
@@ -525,18 +552,20 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     /** MCC's timed events: difficulty steps (with their chat lines), new wall types, platform shrinks. */
     private void scheduledEvents(int sec) {
         // difficulty step
-        while (stepIdx + 1 < steps.size() && sec >= steps.get(stepIdx + 1).at()) {
-            Step old = steps.get(stepIdx);
-            stepIdx++;
-            Step now = steps.get(stepIdx);
-            if (now.tier() > old.tier()) alert("Wall difficulty increased!");
-            if (!speedRamp && now.interval() < old.interval()) alert("Wall speed increased!");
-            if (debugWalls) plugin.getLogger().info("[walls] " + fmt(sec) + " difficulty " + now.name());
+        while (stepIdx + 1 < steps.size() && sec >= steps.get(stepIdx + 1).at()) stepIdx++;   // multi-wall chances only
+        // owner 2026-12-15: "Wall difficulty increased!" each time the target rating passes a whole point
+        int whole = (int) Math.floor(curve.rawTarget(sec) + 1e-9);
+        if (sec == 0) announcedDifficulty = whole;
+        else if (whole > announcedDifficulty) {
+            announcedDifficulty = whole;
+            alert("Wall difficulty increased!");
+            if (debugWalls) plugin.getLogger().info("[walls] " + fmt(sec) + " difficulty " + difficultyName()
+                    + String.format(Locale.ROOT, " (target %.2f, %.1f blocks/s)", curve.target(sec), liveBps()));
         }
         checkMultiWallUnlock();
-        if (speedRamp) {
-            if (sec == 0) nextSpeedAlertBps = Math.floor(rampStartBps) + 2;
-            if (liveBps() >= nextSpeedAlertBps && liveBps() < rampMaxBps + 0.001) {
+        if (curve.speedRamp) {
+            if (sec == 0) nextSpeedAlertBps = Math.floor(curve.speedStart) + 2;
+            if (liveBps() >= nextSpeedAlertBps && liveBps() < curve.speedMax + 0.001) {
                 alert("Wall speed increased! (" + (int) Math.floor(liveBps()) + " blocks/s)");
                 nextSpeedAlertBps += 2;
             }
@@ -656,26 +685,35 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         if (dirs.isEmpty()) return;
         Wall.Wave wave = new Wall.Wave();
         StringBuilder announce = new StringBuilder();
-        WallPatterns.Bag pool = bags.computeIfAbsent(st.tier(), t -> new WallPatterns.Bag(WallPatterns.tier(t, wallSets), rnd));
+        // owner 2026-12-15: one weighted picker for the whole game, aimed at this moment's target rating
+        if (picker == null) {
+            long seed = rnd.nextLong();
+            picker = new WallPicker(wallPool.isEmpty() ? WallPatterns.ALL : wallPool, wallRatings, unratedRating, curve,
+                    new Random(seed));
+            if (debugWalls) plugin.getLogger().info("[walls] picker seed " + seed + ", " + picker.size() + " walls");
+        }
+        picker.setTime(elapsedTicks / 20.0);
+        WallPatterns.Source pool = picker;
+        int interval = Math.max(1, (int) Math.round(20.0 / liveBps()));   // ticks per block at launch
         List<Wall> launched = new ArrayList<>();
         int made = 0;
         for (int i = 0; i < count && !dirs.isEmpty(); i++) {
             int[] d = dirs.remove(0);
             EnumSet<WallType> types = rollTypes(count > 1 || singleWall);   // single-wall mode: never a Sandwich (two walls)
             // extra walls of a wave come close behind the first (0 - 4 cells later)
-            int delay = made == 0 ? 0 : rnd.nextInt(st.interval() * 4 + 1);
+            int delay = made == 0 ? 0 : rnd.nextInt(interval * 4 + 1);
             int[] partner = null;
             if (types.contains(WallType.SANDWICH)) {
                 for (int[] o : dirs) if (o[0] == d[0] && o[1] == -d[1]) { partner = o; break; }
                 if (partner == null || walls.size() + made + 2 > 8) types = EnumSet.of(WallType.STANDARD);
                 else dirs.remove(partner);
             }
-            Wall wall = new Wall(d[0] == 1, d[1], types, st.interval(), st.tier(), pool, arena.floorLanes(d[0] == 1), delay, wave, rnd);
+            Wall wall = new Wall(d[0] == 1, d[1], types, interval, pool, arena.floorLanes(d[0] == 1), delay, wave, rnd);
             addWall(wall);
             launched.add(wall);
             made++;
             if (partner != null) {
-                Wall other = new Wall(partner[0] == 1, partner[1], EnumSet.copyOf(types), st.interval(), st.tier(), pool,
+                Wall other = new Wall(partner[0] == 1, partner[1], EnumSet.copyOf(types), interval, pool,
                         arena.floorLanes(partner[0] == 1), delay, wave, rnd);
                 addWall(other);
                 launched.add(other);
@@ -733,17 +771,19 @@ public final class HoleInTheWallGame implements McmGame, Listener {
         for (int i = 0; i < unlockSeconds.length && i < left.size(); i++) unlockOrder.add(left.get(i));
     }
 
-    /** MCC's difficulty name of the current step. */
+    /** MCC-style difficulty name for this moment of the round (owner 2026-12-15: from the difficulty curve). */
     private String difficultyName() {
-        return step().name();
+        return curve.name(elapsedTicks / 20.0);
     }
 
     private void logWall(Wall wall) {
         if (!debugWalls) return;
         StringBuilder t = new StringBuilder();
         for (WallType x : wall.types) { if (t.length() > 0) t.append('+'); t.append(x.name()); }
-        plugin.getLogger().info("[walls] " + wall.patternName + " (" + WallPatterns.TIER_NAMES[wall.tier] + ") " + t
-                + " from " + wall.fromName() + " speed=" + wall.baseInterval + " step=" + difficultyName());
+        double r = picker == null ? Double.NaN : picker.rating(wall.patternName.replace("+door", ""));
+        plugin.getLogger().info("[walls] " + wall.patternName + String.format(Locale.ROOT, " (rating %.0f, target %.2f) ", r,
+                picker == null ? Double.NaN : picker.target()) + t + " from " + wall.fromName()
+                + String.format(Locale.ROOT, " speed=%.1f blocks/s", liveBps()) + " step=" + difficultyName());
     }
 
     /** Vengeful walls follow one living player: picked at random when it first looks. */
@@ -1518,7 +1558,7 @@ public final class HoleInTheWallGame implements McmGame, Listener {
     }
 
     private void resetFields() {
-        bags.clear();
+        picker = null;   // owner 2026-12-15: a new game gets a new picker (new seed, empty repeat memory)
         participants.clear();
         alive.clear();
         names.clear();

@@ -12,9 +12,25 @@ between-rounds-seconds: 20
 # Log every wall's pattern and types to the console.
 debug-walls: false
 
-# MCC uses each map's own wall diagrams. Our platform is MCC's Classic platform, so the Classic set.
-# Add Fishbowl and/or Highrise for more variety (70 diagrams in total, see WALLS.md).
-wall-sets: [Classic]
+# owner 2026-12-15: every wall of these MCC Island map sets goes into ONE pool (no more Easy/Medium/... tiers). All nine
+# sets are 14 x 5 like Classic and use the same blocks, so they fit our wall 1:1 (WALLS.md). Dojo also fits but is
+# community-made (owner 2026-12-07: left out); add "Dojo" for 32 more walls. Walls nobody can pass (Classic D7) are left out.
+wall-sets: [Classic, Fishbowl, Highrise, Beach, Medieval, Ice Palace, Rink, Labwallatory]
+
+# owner 2026-12-15: how walls are picked (WALL_ALGORITHM.md). Every wall has a difficulty rating 1-10
+# (wall_ratings.yml / WALL_RATINGS.md). The round has a "target" rating that rises from start-rating to end-rating
+# over ramp-seconds; walls near the target are likely, walls far from it unlikely but never impossible.
+difficulty:
+  ramp-seconds: 180      # seconds from GO until the target (and the wall speed, see speed-ramp) reach their end values
+  curve-power: 1.0       # 1 = straight line; 2 = stays easy longer, then climbs fast; 0.5 = climbs early
+  start-rating: 3.0      # target at GO
+  end-rating: 8.0        # target at ramp-seconds (it stays there afterwards)
+  spread: 1.3            # how far around the target walls are still common (rating points; bigger = more mixed)
+  long-shot: 0.05        # weight every wall keeps however far from the target: ~3% of early walls are 9-10s
+  speed-relief: 0.5      # rating points taken off the target at full speed, because a hard wall at speed is harder
+  repeat-penalty: 0.9    # a wall seen 2 walls ago keeps only ~10% of its chance; never the same wall twice in a row
+  repeat-memory: 80      # ...the cut fades out over this many walls; it carries over between rounds of one game
+  unrated-rating: 6      # rating for a wall missing from wall_ratings.yml (logged as a warning)
 
 # Wall types. The 11 MCC event types; Standard is always on.
 # owner 2026-12-04: all off - every wall is a Standard wall (set any to true to bring it back).
@@ -49,24 +65,21 @@ schedule:
   # MCC: "Platform shrinking!" at 0:30 and ~1:00; the floor turns red, then goes (Classic: from the inside out).
   shrink-seconds: [30, 60]
   shrink-warning-seconds: 3   # estimate
-  # Difficulty ladder (seconds into the round). MCC-confirmed: Very Easy at the start, Normal by 0:30,
-  # Very Difficult by 1:40, Extreme by 2:05, "Wall difficulty increased!" at 0:30 and 1:00, "Wall speed increased!"
-  # at 1:00, 1:40 and ~2:00. Everything else (the in-between names' times, speeds, gaps, double/triple chances) is an
-  # estimate. "Wall difficulty increased!" is said when 'walls' steps up, "Wall speed increased!" when 'speed' drops.
-  #   walls:  MCC diagram set: Easy / Medium / Difficult / Extreme
-  #   speed:  ticks per block (20 = 1 block a second; smaller = faster)
+  # Multi-wall mode only (single-wall.enabled: false), seconds into the round:
   #   gap:    seconds between wall launches
   #   double: chance that a launch is two walls from two sides; triple: chance that such a launch is three
+  # owner 2026-12-15: the old 'walls', 'speed' and 'name' of a step are no longer read (difficulty / speed-ramp instead;
+  # "Wall difficulty increased!" is said each time the target passes a whole rating point).
   steps:
-    # owner 2026-12-04: gentler start, single walls only until 1:00 (doubles from Challenging, triples from Difficult).
-    - {at: 0,   name: Easy,           walls: Easy,      speed: 6, gap: 6.5, double: 0.0,  triple: 0.0}
-    - {at: 20,  name: Normal,         walls: Medium,    speed: 6, gap: 6.0, double: 0.0,  triple: 0.0}
-    - {at: 40,  name: Moderate,       walls: Medium,    speed: 6, gap: 5.5, double: 0.0,  triple: 0.0}
-    - {at: 60,  name: Challenging,    walls: Difficult, speed: 5, gap: 5.0, double: 0.30, triple: 0.0}
-    - {at: 85,  name: Difficult,      walls: Difficult, speed: 5, gap: 4.5, double: 0.40, triple: 0.10}
-    - {at: 110, name: Very Difficult, walls: Difficult, speed: 4, gap: 4.0, double: 0.50, triple: 0.15}
-    - {at: 140, name: Extreme,        walls: Extreme,   speed: 3, gap: 3.5, double: 0.55, triple: 0.20}
-    - {at: 170, name: Crazy Extreme,  walls: Extreme,   speed: 2, gap: 3.0, double: 0.60, triple: 0.30}
+    # owner 2026-12-04: single walls only until 1:00 (doubles from 1:00, triples from 1:25).
+    - {at: 0,   gap: 6.5, double: 0.0,  triple: 0.0}
+    - {at: 20,  gap: 6.0, double: 0.0,  triple: 0.0}
+    - {at: 40,  gap: 5.5, double: 0.0,  triple: 0.0}
+    - {at: 60,  gap: 5.0, double: 0.30, triple: 0.0}
+    - {at: 85,  gap: 4.5, double: 0.40, triple: 0.10}
+    - {at: 110, gap: 4.0, double: 0.50, triple: 0.15}
+    - {at: 140, gap: 3.5, double: 0.55, triple: 0.20}
+    - {at: 170, gap: 3.0, double: 0.60, triple: 0.30}
 
 # Things MCC does not show; switch on if wanted.
 visuals:
@@ -95,9 +108,12 @@ coins:
 single-wall:
   enabled: true
   gap-seconds: 0.0             # owner 2026-12-07 (MCC): the next wall launches as soon as the last one is fully past the platform
-# owner 2026-12-07: the wall speed keeps ramping up for the whole round instead of stepping (the schedule's 'speed' is ignored).
+# owner 2026-12-15: the wall speed follows the same curve as the wall difficulty (difficulty.ramp-seconds /
+# curve-power): start -> end over the ramp, then it keeps creeping up so a round with no time limit still ends.
+# Same speeds as before (~4.9 at 1:00, ~6.4 at 2:00, 8.0 at 3:00, ~11 at 5:00). enabled: false = always the start speed.
 speed-ramp:
   enabled: true
   start-blocks-per-second: 3.3   # at GO (the old Easy speed 6 = 3.3 blocks/s)
-  increase-per-second: 0.025     # owner 2026-12-07 slower: +1.5 blocks/s per minute: ~4.8 at 1:00, ~6.3 at 2:00, ~7.8 at 3:00, ~10.8 at 5:00
+  end-blocks-per-second: 8.0     # at difficulty.ramp-seconds (old ramp: 7.8 at 3:00)
+  increase-per-second: 0.025     # after the ramp: +1.5 blocks/s per minute
   max-blocks-per-second: 40

@@ -33,8 +33,9 @@ final class Arena {
     /** Players below this Y are out. */
     static final double ELIM_Y = 90;
 
-    private static final int CLEAR_R = 19;
-    private static final int CLEAR_MIN_Y = 78, CLEAR_MAX_Y = 112;
+    /** Covers the cosmetic enclosure ({@link HitwEnclosure}: back walls at +-24/25, floor y 84, top y 114). */
+    private static final int CLEAR_R = 27;
+    private static final int CLEAR_MIN_Y = 78, CLEAR_MAX_Y = 116;
 
     /**
      * The three Classic platform states (full, after shrink 1, after shrink 2), north row first, west column first.
@@ -169,6 +170,9 @@ final class Arena {
                 for (int y = FLOOR_Y - 14; y <= WALL_Y + 3; y++) w.getBlockAt(x, y, z).setType(Material.QUARTZ_PILLAR, false);
                 w.getBlockAt(x, WALL_Y + 4, z).setType(Material.SEA_LANTERN, false);
             }
+
+        // cosmetic MCC-style box with a NORTH / EAST / SOUTH / WEST letter bay on each side (never in a wall path)
+        HitwEnclosure.build((x, y, z, m) -> w.getBlockAt(x, y, z).setType(m, false));
     }
 
     private void paintStage(World w, int st) {

@@ -42,8 +42,8 @@ final class Wall {
     boolean whooshed;
     final boolean waltz;
     final Wave wave;
-    final int tier;
-    final WallPatterns.Bag pool;
+    /** owner 2026-12-15: the game's one WallPicker (was a per-tier shuffle bag). */
+    final WallPatterns.Source pool;
     String patternName = "?";
     double cooldown;
     int pause;
@@ -65,14 +65,13 @@ final class Wall {
     private byte[][] narrow;
     private int shift;
 
-    Wall(boolean axisX, int dir, EnumSet<WallType> types, int baseInterval, int tier, WallPatterns.Bag pool,
+    Wall(boolean axisX, int dir, EnumSet<WallType> types, int baseInterval, WallPatterns.Source pool,
          boolean[] floorLanes, int startDelay, Wave wave, Random rnd) {
         this.axisX = axisX;
         this.dir = dir;
         this.types = types;
         this.baseInterval = Math.max(1, baseInterval);
         this.waltz = types.contains(WallType.WALTZ);
-        this.tier = tier;
         this.pool = pool;
         this.wave = wave;
         this.rnd = rnd;
@@ -123,15 +122,17 @@ final class Wall {
 
     // ------------------------------------------------------------------ holes
 
-    /** Lay an MCC pattern of this wall's tier on the lanes; re-roll until it can be passed on the platform. */
+    /** Lay a pattern from the picker on the lanes; re-roll until it can be passed on the platform. */
     void carve(boolean[] floorLanes, String avoid) {
         for (int attempt = 0; attempt < 16; attempt++) {
-            WallPatterns.Pattern p = pool.next();   // shuffle bag: no design repeats until the tier's whole set was used
+            WallPatterns.Pattern p = pool.next();   // owner 2026-12-15: weighted by rating around the round's target
             if (p.name().equals(avoid) && pool.size() > 1) continue;
             lay(p, rnd.nextBoolean());
             if (types.contains(WallType.VENGEFUL)) makeNarrow();
-            if (passableLanes(floorLanes) > 0) { patternName = p.name(); return; }
+            last = p;
+            if (passableLanes(floorLanes) > 0) { patternName = p.name(); pool.accept(p); return; }
         }
+        if (last != null) { patternName = last.name(); pool.accept(last); }
         // nothing fitted the shrunken platform: keep the last pattern and cut one doorway over the floor
         patternName = patternName + "+door";
         List<Integer> lanes = new ArrayList<>();
@@ -140,6 +141,9 @@ final class Wall {
         cells[li][0] = AIR;
         cells[li][1] = AIR;
     }
+
+    /** The last pattern carve() laid (kept for the doorway fallback). */
+    private WallPatterns.Pattern last;
 
     private void lay(WallPatterns.Pattern p, boolean mirror) {
         int cols = WallPatterns.COLS;
