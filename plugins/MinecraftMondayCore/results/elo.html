@@ -234,7 +234,7 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
 var SB="https://ystogmijufplflrmmcny.supabase.co/rest/v1/", SBKEY="sb_publishable_4jblNixoDbnPNKE9_5GdrQ_eWPeOv4M";
 var TEAMS=["Red","Orange","Yellow","Lime","Green","Cyan","Aqua","Blue","Purple","Pink"];
 var ANIMAL={Red:"Rabbits",Orange:"Ocelots",Yellow:"Yaks",Lime:"Llamas",Green:"Geckos",Cyan:"Coyotes",Aqua:"Axolotls",Blue:"Bats",Purple:"Pandas",Pink:"Parrots"};
-var SIZE=4, NAME_RE=/^[A-Za-z0-9_]{3,16}$/;
+var SIZE=4, ADMIN_MAX=6, NAME_RE=/^[A-Za-z0-9_]{3,16}$/;
 var lastEvent=null, model={min:1000,max:3000,new_player:2000,D:800}, rating={}, info={}, rankOf={};
 var bench0=null;   // owner 2026-12-03: the cap is fixed from the last MCC's teams (average rating of everyone on a team)
 var srv={stored:{},event:null,teams:{},extra:{},over:{},lft:[]}, team={}, sel=null, pass=null, online=false, dlg=null, busy=false;
@@ -423,7 +423,8 @@ function openTeam(t){
   if(dlg)dlg.close();
   var existing=members(t), chosen=existing.slice(), isAdm=!!pass, q="";
   var MIN=3;   // owner 2026-12-06: anyone may lock in a team of 3 or 4 (a team of 3 gets the short-team coin boost)
-  function full(){return chosen.length>=MIN&&chosen.length<=SIZE}
+  var MAX=isAdm?ADMIN_MAX:SIZE;   // owner 2026-12-17: the admin can put up to 6 on a team; the page still shows 4 slots
+  function full(){return chosen.length>=MIN&&chosen.length<=MAX}
   var scrim=el("div","scrim"), d=el("div","dlg");d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label",t+" "+ANIMAL[t]);
   var dh=el("div","dh"),ti=el("div","ti");ti.style.setProperty("--ti",icon(t));dh.appendChild(ti);dh.appendChild(el("h3",null,t+" "+ANIMAL[t]+" for MCC "+srv.event));d.appendChild(dh);
   var db=el("div","db");d.appendChild(db);
@@ -434,7 +435,7 @@ function openTeam(t){
   var np=el("form","newp"),ni=el("input");ni.placeholder="Not on the list? Type their Minecraft name";ni.maxLength=16;ni.autocomplete="off";np.appendChild(ni);
   var nr=el("input","r");nr.type="number";nr.min=1000;nr.step=10;nr.placeholder="2000";nr.setAttribute("aria-label","Rating");if(isAdm)np.appendChild(nr);
   var nb=el("button","btn","Add new");nb.type="submit";np.appendChild(nb);db.appendChild(np);
-  var df=el("div","df");df.appendChild(el("span","sub",isAdm?"Admin: this replaces the team. You can lock in 3 or 4 players.":"3 or 4 players. Once you lock it in, only the admin can change this team."));
+  var df=el("div","df");df.appendChild(el("span","sub",isAdm?"Admin: this replaces the team. You can lock in 3 to 6 players (only you can go over 4).":"3 or 4 players. Once you lock it in, only the admin can change this team."));
   var cancel=el("button","btn","Cancel");cancel.type="button";df.appendChild(cancel);
   var ok=el("button","btn pri","Lock in team");ok.type="button";df.appendChild(ok);d.appendChild(df);
   scrim.appendChild(d);document.body.appendChild(scrim);
@@ -442,7 +443,7 @@ function openTeam(t){
   function has(n){return chosen.some(function(c){return key(c)===key(n)})}
   function draw(){
     ch.innerHTML="";
-    for(var i=0;i<SIZE;i++){
+    for(var i=0;i<Math.max(SIZE,chosen.length);i++){
       var n=chosen[i];
       if(!n){ch.appendChild(el("div","chip e","Player "+(i+1)));continue}
       var c=el("div","chip");c.appendChild(head(n));var nm=el("div","pn",n);nm.appendChild(el("small",null,pending[key(n)]!==undefined?"new player":sub(n)));c.appendChild(nm);
@@ -472,7 +473,7 @@ function openTeam(t){
       else if(has(n))r.querySelector("small").textContent="picked";
       else if(isLft(n))r.querySelector("small").textContent="looking for a team";
       if(!taken){r.tabIndex=0;r.setAttribute("role","button");
-        var add=function(){if(chosen.length>=SIZE){toast("A team has at most 4 players. Remove one first.");return}chosen.push(n);search.value="";q="";draw();search.focus()};
+        var add=function(){if(chosen.length>=MAX){toast("A team has at most "+MAX+" players. Remove one first.");return}chosen.push(n);search.value="";q="";draw();search.focus()};
         r.onclick=add;r.onkeydown=function(ev){if(ev.key==="Enter"){ev.preventDefault();add()}}}
       res.appendChild(r);
     });
@@ -482,8 +483,8 @@ function openTeam(t){
     var n=ni.value.trim();if(!n)return;
     if(!NAME_RE.test(n)){toast("Minecraft names are 3-16 letters, numbers or _");return}
     var known=allNames().filter(function(x){return key(x)===key(n)})[0];
-    if(known){if(teamOf(known)&&teamOf(known)!==t){toast(known+" is already on "+teamOf(known));return}if(!has(known)){if(chosen.length>=SIZE){toast("A team has at most 4 players. Remove one first.");return}chosen.push(known)}}
-    else{if(chosen.length>=SIZE){toast("A team has at most 4 players. Remove one first.");return}
+    if(known){if(teamOf(known)&&teamOf(known)!==t){toast(known+" is already on "+teamOf(known));return}if(!has(known)){if(chosen.length>=MAX){toast("A team has at most "+MAX+" players. Remove one first.");return}chosen.push(known)}}
+    else{if(chosen.length>=MAX){toast("A team has at most "+MAX+" players. Remove one first.");return}
       var r=parseInt(nr.value,10);pending[key(n)]=isAdm&&!isNaN(r)?Math.max(model.min,r):null;chosen.push(n)}
     ni.value="";nr.value="";draw();
   };
