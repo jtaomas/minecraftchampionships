@@ -45,7 +45,7 @@ waypoint-kits:
   - ["strip elytra"]                                    # 10 coral landing: no elytra
 # owner 2026-12-15: every racer gets ONE Riptide II trident at the start and keeps it all race (no pad or checkpoint gives or takes it).
 # owner 2026-12-15: Riptide 1 was too weak, 3 too strong (2026-12-16), now 2 (real MCC level not published on the wiki pages that could be read; one number to change).
-trident: {give: true, riptide: 2, unbreaking: 3}
+trident: {give: true, riptide: 1, unbreaking: 3}
 # The five light-blue rings of the sky flight (leg L8) boost a gliding player forward.
 boost-strength: 2.2
 # The yellow chevron/checkpoint pads become green arrows (purple glazed in the pack). They keep the map makers'
