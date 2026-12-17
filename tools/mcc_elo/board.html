@@ -280,6 +280,8 @@ function refresh(){
       srv.teams=teams;srv.extra=ex;srv.over=ov;srv.lft=(r[3]||[]).filter(function(x){return x.event===srv.event}).map(function(x){return x.name});
       team={};Object.keys(teams).forEach(function(t){teams[t].forEach(function(n){team[key(n)]=t})});
       setLive(true);if(!busy)render();if(dlg)dlg.update();syncNerf();
+      // owner 2026-12-17: admin sees which device locked each team (one team per device for everyone else)
+      if(pass)rpc("admin_team_locks",{}).then(function(ls){var o={};(ls||[]).forEach(function(l){o[l.team]=l});var ch=JSON.stringify(o)!==JSON.stringify(srv.locks||{});srv.locks=o;if(ch&&!busy)render()}).catch(function(){});
     });
   }).catch(function(e){setLive(false,e)});
 }
@@ -338,7 +340,11 @@ function render(){
     if(isOver)c.classList.add("over");
     var h=el("div","th"), ti=el("div","ti");ti.style.setProperty("--ti",icon(t));h.appendChild(ti);
     var tw=el("div");tw.style.minWidth="0";tw.appendChild(el("div","tn",t+" "+ANIMAL[t]));
-    tw.appendChild(el("div","tc",m.length?"🔒 Locked":"Open"));h.appendChild(tw);
+    var lk=isAdm&&srv.locks&&srv.locks[t], lt="";
+    if(lk){var same=Object.keys(srv.locks).filter(function(k){return srv.locks[k].device===lk.device}).length;
+      lt=" · device "+lk.device+(same>1?" ("+same+" teams!)":"")+" · "+new Date(lk.locked_at).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"})}
+    else if(isAdm&&m.length)lt=" · device unknown";
+    tw.appendChild(el("div","tc",(m.length?"🔒 Locked":"Open")+lt));h.appendChild(tw);
     if(isAdm&&m.length){var x=el("button","x","Edit");x.type="button";x.onclick=function(ev){ev.stopPropagation();openTeam(t)};h.appendChild(x);
       var cl=el("button","x","Clear");cl.type="button";cl.onclick=function(ev){ev.stopPropagation();clearTeam(t)};h.appendChild(cl)}
     c.appendChild(h);
@@ -575,7 +581,7 @@ $("addForm").addEventListener("submit",function(ev){ev.preventDefault();
 
 function howText(){
   var h=$("how");h.innerHTML="";
-  [["Choosing teams. ","Click an open team and pick its 3 or 4 players (a team of 3 gets the short-team coin boost). No team? Add your name under Looking for a team. A player can only be on one team. Once a team is locked in nobody can change it from this page; only the admin can swap players or open a team again. The server loads these teams before the event."],
+  [["Choosing teams. ","Click an open team and pick its 3 or 4 players (a team of 3 gets the short-team coin boost). No team? Add your name under Looking for a team. A player can only be on one team, and each person can lock in one team. Once a team is locked in nobody can change it from this page; only the admin can swap players or open a team again. The server loads these teams before the event."],
    ["Rating. ","Every player has one overall rating from "+fmt(model.min)+" (worst) to "+fmt(model.max)+" (best). MCC "+lastEvent+" set the first ratings: the best player there is "+fmt(model.max)+", the worst "+fmt(model.min)+". New players start at "+fmt(model.new_player)+" until the admin sets their rating. A rating moves by up to 1200 per MCC in your first 4 MCCs (while it is still a guess), then by up to 600. A game someone left or sat out (almost no coins) is not counted, and everyone's two worst games are dropped, so one disconnect or bad game doesn't sink a rating. A short team's coin bonus (a team of 3 earns x4/3) is taken back out first: it was a boost, not skill."],
    ["Individual games ","(TGTTOS, Hole in the Wall, Rocket Spleef, Ace Race, Parkour Warrior): your place among everyone against the place your rating predicted. Places, not raw coins, so multipliers don't matter."],
    ["Team games ","(Bingo, Build Mart, Grid Runners, Sands of Time): your team's place against the place its ratings predicted, plus how you scored inside your team against your teammates. A strong team's weakest scorer drops; a weak team that beats its prediction rises, its top scorer most. Survival Games, Sky Battle, Battle Box, Meltdown and Parkour Tag count both ways."],

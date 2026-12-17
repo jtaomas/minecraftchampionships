@@ -1,0 +1,11 @@
+-- owner 2026-12-17: applied to Supabase project mcc-teams as migration team_lock_one_per_device.
+-- Someone locked 9 junk teams from one connection. Every non-admin team lock now records a hashed device id (client IP)
+-- in private.team_locks; check_team refuses a second lock from the same device while its first team still stands
+-- (settings.team_locks_per_device, default 1). admin_set_team (mcc.admin_write) is exempt.
+-- admin_team_locks(pass) returns team, 6-char device code and time for the admin panel.
+-- Full SQL: see the migration in Supabase (list_migrations); summary of objects:
+--   settings.team_locks_per_device int default 1
+--   private.team_locks(event, team, device, at)
+--   private.client_device()  -> md5 of cf-connecting-ip / x-forwarded-for
+--   public.check_team()      -> now security definer, adds the per-device check on INSERT
+--   public.admin_team_locks(pass)
