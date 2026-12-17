@@ -113,6 +113,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
     }
 
     private record AttackRecord(UUID attackerId, long timestampMs) {}
+    /** owner 2026-12-17: one landed PvP hit, for the MCC death recap (last 30 seconds). */
+    private record Hit(UUID attacker, UUID victim, double damage, long at) {}
+    private static final long RECAP_WINDOW_MS = 30_000L;
+    private final java.util.ArrayDeque<Hit> recentHits = new java.util.ArrayDeque<>();
 
     /** One border step: wait {@code wait}s ("NEXT SHRINK"), then shrink over {@code shrink}s to {@code radius}. */
     private record BorderStage(int waitSeconds, int shrinkSeconds, double radius) {}
@@ -447,6 +451,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         this.roundKills.clear();
         if (roundIndex == 0) gameKills.clear();
         this.lastAttacker.clear();
+        this.recentHits.clear();
         this.activeCrates.clear();
         this.scheduledCrateElapsed.clear();
         this.nextCrateScheduleIdx = 0;
@@ -2407,6 +2412,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         playerPlacedBlocks.clear();
         playerPlacedBoats.clear();
         lastAttacker.clear();
+        recentHits.clear();
         lastSafeSpot.clear();
     }
 
@@ -2496,6 +2502,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         sideOfPlayer.clear();
         eliminationOrder.clear();
         lastAttacker.clear();
+        recentHits.clear();
         scheduledCrateElapsed.clear();
         importedChests.clear();
         if (world != null) {
@@ -2855,6 +2862,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         if (phase != Phase.ACTIVE && phase != Phase.LAST_STAND) return;
 
         lastAttacker.put(victim.getUniqueId(), new AttackRecord(attacker.getUniqueId(), System.currentTimeMillis()));
+        recordHit(attacker, victim, e.getFinalDamage());
 
         // Interrupt Coin Crate breaking when taking enemy PvP damage.
         for (CoinCrate c : activeCrates) {
@@ -3001,7 +3009,82 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             e.setKeepLevel(false);
             createGrave(victim, victim.getLocation(), loot);
         }
+        if (alive.contains(victim.getUniqueId())) {
+            try { sendDeathRecap(victim); } catch (RuntimeException ex) { plugin.getLogger().warning("SG death recap: " + ex); }
+        }
         handleElimination(victim.getUniqueId(), victim.getKiller());
+    }
+
+    // ------------------------------------------------------------------ death recap (owner 2026-12-17, MCC)
+
+    private void recordHit(Player attacker, Player victim, double damage) {
+        if (damage <= 0) return;
+        // Overkill does not count: a hit can never take more than the victim had left.
+        double cap = victim.getHealth() + victim.getAbsorptionAmount();
+        long now = System.currentTimeMillis();
+        remember(attacker.getUniqueId(), attacker);
+        remember(victim.getUniqueId(), victim);
+        recentHits.addLast(new Hit(attacker.getUniqueId(), victim.getUniqueId(), Math.min(damage, Math.max(0, cap)), now));
+        while (!recentHits.isEmpty() && now - recentHits.peekFirst().at() > RECAP_WINDOW_MS) recentHits.pollFirst();
+    }
+
+    /**
+     * MCC death recap, sent only to the player who died: "DEATH RECAP (last 30 seconds)", the players he damaged most
+     * and the players who damaged him most (top 3 each, in hearts), each name with its team icon and colour.
+     */
+    private void sendDeathRecap(Player victim) {
+        UUID me = victim.getUniqueId();
+        long now = System.currentTimeMillis();
+        Map<UUID, Double> dealt = new java.util.LinkedHashMap<>(), taken = new java.util.LinkedHashMap<>();
+        for (Hit h : recentHits) {
+            if (now - h.at() > RECAP_WINDOW_MS) continue;
+            if (h.attacker().equals(me)) dealt.merge(h.victim(), h.damage(), Double::sum);
+            if (h.victim().equals(me)) taken.merge(h.attacker(), h.damage(), Double::sum);
+        }
+        boolean pack = McmFx.hasPack(victim);
+        net.kyori.adventure.text.format.TextColor red = net.kyori.adventure.text.format.NamedTextColor.RED;
+        victim.sendMessage(net.kyori.adventure.text.Component.empty());
+        victim.sendMessage(net.kyori.adventure.text.Component.text("DEATH RECAP (last 30 seconds)", red,
+                net.kyori.adventure.text.format.TextDecoration.BOLD));
+        recapSection(victim, "Damage dealt to other players:", dealt, pack);
+        recapSection(victim, "Players that dealt the most damage to you:", taken, pack);
+    }
+
+    private void recapSection(Player to, String header, Map<UUID, Double> totals, boolean pack) {
+        net.kyori.adventure.text.format.TextColor red = net.kyori.adventure.text.format.NamedTextColor.RED;
+        to.sendMessage(net.kyori.adventure.text.Component.text(header, red));
+        List<Map.Entry<UUID, Double>> rows = new ArrayList<>(totals.entrySet());
+        rows.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
+        if (rows.isEmpty()) {
+            to.sendMessage(net.kyori.adventure.text.Component.text("None", net.kyori.adventure.text.format.NamedTextColor.GRAY));
+            return;
+        }
+        for (int i = 0; i < Math.min(3, rows.size()); i++) {
+            UUID id = rows.get(i).getKey();
+            String side = playerSides.get(id);
+            net.kyori.adventure.text.format.TextColor col = net.kyori.adventure.text.format.TextColor.color(
+                    McmFx.colorOf(McmFx.sideColor(ctx, side)).asRGB());
+            String hearts = String.format(java.util.Locale.ROOT, "%.2f", rows.get(i).getValue() / 2.0);
+            to.sendMessage(net.kyori.adventure.text.Component.text((i + 1) + ". ", net.kyori.adventure.text.format.NamedTextColor.WHITE)
+                    .append(teamIcon(side, pack, col))
+                    .append(net.kyori.adventure.text.Component.text(" " + playerNames.getOrDefault(id, "?"), col))
+                    .append(net.kyori.adventure.text.Component.text("  " + hearts, net.kyori.adventure.text.format.NamedTextColor.WHITE))
+                    .append(net.kyori.adventure.text.Component.text("\u2764", red)));
+        }
+    }
+
+    /** The team's MCC icon (pack font mcc:icon, same glyphs as the core HUD) or a coloured square without the pack. */
+    private static net.kyori.adventure.text.Component teamIcon(String side, boolean pack,
+                                                               net.kyori.adventure.text.format.TextColor col) {
+        final String[] teams = {"Red", "Orange", "Yellow", "Lime", "Green", "Cyan", "Aqua", "Blue", "Purple", "Pink"};
+        char glyph = '\uE00B';   // player icon (solo)
+        if (side != null && side.startsWith("TEAM:")) {
+            String t = side.substring(5);
+            for (int i = 0; i < teams.length; i++) if (teams[i].equals(t)) glyph = (char) (0xE010 + i);
+        }
+        if (!pack) return net.kyori.adventure.text.Component.empty().append(net.kyori.adventure.text.Component.text("\u25A0", col));
+        return net.kyori.adventure.text.Component.empty().append(net.kyori.adventure.text.Component.text(String.valueOf(glyph),
+                net.kyori.adventure.text.format.NamedTextColor.WHITE).font(net.kyori.adventure.key.Key.key("mcc", "icon")));
     }
 
     @EventHandler
