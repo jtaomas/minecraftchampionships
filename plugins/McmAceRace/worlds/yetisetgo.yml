@@ -38,7 +38,7 @@ route:
   - [19.8, -12.2]
   - [19.8, 5.8]
 void-y: -64
-trident: {give: true, riptide: 1, unbreaking: 3}
+trident: {give: true, riptide: 2, unbreaking: 3}
 bank-range: 160
 banks:
   START: [22, 0]

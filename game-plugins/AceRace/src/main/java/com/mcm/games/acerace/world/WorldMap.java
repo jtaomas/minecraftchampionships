@@ -91,7 +91,7 @@ public final class WorldMap {
         this.voidY = c.getInt("void-y", -64);
         this.bankRange = c.getInt("bank-range", 160);
         this.trident = c.getBoolean("trident.give", true);
-        this.riptide = c.getInt("trident.riptide", 1);
+        this.riptide = c.getInt("trident.riptide", 2);
         this.unbreaking = c.getInt("trident.unbreaking", 3);
         List<Double> s = c.getDoubleList("start");
         if (s.size() < 3) problems.add("start needs x, y, z[, yaw]");
