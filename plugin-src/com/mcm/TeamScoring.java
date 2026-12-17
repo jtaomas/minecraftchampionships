@@ -70,6 +70,14 @@ public class TeamScoring {
     private final Map<String, Integer> eloOver = new HashMap<>();
     /** owner 2026-12-07: admin-set short-team boost per team (/mcm boost), used instead of teams.size / size while the team is short. */
     private final Map<String, Double> boostOverride = new HashMap<>();
+    /**
+     * owner 2026-12-17 (Pink Parrots get 6 players): website-imported teams bigger than {@code teams.size} keep their size
+     * (team -> imported size, at most {@link #MAX_IMPORTED_TEAM_SIZE}); persisted. Manual joins and auto-balance still stop
+     * at {@code teams.size}; only a team-size change no longer trims these teams below their imported size.
+     */
+    private final Map<String, Integer> sizeAllowance = new HashMap<>();
+    /** Largest team the website import may place (owner 2026-12-17: 6 for Pink, every other team stays at teams.size). */
+    public static final int MAX_IMPORTED_TEAM_SIZE = 6;
     private boolean eloNerfEnabled = true;
     private int eloNerfPer100 = 5, eloNerfMax = 25;
     /** Players that never count as a side (staff, unteamed spectators): hidden from standings. */
@@ -156,6 +164,7 @@ public class TeamScoring {
         pendingTeams.clear();
         eloOver.clear();
         boostOverride.clear();
+        sizeAllowance.clear();
         if (f == null || !f.exists()) return;
         org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
         org.bukkit.configuration.ConfigurationSection t = y.getConfigurationSection("teams");
@@ -180,6 +189,8 @@ public class TeamScoring {
         if (eo != null) for (String k : eo.getKeys(false)) if (teamIndex(k) >= 0 && eo.getInt(k) > 0) eloOver.put(k, eo.getInt(k));
         org.bukkit.configuration.ConfigurationSection bo = y.getConfigurationSection("boost-override");
         if (bo != null) for (String k : bo.getKeys(false)) if (teamIndex(k) >= 0 && bo.getDouble(k) > 0) boostOverride.put(k, clampBoost(bo.getDouble(k)));
+        org.bukkit.configuration.ConfigurationSection sa = y.getConfigurationSection("size-allowance");
+        if (sa != null) for (String k : sa.getKeys(false)) if (teamIndex(k) >= 0 && sa.getInt(k) > 0) sizeAllowance.put(k, Math.min(MAX_IMPORTED_TEAM_SIZE, sa.getInt(k)));
         org.bukkit.configuration.ConfigurationSection pe = y.getConfigurationSection("pending");
         if (pe != null) {
             for (String k : pe.getKeys(false)) {
@@ -231,6 +242,7 @@ public class TeamScoring {
         for (Map.Entry<String, String> e : pendingTeams.entrySet()) y.set("pending." + e.getKey(), e.getValue());
         for (Map.Entry<String, Integer> e : eloOver.entrySet()) y.set("elo-over." + e.getKey(), e.getValue());
         for (Map.Entry<String, Double> e : boostOverride.entrySet()) y.set("boost-override." + e.getKey(), e.getValue());
+        for (Map.Entry<String, Integer> e : sizeAllowance.entrySet()) y.set("size-allowance." + e.getKey(), e.getValue());
         try {
             file.getParentFile().mkdirs();
             y.save(file);
@@ -258,16 +270,36 @@ public class TeamScoring {
         maxTeamSize = Math.max(1, Math.min(5, size));
         for (String tName : TEAM_NAMES) {
             List<UUID> members = registeredMembers(tName);
+            if (members.size() <= capacityOf(tName)) continue;   // owner 2026-12-17: an imported big team keeps its size
             // offline members go first, so online players keep their team as long as possible
-            members.sort(Comparator.comparing((UUID u) -> Bukkit.getPlayer(u) != null));
-            while (members.size() > maxTeamSize) {
+            members.sort(Comparator.comparing((UUID u) -> Bukkit.getServer() != null && Bukkit.getPlayer(u) != null));
+            while (members.size() > capacityOf(tName)) {
                 UUID removed = members.remove(0);
                 playerTeams.remove(removed);
-                Player rp = Bukkit.getPlayer(removed);
+                Player rp = Bukkit.getServer() == null ? null : Bukkit.getPlayer(removed);
                 if (rp != null) {
                     rp.sendMessage(ChatColor.YELLOW + "Moved to Solo because team size was reduced to " + maxTeamSize + ".");
                 }
             }
+        }
+        save();
+    }
+
+    /** Most players this team may hold: {@code teams.size}, or its imported size when the website gave it more (max 6). */
+    public int capacityOf(String team) {
+        Integer a = team == null ? null : sizeAllowance.get(team);
+        return a == null ? maxTeamSize : Math.max(maxTeamSize, a);
+    }
+
+    /**
+     * owner 2026-12-17: the website import's team sizes (team -> players, placed and pending). Teams above {@code teams.size}
+     * keep that size (capped at {@link #MAX_IMPORTED_TEAM_SIZE}); every other allowance is dropped. Saves.
+     */
+    public void setSizeAllowances(Map<String, Integer> importedSizes) {
+        sizeAllowance.clear();
+        if (importedSizes != null) for (Map.Entry<String, Integer> e : importedSizes.entrySet()) {
+            Integer n = e.getValue();
+            if (n != null && n > maxTeamSize && teamIndex(e.getKey()) >= 0) sizeAllowance.put(e.getKey(), Math.min(MAX_IMPORTED_TEAM_SIZE, n));
         }
         save();
     }
@@ -294,6 +326,7 @@ public class TeamScoring {
 
     /** True if {@code id} cannot join {@code team}: it already holds {@code teams.size} other registered members. */
     public boolean isFullFor(UUID id, String team) {
+        if (id != null && team.equals(playerTeams.get(id))) return false;   // owner 2026-12-17: a member of a 6-player team keeps his place
         int n = 0;
         for (Map.Entry<UUID, String> e : playerTeams.entrySet()) if (team.equals(e.getValue()) && !e.getKey().equals(id)) n++;
         return n >= maxTeamSize;
@@ -459,7 +492,10 @@ public class TeamScoring {
         return o / Math.max(1e-9, autoCoinFactor(t));
     }
 
-    /** The automatic short-team factor of a team right now (ignores any override). */
+    /**
+     * The automatic short-team factor of a team right now (ignores any override). Never below 1.0: owner 2026-12-17, a team
+     * bigger than {@code teams.size} (Pink with 6 on a size of 4) gets x1, no coin deduction; a trio x4/3, a duo x2.
+     */
     public double autoTeamFactor(String team) {
         if (!shortTeamBonus || team == null) return 1.0;
         int n = teamSizeLive(team);

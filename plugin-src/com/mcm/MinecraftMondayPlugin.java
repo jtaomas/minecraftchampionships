@@ -1028,7 +1028,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 String existing = scoring.getTeam(id);
                 if (args.length <= 3 && existing != null) {
                     s.sendMessage(ChatColor.YELLOW + name + " is already on " + scoring.teamColor(existing) + existing + " Team"
-                            + ChatColor.YELLOW + " (" + scoring.registeredCount(existing) + "/" + scoring.getMaxTeamSize() + ").");
+                            + ChatColor.YELLOW + " (" + scoring.registeredCount(existing) + "/" + scoring.capacityOf(existing) + ").");
                     return;
                 }
                 String team = null;
@@ -1048,12 +1048,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                     }
                 }
                 if (!scoring.trySetTeam(id, team)) {
-                    s.sendMessage(ChatColor.RED + team + " is full (" + scoring.registeredCount(team) + "/" + scoring.getMaxTeamSize()
+                    s.sendMessage(ChatColor.RED + team + " is full (" + scoring.registeredCount(team) + "/" + scoring.capacityOf(team)
                             + " registered, online or not). Use /mcm team add " + name + " for the best partial team.");
                     return;
                 }
                 s.sendMessage(ChatColor.GREEN + name + " is now on " + scoring.teamColor(team) + team + " Team" + ChatColor.GREEN + " ("
-                        + scoring.registeredCount(team) + "/" + scoring.getMaxTeamSize() + ").");
+                        + scoring.registeredCount(team) + "/" + scoring.capacityOf(team) + ").");
                 if (online != null) online.sendMessage(ChatColor.YELLOW + "An admin put you on " + scoring.teamColor(team) + team + " Team" + ChatColor.YELLOW + ".");
                 refreshTeamViews();
             }
@@ -1085,18 +1085,18 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                         return;
                     }
                     if (!force && scoring.isFullFor(id, team)) {
-                        s.sendMessage(ChatColor.RED + team + " is full (" + scoring.registeredCount(team) + "/" + scoring.getMaxTeamSize()
+                        s.sendMessage(ChatColor.RED + team + " is full (" + scoring.registeredCount(team) + "/" + scoring.capacityOf(team)
                                 + " registered, online or not). Remove someone first or add 'force'.");
                         return;
                     }
                     if (holdMidGameMove(s, id, name, team, now)) return;
                     if (!force && !scoring.trySetTeam(id, team)) {
-                        s.sendMessage(ChatColor.RED + team + " is full (" + scoring.registeredCount(team) + "/" + scoring.getMaxTeamSize()
+                        s.sendMessage(ChatColor.RED + team + " is full (" + scoring.registeredCount(team) + "/" + scoring.capacityOf(team)
                                 + " registered, online or not). Remove someone first or add 'force'.");
                         return;
                     }
                     if (force) scoring.setTeam(id, team);
-                    s.sendMessage(ChatColor.GREEN + name + " is now on " + scoring.teamColor(team) + team + " Team" + ChatColor.GREEN + " (" + scoring.registeredCount(team) + "/" + scoring.getMaxTeamSize() + ").");
+                    s.sendMessage(ChatColor.GREEN + name + " is now on " + scoring.teamColor(team) + team + " Team" + ChatColor.GREEN + " (" + scoring.registeredCount(team) + "/" + scoring.capacityOf(team) + ").");
                     if (online != null) online.sendMessage(ChatColor.YELLOW + "An admin put you on " + scoring.teamColor(team) + team + " Team" + ChatColor.YELLOW + ".");
                     // owner 2026-12-15: a player put on a team while a game runs (a late joiner, a substitute) plays the
                     // running game from now (or its next round) instead of spectating the rest of it
@@ -1121,7 +1121,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                         if (sb.length() > 0) sb.append(ChatColor.GRAY).append(", ");
                         sb.append(Bukkit.getPlayer(u) != null ? ChatColor.WHITE : ChatColor.DARK_GRAY).append(scoring.nameOf(u));
                     }
-                    s.sendMessage(scoring.teamColor(t) + t + ChatColor.GRAY + " " + scoring.registeredCount(t) + "/" + scoring.getMaxTeamSize()
+                    s.sendMessage(scoring.teamColor(t) + t + ChatColor.GRAY + " " + scoring.registeredCount(t) + "/" + scoring.capacityOf(t)
                             + "  " + (sb.length() == 0 ? ChatColor.DARK_GRAY + "-" : sb.toString()));
                 }
                 Map<String, String> pend = scoring.pendingTeams();
@@ -1212,6 +1212,9 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         int maxIdx = -1;
         List<String> report = new ArrayList<>();
         Map<String, Integer> newOver = new LinkedHashMap<>();   // team -> ELO over the cap (coin nerf)
+        // owner 2026-12-17 (Pink Parrots get 6): a website team may be bigger than teams.size, up to 6 players; it keeps that
+        // size (no trim, no coin deduction). Players past 6 are skipped.
+        Map<String, Integer> importedSize = new LinkedHashMap<>();
         for (WebTeam wt : web) {
             String team = null;
             for (String t : TeamScoring.TEAM_NAMES) if (t.equalsIgnoreCase(wt.team)) team = t;
@@ -1220,6 +1223,12 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             maxIdx = Math.max(maxIdx, scoring.teamIndex(team));
             StringBuilder sb = new StringBuilder();
             for (String n : wt.members) {
+                if (importedSize.getOrDefault(team, 0) >= TeamScoring.MAX_IMPORTED_TEAM_SIZE) {
+                    skipped.add(n + " (" + team + " already has " + TeamScoring.MAX_IMPORTED_TEAM_SIZE + " players)");
+                    if (sb.length() > 0) sb.append(ChatColor.GRAY).append(", ");
+                    sb.append(ChatColor.RED).append(n);
+                    continue;
+                }
                 UUID id = scoring.findByName(n);
                 boolean staff = false;
                 if (id != null) {
@@ -1228,10 +1237,13 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
                 }
                 if (sb.length() > 0) sb.append(ChatColor.GRAY).append(", ");
                 if (staff) { skipped.add(n + " (staff/spectator)"); sb.append(ChatColor.RED).append(n); }
-                else if (id != null) { placed.put(id, team); sb.append(ChatColor.GREEN).append(n); }
+                else if (id != null) { placed.put(id, team); importedSize.merge(team, 1, Integer::sum); sb.append(ChatColor.GREEN).append(n); }
                 else if (!n.matches("[A-Za-z0-9_ ]{1,32}")) { skipped.add(n + " (odd name)"); sb.append(ChatColor.RED).append(n); }
-                else { pending.put(n.toLowerCase(Locale.ROOT), team); display.put(n.toLowerCase(Locale.ROOT), n); sb.append(ChatColor.DARK_GRAY).append(n); }
+                else { pending.put(n.toLowerCase(Locale.ROOT), team); display.put(n.toLowerCase(Locale.ROOT), n); importedSize.merge(team, 1, Integer::sum); sb.append(ChatColor.DARK_GRAY).append(n); }
             }
+            int big = importedSize.getOrDefault(team, 0);
+            if (big > scoring.getMaxTeamSize()) sb.append(ChatColor.LIGHT_PURPLE).append("  (" + big + " players: above the team size of "
+                    + scoring.getMaxTeamSize() + ", allowed, no coin deduction)");
             int np = nerfPercentOf(wt.eloOver);
             if (np > 0) newOver.put(team, wt.eloOver);
             report.add(scoring.teamColor(team) + team + ChatColor.GRAY + " (" + wt.members.size() + "): " + sb
@@ -1262,6 +1274,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         scoring.clearNonSpectatorTeams();
         scoring.clearPending();
         scoring.setEloOver(newOver);
+        scoring.setSizeAllowances(importedSize);
         int removed = losing.size();
         for (Map.Entry<UUID, String> e : placed.entrySet()) scoring.setTeam(e.getKey(), e.getValue());
         for (Map.Entry<String, String> e : pending.entrySet()) scoring.setPending(display.getOrDefault(e.getKey(), e.getKey()), e.getValue());
@@ -1433,7 +1446,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             String tName = TeamScoring.TEAM_NAMES[i];
             List<UUID> members = scoring.registeredMembers(tName);
             List<String> lore = new ArrayList<>();
-            lore.add(ChatColor.GRAY + "Slots: " + ChatColor.WHITE + members.size() + " / " + max
+            lore.add(ChatColor.GRAY + "Slots: " + ChatColor.WHITE + members.size() + " / " + Math.max(max, scoring.capacityOf(tName))
                     + ChatColor.GRAY + " | Team Coins: " + ChatColor.GREEN + scoring.getTeamPoints(tName));
             if (members.isEmpty()) {
                 lore.add(ChatColor.DARK_GRAY + "No players yet");
@@ -1977,7 +1990,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         for (int i = 0; i < scoring.getActiveTeams(); i++) {
             String t = TeamScoring.TEAM_NAMES[i];
             List<UUID> mem = scoring.registeredMembers(t);
-            StringBuilder sb = new StringBuilder(scoring.teamColor(t) + t + ChatColor.GRAY + " " + mem.size() + "/" + scoring.getMaxTeamSize() + " - ");
+            StringBuilder sb = new StringBuilder(scoring.teamColor(t) + t + ChatColor.GRAY + " " + mem.size() + "/" + scoring.capacityOf(t) + " - ");
             if (mem.isEmpty()) sb.append(ChatColor.DARK_GRAY).append("empty");
             for (UUID m : mem) sb.append(Bukkit.getPlayer(m) != null ? ChatColor.WHITE : ChatColor.DARK_GRAY).append(scoring.nameOf(m)).append(" ");
             p.sendMessage(sb.toString());
@@ -6046,7 +6059,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
             return false;
         }
         if (!scoring.trySetTeam(p.getUniqueId(), tName)) {
-            p.sendMessage(ChatColor.RED + tName + " Team is full (" + scoring.registeredCount(tName) + "/" + scoring.getMaxTeamSize() + ")!");
+            p.sendMessage(ChatColor.RED + tName + " Team is full (" + scoring.registeredCount(tName) + "/" + scoring.capacityOf(tName) + ")!");
             p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return false;
         }
@@ -6096,7 +6109,7 @@ public class MinecraftMondayPlugin extends JavaPlugin implements Listener {
         List<UUID> members = scoring.registeredMembers(t);
         List<String> names = new ArrayList<>();
         for (UUID u : members) names.add((Bukkit.getPlayer(u) != null ? ChatColor.GRAY : ChatColor.DARK_GRAY) + scoring.nameOf(u));
-        int max = scoring.getMaxTeamSize();
+        int max = scoring.capacityOf(t);   // owner 2026-12-17: an imported 6-player team shows 6/6
         String roster = members.isEmpty()
                 ? ChatColor.GREEN + "0/" + max + ChatColor.GRAY + " • Open"
                 : ChatColor.WHITE + "" + members.size() + "/" + max + " " + String.join(ChatColor.GRAY + ", ", names);

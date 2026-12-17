@@ -122,7 +122,7 @@ public interface McmGameContext {
 
     /**
      * Short-team bonus of a player: {@code fullTeamSize() / registeredTeamSize(own side)} (a team of 3 on a full size of 4 =
-     * 1.333, a duo 2.0), 1.0 for a full team, a solo player or with config {@code coins.short-team-bonus: false}. The core
+     * 1.333, a duo 2.0), 1.0 for a full team, a team above the full size (owner 2026-12-17: never below 1.0, no deduction), a solo player or with config {@code coins.short-team-bonus: false}. The core
      * already applies it to {@link #addCoins}, {@link #addKillCoins}, {@link #addObjectiveCoins}, {@link #addPoints} and
      * {@link #addTeamCoins} (pools stay equal to a full team's), so games must NOT multiply by it again; it is exposed for
      * displays and for games that decide things by it. Snapshotted when the game starts. @since 3.5.0

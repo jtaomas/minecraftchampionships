@@ -73,6 +73,15 @@ public final class DodgeboltGame implements McmGame, Listener {
     /** When one side was split into two finalist halves: that side's key (a late member of it joins a half). */
     private String splitKey;
     private final Set<UUID> alive = new HashSet<>();
+    /**
+     * owner 2026-12-17 (Pink Parrots may have 6 players): a finalist side bigger than a full team ({@code teams.size}) sits
+     * its extra players out each round, so 6 vs 4 is played 4v4. Normal 3-4 player teams never bench (4 vs 3 stays 4v3).
+     * Who sits out rotates: the fewest rounds benched first, random among them.
+     */
+    private final Set<UUID> benched = new HashSet<>();
+    private final Map<UUID, Integer> benchCount = new HashMap<>();
+    /** Players a side may field this round (a late finalist does not join past it). */
+    private final int[] roundCap = {Integer.MAX_VALUE, Integer.MAX_VALUE};
     private final Set<UUID> arrowItems = new HashSet<>();
     private final Set<UUID> arrowEntities = new HashSet<>();
     private final Map<UUID, ItemDisplay> indicators = new HashMap<>();
@@ -157,6 +166,9 @@ public final class DodgeboltGame implements McmGame, Listener {
         round = 0;
         roundsPlayed = 0;
         seatCounter = 0;
+        benched.clear();
+        benchCount.clear();
+        Arrays.fill(roundCap, Integer.MAX_VALUE);
         publishDetail();
 
         // Everyone not in the finale watches from the stands.
@@ -390,6 +402,7 @@ public final class DodgeboltGame implements McmGame, Listener {
             celebrate(winner);
             return;
         }
+        assignBench(a, b);
 
         round++;
         try { if (ctx != null) ctx.hudRoundStart(); } catch (NoSuchMethodError | AbstractMethodError ignored) { }   // owner 2026-12-15: top HUD kills / crossed-out teams are per round
@@ -413,6 +426,59 @@ public final class DodgeboltGame implements McmGame, Listener {
         phaseSeconds = FastTest.secs(countdownSeconds);
         McmFx.title(world.getPlayers(), ChatColor.GOLD + "" + ChatColor.BOLD + "Round " + round, scoreLine(), 5, 40, 10);
         updateSidebar();
+    }
+
+    /**
+     * owner 2026-12-17: a side above a full team ({@code ctx.fullTeamSize()}) plays at most max(full team, the other side's
+     * size) this round; its extra players sit out in the stands (removed from {@code a} / {@code b}). Two real teams only
+     * (not a split side, not test mode).
+     */
+    private void assignBench(List<Player> a, List<Player> b) {
+        for (UUID u : benched) {
+            Player p = Bukkit.getPlayer(u);
+            if (p != null && p.isOnline()) p.sendMessage(ChatColor.GREEN + "You play this round.");
+        }
+        benched.clear();
+        Arrays.fill(roundCap, Integer.MAX_VALUE);
+        if (testMode || groups[0].key == null || groups[1].key == null) return;
+        int full;
+        try { full = Math.max(1, ctx.fullTeamSize()); } catch (Throwable t) { full = 4; }
+        for (int g = 0; g < 2; g++) {
+            List<Player> mine = g == 0 ? a : b, other = g == 0 ? b : a;
+            int cap = Math.max(full, other.size());
+            if (mine.size() <= cap) continue;
+            roundCap[g] = cap;
+            List<Player> left = new ArrayList<>(mine);
+            List<String> sitting = new ArrayList<>();
+            while (mine.size() > cap && !left.isEmpty()) {
+                int min = Integer.MAX_VALUE;
+                for (Player p : left) min = Math.min(min, benchCount.getOrDefault(p.getUniqueId(), 0));
+                List<Player> cands = new ArrayList<>();
+                for (Player p : left) if (benchCount.getOrDefault(p.getUniqueId(), 0) == min) cands.add(p);
+                Player pick = cands.get(random.nextInt(cands.size()));
+                left.remove(pick);
+                mine.remove(pick);
+                benched.add(pick.getUniqueId());
+                benchCount.merge(pick.getUniqueId(), 1, Integer::sum);
+                sitting.add(pick.getName());
+            }
+            for (UUID u : benched) {
+                Player p = Bukkit.getPlayer(u);
+                if (p == null || groupOf.getOrDefault(u, -1) != g) continue;
+                toCrowd(p, null);
+                McmFx.title(p, ChatColor.GRAY + "" + ChatColor.BOLD + "You're sitting out this round",
+                        ChatColor.WHITE + "Your team has " + (sitting.size() + cap) + " players - " + cap + " play each round", 5, 60, 10);
+            }
+            ctx.broadcast(ChatColor.YELLOW + String.join(", ", sitting) + ChatColor.GRAY + " (" + groups[g].label() + ChatColor.GRAY
+                    + ") sit" + (sitting.size() == 1 ? "s" : "") + " out round " + (round + 1) + ": " + cap + "v" + other.size() + ".");
+        }
+    }
+
+    /** Online members of a group who play this round (benched players left out). */
+    private List<Player> playing(int g) {
+        List<Player> out = onlineMembers(g);
+        out.removeIf(p -> benched.contains(p.getUniqueId()));
+        return out;
     }
 
     private void preparePlayer(Player p, int g) {
@@ -593,7 +659,7 @@ public final class DodgeboltGame implements McmGame, Listener {
             score[winner]++;
             arena.setScore(score[0], score[1]);
             awardSide(winner, ptsRound, "Dodgebolt round win");
-            boolean flawless = aliveCount(winner) == onlineMembers(winner).size() && !testMode;
+            boolean flawless = aliveCount(winner) == playing(winner).size() && !testMode;
             sub = groups[winner].label() + ChatColor.WHITE + " win the round!  " + scoreLine() + (flawless ? ChatColor.GOLD + "  FLAWLESS" : "");
             ctx.broadcast(ChatColor.GOLD + "" + groups[winner].label() + ChatColor.WHITE + " win round " + round + "!"
                     + ChatColor.GRAY + "  (" + ChatColor.stripColor(scoreLine()) + ")" + (reason != null ? ChatColor.GRAY + " " + reason : ""));
@@ -721,7 +787,7 @@ public final class DodgeboltGame implements McmGame, Listener {
                 left.add(names);
             }
             r.put("standing", left);
-            r.put("flawless", winner >= 0 && !testMode && aliveCount(winner) == onlineMembers(winner).size());
+            r.put("flawless", winner >= 0 && !testMode && aliveCount(winner) == playing(winner).size());
             r.put("events", roundEvents);
             roundLog.add(r);
             roundEvents = new ArrayList<>();
@@ -1248,7 +1314,7 @@ public final class DodgeboltGame implements McmGame, Listener {
 
     private String heads(int g) {
         StringBuilder sb = new StringBuilder();
-        int tot = onlineMembers(g).size();
+        int tot = playing(g).size();
         int al = (state == State.LIVE || state == State.COUNTDOWN || state == State.ROUND_END) ? aliveCount(g) : tot;
         for (int i = 0; i < tot; i++) sb.append(i < al ? groups[g].color + "■" : ChatColor.DARK_GRAY + "☠");
         return sb.toString();
@@ -1309,7 +1375,7 @@ public final class DodgeboltGame implements McmGame, Listener {
         Component row = Component.empty();
         for (int g = 0; g < 2; g++) {
             Component heads = Component.empty(), pip = Component.empty();
-            List<Player> ms = onlineMembers(g);
+            List<Player> ms = playing(g);
             int tot = ms.size();
             boolean live = state == State.LIVE || state == State.COUNTDOWN || state == State.ROUND_END;
             int al = live ? aliveCount(g) : tot;
@@ -1611,6 +1677,7 @@ public final class DodgeboltGame implements McmGame, Listener {
     /** owner 2026-12-15: a finalist who is not on the deck right now joins his group's round while it is still counting down. */
     private boolean joinCountdown(Player p, int g) {
         if (state != State.COUNTDOWN || g < 0 || alive.contains(p.getUniqueId())) return false;
+        if (benched.contains(p.getUniqueId()) || aliveCount(g) >= roundCap[g]) return false;   // owner 2026-12-17: sitting out / side already full
         int idx = aliveCount(g);
         preparePlayer(p, g);
         p.teleport(arena.spawn(g, idx, Math.max(idx + 1, onlineMembers(g).size())));
