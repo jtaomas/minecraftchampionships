@@ -389,7 +389,12 @@ def build(live):
                                                           'elements': [cube('#side', '#top')]})
     # owner 2026-12-15: the coin crate is a real block (raw_copper_block retextured, Md15Crates.CRATE), so breaking shows
     # the normal crack stages; the item model of raw copper is untouched
-    out['assets/minecraft/blockstates/raw_copper_block.json'] = jd({'variants': {'': {'model': f'{NS}:item/coin_crate'}}})
+    # owner 2026-12-18: block models must use block/ textures - 26.x clients keep item/ textures in a separate atlas, so the
+    # placed crate rendered as missing texture (magenta/black) on 26.3
+    bs, bt = tex('block/coin_crate_side', crate_face(True)), tex('block/coin_crate_top', crate_face(False))
+    out[f'assets/{NS}/models/block/coin_crate.json'] = jd({'textures': {'particle': bs, 'side': bs, 'top': bt},
+                                                           'elements': [cube('#side', '#top')]})
+    out['assets/minecraft/blockstates/raw_copper_block.json'] = jd({'variants': {'': {'model': f'{NS}:block/coin_crate'}}})
     br = tex('item/siren_bracket', siren_bracket())
     out[f'assets/{NS}/models/item/siren_bracket.json'] = jd({'textures': {'particle': br, 'b': br}, 'elements': [
         cube('#b', '#b', frm=(3, 3, 6.5), to=(13, 13, 8)),                       # plate on the lamp face
