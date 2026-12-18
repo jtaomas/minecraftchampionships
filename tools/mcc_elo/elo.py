@@ -336,6 +336,104 @@ def build():
             'not_counted': [dict(a, event=e['number']) for e in events for a in e['absent']]}
 
 
+# ------------------------------------------------------------------ player profiles (owner 2026-12-18, glenaven.com/players.html)
+
+NOT_RANKED = {'dodgebolt'}   # the final: two teams only, says nothing about a player's game
+
+
+def ordinal_place(values, u):
+    """1-based place of u among values {uuid: coins}, ties share the better place (1, 1, 3)."""
+    return 1 + sum(1 for v in values.values() if v > values[u])
+
+
+def build_profiles(ratings):
+    """Per-player summary for the Players page, from every mcc<N>.json plus the ratings history. Raw coins only (no short-team
+    boost, no ELO-cap nerf) where the event recorded them, the same coins the leaderboards and the ELO use."""
+    files = sorted(glob.glob(os.path.join(RESULTS, 'mcc*.json')), key=lambda f: int(re.findall(r'\d+', os.path.basename(f))[0]))
+    hist = {p['uuid']: {h['event']: h for h in p.get('history', [])} for p in ratings['players']}
+    people, events, game_names = {}, [], {}
+    for f in files:
+        d = json.load(open(f, encoding='utf-8'))
+        if d.get('placeholder'):
+            continue
+        num = d.get('number')
+        total = lambda p: p['rawTotal'] if p.get('rawTotal') is not None else p.get('total', 0)
+        ps = d.get('players', [])
+        totals = {p['uuid']: total(p) for p in ps}
+        teams = sorted(d.get('teams', []), key=lambda t: -t.get('total', 0))
+        tplace = {}
+        for t in teams:
+            tplace.setdefault(t['name'], 1 + sum(1 for x in teams if x.get('total', 0) > t.get('total', 0)))
+        games = []
+        for g in d.get('games', []):
+            pc = g.get('playerCoins') or {}
+            if not pc or sum(pc.values()) <= 0:
+                continue                                    # voided / unscored (Ace Race MCC 1, Dodgebolt)
+            rc = g.get('playerRawCoins')
+            coins = {u: (rc.get(u, c) if (d.get('rawRecorded') and rc is not None) else c) for u, c in pc.items()}
+            games.append({'id': g['id'], 'map': g.get('map'), 'coins': coins})
+            game_names[g['id']] = g.get('name', g['id'])     # latest name wins
+        events.append({'number': num, 'date': (d.get('startTime') or '')[:10], 'players': len(ps), 'teams': len(teams)})
+        for p in ps:
+            u = p['uuid']
+            pr = people.setdefault(u, {'uuid': u, 'name': p['name'], 'names': [], 'mccs': []})
+            pr['name'] = p['name']                          # latest name wins
+            if p['name'] not in pr['names']:
+                pr['names'].append(p['name'])
+            h = hist.get(u, {}).get(num)
+            row = {'event': num, 'date': events[-1]['date'], 'team': p.get('team'),
+                   'place': ordinal_place(totals, u), 'field': len(ps), 'coins': totals[u],
+                   'teamPlace': tplace.get(p.get('team')), 'teamCount': len(teams),
+                   'rating': h['rating'] if h else None, 'change': h['change'] if h else None, 'games': []}
+            for g in games:
+                if u not in g['coins']:
+                    continue
+                row['games'].append({'id': g['id'], 'map': g['map'], 'coins': g['coins'][u],
+                                     'place': ordinal_place(g['coins'], u), 'field': len(g['coins'])})
+            pr['mccs'].append(row)
+    rated = {p['uuid']: (i, p) for i, p in enumerate(ratings['players'], 1)}
+    out = []
+    for u, pr in people.items():
+        agg = {}
+        for m in pr['mccs']:
+            for g in m['games']:
+                a = agg.setdefault(g['id'], {'id': g['id'], 'plays': 0, 'pct': [], 'places': [],
+                                              'bestPlace': None, 'bestField': None, 'mostCoins': 0})
+                a['plays'] += 1
+                a['pct'].append((g['field'] - g['place']) / (g['field'] - 1) if g['field'] > 1 else 0.5)
+                a['places'].append(g['place'])
+                if a['bestPlace'] is None or g['place'] < a['bestPlace']:
+                    a['bestPlace'], a['bestField'] = g['place'], g['field']
+                a['mostCoins'] = max(a['mostCoins'], g['coins'])
+        gl = []
+        for a in agg.values():
+            gl.append({'id': a['id'], 'plays': a['plays'],
+                       'avgPct': round(sum(a['pct']) / len(a['pct']), 4),
+                       'avgPlace': round(sum(a['places']) / len(a['places']), 1),
+                       'bestPlace': a['bestPlace'], 'bestField': a['bestField'], 'mostCoins': a['mostCoins'],
+                       'ranked': a['plays'] >= 2 and a['id'] not in NOT_RANKED})
+        gl.sort(key=lambda g: (not g['ranked'], -g['avgPct'], game_names.get(g['id'], g['id'])))
+        rk = rated.get(u)
+        out.append({'uuid': u, 'name': pr['name'], 'names': pr['names'],
+                    'rating': rk[1]['rating'] if rk else None, 'rank': rk[0] if rk else None,
+                    'provisional': rk[1]['provisional'] if rk else None,
+                    'mccs': pr['mccs'], 'games': gl})
+    out.sort(key=lambda p: (p['rank'] is None, p['rank'] or 0, p['name'].lower()))
+    return {'events': events, 'gameNames': game_names, 'players': out}
+
+
+def write_profiles(data):
+    """Never lets a profile problem touch the ratings: ratings.json is already written when this runs."""
+    try:
+        prof = build_profiles(data)
+        for path in (os.path.join(HERE, 'profiles.json'), os.path.join(RESULTS, 'profiles.json')):
+            with open(path, 'w', encoding='utf-8', newline='\n') as f:
+                json.dump(prof, f, separators=(',', ':'), ensure_ascii=False)
+        print(f"profiles.json: {len(prof['players'])} players")
+    except Exception as e:                                  # noqa: BLE001 - a profile failure must not stop the ratings
+        print(f"profiles.json NOT written ({type(e).__name__}: {e}); ratings.json is fine")
+
+
 def last_teams(ev):
     out = {}
     for u, t in ev['start_teams'].items():
@@ -408,6 +506,7 @@ def main():
     by_name = {p['name'].lower(): p['rating'] for p in data['players']}
     field_mean = statistics.mean(by_name.values())
     rating_of = lambda n: by_name.get(n.lower(), NEW_PLAYER)
+    write_profiles(data)
     print(f"{len(data['players'])} players rated from events {data['events']} -> {out}")
     for i, p in enumerate(data['players'], 1):
         print(f"{i:>2}. {p['name']:<18} {p['rating']:>5}  games {p['games']:>2}{'  provisional' if p['provisional'] else ''}")

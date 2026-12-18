@@ -33,6 +33,17 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .navl{margin-left:auto;font:800 13px "Montserrat",sans-serif;letter-spacing:.04em;color:var(--txt);text-decoration:none;background:var(--box);padding:10px 16px;border-radius:6px;transition:background .2s,color .2s}
 .navl:hover{background:rgb(46,47,53);color:var(--acc)}
 .navl2{margin-left:0}
+/* owner 2026-12-19: the same three links on every page (Results · Players · Teams), as players.html and elo.html */
+.nav{display:flex;gap:6px}
+.nav a{font:800 13px "Montserrat",sans-serif;letter-spacing:.04em;color:var(--txt);text-decoration:none;background:var(--box);padding:10px 16px;border-radius:6px;transition:background .2s,color .2s}
+.nav a:hover{background:rgb(46,47,53);color:var(--acc)}
+.nav a[aria-current="page"]{background:var(--acc);color:#1a1a1a}
+/* a player's head or name opens their profile (players.html?name=<name>) */
+.plk{color:inherit;text-decoration:none;cursor:pointer}
+.plk:hover{text-decoration:underline}
+.hd .plk{display:block;width:100%;height:100%;border-radius:50%}
+.prow .plk.pa2,.tdr .plk.pa2{display:flex;flex:none}
+@media(max-width:560px){.top .in{flex-wrap:wrap;height:auto;row-gap:8px}.top{height:auto}.nav a,.navl{padding:9px 10px;font-size:11.5px}}
 .container{width:1040px;max-width:100%;margin:0 auto;padding-bottom:48px}
 .row1{display:flex;gap:8px;height:72px;align-items:stretch}
 .picker{position:relative;flex:none}
@@ -317,7 +328,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 </style>
 </head>
 <body>
-<div class="top"><div class="in"><span class="logo">MCC <b>Results</b></span><span id="demo" class="demo" hidden>DEMO DATA</span><a class="navl" href="patchnotes/">PATCH NOTES</a><a class="navl navl2" href="elo.html">ELO</a></div></div>
+<div class="top"><div class="in"><span class="logo">MCC <b>Results</b></span><span id="demo" class="demo" hidden>DEMO DATA</span><a class="navl" href="patchnotes/">PATCH NOTES</a><nav class="nav" aria-label="Site"><a href="index.html" aria-current="page">RESULTS</a><a href="players.html">PLAYERS</a><a href="elo.html">TEAMS</a></nav></div></div>
 <div class="container" id="app"></div>
 <div class="foot"></div>
 <script>
@@ -349,6 +360,9 @@ function head(name,team,sz,skin){
   var k=0;i.onerror=function(){k++;if(k<srcs.length)i.src=srcs[k];else{i.onerror=null;i.removeAttribute("src");i.style.background=tc(team)}};
   i.onload=function(){i.style.imageRendering=/mc-heads\.net/.test(i.src)?"pixelated":"auto"};
   i.src=srcs[0];return i}
+/* owner 2026-12-19: wrap a player's head and/or name in a link to their profile. The click doesn't also open or close the row it sits in. */
+function plink(name,kids,cls){var a=el("a","plk"+(cls?" "+cls:""));a.href="players.html?name="+encodeURIComponent(name);a.title=name+"'s profile";
+  a.addEventListener("click",function(ev){ev.stopPropagation()});[].concat(kids).forEach(function(k){a.appendChild(typeof k==="string"?document.createTextNode(k):k)});return a}
 function diff(host,n){var d=el("span","diff","+"+fmt(n));host.appendChild(d);setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},1700)}
 /* owner 2026-12-04: coins without the short-team boost, per game index -> uuid. Exact when the server recorded each
    payment's boost (boostRecorded); for older events estimated as team size / players on the team in that game. */
@@ -411,7 +425,7 @@ function dodge(d,G){
   function side(i){var s=sides[i],w=el("div","sd");if(!s){w.appendChild(el("div","nm","?"));return w}
     var ic=ticon(s.team);if(champ&&champ===s.team)ic.appendChild(crown());w.appendChild(ic);
     w.appendChild(el("div","nm"+(champ&&champ!==s.team?" lost":""),s.team?tname(s.team):s.name));
-    var me=el("div","mem");s.players.forEach(function(p){var h=el("div","hd");h.appendChild(head(p.name,s.team,56));h.appendChild(el("span","tt",p.name));me.appendChild(h)});w.appendChild(me);
+    var me=el("div","mem");s.players.forEach(function(p){var h=el("div","hd");h.appendChild(plink(p.name,head(p.name,s.team,56)));h.appendChild(el("span","tt",p.name));me.appendChild(h)});w.appendChild(me);
     if(s.won!=null){var pp=el("div","pips");for(var k=0;k<toWin;k++)pp.appendChild(el("span","pip"+(k<s.won?" on":"")));w.appendChild(pp)}
     return w}
   vs.appendChild(side(0));
@@ -447,7 +461,7 @@ function dodge(d,G){
     var tb=el("table"),hr=el("tr");["Player","Eliminations","Deaths","Arrows","Hit rate","Rounds survived"].forEach(function(x){var th=el("th");th.appendChild(hlabel(x==="Eliminations"?"Kills":x));hr.appendChild(th)});tb.appendChild(hr);
     var all=[];sides.forEach(function(s){if(s)s.players.forEach(function(p){all.push({p:p,team:s.team})})});
     all.sort(function(a,b){return (b.p.kills||0)-(a.p.kills||0)||(a.p.deaths||0)-(b.p.deaths||0)});
-    all.forEach(function(x){var tr=el("tr"),td=el("td");td.style.setProperty("--tc",tc(x.team));td.appendChild(head(x.p.name,x.team,22));td.appendChild(document.createTextNode(x.p.name));tr.appendChild(td);
+    all.forEach(function(x){var tr=el("tr"),td=el("td");td.style.setProperty("--tc",tc(x.team));td.appendChild(plink(x.p.name,[head(x.p.name,x.team,22),x.p.name]));tr.appendChild(td);
       var sh=x.p.shots||0;[x.p.kills||0,x.p.deaths||0,sh,sh?Math.round(100*(x.p.kills||0)/sh)+"%":"–",x.p.roundsSurvived||0].forEach(function(v){tr.appendChild(el("td","",v))});tb.appendChild(tr)});
     makeSortable(tb);ps.appendChild(tb);box.appendChild(ps)}
   return box;
@@ -494,7 +508,7 @@ function chev(){var s=document.createElementNS(NS,"svg");s.setAttribute("viewBox
 /* expandable list of a team's players, most coins first: rows [{name,v}] */
 function tdrop(team,rows,key){var w=el("div","tdrop"+(openT[key]?" open":"")),inn=el("div"),l=el("div","tdl");l.style.setProperty("--tc",tc(team));
   rows=rows.slice().sort(function(a,b){return b.v-a.v||a.name.localeCompare(b.name)});var mx=Math.max(1,rows.length?rows[0].v:1);
-  rows.forEach(function(r,i){var x=el("div","tdr");x.appendChild(el("span","rk",i+1));x.appendChild(head(r.name,team,30));x.appendChild(el("span","pn",r.name));
+  rows.forEach(function(r,i){var x=el("div","tdr");x.appendChild(el("span","rk",i+1));x.appendChild(plink(r.name,head(r.name,team,30),"pa2"));var pn=el("span","pn");pn.appendChild(plink(r.name,r.name));x.appendChild(pn);
     var tr=el("div","trk"),f=el("div","fill");f.style.width=Math.max(2,100*r.v/mx)+"%";tr.appendChild(f);x.appendChild(tr);
     var v=el("span","pv",fmt(r.v));v.appendChild(coin());x.appendChild(v);l.appendChild(x)});
   if(!rows.length)l.appendChild(el("div","tdr","No coins"));inn.appendChild(l);w.appendChild(inn);return w}
@@ -960,7 +974,7 @@ function renderMain(){
     pc.appendChild(el("div","pnote",d.note||"The results for this championship will be added soon."));
     var pt=el("div","pteams");(d.teams||[]).forEach(function(t){var r=el("div","pteam");r.style.setProperty("--tc",tc(t.name));
       r.appendChild(ticon(t.name));var b=el("div");b.appendChild(el("div","tn",tname(t.name)));var me=el("div","mem");
-      (t.players||[]).forEach(function(n){var h=el("div","hd");h.appendChild(head(n,t.name,40));h.appendChild(el("span","tt",n));me.appendChild(h)});
+      (t.players||[]).forEach(function(n){var h=el("div","hd");h.appendChild(plink(n,head(n,t.name,40)));h.appendChild(el("span","tt",n));me.appendChild(h)});
       b.appendChild(me);r.appendChild(b);pt.appendChild(r)});pc.appendChild(pt);app.appendChild(pc);prevKey=key;prev={};lastMain=null;return}
   if(G&&view==="bd"){lastMain=null;var bk="bd:"+d.number+":"+game;app.appendChild(breakdown(d,G));segsPlace(app);prev={};if(prevKey!==bk)animate(app);prevKey=bk;return}
   if(G&&G.id==="dodgebolt"){lastMain=null;app.appendChild(dodge(d,G));if(prevKey!==key)animate(app);prev={};prevKey=key;return}
@@ -983,7 +997,7 @@ function renderMain(){
     r.appendChild(nb);
     var me=el("div","mem"),mw=el("div","memw"),nt=nerfOf(d,t.name);
     if(nt){var nl=el("div","nerf","−"+nt.eloNerfPercent+"% coins (over the ELO cap)");nl.title="This team's average ELO was "+nt.eloOver+" over the cap, so every coin it earns is reduced by "+nt.eloNerfPercent+"%. Player coins on this page are shown without it.";mw.appendChild(nl)}
-    t.mem.forEach(function(p){var h=el("div","hd");h.appendChild(head(p.name,t.name,62));h.appendChild(el("span","tt",p.name));me.appendChild(h)});
+    t.mem.forEach(function(p){var h=el("div","hd");h.appendChild(plink(p.name,head(p.name,t.name,62)));h.appendChild(el("span","tt",p.name));me.appendChild(h)});
     mw.appendChild(me);r.appendChild(mw);r.appendChild(chev());lst.appendChild(r);
     var key="m:"+d.number+":"+(G?game:"all")+":"+t.name,dr=tdrop(t.name,md.pl.filter(function(p){return p.team===t.name&&(G?p.v>0||t.mem.indexOf(p)>=0:true)}),key);lst.appendChild(dr);toggler(r,dr,key)});
   lb.appendChild(lst);cols.appendChild(lb);
@@ -1007,8 +1021,8 @@ function renderMain(){
   var prank={};PL.forEach(function(p,i){prank[p.uuid]=i});
   msorted(PL,"p",function(p){return p.name}).forEach(function(p){var i=prank[p.uuid];
     var r=el("div","prow");r.style.setProperty("--tc",tc(p.team));r.dataset.k="p:"+p.uuid;r._v=p.v;
-    r.appendChild(el("div","rk",i+1));var av=head(p.name,p.team,28,true);av.className="av";r.appendChild(av);
-    var pn=el("div","pn",p.name);if(BG[p.uuid])pn.appendChild(el("span","badge","("+BG[p.uuid]+")"));r.appendChild(pn);
+    r.appendChild(el("div","rk",i+1));var av=head(p.name,p.team,28,true);av.className="av";r.appendChild(plink(p.name,av,"pa2"));
+    var pn=el("div","pn");pn.appendChild(plink(p.name,p.name));if(BG[p.uuid])pn.appendChild(el("span","badge","("+BG[p.uuid]+")"));r.appendChild(pn);
     var v=el("div","pv");v.appendChild(el("span","",fmt(p.v)));v.appendChild(coin());
     var o=pv["p:"+p.uuid];if(o!=null&&p.v>o)diff(v,p.v-o);np["p:"+p.uuid]=p.v;
     r.appendChild(v);r.appendChild(chev());sb.appendChild(r);

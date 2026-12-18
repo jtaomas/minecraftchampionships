@@ -5,7 +5,7 @@ name: Results page
 on:
   push:
     branches: [main]
-    paths: ['plugins/MinecraftMondayCore/results/**', 'tools/mcc_elo/**', '.github/workflows/results-pages.yml']
+    paths: ['plugins/MinecraftMondayCore/results/**', 'tools/mcc_elo/**', 'tools/mcc_profile/**', '.github/workflows/results-pages.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,9 +22,12 @@ jobs:
           mkdir -p site
           cp plugins/MinecraftMondayCore/results/index.html site/
           cp plugins/MinecraftMondayCore/results/elo.html site/ 2>/dev/null || true
+          cp plugins/MinecraftMondayCore/results/players.html site/ 2>/dev/null || true
           cp plugins/MinecraftMondayCore/results/*.json site/ 2>/dev/null || true
           [ -d plugins/MinecraftMondayCore/results/photos ] && cp -r plugins/MinecraftMondayCore/results/photos site/ || true
+          [ -d site/photos ] && python3 -c "import json,os; json.dump(sorted(f[:-4] for f in os.listdir('site/photos') if f.endswith('.png')), open('site/photos/index.json','w'))" || true
           [ -d plugins/MinecraftMondayCore/results/icons ] && cp -r plugins/MinecraftMondayCore/results/icons site/ || true
+          [ -d plugins/MinecraftMondayCore/results/vendor ] && cp -r plugins/MinecraftMondayCore/results/vendor site/ || true
           [ -d plugins/MinecraftMondayCore/results/patchnotes ] && cp -r plugins/MinecraftMondayCore/results/patchnotes site/ || true
           rm -f site/in_progress.json
           touch site/.nojekyll
