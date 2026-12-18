@@ -51,7 +51,8 @@ height-limit:
     blizzard: 23              # owner 2026-12-11: world Y 123 (base-y 100 + 23), just stops skybasing
     coral: 15                 # ring around the valley, highest ground y 11 + 4
     metro: 26                 # ring around the sunken plaza y 22 + 4
-  sync-with-walls: [blizzard]  # owner 2026-12-11: these maps lower the limit from GO, reaching end-y as the walls reach the middle
+  sync-with-walls: [blizzard]  # owner 2026-12-11: these maps lower the limit with the walls, reaching end-y as the walls reach the middle
+  sync-delay-seconds: 90       # owner 2026-12-18: ...but only start 1:30 after GO (was 0:00), then come down twice as fast to arrive at 3:00
   blocks-per-second: 0.75     # lowering speed...
   max-seconds: 90             # ...but it always reaches the end within this many seconds (faster on taller maps)
   damage-hp: 1.0              # hp per damage tick while above the limit (1 hp = half a heart)

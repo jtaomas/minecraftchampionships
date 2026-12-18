@@ -72,19 +72,19 @@ public final class LootTable {
 
     /**
      * Owner 2026-12-07: raw resources buffed a lot and made flat independent extras (like the diamond pieces).
-     * Owner 2026-12-18: iron (mainly) and the other craftables nerfed again (too strong); sticks and lapis unchanged.
+     * Owner 2026-12-18: iron nerfed (too strong); gold and leather much more common than iron (weak gear); diamonds unchanged.
      * Defaults; config.yml loot.raw.&lt;key&gt;: {chance, min, max} overrides them (read at every round start).
      */
     public static final List<RawExtra> DEFAULT_RAW = List.of(
             new RawExtra("sticks", Material.STICK, 0.60, 3, 8),
             new RawExtra("iron-ingots", Material.IRON_INGOT, 0.20, 4, 7),
-            new RawExtra("gold-ingots", Material.GOLD_INGOT, 0.15, 3, 5),
-            new RawExtra("leather", Material.LEATHER, 0.12, 6, 10),
+            new RawExtra("gold-ingots", Material.GOLD_INGOT, 0.40, 4, 8),
+            new RawExtra("leather", Material.LEATHER, 0.40, 6, 10),
             new RawExtra("string", Material.STRING, 0.15, 3, 5),
             new RawExtra("feathers", Material.FEATHER, 0.15, 4, 7),
             new RawExtra("flint", Material.FLINT, 0.12, 2, 4),
             new RawExtra("lapis", Material.LAPIS_LAZULI, 0.12, 2, 4),
-            new RawExtra("diamonds", Material.DIAMOND, 0.03, 1, 2));
+            new RawExtra("diamonds", Material.DIAMOND, 0.04, 1, 2));
 
     private static volatile double diamondPieceChance = DEFAULT_DIAMOND_PIECE_CHANCE;
     private static volatile double tridentChance = DEFAULT_TRIDENT_CHANCE;

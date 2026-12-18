@@ -605,7 +605,10 @@ public final class MccSkyBattleGame implements McmGame {
     }
 
     /** Second (after GO) the height limit starts coming down. */
-    private int heightStartAt() { return heightSynced() ? settings.wallStart : settings.wallMid; }
+    private int heightStartAt() {
+        // owner 2026-12-18: synced maps wait height-limit.sync-delay-seconds (default 90) after the walls start
+        return heightSynced() ? Math.min(settings.wallMid - 1, settings.wallStart + settings.heightSyncDelay) : settings.wallMid;
+    }
 
     /** Height limit start y (world): above the highest build point. */
     private double heightStartY() { return map.maxWorldY() + settings.heightStartAboveMapTop; }
@@ -621,7 +624,7 @@ public final class MccSkyBattleGame implements McmGame {
 
     /** Seconds the height limit takes from start to end: at blocks-per-second, but never longer than max-seconds. */
     private double heightSeconds() {
-        if (heightSynced()) return Math.max(1, settings.wallMid - settings.wallStart);   // reaches end-y as the walls reach the middle
+        if (heightSynced()) return Math.max(1, settings.wallMid - heightStartAt());   // reaches end-y as the walls reach the middle
         return oldHeightSeconds();
     }
 
@@ -690,8 +693,8 @@ public final class MccSkyBattleGame implements McmGame {
         if (!settings.borderEnabled) return;
         // owner 2026-12-15: MCC banner (refs 08/10) instead of the title; synced maps (height + walls together) also get LOWERING
         if (elapsed == Math.max(1, settings.wallStart)) { borderNotice("BORDER SHRINKING!", BorderBanner.Kind.SHRINKING); ctx.setTimerLabel("BORDER SHRINKING", false); }
-        if (heightSynced() && elapsed == Math.max(1, settings.wallStart) + 4) borderNotice("THE HEIGHT LIMIT IS COMING DOWN!", BorderBanner.Kind.LOWERING);
-        if (heightSynced() && elapsed == Math.max(1, settings.wallStart))
+        if (heightSynced() && elapsed == Math.max(1, heightStartAt()) + (heightStartAt() <= settings.wallStart ? 4 : 0)) borderNotice("THE HEIGHT LIMIT IS COMING DOWN!", BorderBanner.Kind.LOWERING);
+        if (heightSynced() && elapsed == Math.max(1, heightStartAt()))
             plugin.getLogger().info("[SBM] height limit (synced) y " + Math.round(heightStartY()) + " -> " + Math.round(heightEndY())
                     + " over " + Math.round(heightSeconds()) + "s");
         if (elapsed == settings.wallMid) {

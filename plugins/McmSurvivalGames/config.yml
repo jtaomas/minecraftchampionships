@@ -72,16 +72,16 @@ loot:
   trident-chance: 0.01                 # Loyalty I trident, really rare (no longer in the weighted pool)
   multishot-book-chance: 0.02          # Multishot I enchanted book
   raw:                                 # raw crafting resources (players start with crafting tables)
-    # owner 2026-12-18: iron (mainly) and the other craftables nerfed; sticks and lapis unchanged (planks/cobble are weighted entries, unchanged)
+    # owner 2026-12-18: iron nerfed; gold and leather (weak gear) much more common than iron; diamonds unchanged; sticks and lapis unchanged (planks/cobble are weighted entries, unchanged)
     sticks:      { chance: 0.60, min: 3, max: 8 }
     iron-ingots: { chance: 0.20, min: 4, max: 7 }
-    gold-ingots: { chance: 0.15, min: 3, max: 5 }
-    leather:     { chance: 0.12, min: 6, max: 10 }
+    gold-ingots: { chance: 0.40, min: 4, max: 8 }
+    leather:     { chance: 0.40, min: 6, max: 10 }
     string:      { chance: 0.15, min: 3, max: 5 }
     feathers:    { chance: 0.15, min: 4, max: 7 }
     flint:       { chance: 0.12, min: 2, max: 4 }    # + feathers + sticks = arrows
     lapis:       { chance: 0.12, min: 2, max: 4 }    # enchanting tables have no free lapis
-    diamonds:    { chance: 0.03, min: 1, max: 2 }
+    diamonds:    { chance: 0.04, min: 1, max: 2 }
 
 # End-of-round Glowing: every living player glows once ANY condition below is met (re-applied each second, removed at round end).
 glowing:

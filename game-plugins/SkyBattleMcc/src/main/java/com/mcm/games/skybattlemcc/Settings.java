@@ -27,6 +27,8 @@ final class Settings {
     final java.util.Map<String, Double> heightEndY = new java.util.HashMap<>();
     /** owner 2026-12-11: maps whose height limit comes down from GO and reaches end-y exactly when the walls reach the middle. */
     final java.util.Set<String> heightSync = new java.util.HashSet<>();
+    /** owner 2026-12-18: synced maps hold the height limit this long after the walls start, then lower it faster to arrive with the walls. */
+    int heightSyncDelay = 90;
     int heightMaxSeconds, heightDamageTicks;
     int finalEnd;
     double borderDamageHp;
@@ -92,6 +94,7 @@ final class Settings {
             s.heightEndY.put(k.toLowerCase(Locale.ROOT), ey.getDouble(k));
         java.util.List<String> sync = c.isList("height-limit.sync-with-walls") ? c.getStringList("height-limit.sync-with-walls") : java.util.List.of("blizzard");
         for (String k : sync) s.heightSync.add(k.toLowerCase(Locale.ROOT));
+        s.heightSyncDelay = Math.max(0, c.getInt("height-limit.sync-delay-seconds", 90));
         s.heightBlocksPerSecond = Math.max(0.05, c.getDouble("height-limit.blocks-per-second", 0.75));
         s.heightMaxSeconds = Math.max(5, c.getInt("height-limit.max-seconds", 90));
         s.heightDamageHp = Math.max(0, c.getDouble("height-limit.damage-hp", 1.0));

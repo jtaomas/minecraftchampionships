@@ -66,16 +66,16 @@ loot:
   trident-chance: 0.01                 # Loyalty I trident
   multishot-book-chance: 0.02          # Multishot I book
   raw:
-    # owner 2026-12-18: iron (mainly) and the other craftables nerfed; sticks and lapis unchanged (planks/cobble are weighted entries, unchanged)
+    # owner 2026-12-18: iron nerfed; gold and leather (weak gear) much more common than iron; diamonds unchanged; sticks and lapis unchanged (planks/cobble are weighted entries, unchanged)
     sticks:      { chance: 0.60, min: 3, max: 8 }
     iron-ingots: { chance: 0.20, min: 4, max: 7 }
-    gold-ingots: { chance: 0.15, min: 3, max: 5 }
-    leather:     { chance: 0.12, min: 6, max: 10 }
+    gold-ingots: { chance: 0.40, min: 4, max: 8 }
+    leather:     { chance: 0.40, min: 6, max: 10 }
     string:      { chance: 0.15, min: 3, max: 5 }
     feathers:    { chance: 0.15, min: 4, max: 7 }
     flint:       { chance: 0.12, min: 2, max: 4 }
     lapis:       { chance: 0.12, min: 2, max: 4 }
-    diamonds:    { chance: 0.03, min: 1, max: 2 }
+    diamonds:    { chance: 0.04, min: 1, max: 2 }
 
 # MCC death graves: on death the player's items go into a grave chest (+ their head on top) at the death spot instead of
 # dropping on the ground; anyone alive opens it and takes what they want; it vanishes once empty and at the end of the round.
