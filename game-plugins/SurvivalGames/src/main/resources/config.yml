@@ -15,8 +15,8 @@ timings:
   grace-seconds: 25                    # 25 s grace period
   game-seconds: 350                    # fight time after grace; Last Stand starts at 290 s, 60 s before it ends
   round-intermission-seconds: 8        # Pause between rounds
-  refill-middle: false                 # middle (cornucopia) chest refill off (too strong); true = refill + announcement
-  refill-at-elapsed-seconds: 263       # only with refill-middle: true; seconds after PvP starts
+  refill-middle: true                 # owner 2026-12-18: middle chests refill once at 4:00 after GO (same centre loot, new items only in empty slots)
+  refill-at-elapsed-seconds: 215       # seconds after the 25 s grace ends: 215 + 25 = 4:00 after GO
   crate-count: 4                       # 4 Coin Crates per round
   crate-drop-seconds: 16               # Faster crate descent to fit the short round
   crate-break-seconds: 6               # Fixed break duration (tools do not speed up)
@@ -66,15 +66,16 @@ loot:
   trident-chance: 0.01                 # Loyalty I trident
   multishot-book-chance: 0.02          # Multishot I book
   raw:
+    # owner 2026-12-18: iron (mainly) and the other craftables nerfed; sticks and lapis unchanged (planks/cobble are weighted entries, unchanged)
     sticks:      { chance: 0.60, min: 3, max: 8 }
-    iron-ingots: { chance: 0.30, min: 8, max: 12 }
-    gold-ingots: { chance: 0.20, min: 3, max: 6 }
-    leather:     { chance: 0.15, min: 8, max: 12 }
-    string:      { chance: 0.20, min: 3, max: 6 }
-    feathers:    { chance: 0.20, min: 4, max: 8 }
-    flint:       { chance: 0.15, min: 2, max: 4 }
+    iron-ingots: { chance: 0.20, min: 4, max: 7 }
+    gold-ingots: { chance: 0.15, min: 3, max: 5 }
+    leather:     { chance: 0.12, min: 6, max: 10 }
+    string:      { chance: 0.15, min: 3, max: 5 }
+    feathers:    { chance: 0.15, min: 4, max: 7 }
+    flint:       { chance: 0.12, min: 2, max: 4 }
     lapis:       { chance: 0.12, min: 2, max: 4 }
-    diamonds:    { chance: 0.04, min: 1, max: 2 }
+    diamonds:    { chance: 0.03, min: 1, max: 2 }
 
 # MCC death graves: on death the player's items go into a grave chest (+ their head on top) at the death spot instead of
 # dropping on the ground; anyone alive opens it and takes what they want; it vanishes once empty and at the end of the round.
