@@ -31,19 +31,20 @@ Design research (item pools, card weighting, world generation): `../research/bin
 ## How it plays
 - All sides start together at one shared start point, spread over a few blocks.
 - **Kit:**
-  - unbreakable iron pickaxe, axe and shovel (Efficiency II)
-  - 64 steak
-  - permanent Speed I
+  - unbreakable **netherite** pickaxe, axe and shovel (Efficiency III; `kit.tool-efficiency`), as MCC's "enchanted netherite tools"
+  - permanent Speed I and **Saturation** (no food needed; `kit.cooked-beef` is 0). MCC's elytra and rockets are left out (owner 2026-12-18).
   - the **Cave Finder** (a compass)
   - the **Bingo Card** (a knowledge book)
 - **Card:** every side has the same 5x5 card.
-  - Bingo: 13 easy, 7 medium, 4 hard and 1 very hard item (tuned for about 15 squares for a normal team and 20 to 22 for the best, see `BINGO_ITEM_POOL.md`).
+  - Bingo: 12 easy, 7 medium, 4 hard and 2 very hard squares (MCC's measured spread, `MCC_COMPARE_2026-12-16.md`).
+  - **Challenges** (MCC 34+): 10 of the 25 squares are challenges (`card.challenges`), spread over the tiers like the mix, e.g. Touch Bedrock, Tame a Horse, Fill a Composter, Hook another player with a Fishing Rod. Pool and detectors: `BingoItem.CHALLENGES`, `ChallengeTracker`. A challenge counts for the side the moment one member does it (counters such as "Strip 20 logs" are per player); it is never lost. A challenge that needs a biome, structure or mob is only drawn when the area has it.
+  - **Item mix** (MCC: mostly crafted items): at most 3 raw gathered items (`card.max-raw-items`), at most 1 item that needs a structure (`card.max-structure-items`), and up to 2 quantity squares such as "3x Glass Bottle" or "20x Snow Block" (`card.max-quantity-squares`; held at once, counted over the whole inventory).
   - Lockout: 6 easy, 10 medium, 6 hard and 3 very hard items (disabled; not retuned).
   - Tiers are honest for a 10-minute game with 4 players pooling items. A biome item (a flower, a sapling, sand) is easy only when its biome is within about 220 blocks of the start, and one tier harder otherwise.
   - At most one item per group appears on a card (Fetchr-style categories, for example one village item and one jungle item).
   - At most 2 squares can be made from wood alone.
   - Biome-, structure- and mob-specific items are twice as likely to be picked as generic ones.
-- **Mob items:** Slimeball, Sticky Piston, Lead, Rabbit's Foot, Ender Pearl, Axolotl Bucket, Heart of the Sea, Pottery Sherds, and Emerald Block were removed from the pool so 10-minute runs stay achievable without pure RNG.
+- **Mob items:** Slimeball, Sticky Piston, Lead, Rabbit's Foot, Ender Pearl, Axolotl Bucket, Pottery Sherds, and Emerald Block were removed from the pool so 10-minute runs stay achievable without pure RNG.
 - **Obtainability:** every pool item declares what it needs, such as biomes, a structure or the mobs of a biome. A card only uses items whose needs are met by this area's actual biomes and placed structures. Nether and End items are never used, because portals are disabled. Each card square shows its difficulty, its point value and where to find the item.
 - An item counts as soon as it is in a side member's inventory (checked every 0.5 s).
 - **Card menu:** right-click the card in your hand, or click it anywhere in your inventory. The card cannot be moved, dropped or swapped. The menu shows the scoring, the structures, the biomes in the area, teleports to the start and to teammates (45 s cooldown; only while the game is running, blocked for 8 s after PvP damage, and every refusal says why in chat), and every square's status and value.
@@ -64,8 +65,8 @@ Design research (item pools, card weighting, world generation): `../research/bin
 Values per tier: easy, medium, hard, very hard.
 
 **Bingo but Fast**
-- Square: 3 / 5 / 8 / 12 points for the first side to get it, then 80 %, 60 % and 40 % of that for the 2nd, 3rd and 4th side onwards.
-- Line (row, column or diagonal; 12 in total): +12 each for your first 4 lines, then +6 (the config pays the MCC values: 200 for each of the first 4 lines, 100 for the others, as team pools of which each member gets a quarter). Completing a line is announced: a gold **LINE!** title with the coins each member gets, a sound and a particle burst for the team, a chat line for everyone, and the card menu marks it (gold blocks beside the row or under the column, a star on every square of the line, and a Lines item listing all 12 with their progress).
+- Square (item or challenge): the same coins for every square (`coins.bingo-tier`, MCC pays every square the same), scaled down by `coins.bingo-placement-percent` for later sides.
+- Line (row, column or diagonal; 12 in total): +12 each for your first 4 lines, then +6 (the config pays the MCC values: 200 for each of the first 4 lines, 100 for the others, as team pools of which each member gets a quarter). Completing a line is announced: a gold **LINE!** title with the coins each member gets, a sound and a particle burst for the team, a chat line for everyone, and the card menu marks it (gold blocks under a finished column, a star on every square of a finished line or row, and a Lines item listing all 12 with their progress).
 - Full card: +30. The game ends early once every remaining side has a full card. A side with a full card becomes spectators (above the start, kept within 320 blocks) until the game ends.
 - A typical card is worth 138 points if a side finds every square first. The old flat scale (6 for first) gave 150. A realistic top run is about 15 squares plus 1 or 2 lines, roughly 70 to 100 points.
 

@@ -58,8 +58,8 @@ public final class CardCheck {
             for (Material m : it.accepted) if (m.isLegacy() || m.name().startsWith("POTTED_") || m.name().endsWith("_WALL_SIGN")
                     || m.name().endsWith("_WALL_BANNER") || m.name().equals("KELP_PLANT")) { System.out.println("NOT AN ITEM: " + m); failures++; }
         }
-        Set<Material> seen = new HashSet<>();
-        for (BingoItem it : BingoItem.POOL) if (!seen.add(it.icon)) { System.out.println("DUPLICATE: " + it.icon); failures++; }
+        Set<String> seen = new HashSet<>();
+        for (BingoItem it : BingoItem.POOL) if (!seen.add(it.key())) { System.out.println("DUPLICATE: " + it.key()); failures++; }
         System.out.printf("Pool: %d items (listed easy %d, medium %d, hard %d, very hard %d; %d biome-dependent), wood-only %d%n", BingoItem.POOL.size(),
                 poolBase[1], poolBase[2], poolBase[3], poolBase[4], BingoItem.POOL.stream().filter(i -> i.dyn).count(),
                 BingoItem.POOL.stream().filter(i -> i.woodOnly).count());
@@ -75,7 +75,7 @@ public final class CardCheck {
         double nearSum = 0;
         Est normal = new Est(), top = new Est(), perfect = new Est();
         int bingoCards = 0;
-        long preSum = 0, sitesSum = 0; int preMax = 0, structSquares = 0;
+        long preSum = 0, sitesSum = 0; int preMax = 0, structSquares = 0, chalSquares = 0, rawSquares = 0, qtySquares = 0;
         for (int a = 0; a < areas; a++) {
             long seed = master.nextLong();
             AreaLayout.Sampler fake = fakeTerrain(seed, master.nextInt(4));
@@ -103,7 +103,9 @@ public final class CardCheck {
             for (int k = 0; k < 4; k++) {
                 boolean lock = (k & 1) == 1;
                 int[] mix = lock ? cfg.lockoutMix : cfg.bingoMix;
-                List<BingoItem> card = BingoItem.generateCard(new Random(seed + k), env, mix, cfg.woodCap);
+                List<BingoItem> card = BingoItem.generateCard(new Random(seed + k), env, mix,
+                        new BingoItem.Rules(cfg.challenges, cfg.woodCap, cfg.rawCap, cfg.structureCap, cfg.quantityCap), Set.of());
+                for (BingoItem it : card) { if (it.isChallenge()) chalSquares++; else if (it.raw) rawSquares++; if (it.amount > 1) qtySquares++; }
                 cards++;
                 String err = verify(card, env, mix, cfg.woodCap);
                 if (err != null) { failures++; System.out.println("BAD CARD (" + err + ") env " + env); }
@@ -132,6 +134,8 @@ public final class CardCheck {
         System.out.printf("Surface biomes present per area: %s; near biomes per area %.1f%n", biomeCountHist, nearSum / Math.max(1, nearAreas));
         System.out.printf("Structure sites planned: %s (of %d areas)%n", siteHist, areas);
         System.out.printf("Squares that need a structure: %.1f per card%n", structSquares / (double) cards);
+        System.out.printf("Per card: challenges %.1f, raw items %.1f, quantity squares %.1f%n", chalSquares / (double) cards,
+                rawSquares / (double) cards, qtySquares / (double) cards);
         System.out.printf("Sites per area %.1f; chunks a game must load before it starts: mean %.0f, max %d%n", sitesSum / (double) areas, preSum / (double) areas, preMax);
         System.out.printf("Average full-card value: Bingo %.1f (all first finds), Lockout %.1f (all claims)%n",
                 bingoPts / (double) half, lockPts / (double) half);
@@ -212,7 +216,8 @@ public final class CardCheck {
         sb.append("# Bingo item pool (generated from the code)\n\n");
         sb.append("Source: `src/main/java/com/mcm/games/bingo/BingoItem.java`; regenerate with `CardCheck md=<file>`. ");
         sb.append(BingoItem.POOL.size()).append(" items. A card only uses items whose \"needs\" exist in that game's area (biomes / placed structures).\n\n");
-        sb.append("Tier is what a team of 4 pooling items needs in 10 minutes (Speed I, Efficiency II iron tools, 64 steak). ");
+        sb.append("Tier is what a team of 4 pooling items needs in 10 minutes (tiers set for Speed I and Efficiency II iron tools; since 2026-12-18 the kit is Efficiency III netherite tools and Saturation, and obsidian moved to hard). "
+                + "Quantity squares are listed as e.g. \"3x Glass Bottle\". Challenge squares are in BingoItem.CHALLENGES (not listed here). ");
         sb.append("Items marked **near** are listed one tier lower: they are easy only when their biome lies within 220 blocks of the start, ");
         sb.append("and one tier harder otherwise (the card resolves this per area).\n\n");
         for (int t = 1; t <= 4; t++) {

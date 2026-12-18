@@ -65,7 +65,8 @@ public final class BingoGame implements McmGame, Listener {
 
     private enum Phase { IDLE, PREPARING, COUNTDOWN, PLAYING }
 
-    private static final Deque<Set<Material>> RECENT_CARDS = new ArrayDeque<>();
+    /** Keys ({@link BingoItem#key}) of the last two cards' squares: avoided on the next card when anything else fits. */
+    private static final Deque<Set<String>> RECENT_CARDS = new ArrayDeque<>();
 
     private final BingoPlugin plugin;
     private final BingoWorld worldMgr;
@@ -88,6 +89,9 @@ public final class BingoGame implements McmGame, Listener {
     private Env env;
     private final List<AreaLayout.Site> placed = new ArrayList<>();
     private List<BingoItem> card = List.of();
+    /** Challenge ids on this card (ChallengeTracker only counts these). */
+    private final Set<String> cardChallenges = new HashSet<>();
+    private final ChallengeTracker challenges;
     private final Map<String, boolean[]> got = new HashMap<>();
     private final Map<String, Set<Integer>> linesDone = new HashMap<>();
     private final Map<String, Boolean> fullCard = new HashMap<>();
@@ -117,6 +121,8 @@ public final class BingoGame implements McmGame, Listener {
         this.worldMgr = worldMgr;
         this.lockout = lockout;
         this.finder = new CaveFinder(plugin);
+        this.challenges = new ChallengeTracker(this);
+        Bukkit.getPluginManager().registerEvents(challenges, plugin);
         this.teamGlow = new TeamGlow(plugin,
                 () -> ctx == null ? List.<Player>of() : ctx.participants(),
                 p -> sideOf.get(p.getUniqueId()),
@@ -137,8 +143,8 @@ public final class BingoGame implements McmGame, Listener {
     @Override
     public String description() {
         return lockout
-                ? "Survival race: the first side to obtain an item claims its square. Harder items are worth more."
-                : "Survival race: collect the 25 items on the shared card, harder items and lines pay more.";
+                ? "Survival race: the first side to get an item or do a challenge claims its square."
+                : "Survival race: collect the items and do the challenges on the shared card; early finds and lines pay more.";
     }
 
     @Override public boolean useCoreScoreboard() { return true; }
@@ -382,17 +388,23 @@ public final class BingoGame implements McmGame, Listener {
         for (AreaLayout.Site s : placed) structures.add(s.kind());
         env = new Env(layout.biomes, structures, layout.nearBiomes);
         Random rnd = ThreadLocalRandom.current();
-        Set<Material> recent = new HashSet<>();
-        for (Set<Material> prev : RECENT_CARDS) recent.addAll(prev);
-        card = BingoItem.generateCard(rnd, env, lockout ? cfg.lockoutMix : cfg.bingoMix, cfg.woodCap, recent);
-        Set<Material> used = new HashSet<>(25);
-        for (BingoItem it : card) used.add(it.icon);
+        Set<String> recent = new HashSet<>();
+        for (Set<String> prev : RECENT_CARDS) recent.addAll(prev);
+        card = BingoItem.generateCard(rnd, env, lockout ? cfg.lockoutMix : cfg.bingoMix,
+                new BingoItem.Rules(cfg.challenges, cfg.woodCap, cfg.rawCap, cfg.structureCap, cfg.quantityCap), recent);
+        Set<String> used = new HashSet<>(25);
+        cardChallenges.clear();
+        for (BingoItem it : card) {
+            used.add(it.key());
+            if (it.isChallenge()) cardChallenges.add(it.challenge);
+        }
+        challenges.reset();
         RECENT_CARDS.addLast(used);
         while (RECENT_CARDS.size() > 2) RECENT_CARDS.removeFirst();
         plugin.getLogger().info("Bingo card env " + env);
         if (cfg.debugTiming) {
             StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < card.size(); i++) sb.append(i).append('=').append(card.get(i).icon).append("(T").append(card.get(i).tier).append(") ");
+            for (int i = 0; i < card.size(); i++) sb.append(i).append('=').append(card.get(i).key()).append("(T").append(card.get(i).tier).append(") ");
             plugin.getLogger().info("[debug-timing] card: " + sb);
         }
 
@@ -406,13 +418,13 @@ public final class BingoGame implements McmGame, Listener {
             preparePlayer(p);
             p.teleport(nextStartSpot());
             McmFx.title(p, Title.title(txt("§6§l" + displayName()),
-                    txt(lockout ? "§fFirst to get an item claims it!" : "§fCollect the items on your card!"),
+                    txt(lockout ? "§fFirst to get a square claims it!" : "§fItems and challenges on your card!"),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(3000), Duration.ofMillis(500))));
         }
 
         ctx.broadcast("§6§l" + displayName() + "§r§7 - " + (lockout
-                ? "Get items before anyone else to claim their squares; harder items are worth more."
-                : "Collect the 25 items on the card; harder items, early finds and full lines pay more.")
+                ? "Get items and do challenges before anyone else to claim their squares."
+                : "Collect the items and do the challenges on the card; early finds and full lines pay more.")
                 + " §7Click your card to see it. PvP is on (keep inventory). §f/top§7 takes you to the surface.");
 
         phase = Phase.COUNTDOWN;
@@ -618,6 +630,8 @@ public final class BingoGame implements McmGame, Listener {
         placed.clear();
         startSpots.clear();
         card = List.of();
+        cardChallenges.clear();
+        if (challenges != null) challenges.reset();
         areaCenter = null;
         startSpot = null;
         layout = null;
@@ -756,15 +770,20 @@ public final class BingoGame implements McmGame, Listener {
         } catch (Throwable ignored) { }
     }
 
+    /** Kit effects (MCC: "speed and saturation"): Speed I and Saturation (no food needed), re-applied every second (milk clears them). */
     private void applySpeed(Player p) {
         if (!p.hasPotionEffect(PotionEffectType.SPEED)) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 0, false, false, true));
         }
+        if (cfg.saturation && !p.hasPotionEffect(PotionEffectType.SATURATION)) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, PotionEffect.INFINITE_DURATION, 0, false, false, false));
+        }
     }
 
-    private static ItemStack tool(Material m) {
+    /** MCC kit (since MCC AF): enchanted netherite tools. Elytra and rockets are left out (owner 2026-12-18). */
+    private ItemStack tool(Material m) {
         ItemStack it = new ItemStack(m);
-        it.addUnsafeEnchantment(Enchantment.EFFICIENCY, 2);
+        it.addUnsafeEnchantment(Enchantment.EFFICIENCY, cfg.toolEfficiency);
         ItemMeta meta = it.getItemMeta();
         meta.setUnbreakable(true);
         it.setItemMeta(meta);
@@ -772,9 +791,9 @@ public final class BingoGame implements McmGame, Listener {
     }
 
     private void giveKit(Player p) {
-        p.getInventory().setItem(0, tool(Material.IRON_PICKAXE));
-        p.getInventory().setItem(1, tool(Material.IRON_AXE));
-        p.getInventory().setItem(2, tool(Material.IRON_SHOVEL));
+        p.getInventory().setItem(0, tool(Material.NETHERITE_PICKAXE));
+        p.getInventory().setItem(1, tool(Material.NETHERITE_AXE));
+        p.getInventory().setItem(2, tool(Material.NETHERITE_SHOVEL));
         if (cfg.beef > 0) p.getInventory().setItem(3, new ItemStack(Material.COOKED_BEEF, cfg.beef));
         p.getInventory().setItem(7, finderItem());
         p.getInventory().setItem(8, cardItem());
@@ -837,7 +856,7 @@ public final class BingoGame implements McmGame, Listener {
             if (!p.isDead() && p.getGameMode() == GameMode.SURVIVAL) applySpeed(p);
             String side = sideOf.get(p.getUniqueId());
             if (side == null || finderBusy.contains(p.getUniqueId())) continue;
-            McmFx.actionBar(p, txt("§a" + count(side) + "§7/25 items  §e" + linesDone.get(side).size()
+            McmFx.actionBar(p, txt("§a" + count(side) + "§7/25 squares  §e" + linesDone.get(side).size()
                     + "§7 lines  §8|  §fClick your card"));
         }
         updateSidebar();
@@ -855,23 +874,27 @@ public final class BingoGame implements McmGame, Listener {
             String side = sideOf.get(p.getUniqueId());
             if (side == null) continue;
 
-            Set<Material> held = EnumSet.noneOf(Material.class);
+            Map<Material, Integer> held = new EnumMap<>(Material.class);
             boolean hasCard = false, hasFinder = false;
             for (ItemStack it : p.getInventory().getContents()) {
                 if (it == null || it.getType().isAir() || isAdminTool(it)) continue;
                 if (isCard(it)) { hasCard = true; continue; }
                 if (isFinder(it)) { hasFinder = true; continue; }
-                held.add(it.getType());
+                held.merge(it.getType(), it.getAmount(), Integer::sum);
             }
             ItemStack cursor = p.getItemOnCursor();
             if (cursor != null && !cursor.getType().isAir() && !isAdminTool(cursor)) {
                 if (isCard(cursor)) hasCard = true;
                 else if (isFinder(cursor)) hasFinder = true;
-                else held.add(cursor.getType());
+                else held.merge(cursor.getType(), cursor.getAmount(), Integer::sum);
             }
             if (p.getGameMode() == GameMode.SURVIVAL) {
                 if (!hasCard) p.getInventory().addItem(cardItem());
                 if (!hasFinder) p.getInventory().addItem(finderItem());
+                if (!cardChallenges.isEmpty()) {
+                    challenges.poll(p);   // state challenges (bedrock, hotbar flowers, armor, biomes, boat with a teammate)
+                    if (ctx == null || phase != Phase.PLAYING) return;
+                }
             }
             if (held.isEmpty()) continue;
 
@@ -892,6 +915,40 @@ public final class BingoGame implements McmGame, Listener {
         }
     }
 
+    // ================================================================ challenges (ChallengeTracker calls these)
+
+    BingoPlugin plugin() { return plugin; }
+
+    /** The side key of a player in this game, or null. */
+    String sideKey(Player p) { return sideOf.get(p.getUniqueId()); }
+
+    /** True if challenge {@code id} is on this card, the game is running and {@code p} is a surviving player of it in its world. */
+    boolean challengeWanted(Player p, String id) {
+        if (phase != Phase.PLAYING || ctx == null || world == null || !cardChallenges.contains(id)) return false;
+        if (!sideOf.containsKey(p.getUniqueId()) || !p.isOnline() || p.getGameMode() != GameMode.SURVIVAL || !p.getWorld().equals(world)) return false;
+        boolean[] mine = got.get(sideOf.get(p.getUniqueId()));
+        for (int i = 0; i < card.size(); i++) {
+            if (!id.equals(card.get(i).challenge)) continue;
+            return mine != null && !mine[i] && !(lockout && claimedBy[i] != null);
+        }
+        return false;
+    }
+
+    /** {@code p} just did challenge {@code id}: completes (or, in Lockout, claims) its square for their side, once. */
+    void challengeDone(Player p, String id) {
+        if (!challengeWanted(p, id)) return;
+        String side = sideOf.get(p.getUniqueId());
+        for (int i = 0; i < card.size(); i++) {
+            if (!id.equals(card.get(i).challenge)) continue;
+            if (lockout) claim(side, i, p); else complete(side, i, p);
+            break;
+        }
+        if (ctx == null || phase != Phase.PLAYING) return;
+        refreshMenus();
+        updateSidebar();
+        checkEnd();
+    }
+
     /** Bingo points for a square of {@code tier} completed {@code place}-th. */
     private int bingoPoints(int tier, int place) {
         int base = cfg.bingoTierPoints[BingoItem.clampTier(tier)];
@@ -910,12 +967,14 @@ public final class BingoGame implements McmGame, Listener {
         BingoItem item = card.get(cell);
         int pts = bingoPoints(item.tier, place);
         double each = awardSide(ctx, side, pts, "Bingo: " + item.name);
+        String verb = item.isChallenge() ? " completed §dchallenge§a " : " got ";
         for (Player m : members(side)) {
-            m.sendMessage(txt("§a✔ " + (m.equals(finder) ? "You" : finder.getName()) + " got " + BingoItem.TIER_COLORS[item.tier]
+            m.sendMessage(txt("§a✔ " + (m.equals(finder) ? "You" : finder.getName()) + "§a" + verb + BingoItem.TIER_COLORS[item.tier]
                     + item.name + " §7(" + ordinal(place) + ", +" + pts + " team coins)"));
             m.playSound(m.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.4f);
+            if (item.isChallenge()) McmFx.actionBar(m, txt("§d✔ Challenge: §f" + item.name));
         }
-        if (place == 1) ctx.broadcast("§7" + ctx.sideLabel(side) + " §7was first to get "
+        if (place == 1) ctx.broadcast("§7" + ctx.sideLabel(side) + " §7was first to " + (item.isChallenge() ? "complete " : "get ")
                 + BingoItem.TIER_COLORS[item.tier] + item.name + "§7!");
         checkLines(side);
         if (count(side) == 25 && !fullCard.get(side)) {
@@ -937,7 +996,7 @@ public final class BingoGame implements McmGame, Listener {
         BingoItem item = card.get(cell);
         int pts = lockoutPoints(item.tier);
         awardSide(ctx, side, pts, "Lockout: " + item.name);
-        ctx.broadcast("§7" + ctx.sideLabel(side) + " §7claimed " + BingoItem.TIER_COLORS[item.tier] + item.name
+        ctx.broadcast("§7" + ctx.sideLabel(side) + " §7claimed " + (item.isChallenge() ? "§dchallenge§7 " : "") + BingoItem.TIER_COLORS[item.tier] + item.name
                 + " §7(" + finder.getName() + ", +" + pts + ")");
         for (Player p : ctx.participants()) {
             boolean mineSide = side.equals(sideOf.get(p.getUniqueId()));
@@ -1231,7 +1290,13 @@ public final class BingoGame implements McmGame, Listener {
         @Override public Inventory getInventory() { return inv; }
     }
 
-    private static int cellSlot(int cell) { return (cell / 5) * 9 + 2 + (cell % 5); }
+    /**
+     * Owner 2026-12-18: the 5x5 card sits in columns 1-5 and column 6 stays empty, a gap between the card and the
+     * structure list (columns 7-8). Column 0 is the info column. cardTitle() shifts the pack's tint squares to match.
+     */
+    static final int CARD_COL0 = 1;
+
+    static int cellSlot(int cell) { return (cell / 5) * 9 + CARD_COL0 + (cell % 5); }
 
     private void openCard(Player p) {
         if (!isPlayer(p) || card.isEmpty()) return;
@@ -1250,12 +1315,14 @@ public final class BingoGame implements McmGame, Listener {
         if (!com.mcm.api.McmFx.hasPack(p) || card.size() < 25) return title;
         StringBuilder sb = new StringBuilder();
         for (int r = 0; r < 5; r++) {
-            sb.append('');
+            // Pack advances (resourcepack/src/build.py, mcc:card): U+E1F1 = +1 px, U+E1F2 = -126 px; a tint glyph + U+E1F1 = 18 px,
+            // one slot. Lead-in moves the first tint to card column CARD_COL0; after the row, step back to x = 0.
+            sb.append("\ue1f1".repeat(18 * CARD_COL0));
             for (int c = 0; c < 5; c++) {
                 int tier = BingoItem.clampTier(card.get(r * 5 + c).tier);
-                sb.append((char) (0xE100 + (tier - 1) * 5 + r)).append('');
+                sb.append((char) (0xE100 + (tier - 1) * 5 + r)).append('\ue1f1');
             }
-            sb.append('');
+            sb.append('\ue1f2').append("\ue1f1".repeat(36 - 18 * CARD_COL0));
         }
         return Component.empty()
                 .append(Component.text(sb.toString(), NamedTextColor.WHITE).font(Key.key("mcc", "card")))
@@ -1331,7 +1398,7 @@ public final class BingoGame implements McmGame, Listener {
         String side = sideOf.get(viewer.getUniqueId());
         ItemStack frame = simple(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
         for (int row = 0; row < 5; row++) {
-            for (int col : new int[]{0, 1, 7, 8}) inv.setItem(row * 9 + col, frame);
+            for (int col : new int[]{0, 7, 8}) inv.setItem(row * 9 + col, frame);   // column 6: left empty (the gap)
         }
         for (int s = 45; s < 54; s++) inv.setItem(s, simple(Material.GRAY_STAINED_GLASS_PANE, " ", List.of()));
 
@@ -1356,6 +1423,7 @@ public final class BingoGame implements McmGame, Listener {
             if (cfg.bingoFullCard > 0) scoring.add("§7Full card: §f+" + cfg.bingoFullCard);
         }
         scoring.add("§7Items count while in your inventory.");
+        scoring.add("§dChallenges §7count the moment you do them.");
         inv.setItem(9, simple(Material.OAK_HANGING_SIGN, "§eScoring", scoring));
         // Structures: the two right-hand columns (slots 7/8, 16/17, ...), 10 per page, nearest first; click the map (slot 18) for the
         // next page. Mineshafts are underground everywhere.
@@ -1413,11 +1481,10 @@ public final class BingoGame implements McmGame, Listener {
             for (int c : BingoItem.LINES[li]) if (g[c]) have++;
             boolean fin = myLines.contains(li);
             lineLore.add((fin ? "§6★ §e" : "§8  §7") + BingoItem.lineName(li) + (fin ? " §a✔" : " §8" + have + "/5"));
-            if (li < 5) {
-                inv.setItem(li * 9 + 1, fin ? simple(Material.GOLD_BLOCK, "§6§l★ " + BingoItem.lineName(li) + " complete", List.of("§7+" + (lockout ? cfg.lockoutLine : cfg.bingoLineFirst4) + " team coins (or later value)"))
-                        : frame);
-            } else if (li < 10) {
-                inv.setItem(47 + (li - 5), fin ? simple(Material.GOLD_BLOCK, "§6§l★ " + BingoItem.lineName(li) + " complete", List.of("§7Gold squares are part of a finished line"))
+            // Row markers were in column 1 (now the card): finished rows show as gold stars on their squares and in the
+            // Lines item (slot 36). Column markers stay in the bottom row, under their column.
+            if (li >= 5 && li < 10) {
+                inv.setItem(45 + CARD_COL0 + (li - 5), fin ? simple(Material.GOLD_BLOCK, "§6§l★ " + BingoItem.lineName(li) + " complete", List.of("§7Gold squares are part of a finished line"))
                         : simple(Material.GRAY_STAINED_GLASS_PANE, " ", List.of()));
             }
         }
@@ -1429,9 +1496,11 @@ public final class BingoGame implements McmGame, Listener {
             BingoItem item = card.get(i);
             boolean mine = side != null && got.containsKey(side) && got.get(side)[i];
             List<String> lore = new ArrayList<>();
+            lore.add(item.isChallenge() ? "§d§lChallenge §8(do it; nothing to collect)" : item.amount > 1
+                    ? "§bItem §7- hold §f" + item.amount + "§7 at once" : "§bItem");
             lore.add("§7Difficulty: " + BingoItem.TIER_COLORS[item.tier] + BingoItem.TIER_NAMES[item.tier]);
-            if (item.hint != null) lore.add("§7Where: §f" + item.hint);
-            if (item.anyVariant) lore.add("§7Any of: §f" + variants(item));
+            if (item.hint != null) lore.add((item.isChallenge() ? "§7How: §f" : "§7Where: §f") + item.hint);
+            if (item.anyVariant) lore.add("§7Any of: §f" + (item.accepted.size() > 8 ? "any colour" : variants(item)));
             ItemStack icon;
             if (lockout) {
                 String owner = claimedBy[i];
@@ -1462,6 +1531,11 @@ public final class BingoGame implements McmGame, Listener {
                     icon = simple(item.icon, "§f" + item.name + " §7(+" + worth + ")", lore);
                 }
             }
+            if (item.amount > 1) icon.setAmount(Math.min(icon.getMaxStackSize(), item.amount));
+            if (item.icon == Material.POTION && icon.getItemMeta() instanceof org.bukkit.inventory.meta.PotionMeta pm) {
+                pm.setBasePotionType(org.bukkit.potion.PotionType.WATER);
+                icon.setItemMeta(pm);
+            }
             inv.setItem(cellSlot(i), icon);
         }
 
@@ -1469,7 +1543,7 @@ public final class BingoGame implements McmGame, Listener {
         inv.setItem(45, simple(Material.ENDER_PEARL, "§bTeleport to the start point",
                 List.of("§7Cooldown: " + cfg.teleportCooldown + "s")));
         if (side != null) {
-            int[] mateSlots = {46, 52, 53};
+            int[] mateSlots = {51, 52, 53};   // bottom row right of the column markers
             int mi = 0;
             for (Player mate : members(side)) {
                 if (mi >= mateSlots.length) break;

@@ -5,11 +5,18 @@
 lockout-enabled: false
 
 card:
-  # Items per tier on a card: [easy, medium, hard, very hard] (must add up to 25)
-  bingo-mix: [13, 7, 4, 1]
+  # Squares per tier on a card: [easy, medium, hard, very hard] (must add up to 25)
+  # 2026-12-18: 12/7/4/2 mirrors MCC's measured spread (MCC_COMPARE_2026-12-16.md; was 13/7/4/1)
+  bingo-mix: [12, 7, 4, 2]
   lockout-mix: [6, 10, 6, 3]
   # At most this many squares that can be made from wood alone
   max-wood-only-items: 2
+  # MCC 34+ cards: this many squares are challenges (MCC averages 10, range 4-13). 0 = items only.
+  challenges: 10
+  # Per-card caps: raw gathered items, items that need a structure, quantity squares ("3x Glass Bottle")
+  max-raw-items: 3
+  max-structure-items: 1
+  max-quantity-squares: 2
   teleport-cooldown-seconds: 45
 
 # MCC coins (base x1.0; the core applies the event multiplier). Source: MCC wiki, Bingo but Fast "Coin Rewards"
@@ -43,7 +50,10 @@ cave-finder:
   radius-chunks: 2
 
 kit:
-  cooked-beef: 64
+  # MCC kit (no elytra or rockets, owner 2026-12-18): enchanted netherite tools, Speed I and Saturation instead of food
+  cooked-beef: 0
+  saturation: true
+  tool-efficiency: 3
 
 world:
   # owner 2026-12-04: a big ocean ruins Bingo. At most this % of the play area may be ocean (rivers and beaches do not count);

@@ -6,9 +6,14 @@ import java.util.List;
 
 /** Values from plugins/McmBingo/config.yml (all "defaults, not researched" unless the README says otherwise). */
 final class Settings {
-    int[] bingoMix = {0, 13, 7, 4, 1};
+    int[] bingoMix = {0, 12, 7, 4, 2};   // 2026-12-18: MCC's measured spread 12.3/6.6/3.9/2.1 (MCC_COMPARE_2026-12-16.md)
     int[] lockoutMix = {0, 6, 10, 6, 3};
     int woodCap = 2;
+    // 2026-12-18 (MCC 34+ cards, MCC_COMPARE_2026-12-16.md): challenge squares per card and per-card caps on item kinds
+    int challenges = 10;
+    int rawCap = 3;          // raw gathered blocks/plants/mob drops (MCC ~12 % of item squares)
+    int structureCap = 1;    // items that need a structure (MCC has none)
+    int quantityCap = 2;     // "3x Glass Bottle" squares (MCC ~1.8 per card)
     // MCC coins (base x1.0, team pools shared amongst the team). See game-plugins/COINS.md.
     int[] bingoTierPoints = {0, 40, 55, 70, 85};          // OURS (owner): harder squares pay more; MCC pays 50 for any square
     double[] placementPercent = {100, 87.5, 75, 62.5, 50};   // owner 2026-12-15: -12.5% per earlier claim, never below 50% (MCC goes down to 10%)
@@ -24,7 +29,9 @@ final class Settings {
     int finderCooldown = 20;
     int finderRadiusChunks = 6;
     int teleportCooldown = 45;
-    int beef = 64;
+    int beef = 0;              // 2026-12-18: MCC gives Saturation instead of food
+    boolean saturation = true;
+    int toolEfficiency = 3;    // enchanted netherite tools (MCC does not state the enchantments)
 
     boolean mobSpawning = true;
     int monsterCap = 140, animalCap = 40, animalSpawnTicks = 40;   // vanilla 70 / 10 / 400
@@ -49,6 +56,10 @@ final class Settings {
         s.bingoMix = mix(c.getIntegerList("card.bingo-mix"), s.bingoMix);
         s.lockoutMix = mix(c.getIntegerList("card.lockout-mix"), s.lockoutMix);
         s.woodCap = c.getInt("card.max-wood-only-items", s.woodCap);
+        s.challenges = Math.max(0, Math.min(25, c.getInt("card.challenges", s.challenges)));
+        s.rawCap = Math.max(0, c.getInt("card.max-raw-items", s.rawCap));
+        s.structureCap = Math.max(0, c.getInt("card.max-structure-items", s.structureCap));
+        s.quantityCap = Math.max(0, c.getInt("card.max-quantity-squares", s.quantityCap));
         s.bingoTierPoints = mix(c.getIntegerList("coins.bingo-tier"), s.bingoTierPoints);
         s.placementPercent = darr(c.getDoubleList("coins.bingo-placement-percent"), s.placementPercent);
         s.lockoutTierPoints = mix(c.getIntegerList("coins.lockout-tier"), s.lockoutTierPoints);
@@ -66,6 +77,8 @@ final class Settings {
         s.finderRadiusChunks = Math.max(2, Math.min(8, c.getInt("cave-finder.scan-radius-chunks", s.finderRadiusChunks)));
         s.teleportCooldown = Math.max(0, c.getInt("card.teleport-cooldown-seconds", s.teleportCooldown));
         s.beef = Math.max(0, Math.min(64, c.getInt("kit.cooked-beef", s.beef)));
+        s.saturation = c.getBoolean("kit.saturation", s.saturation);
+        s.toolEfficiency = Math.max(0, Math.min(10, c.getInt("kit.tool-efficiency", s.toolEfficiency)));
         s.mobSpawning = c.getBoolean("world.mob-spawning", s.mobSpawning);
         s.monsterCap = Math.max(0, c.getInt("world.mobs.monster-cap", s.monsterCap));
         s.animalCap = Math.max(0, c.getInt("world.mobs.animal-cap", s.animalCap));

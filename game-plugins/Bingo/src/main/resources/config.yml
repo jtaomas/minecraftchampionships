@@ -5,12 +5,21 @@
 lockout-enabled: false
 
 card:
-  # Items per tier on a card: [easy, medium, hard, very hard] (must add up to 25)
-  # 13/7/4/1 is tuned for about 15 squares for a normal team and 20-22 for the best (see BINGO_ITEM_POOL.md)
-  bingo-mix: [13, 7, 4, 1]
+  # Squares per tier on a card: [easy, medium, hard, very hard] (must add up to 25)
+  # 2026-12-18: 12/7/4/2 mirrors MCC's measured spread (MCC_COMPARE_2026-12-16.md; was 13/7/4/1)
+  bingo-mix: [12, 7, 4, 2]
   lockout-mix: [6, 10, 6, 3]
   # At most this many squares that can be made from wood alone
   max-wood-only-items: 2
+  # MCC 34+ cards (MCC_COMPARE_2026-12-16.md): this many squares are challenges (spread over the tiers like the mix);
+  # MCC averages 10 (range 4-13). 0 = items only.
+  challenges: 10
+  # At most this many raw gathered items (saplings, flowers, sand, mob drops...); MCC's items are mostly crafted
+  max-raw-items: 3
+  # At most this many items that need a structure (village, temple, monument...); MCC has none
+  max-structure-items: 1
+  # At most this many quantity squares ("3x Glass Bottle"); MCC averages about 2
+  max-quantity-squares: 2
   teleport-cooldown-seconds: 45
 
 # MCC coins (base x1.0; the core applies the event multiplier). Source: MCC wiki, Bingo but Fast "Coin Rewards"
@@ -45,7 +54,10 @@ cave-finder:
   scan-radius-chunks: 6
 
 kit:
-  cooked-beef: 64
+  # MCC kit (no elytra or rockets, owner 2026-12-18): enchanted netherite tools, Speed I and Saturation instead of food
+  cooked-beef: 0
+  saturation: true
+  tool-efficiency: 3
 
 world:
   # Natural mob spawning (animals and hostile mobs). The server's spawn-animals/spawn-monsters=false would

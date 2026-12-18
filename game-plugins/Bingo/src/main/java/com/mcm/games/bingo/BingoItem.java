@@ -21,6 +21,10 @@ import static org.bukkit.block.Biome.*;
  * 10-12 minute game ends around dusk, so surface-night-only sources (swamp slimes, phantoms) are not relied on;
  * cave mobs (zombies, skeletons, spiders, creepers, endermen) spawn in dark caves at any time of day, and slimes
  * spawn in slime chunks below y 40 at any time of day.
+ *
+ * <p>Since 2026-12-18 (MCC 34+ style, see MCC_COMPARE_2026-12-16.md) a square is either an <b>item</b> (optionally a
+ * quantity, {@link #amount}) checked from the inventory, or a <b>challenge</b> ({@link #challenge} is its id) that
+ * {@link ChallengeTracker} completes the moment the player does it. Challenges live in {@link #CHALLENGES}.
  */
 public final class BingoItem {
     public static final String[] TIER_NAMES = {"", "Easy", "Medium", "Hard", "Very hard"};
@@ -40,6 +44,12 @@ public final class BingoItem {
     public boolean dyn;
     /** The tier this item was listed at (the card square gets the tier resolved for its area, see {@link #resolved}). */
     public final int baseTier;
+    /** Challenge id (see {@link ChallengeTracker}); null for an item square. */
+    public final String challenge;
+    /** Item squares: how many of the accepted items must be held at once (MCC "3x Glass Bottle"). */
+    public int amount = 1;
+    /** A raw gathered block, plant or mob drop (MCC keeps these to about 12 % of item squares; capped per card). */
+    public boolean raw;
 
     private BingoItem(int tier, Material icon) {
         this.tier = tier;
@@ -47,6 +57,18 @@ public final class BingoItem {
         this.icon = icon;
         this.accepted = Set.of(icon);
         this.name = pretty(icon.name());
+        this.challenge = null;
+    }
+
+    /** A challenge square. */
+    private BingoItem(int tier, Material icon, String challenge, String name, String how) {
+        this.tier = tier;
+        this.baseTier = tier;
+        this.icon = icon;
+        this.accepted = Set.of();
+        this.name = name;
+        this.challenge = challenge;
+        this.hint = how;
     }
 
     /** A copy of {@code o} for a card, at the tier {@code tier}. */
@@ -63,6 +85,27 @@ public final class BingoItem {
         this.needs.addAll(o.needs);
         this.hint = o.hint;
         this.dyn = o.dyn;
+        this.challenge = o.challenge;
+        this.amount = o.amount;
+        this.raw = o.raw;
+    }
+
+    public boolean isChallenge() { return challenge != null; }
+
+    /** Unique id of this pool entry (recent-card memory, duplicate checks): material, "3x" quantity, or "c:" challenge. */
+    public String key() {
+        if (challenge != null) return "c:" + challenge;
+        return amount > 1 ? amount + "x" + icon.name() : icon.name();
+    }
+
+    /** True if every requirement of this square is a structure (village, temple, ...): capped per card, as MCC has none. */
+    public boolean structureOnly() {
+        for (Set<String> need : needs) {
+            boolean allS = !need.isEmpty();
+            for (String t : need) if (!t.startsWith("s:")) { allS = false; break; }
+            if (allS) return true;
+        }
+        return false;
     }
 
     /** The tier of this item in {@code env}: {@link #dyn} items are one tier harder when their biome is not near the start. */
@@ -93,8 +136,15 @@ public final class BingoItem {
         return g;
     }
 
-    public boolean matches(Set<Material> held) {
-        for (Material m : accepted) if (held.contains(m)) return true;
+    /** Item squares: true if {@code held} (material to total count) has {@link #amount} of the accepted items. Challenges: never. */
+    public boolean matches(Map<Material, Integer> held) {
+        if (challenge != null) return false;
+        int n = 0;
+        for (Material m : accepted) {
+            Integer c = held.get(m);
+            if (c != null) n += c;
+            if (n >= amount) return true;
+        }
         return false;
     }
 
@@ -115,6 +165,18 @@ public final class BingoItem {
     private BingoItem w(int weight) { this.weight = weight; return this; }
     private BingoItem wood() { woodOnly = true; return this; }
     private BingoItem dyn() { dyn = true; return this; }
+    private BingoItem raw() { raw = true; return this; }
+    /** A quantity square: {@code n} of the item at once (MCC "3x", "20x"). */
+    private BingoItem qty(int n) { amount = n; name = n + "x " + name; return this; }
+    /** Any colour of a dyed block family, e.g. family "CONCRETE_POWDER" or "GLAZED_TERRACOTTA". */
+    private BingoItem anyColour(String... families) {
+        List<Material> more = new ArrayList<>();
+        for (String c : new String[]{"WHITE", "ORANGE", "MAGENTA", "LIGHT_BLUE", "YELLOW", "LIME", "PINK", "GRAY", "LIGHT_GRAY",
+                "CYAN", "PURPLE", "BLUE", "BROWN", "GREEN", "RED", "BLACK"}) {
+            for (String f : families) more.add(Material.valueOf(c + "_" + f));
+        }
+        return alt(more.toArray(new Material[0]));
+    }
     private BingoItem n(String name) { this.name = name; return this; }
     private BingoItem need(Set<String> anyOf, String hint) {
         needs.add(anyOf);
@@ -159,6 +221,8 @@ public final class BingoItem {
     static final Req DARK_OAK = biomes("Dark Forest", DARK_FOREST);
     static final Req ACACIA = biomes("Savanna", SAVANNA, SAVANNA_PLATEAU, WINDSWEPT_SAVANNA);
     static final Req JUNGLE_B = biomes("Jungle", JUNGLE, SPARSE_JUNGLE, BAMBOO_JUNGLE);
+    /** owner 2026-12-18: cocoa only grows on the big jungle trees of Jungle / Bamboo Jungle, never Sparse Jungle (nobody could find any). */
+    static final Req COCOA_B = biomes("Jungle (not Sparse Jungle)", JUNGLE, BAMBOO_JUNGLE);
     static final Req BAMBOO_B = biomes("Jungle / Bamboo Jungle", JUNGLE, BAMBOO_JUNGLE);
     static final Req CHERRY = biomes("Cherry Grove", CHERRY_GROVE);
     static final Req MANGROVE = biomes("Mangrove Swamp", MANGROVE_SWAMP);
@@ -252,7 +316,7 @@ public final class BingoItem {
         add(2, POLISHED_GRANITE).g("pol_granite");
         add(2, POLISHED_DIORITE).g("pol_diorite");
         add(2, POLISHED_ANDESITE).g("pol_andesite");
-        add(1, FLINT).g("flint");
+        add(1, FLINT).g("flint").raw();
         add(1, FLETCHING_TABLE).g("flint");
         add(2, GRINDSTONE).g("grindstone");
         add(1, CHARCOAL).g("fuel");
@@ -262,6 +326,13 @@ public final class BingoItem {
         add(1, SMOKER).g("furnace");
         add(1, COARSE_DIRT).g("dirt");
         add(1, COBBLESTONE_WALL).g("cobble");
+        // 2026-12-18, MCC-style crafted/processed squares (MCC_COMPARE_2026-12-16.md 2b: ~82 % of MCC item squares are crafted)
+        add(1, CHISELED_STONE_BRICKS).g("stone_bricks");
+        add(1, TORCH).g("fuel").qty(16).w(4);
+        add(1, COOKED_PORKCHOP).g("pork").need(FARM).dyn();
+        add(1, COOKED_MUTTON).g("mutton").need(SHEEP).dyn();
+        add(1, COOKED_CHICKEN).g("chicken").need(FARM).dyn();
+        add(1, GLASS_BOTTLE).g("sand").qty(3).w(4).need(GLASS_SRC).dyn();
         add(2, ARMOR_STAND).g("armor_stand");
         // wood-only crafts: at most a couple per card (owner: "about 10 items crafted from wood alone")
         add(1, CHISELED_BOOKSHELF).g("bookshelf").wood();
@@ -270,51 +341,51 @@ public final class BingoItem {
         add(1, BARREL).g("barrel").wood();
 
         // ======================= tier 1 near / tier 2 far: biome items (easy only if the biome is near the start)
-        add(1, OAK_SAPLING).g("oak").need(OAK).dyn();
-        add(1, BIRCH_SAPLING).g("birch").need(BIRCH).dyn();
-        add(1, SPRUCE_SAPLING).g("taiga").need(SPRUCE).dyn();
-        add(1, DARK_OAK_SAPLING).g("dark_oak").need(DARK_OAK).dyn();
-        add(1, ACACIA_SAPLING).g("savanna").need(ACACIA).dyn();
-        add(1, JUNGLE_SAPLING).g("jungle").need(JUNGLE_B).dyn();
-        add(1, CHERRY_SAPLING).g("cherry_grove").need(CHERRY).dyn();
-        add(1, MANGROVE_PROPAGULE).g("mangrove").need(MANGROVE).dyn();
-        add(1, PINK_PETALS).g("cherry_grove").need(CHERRY).dyn();
-        add(2, SWEET_BERRIES).g("taiga").need(BERRIES).dyn();
-        add(1, COCOA_BEANS).g("jungle").need(JUNGLE_B).dyn();
-        add(1, BROWN_DYE).g("jungle").need(JUNGLE_B).dyn();
-        add(1, MELON_SLICE).g("jungle").need(JUNGLE_B).dyn();
-        add(1, BAMBOO).g("bamboo").need(BAMBOO_B).dyn();
-        add(1, CACTUS).g("warm_biome").need(CACTUS_B).dyn();
+        add(1, OAK_SAPLING).g("oak").need(OAK).dyn().raw();
+        add(1, BIRCH_SAPLING).g("birch").need(BIRCH).dyn().raw();
+        add(1, SPRUCE_SAPLING).g("taiga").need(SPRUCE).dyn().raw();
+        add(1, DARK_OAK_SAPLING).g("dark_oak").need(DARK_OAK).dyn().raw();
+        add(1, ACACIA_SAPLING).g("savanna").need(ACACIA).dyn().raw();
+        add(1, JUNGLE_SAPLING).g("jungle").need(JUNGLE_B).dyn().raw();
+        add(1, CHERRY_SAPLING).g("cherry_grove").need(CHERRY).dyn().raw();
+        add(1, MANGROVE_PROPAGULE).g("mangrove").need(MANGROVE).dyn().raw();
+        add(1, PINK_PETALS).g("cherry_grove").need(CHERRY).dyn().raw();
+        add(2, SWEET_BERRIES).g("taiga").need(BERRIES).dyn().raw();
+        add(1, COCOA_BEANS).g("jungle").need(COCOA_B).dyn().raw();
+        add(1, BROWN_DYE).g("jungle").need(COCOA_B).dyn();
+        add(1, MELON_SLICE).g("jungle").need(JUNGLE_B).dyn().raw();
+        add(1, BAMBOO).g("bamboo").need(BAMBOO_B).dyn().raw();
+        add(1, CACTUS).g("warm_biome").need(CACTUS_B).dyn().raw();
         add(1, GREEN_DYE).g("warm_biome").need(CACTUS_B).dyn();
-        add(1, RED_SAND).g("badlands").need(BADLANDS_B).dyn();
-        add(1, ORANGE_TERRACOTTA).g("badlands").need(BADLANDS_B).dyn();
-        add(1, YELLOW_TERRACOTTA).g("badlands").need(BADLANDS_B).dyn();
-        add(1, RED_SANDSTONE).g("badlands").need(BADLANDS_B).dyn();
-        add(1, SNOWBALL).g("snowy_biomes").need(SNOWY).dyn();
-        add(1, SNOW_BLOCK).g("snowy_biomes").need(SNOWY).dyn();
-        add(1, SNOW).g("snowy_biomes").n("Snow (layer)").need(SNOWY).dyn();
-        add(1, BLUE_ORCHID).g("swamp").need(SWAMP_B).dyn();
-        add(1, LILY_PAD).g("swamp").need(SWAMP_B).dyn();
-        add(1, MANGROVE_ROOTS).g("mangrove").need(MANGROVE).dyn();
-        add(1, AZURE_BLUET).g("flower_white").need(PLAINS_FLOWERS).dyn();
-        add(1, OXEYE_DAISY).g("flower_white").need(PLAINS_FLOWERS).dyn();
-        add(1, CORNFLOWER).g("flower_blue").need(PLAINS_FLOWERS).dyn();
-        add(1, ALLIUM).g("flower_magenta").need(ALLIUM_B).dyn();
-        add(1, LILY_OF_THE_VALLEY).g("flower_white").need(FLOWER_F).dyn();
-        add(1, ORANGE_TULIP).g("tulip").need(FLOWER_F).dyn();
-        add(1, PINK_TULIP).g("tulip").need(FLOWER_F).dyn();
-        add(1, LILAC).g("tall_flower").need(TALL_FLOWERS).dyn();
-        add(1, PEONY).g("tall_flower").need(TALL_FLOWERS).dyn();
-        add(1, ROSE_BUSH).g("tall_flower").need(TALL_FLOWERS).dyn();
-        add(1, SUNFLOWER).g("tall_flower").need(SUNFLOWER_B).dyn();
-        add(1, FEATHER).g("chicken").need(FARM).dyn();
-        add(1, LEATHER).g("leather").need(FARM).dyn();
+        add(1, RED_SAND).g("badlands").need(BADLANDS_B).dyn().raw();
+        add(1, ORANGE_TERRACOTTA).g("badlands").need(BADLANDS_B).dyn().raw();
+        add(1, YELLOW_TERRACOTTA).g("badlands").need(BADLANDS_B).dyn().raw();
+        add(1, RED_SANDSTONE).g("badlands").need(BADLANDS_B).dyn().raw();
+        add(1, SNOWBALL).g("snowy_biomes").need(SNOWY).dyn().raw();
+        add(1, SNOW_BLOCK).g("snowy_biomes").need(SNOWY).dyn().raw();
+        add(1, SNOW).g("snowy_biomes").n("Snow (layer)").need(SNOWY).dyn().raw();
+        add(1, BLUE_ORCHID).g("swamp").need(SWAMP_B).dyn().raw();
+        add(1, LILY_PAD).g("swamp").need(SWAMP_B).dyn().raw();
+        add(1, MANGROVE_ROOTS).g("mangrove").need(MANGROVE).dyn().raw();
+        add(1, AZURE_BLUET).g("flower_white").need(PLAINS_FLOWERS).dyn().raw();
+        add(1, OXEYE_DAISY).g("flower_white").need(PLAINS_FLOWERS).dyn().raw();
+        add(1, CORNFLOWER).g("flower_blue").need(PLAINS_FLOWERS).dyn().raw();
+        add(1, ALLIUM).g("flower_magenta").need(ALLIUM_B).dyn().raw();
+        add(1, LILY_OF_THE_VALLEY).g("flower_white").need(FLOWER_F).dyn().raw();
+        add(1, ORANGE_TULIP).g("tulip").need(FLOWER_F).dyn().raw();
+        add(1, PINK_TULIP).g("tulip").need(FLOWER_F).dyn().raw();
+        add(1, LILAC).g("tall_flower").need(TALL_FLOWERS).dyn().raw();
+        add(1, PEONY).g("tall_flower").need(TALL_FLOWERS).dyn().raw();
+        add(1, ROSE_BUSH).g("tall_flower").need(TALL_FLOWERS).dyn().raw();
+        add(1, SUNFLOWER).g("tall_flower").need(SUNFLOWER_B).dyn().raw();
+        add(1, FEATHER).g("chicken").need(FARM).dyn().raw();
+        add(1, LEATHER).g("leather").need(FARM).dyn().raw();
         add(1, ITEM_FRAME).g("leather").need(FARM).dyn();
         add(1, ORANGE_DYE).g("dye_mix").need(FARM).dyn();
         add(1, PAINTING).g("wool").need(SHEEP).dyn();
         add(1, GLASS).g("sand").need(GLASS_SRC).dyn();
         add(1, SMOOTH_SANDSTONE).g("sand").need(SAND).dyn();
-        add(1, MUDDY_MANGROVE_ROOTS).g("mangrove").need(MANGROVE).dyn();
+        add(1, MUDDY_MANGROVE_ROOTS).g("mangrove").need(MANGROVE).dyn().raw();
         add(1, BIRCH_BOAT).g("birch").wood().need(BIRCH).dyn();
         add(1, SPRUCE_TRAPDOOR).g("taiga").wood().need(SPRUCE).dyn();
         add(1, DARK_OAK_FENCE).g("dark_oak").wood().need(DARK_OAK).dyn();
@@ -328,12 +399,12 @@ public final class BingoItem {
         add(1, STRIPPED_ACACIA_LOG).g("savanna").wood().need(ACACIA).dyn();
 
         // ======================= tier 2: medium (one trip: cave iron/copper/mob drops, far biome, water, village)
-        add(2, ARROW).g("skeleton_drops");
-        add(2, BONE).g("skeleton_drops");
-        add(2, STRING).g("spider");
-        add(2, SPIDER_EYE).g("spider");
-        add(2, ROTTEN_FLESH).g("zombie");
-        add(2, GUNPOWDER).g("gunpowder");
+        add(2, ARROW).g("skeleton_drops").raw();
+        add(2, BONE).g("skeleton_drops").raw();
+        add(2, STRING).g("spider").raw();
+        add(2, SPIDER_EYE).g("spider").raw();
+        add(2, ROTTEN_FLESH).g("zombie").raw();
+        add(2, GUNPOWDER).g("gunpowder").raw();
         add(2, BOW).g("bow");
         add(2, FISHING_ROD).g("spider");
         add(2, LOOM).g("spider");
@@ -359,56 +430,65 @@ public final class BingoItem {
         add(2, COPPER_INGOT).g("copper");
         add(2, LIGHTNING_ROD).g("copper");
         add(2, RAW_COPPER_BLOCK).g("copper");
-        add(2, COBBLED_DEEPSLATE).g("deepslate");
+        add(2, COBBLED_DEEPSLATE).g("deepslate").raw();
         add(2, DEEPSLATE).g("deepslate").n("Deepslate (smelted)");
-        add(2, TUFF).g("deepslate");
+        add(2, TUFF).g("deepslate").raw();
         add(2, NOTE_BLOCK).g("redstone");
         add(2, DROPPER).g("redstone");
-        add(2, LAPIS_LAZULI).g("lapis");
-        add(2, GLOW_LICHEN).g("shearable");
-        add(2, DEAD_BUSH).g("shearable").need(CACTUS_B).dyn();
-        add(2, FERN).g("shearable").need(FERNS).dyn();
-        add(2, VINE).g("shearable").need(VINES).dyn();
-        add(2, SEAGRASS).g("shearable").need(WATER).dyn();
-        add(2, BROWN_MUSHROOM).g("mushroom");
-        add(2, RED_MUSHROOM).g("mushroom");
+        add(2, LAPIS_LAZULI).g("lapis").raw();
+        add(2, GLOW_LICHEN).g("shearable").raw();
+        add(2, DEAD_BUSH).g("shearable").need(CACTUS_B).dyn().raw();
+        add(2, FERN).g("shearable").need(FERNS).dyn().raw();
+        add(2, VINE).g("shearable").need(VINES).dyn().raw();
+        add(2, SEAGRASS).g("shearable").need(WATER).dyn().raw();
+        add(2, BROWN_MUSHROOM).g("mushroom").raw();
+        add(2, RED_MUSHROOM).g("mushroom").raw();
         add(2, MUSHROOM_STEW).g("mushroom");
-        add(1, SUGAR_CANE).g("paper").need(WATER).dyn();
+        add(1, SUGAR_CANE).g("paper").need(WATER).dyn().raw();
         add(2, CARTOGRAPHY_TABLE).g("paper").need(WATER).dyn();
         add(2, DRIED_KELP).g("kelp").need(KELP_B).dyn();
-        add(1, INK_SAC).g("ink").need(SQUID).dyn();
+        add(1, INK_SAC).g("ink").need(SQUID).dyn().raw();
         add(1, BLACK_DYE).g("ink").need(SQUID).dyn();
         add(2, COOKED_COD).g("fish").need(WATER).dyn();
         add(2, COOKED_SALMON).g("fish").need(WATER).dyn();
         add(2, BRICK).g("clay").need(CLAY).dyn();
         add(2, TERRACOTTA).g("clay").need(CLAY.or(BADLANDS_B)).dyn();
-        add(2, MELON).g("jungle").n("Melon (block)").need(JUNGLE_B).dyn();
+        add(2, MELON).g("jungle").n("Melon (block)").need(JUNGLE_B).dyn().raw();
         add(3, SCAFFOLDING).g("bamboo", "spider").need(BAMBOO_B);
         add(2, CHISELED_SANDSTONE).g("sand").need(DESERT_B).dyn();
         add(3, CHISELED_RED_SANDSTONE).g("badlands").need(BADLANDS_B);
         add(3, CHERRY_HANGING_SIGN).g("cherry_grove", "iron_a").need(CHERRY);
         add(3, ACACIA_HANGING_SIGN).g("savanna", "iron_a").need(ACACIA);
         add(2, COOKED_RABBIT).g("rabbit").need(RABBITS).dyn();
-        add(2, RABBIT_HIDE).g("rabbit").need(RABBITS).dyn();
+        add(2, RABBIT_HIDE).g("rabbit").need(RABBITS).dyn().raw();
         add(2, RED_BED).g("wool").need(SHEEP).dyn();
         add(2, LIGHT_GRAY_WOOL).g("wool").need(SHEEP).dyn();
         add(1, LIGHT_BLUE_DYE).g("swamp").need(SWAMP_B).dyn();
-        add(2, CARROT).g("village").need(VILLAGE);
+        add(2, CARROT).g("village").need(VILLAGE).raw();
         add(2, BAKED_POTATO).g("village").need(VILLAGE);
-        add(2, BEETROOT).g("village").need(VILLAGE);
+        add(2, BEETROOT).g("village").need(VILLAGE).raw();
         add(2, BREAD).g("village").need(VILLAGE);
         add(2, BELL).g("village").need(VILLAGE);
-        add(2, DARK_OAK_LOG).g("outpost").need(OUTPOST.or(DARK_OAK).or(MANSION));
+        // 2026-12-18 quantity squares (MCC averages about 2 per card; capped by card.max-quantity-squares)
+        add(2, SNOW_BLOCK).g("snowy_biomes").qty(20).w(4).need(POWDER.or(biomes("snowy biome", SNOWY_PLAINS, ICE_SPIKES, SNOWY_TAIGA))).dyn();
+        add(2, DRIED_KELP).g("kelp").qty(3).w(4).need(KELP_B).dyn();
+        add(2, PAPER).g("paper").qty(9).w(4).need(WATER).dyn();
+        add(2, COBBLED_DEEPSLATE).g("deepslate").qty(32).w(4);
+        add(2, BRICK).g("clay").qty(10).w(4).need(CLAY).dyn();
+        add(2, GLOW_LICHEN).g("shearable").qty(5).w(4);
+        add(2, FLOWER_POT).g("clay").qty(4).w(4).need(CLAY);
+        add(2, WHITE_CONCRETE_POWDER).g("concrete").n("Concrete or Concrete Powder").anyColour("CONCRETE_POWDER", "CONCRETE").need(SAND).dyn();
+        add(2, DARK_OAK_LOG).g("outpost").need(OUTPOST.or(DARK_OAK).or(MANSION)).raw();
         add(2, BLUE_TERRACOTTA).g("temple").need(PYRAMID);
         add(1, WHITE_CARPET).g("wool").need(SHEEP).dyn();
         add(1, OAK_FENCE).g("fence").wood().need(OAK).dyn();   // any oak tree; MCC 1: 9/9 teams by 3:11
-        add(1, NETHERRACK).g("ruined_portal").need(PORTAL);
+        add(1, NETHERRACK).g("ruined_portal").need(PORTAL).raw();
         add(2, NETHER_BRICK).g("ruined_portal").n("Nether Brick (item)").need(PORTAL);
-        add(2, MOSS_BLOCK).g("lush_cave").need(LUSH).dyn();
-        add(2, FLOWERING_AZALEA).g("lush_cave").need(LUSH).dyn();
-        add(2, BIG_DRIPLEAF).g("lush_cave").need(LUSH).dyn();
-        add(2, ROOTED_DIRT).g("lush_cave").need(LUSH).dyn();
-        add(2, GLOW_BERRIES).g("lush_cave").need(LUSH).dyn();
+        add(2, MOSS_BLOCK).g("lush_cave").need(LUSH).dyn().raw();
+        add(2, FLOWERING_AZALEA).g("lush_cave").need(LUSH).dyn().raw();
+        add(2, BIG_DRIPLEAF).g("lush_cave").need(LUSH).dyn().raw();
+        add(2, ROOTED_DIRT).g("lush_cave").need(LUSH).dyn().raw();
+        add(2, GLOW_BERRIES).g("lush_cave").need(LUSH).dyn().raw();
 
         // ======================= tier 3: hard (gold, redstone, diamond, lapis, several resources, far structures, rare mobs)
         add(3, GOLD_INGOT).g("gold");
@@ -439,7 +519,7 @@ public final class BingoItem {
         add(3, BEETROOT_SOUP).g("village").need(VILLAGE);
         add(3, CARROT_ON_A_STICK).g("village", "spider").need(VILLAGE);
         add(2, HAY_BLOCK).g("village").need(VILLAGE);
-        add(3, COBWEB).g("mineshaft", "shearable").need(MINESHAFT);
+        add(3, COBWEB).g("mineshaft", "shearable").need(MINESHAFT).raw();
         add(3, MOSSY_COBBLESTONE_STAIRS).g("moss").need(JUNGLE_T);
         add(3, PRISMARINE_BRICKS).g("monument").need(MONUMENT);
         add(3, DARK_PRISMARINE).g("monument").need(MONUMENT);
@@ -452,27 +532,33 @@ public final class BingoItem {
         add(3, PUFFERFISH_BUCKET).g("fish", "iron_c").need(PUFFER);
         add(2, COD_BUCKET).g("fish", "iron_c").need(COD);
         add(2, SALMON_BUCKET).g("fish", "iron_c").need(SALMON);
-        add(3, SEA_PICKLE).g("warm_biome").need(PICKLE);
+        add(3, SEA_PICKLE).g("warm_biome").need(PICKLE).raw();
         add(3, TNT).g("gunpowder").need(SAND.or(PYRAMID));
         add(2, BONE_BLOCK).g("skeleton_drops");
         add(3, CROSSBOW).g("bow", "iron_b");
-        add(3, POINTED_DRIPSTONE).g("dripstone_cave").need(DRIP);
-        add(3, DRIPSTONE_BLOCK).g("dripstone_cave").need(DRIP);
+        add(3, WHITE_GLAZED_TERRACOTTA).g("glazed").n("Glazed Terracotta (any colour)").anyColour("GLAZED_TERRACOTTA").need(CLAY.or(BADLANDS_B));
+        add(3, GOLDEN_APPLE).g("gold", "apple").need(APPLE_TREES);
+        add(3, CAKE).g("village", "milk", "iron_c").need(VILLAGE).need(FARM);
+        add(3, BOOK).g("paper", "leather").qty(3).need(FARM).need(WATER);
+        // netherite pickaxe in the kit (2026-12-18): obsidian no longer needs diamonds, only lava + water
+        add(3, OBSIDIAN).g("obsidian");
+        add(3, POINTED_DRIPSTONE).g("dripstone_cave").need(DRIP).raw();
+        add(3, DRIPSTONE_BLOCK).g("dripstone_cave").need(DRIP).raw();
         add(3, CRACKED_DEEPSLATE_BRICKS).g("deepslate");
         add(3, TUFF_BRICKS).g("deepslate");
         add(2, MOSSY_COBBLESTONE).g("moss").need(VINES.or(LUSH));
         add(2, MOSSY_STONE_BRICKS).g("moss").need(VINES.or(LUSH).or(STRONGHOLD));
         add(2, FLOWER_POT).g("clay").need(CLAY);
         add(2, DECORATED_POT).g("clay").need(CLAY);
-        add(2, SPORE_BLOSSOM).g("lush_cave").need(LUSH).dyn();
-        add(2, HANGING_ROOTS).g("lush_cave", "shearable").need(LUSH).dyn();
+        add(2, SPORE_BLOSSOM).g("lush_cave").need(LUSH).dyn().raw();
+        add(2, HANGING_ROOTS).g("lush_cave", "shearable").need(LUSH).dyn().raw();
 
         // ======================= tier 4: very hard (3+ diamonds, a block of gold, 31 iron)
         add(4, DIAMOND_PICKAXE).g("diamond");
         add(4, DIAMOND_SWORD).g("diamond");
         add(4, DIAMOND_HOE).g("diamond");
-        add(4, OBSIDIAN).g("diamond");
         add(4, GOLD_BLOCK).g("gold");
+        add(4, ENCHANTING_TABLE).g("diamond", "obsidian", "enchant").need(FARM).need(WATER);
         add(3, GOLDEN_HELMET).g("gold");
         add(4, POWERED_RAIL).g("gold_redstone", "rail");
         add(4, ANVIL).g("iron_a");
@@ -481,22 +567,116 @@ public final class BingoItem {
         add(4, HEART_OF_THE_SEA).g("treasure").need(TREASURE);
     }
 
+    // ------------------------------------------------------------------ challenges (MCC 34+; see MCC_COMPARE_2026-12-16.md 2a)
+
+    // Thresholds shared with ChallengeTracker (the names on the card quote them).
+    public static final int PLACE_HIGH_Y = 160, PLACE_LOW_Y = 0, STRIP_LOGS = 20, HOE_BLOCKS = 50, HOSTILES = 5, CHICKENS = 4,
+            GLASS_PANES = 10, ICE_BLOCKS = 32, BOAT_BLOCKS = 100, MINECART_BLOCKS = 15, BIOMES = 5, FLOWERS = 6;
+
+    static final Req HORSES = biomes("Plains, savanna or meadow (horses, donkeys)", PLAINS, SUNFLOWER_PLAINS, SAVANNA, SAVANNA_PLATEAU, MEADOW);
+    static final Req WOLVES = biomes("Forest or taiga (wolves)", FOREST, TAIGA, OLD_GROWTH_PINE_TAIGA, OLD_GROWTH_SPRUCE_TAIGA, SNOWY_TAIGA,
+            GROVE, WOODED_BADLANDS, SPARSE_JUNGLE, SAVANNA_PLATEAU);
+    static final Req ICE_B = biomes("Ice Spikes or a frozen river/ocean", ICE_SPIKES, FROZEN_RIVER, FROZEN_OCEAN, DEEP_FROZEN_OCEAN);
+    static final Req DOLPHINS = biomes("Ocean (dolphins; not cold)", OCEAN, DEEP_OCEAN, LUKEWARM_OCEAN, DEEP_LUKEWARM_OCEAN, WARM_OCEAN);
+
+    /** Challenge squares. Completed by {@link ChallengeTracker} (one player of the side does it), never by inventory. */
+    public static final List<BingoItem> CHALLENGES = new ArrayList<>();
+
+    private static BingoItem ch(int tier, String id, Material icon, String name, String how) {
+        BingoItem it = new BingoItem(tier, icon, id, name, how);
+        CHALLENGES.add(it);
+        return it;
+    }
+
+    /** {@code need} for a challenge, keeping its own "how" text (an item's hint is the requirement's "where"). */
+    private BingoItem cneed(Req r) { needs.add(r.tags); return this; }
+
+    static {
+        // ======================= tier 1: easy
+        ch(1, "place_high", PHANTOM_MEMBRANE, "Place a block at y " + PLACE_HIGH_Y + " or higher", "Pillar up (F3 shows your y)").g("c_height");
+        ch(1, "place_low", DEEPSLATE_BRICKS, "Place a block below y " + PLACE_LOW_Y, "Dig down into the deepslate and place any block").g("c_dig");
+        ch(1, "fill_composter", BONE_MEAL, "Fill a Composter", "Craft one (7 wooden slabs), right-click seeds, saplings or leaves into it until full").g("composter");
+        ch(1, "slay_hostiles", ZOMBIE_HEAD, "Slay " + HOSTILES + " hostile mobs", "Caves are full of them (one player)").g("c_hostile");
+        ch(1, "boat_with_mate", OAK_BOAT, "Sit in a boat with a teammate", "Place a boat (works on land) and both get in").g("c_boat");
+        ch(1, "travel_boat", SPRUCE_BOAT, "Travel " + BOAT_BLOCKS + " blocks in a boat", "Row along a river or ocean").g("c_boat").cneed(WATER).dyn();
+        ch(1, "share_flower", POPPY, "Share a flower with another player", "Drop (Q) any flower and let another player pick it up").g("c_flower_share").cneed(FARM.or(PLAINS_FLOWERS));
+        ch(1, "strip_logs", STRIPPED_OAK_LOG, "Strip " + STRIP_LOGS + " logs", "Right-click logs with an axe (one player)").g("c_strip");
+        ch(1, "hoe_blocks", STONE_HOE, "Hoe " + HOE_BLOCKS + " blocks", "Right-click grass or dirt with a hoe (one player)").g("c_hoe");
+        ch(1, "breed_animals", WHEAT, "Breed two animals", "Seeds for chickens, wheat for cows and sheep, carrots for pigs").g("c_breed").cneed(FARM).dyn();
+        ch(1, "kill_chickens", EGG, "Defeat " + CHICKENS + " chickens", "One player").g("c_chicken").cneed(FARM).dyn();
+        ch(1, "visit_biomes", MAP, "Visit " + BIOMES + " different biomes", "Each player counts their own (cave biomes count)").g("c_biomes");
+        ch(1, "drink_water", POTION, "Stay hydrated", "Fill a glass bottle with water and drink it").g("c_bottle").cneed(GLASS_SRC).cneed(WATER).dyn();
+
+        // ======================= tier 2: medium
+        ch(2, "touch_bedrock", BEDROCK, "Touch Bedrock", "Dig to the bottom of the world and stand on (or hit) bedrock").g("c_dig");
+        ch(2, "tune_note_block", NOTE_BLOCK, "Tune a Note Block", "Planks + redstone; right-click it").g("redstone");
+        ch(2, "drink_milk", MILK_BUCKET, "Drink Milk", "Bucket (3 iron) on a cow, then drink it").g("milk").cneed(MILK).dyn();
+        ch(2, "get_poisoned", POISONOUS_POTATO, "Get poisoned", "Cave spiders (mineshafts), a pufferfish, or stew made with Lily of the Valley").g("c_poison");
+        ch(2, "status_effect", SUSPICIOUS_STEW, "Get a status effect", "Anything but the kit's Speed and Saturation: e.g. suspicious stew, a pufferfish").g("c_effect");
+        ch(2, "freeze", BLUE_ICE, "Freeze in Powder Snow", "Stand in powder snow (groves, snowy slopes) until you take damage").g("c_powder").cneed(POWDER).dyn();
+        ch(2, "tame_horse", SADDLE, "Tame a Horse", "Empty hand, right-click a horse or donkey until it stops bucking").g("c_tame").cneed(HORSES).dyn();
+        ch(2, "tame_wolf", WOLF_SPAWN_EGG, "Tame a Wolf", "Feed it bones").g("c_tame").cneed(WOLVES).dyn();
+        ch(2, "kill_iron_golem", IRON_GOLEM_SPAWN_EGG, "Kill an Iron Golem", "Villages have them").g("c_golem").cneed(VILLAGE);
+        ch(2, "hook_player", FISHING_ROD, "Hook another player with a Fishing Rod", "Cast at a player and reel in").g("c_rod");
+        ch(2, "fish_chicken", CHICKEN_SPAWN_EGG, "Fish a Chicken", "Hook a chicken with a fishing rod and reel in").g("c_rod").cneed(FARM);
+        ch(2, "catch_fish", Material.COD, "Catch a fish", "Fishing rod in any water").g("c_fish").cneed(WATER).dyn();
+        ch(2, "travel_minecart", MINECART, "Travel " + MINECART_BLOCKS + " blocks in a Minecart", "Mineshafts have rails; a minecart is 5 iron").g("c_minecart");
+        ch(2, "six_flowers", DANDELION, "Have " + FLOWERS + " different flowers in your hotbar", "Plains, meadows and flower forests have the most").g("c_flowers").cneed(PLAINS_FLOWERS).dyn();
+        ch(2, "break_panes", GLASS_PANE, "Smash " + GLASS_PANES + " Glass Panes", "Village windows, or craft them from glass (one player)").g("c_glass").cneed(GLASS_SRC.or(VILLAGE));
+        ch(2, "break_ice", ICE, "Break " + ICE_BLOCKS + " Ice blocks", "Ice, packed or blue ice (one player)").g("c_ice").cneed(ICE_B).dyn();
+        ch(2, "trade_villager", EMERALD, "Trade with a Villager", "Fletchers buy sticks, farmers buy crops").g("c_trade").cneed(VILLAGE);
+        ch(2, "fill_cauldron", CAULDRON, "Fill a Cauldron with water", "Empty a water bucket into a cauldron").g("c_cauldron").cneed(WATER);
+        ch(2, "ignite_creeper", CREEPER_HEAD, "Manually ignite a Creeper", "Right-click a creeper with flint and steel, then run").g("c_creeper");
+        ch(2, "shear_sheep", WHITE_WOOL, "Shear a Sheep", "Shears are 2 iron").g("c_shear").cneed(SHEEP).dyn();
+        ch(2, "bow_kill", SPECTRAL_ARROW, "Kill a mob with an arrow", "Bow or crossbow, any mob").g("c_bow");
+        ch(2, "punch_bat", BAT_SPAWN_EGG, "Punch a Bat", "Bats fly in dark caves").g("c_bat");
+        ch(2, "ring_bell", BELL, "Ring a Bell", "Every village has one in its centre").g("c_bell").cneed(VILLAGE);
+        ch(2, "kill_pillager", PILLAGER_SPAWN_EGG, "Kill a Pillager", "At the Pillager Outpost").g("c_pillager").cneed(OUTPOST);
+
+        // ======================= tier 3: hard
+        ch(3, "shoot_target", TARGET, "Shoot a Target block with an Arrow", "Target = hay bale + 4 redstone").g("c_target").cneed(VILLAGE);
+        ch(3, "kill_snow_golem", CARVED_PUMPKIN, "Kill a Snow Golem", "Build one: 2 snow blocks + a carved pumpkin (shear a pumpkin)").g("c_golem").cneed(SNOWY);
+        ch(3, "armor_stand_full", ARMOR_STAND, "Give an Armor Stand all armor pieces", "Helmet, chestplate, leggings and boots (any material)").g("armor_stand", "c_armor");
+        ch(3, "wear_armor", IRON_CHESTPLATE, "Wear a full set of armor", "Helmet, chestplate, leggings and boots, any material").g("c_armor");
+        ch(3, "dolphins_grace", DOLPHIN_SPAWN_EGG, "Get Dolphin's Grace", "Swim next to a dolphin").g("c_dolphin").cneed(DOLPHINS).dyn();
+        ch(3, "mining_fatigue", PRISMARINE_SHARD, "Get Mining Fatigue", "Elder guardians at the Ocean Monument").g("monument").cneed(MONUMENT);
+        ch(3, "darkness", SCULK_SHRIEKER, "Receive Darkness", "Set off a sculk shrieker in the Ancient City").g("city").cneed(CITY);
+        ch(3, "catch_axolotl", AXOLOTL_BUCKET, "Catch an Axolotl", "Water bucket on an axolotl in a lush cave").g("c_axolotl").cneed(LUSH);
+        ch(3, "write_book", WRITABLE_BOOK, "Write in a Book and Quill", "Book + ink sac + feather; write anything and click Done").g("c_book").cneed(FARM).cneed(WATER).cneed(SQUID);
+
+        // ======================= tier 4: very hard
+        ch(4, "light_portal", CRYING_OBSIDIAN, "Light a Nether Portal", "10 obsidian (water on lava, netherite pickaxe) + flint and steel").g("obsidian");
+        ch(4, "enchant_item", ENCHANTED_BOOK, "Enchant an item", "Enchanting table: 2 diamonds, 4 obsidian, a book").g("enchant").cneed(FARM).cneed(WATER);
+    }
+
     /** Points per tier, index 1..4 (filled from config by the game). */
     static int clampTier(int t) { return Math.max(1, Math.min(4, t)); }
 
     /**
-     * Builds a 25-square card: {@code perTier[t]} items of tier t (t = 1..4), only items {@code env} satisfies, never
-     * two items sharing a group, at most {@code woodCap} wood-only items. Inside a tier, picks are weighted (item weight,
-     * doubled for items with a biome/structure requirement). Shortfalls in a tier are filled from neighbouring tiers.
+     * Per-card limits (MCC_COMPARE_2026-12-16.md section 5): {@code challenges} squares are challenges (spread over the tiers
+     * in proportion to the mix), at most {@code woodCap} wood-only items, {@code rawCap} raw gathered items,
+     * {@code structureCap} items that need a structure, {@code quantityCap} quantity items.
      */
-    public static List<BingoItem> generateCard(Random rnd, Env env, int[] perTier, int woodCap) {
-        return generateCard(rnd, env, perTier, woodCap, Collections.emptySet());
+    public record Rules(int challenges, int woodCap, int rawCap, int structureCap, int quantityCap) {
+        public static Rules itemsOnly(int woodCap) { return new Rules(0, woodCap, 25, 25, 0); }
     }
 
-    public static List<BingoItem> generateCard(Random rnd, Env env, int[] perTier, int woodCap, Set<Material> recentItems) {
+    /** The old items-only generator (offline checks). */
+    public static List<BingoItem> generateCard(Random rnd, Env env, int[] perTier, int woodCap) {
+        return generateCard(rnd, env, perTier, Rules.itemsOnly(woodCap), Collections.emptySet());
+    }
+
+    /**
+     * Builds a 25-square card: {@code perTier[t]} squares of tier t (t = 1..4), of which about {@code rules.challenges()}
+     * (spread over the tiers in proportion) are challenges. Only squares {@code env} satisfies, never two sharing a
+     * group or an icon, the caps of {@code rules} kept. Inside a tier, picks are weighted (weight, doubled for squares with a
+     * requirement); squares whose key is in {@code recent} are only used when nothing else fits. Shortfalls in a tier are
+     * filled from the tier below; a card still short relaxes the caps, then the groups.
+     */
+    public static List<BingoItem> generateCard(Random rnd, Env env, int[] perTier, Rules rules, Set<String> recent) {
         List<BingoItem> card = new ArrayList<>(25);
         Set<String> usedGroups = new HashSet<>();
-        int[] woodLeft = {woodCap};
+        int[] caps = {rules.woodCap(), rules.rawCap(), rules.structureCap(), rules.quantityCap()};
         int[] want = new int[5];
         for (int t = 1; t <= 4; t++) want[t] = t < perTier.length ? Math.max(0, perTier[t]) : 0;
         int total = 0;
@@ -505,17 +685,26 @@ public final class BingoItem {
             want[1] += 25 - total;
             if (want[1] < 0) { want[2] += want[1]; want[1] = 0; }
         }
-        int shortfall = 0;
+        int[] cw = challengeShare(want, Math.max(0, Math.min(25, rules.challenges())));
+        int cCarry = 0, iCarry = 0;
         for (int t = 4; t >= 1; t--) {
-            int got = pick(rnd, env, t, want[t] + shortfall, card, usedGroups, woodLeft, recentItems);
-            shortfall = want[t] + shortfall - got;
+            int needC = cw[t] + cCarry;
+            int gotC = pick(rnd, env, CHALLENGES, t, needC, card, usedGroups, caps, recent, false);
+            cCarry = needC - gotC;
+            int needI = want[t] - cw[t] + iCarry;
+            int gotI = pick(rnd, env, POOL, t, needI, card, usedGroups, caps, recent, false);
+            iCarry = needI - gotI;
         }
-        // Still short (easy items ran out): fill from the next tier up, easiest first, then relax groups.
-        for (int t = 1; t <= 4 && card.size() < 25; t++) pick(rnd, env, t, 25 - card.size(), card, usedGroups, woodLeft, recentItems);
+        // Still short (easy squares ran out): fill from the next tier up, easiest first; then relax the caps; then the groups.
+        for (int t = 1; t <= 4 && card.size() < 25; t++) {
+            pick(rnd, env, POOL, t, 25 - card.size(), card, usedGroups, caps, recent, false);
+            pick(rnd, env, CHALLENGES, t, 25 - card.size(), card, usedGroups, caps, recent, false);
+        }
+        for (int t = 1; t <= 4 && card.size() < 25; t++) pick(rnd, env, POOL, t, 25 - card.size(), card, usedGroups, caps, recent, true);
         if (card.size() < 25) {
             for (BingoItem it : POOL) {
                 if (card.size() >= 25) break;
-                if (!card.contains(it) && env.satisfies(it)) card.add(it);
+                if (!card.contains(it) && env.satisfies(it) && !iconUsed(card, it.icon)) card.add(it);
             }
         }
         List<BingoItem> out = new ArrayList<>(card.size());
@@ -524,20 +713,54 @@ public final class BingoItem {
         return out;
     }
 
-    private static int pick(Random rnd, Env env, int tier, int count, List<BingoItem> card, Set<String> usedGroups, int[] woodLeft, Set<Material> recentItems) {
+    /** {@code c} challenges spread over the tiers in proportion to {@code want} (largest remainder). */
+    static int[] challengeShare(int[] want, int c) {
+        int[] cw = new int[5];
+        double[] rem = new double[5];
+        int sum = 0, total = 0;
+        for (int t = 1; t <= 4; t++) total += want[t];
+        if (total <= 0 || c <= 0) return cw;
+        for (int t = 1; t <= 4; t++) {
+            double exact = (double) c * want[t] / total;
+            cw[t] = (int) Math.floor(exact);
+            rem[t] = exact - cw[t];
+            sum += cw[t];
+        }
+        while (sum < c) {
+            int best = 1;
+            for (int t = 2; t <= 4; t++) if (rem[t] > rem[best]) best = t;
+            cw[best]++;
+            rem[best] = -1;
+            sum++;
+        }
+        return cw;
+    }
+
+    private static boolean iconUsed(List<BingoItem> card, Material icon) {
+        for (BingoItem c : card) if (c.icon == icon) return true;
+        return false;
+    }
+
+    private static int pick(Random rnd, Env env, List<BingoItem> source, int tier, int count, List<BingoItem> card, Set<String> usedGroups,
+                            int[] caps, Set<String> recent, boolean ignoreCaps) {
         int got = 0;
         while (got < count && card.size() < 25) {
             List<BingoItem> fresh = new ArrayList<>();
             List<BingoItem> fallback = new ArrayList<>();
             int freshW = 0, fallbackW = 0;
-            for (BingoItem it : POOL) {
-                if (it.tierIn(env) != tier || card.contains(it) || !env.satisfies(it)) continue;
-                if (it.woodOnly && woodLeft[0] <= 0) continue;
+            for (BingoItem it : source) {
+                if (it.tierIn(env) != tier || card.contains(it) || !env.satisfies(it) || iconUsed(card, it.icon)) continue;
+                if (!ignoreCaps) {
+                    if (it.woodOnly && caps[0] <= 0) continue;
+                    if (it.raw && caps[1] <= 0) continue;
+                    if (!it.isChallenge() && it.structureOnly() && caps[2] <= 0) continue;
+                    if (it.amount > 1 && caps[3] <= 0) continue;
+                }
                 boolean clash = false;
                 for (String g : it.groups) if (usedGroups.contains(g)) { clash = true; break; }
                 if (clash) continue;
                 int w = effWeight(it);
-                if (recentItems != null && recentItems.contains(it.icon)) {
+                if (recent != null && recent.contains(it.key())) {
                     fallback.add(it);
                     fallbackW += w;
                 } else {
@@ -553,7 +776,10 @@ public final class BingoItem {
             for (BingoItem it : cands) { r -= effWeight(it); if (r < 0) { chosen = it; break; } }
             card.add(chosen);
             usedGroups.addAll(chosen.groups);
-            if (chosen.woodOnly) woodLeft[0]--;
+            if (chosen.woodOnly) caps[0]--;
+            if (chosen.raw) caps[1]--;
+            if (!chosen.isChallenge() && chosen.structureOnly()) caps[2]--;
+            if (chosen.amount > 1) caps[3]--;
             got++;
         }
         return got;
