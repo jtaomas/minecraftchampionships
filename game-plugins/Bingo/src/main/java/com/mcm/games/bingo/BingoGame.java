@@ -92,6 +92,8 @@ public final class BingoGame implements McmGame, Listener {
     /** Challenge ids on this card (ChallengeTracker only counts these). */
     private final Set<String> cardChallenges = new HashSet<>();
     private final ChallengeTracker challenges;
+    /** Runtime half of the challenge requirements: mobs counted / spawned at their home, bells, shriekers (owner 2026-12-18). */
+    private final Guarantee guarantee;
     private final Map<String, boolean[]> got = new HashMap<>();
     private final Map<String, Set<Integer>> linesDone = new HashMap<>();
     private final Map<String, Boolean> fullCard = new HashMap<>();
@@ -123,6 +125,8 @@ public final class BingoGame implements McmGame, Listener {
         this.finder = new CaveFinder(plugin);
         this.challenges = new ChallengeTracker(this);
         Bukkit.getPluginManager().registerEvents(challenges, plugin);
+        this.guarantee = new Guarantee(plugin);
+        Bukkit.getPluginManager().registerEvents(guarantee, plugin);
         this.teamGlow = new TeamGlow(plugin,
                 () -> ctx == null ? List.<Player>of() : ctx.participants(),
                 p -> sideOf.get(p.getUniqueId()),
@@ -386,7 +390,13 @@ public final class BingoGame implements McmGame, Listener {
 
         Set<String> structures = new LinkedHashSet<>(Env.ALWAYS_STRUCTURES);
         for (AreaLayout.Site s : placed) structures.add(s.kind());
-        env = new Env(layout.biomes, structures, layout.nearBiomes);
+        int minSide = Integer.MAX_VALUE;
+        Map<String, Integer> sizes = new HashMap<>();
+        for (Player p : ctx.participants()) { String sd = sideOf.get(p.getUniqueId()); if (sd != null) sizes.merge(sd, 1, Integer::sum); }
+        for (int n : sizes.values()) minSide = Math.min(minSide, n);
+        if (sizes.isEmpty()) minSide = 0;
+        Set<String> runtime = guarantee.survey(world, layout, placed, BingoWorld.preloadKeys(layout), cfg, minSide, ctx.participants().size());
+        env = new Env(layout.biomes, structures, layout.nearBiomes, runtime);
         Random rnd = ThreadLocalRandom.current();
         Set<String> recent = new HashSet<>();
         for (Set<String> prev : RECENT_CARDS) recent.addAll(prev);
@@ -402,6 +412,8 @@ public final class BingoGame implements McmGame, Listener {
         RECENT_CARDS.addLast(used);
         while (RECENT_CARDS.size() > 2) RECENT_CARDS.removeFirst();
         plugin.getLogger().info("Bingo card env " + env);
+        logDraw();
+        guarantee.ensure(card, false);
         if (cfg.debugTiming) {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < card.size(); i++) sb.append(i).append('=').append(card.get(i).key()).append("(T").append(card.get(i).tier).append(") ");
@@ -646,6 +658,7 @@ public final class BingoGame implements McmGame, Listener {
         worldMgr.donePreparing();
         if (task != null) { task.cancel(); task = null; }
         teamGlow.stop();
+        guarantee.clear();
         phase = Phase.IDLE;
         McmGameContext c = ctx;
         ctx = null;
@@ -722,6 +735,7 @@ public final class BingoGame implements McmGame, Listener {
             publishResultDetail();
         } catch (RuntimeException ignored) { }
         for (Player p : new ArrayList<>(c.participants())) resetPlayer(p);
+        guarantee.clear();
         releaseTickets();
         ctx = null;
         world = null;
@@ -824,6 +838,7 @@ public final class BingoGame implements McmGame, Listener {
         halfSecond = !halfSecond;
         if (halfSecond) return; // the rest runs once per second
         if (phase == Phase.PLAYING && mobBoost != null) mobBoost.second(world, ctx.participants());
+        if (phase == Phase.PLAYING) guarantee.second(openChallenges());
 
         if (phase == Phase.COUNTDOWN) {
             if (countdown > 0) {
@@ -912,6 +927,115 @@ public final class BingoGame implements McmGame, Listener {
             refreshMenus();
             updateSidebar();
             checkEnd();
+        }
+    }
+
+    // ================================================================ challenge requirements: draw log, open squares, admin test card
+
+    /** Console: which challenges are on the card, which could not be drawn here and why, which were eligible but not picked. */
+    private void logDraw() {
+        List<String> drawn = new ArrayList<>(), rejected = new ArrayList<>(), idle = new ArrayList<>();
+        for (BingoItem c : BingoItem.CHALLENGES) {
+            if (cardChallenges.contains(c.challenge)) { drawn.add(c.challenge + "(T" + c.tierIn(env) + ")"); continue; }
+            if (c.off) { rejected.add(c.challenge + " [disabled]"); continue; }
+            List<String> miss = env.missing(c);
+            if (miss.isEmpty()) idle.add(c.challenge);
+            else rejected.add(c.challenge + " [needs " + String.join("; ", miss) + "]");
+        }
+        plugin.getLogger().info("Bingo challenges drawn (" + drawn.size() + "): " + String.join(", ", drawn));
+        plugin.getLogger().info("Bingo challenges rejected (" + rejected.size() + "): " + String.join(", ", rejected));
+        plugin.getLogger().info("Bingo challenges eligible, not drawn (" + idle.size() + "): " + String.join(", ", idle));
+    }
+
+    /** Challenge ids on the card that some side can still complete (Bingo) or nobody has claimed (Lockout). */
+    private Set<String> openChallenges() {
+        Set<String> out = new HashSet<>();
+        for (int i = 0; i < card.size(); i++) {
+            BingoItem it = card.get(i);
+            if (!it.isChallenge()) continue;
+            if (lockout) { if (claimedBy[i] == null) out.add(it.challenge); continue; }
+            for (String side : sideOrder) {
+                boolean[] g = got.get(side);
+                if (g != null && !g[i] && !Boolean.TRUE.equals(fullCard.get(side))) { out.add(it.challenge); break; }
+            }
+        }
+        return out;
+    }
+
+    /** True while this game has a card (countdown or playing). */
+    boolean hasCard() { return (phase == Phase.COUNTDOWN || phase == Phase.PLAYING) && ctx != null && world != null && !card.isEmpty(); }
+
+    /**
+     * Admin (/bingo testcard): replaces the running card with exactly these challenges (even ones this area would not
+     * draw; their mobs are spawned where a home exists) and easy items for the rest; every side starts the new card from zero.
+     */
+    boolean testCard(CommandSender sender, List<String> ids) {
+        if (!hasCard()) { sender.sendMessage(txt("§cNo " + displayName() + " game with a card is running.")); return false; }
+        List<BingoItem> chosen = new ArrayList<>();
+        for (String id : ids) {
+            BingoItem c = BingoItem.challenge(id);
+            if (c == null) { sender.sendMessage(txt("§cUnknown challenge: " + id + " §7(/bingo challenges)")); return false; }
+            if (!chosen.contains(c)) chosen.add(c);
+        }
+        if (chosen.isEmpty() || chosen.size() > 25) { sender.sendMessage(txt("§cGive 1 to 25 challenge ids.")); return false; }
+        List<BingoItem> next = new ArrayList<>(25);
+        Set<Material> icons = EnumSet.noneOf(Material.class);
+        for (BingoItem c : chosen) { next.add(c.resolved(env)); icons.add(c.icon); }
+        List<BingoItem> easy = new ArrayList<>();   // easiest items first (shuffled within a tier), single items only
+        for (int t = 1; t <= 4; t++) {
+            List<BingoItem> tier = new ArrayList<>();
+            for (BingoItem it : BingoItem.POOL) if (it.tierIn(env) == t && it.amount == 1 && env.satisfies(it)) tier.add(it);
+            Collections.shuffle(tier, ThreadLocalRandom.current());
+            easy.addAll(tier);
+        }
+        for (BingoItem it : easy) {
+            if (next.size() >= 25) break;
+            if (icons.add(it.icon)) next.add(it.resolved(env));
+        }
+        if (next.size() < 25) { sender.sendMessage(txt("§cNot enough easy items to fill the card.")); return false; }
+        card = next;
+        cardChallenges.clear();
+        for (BingoItem it : card) if (it.isChallenge()) cardChallenges.add(it.challenge);
+        for (String side : sideOrder) {
+            got.put(side, new boolean[25]);
+            linesDone.put(side, new HashSet<>());
+            fullCard.put(side, false);
+        }
+        completions = new int[25];
+        claimedBy = new String[25];
+        challenges.reset();
+        guarantee.ensure(card, true);
+        List<String> notHere = new ArrayList<>();
+        for (BingoItem c : chosen) {
+            List<String> miss = env.missing(c);
+            if (!miss.isEmpty() || c.off) notHere.add(c.challenge + (c.off ? " [disabled]" : "") + (miss.isEmpty() ? "" : " [" + String.join("; ", miss) + "]"));
+        }
+        plugin.getLogger().info("Bingo test card by " + sender.getName() + ": " + chosen.stream().map(c -> c.challenge).toList()
+                + (notHere.isEmpty() ? "" : "; not normally drawable here: " + notHere));
+        sender.sendMessage(txt("§aTest card set: §f" + chosen.size() + "§a challenge(s) + " + (25 - chosen.size()) + " easy items. Open your card."));
+        if (!notHere.isEmpty()) sender.sendMessage(txt("§eNot normally drawable in this area: §7" + String.join(", ", notHere)));
+        refreshMenus();
+        updateSidebar();
+        return true;
+    }
+
+    /** Admin (/bingo challenges): every challenge id, its tier and requirements; with a game running, whether this area meets them. */
+    void listChallenges(CommandSender sender) {
+        boolean live = hasCard() && env != null;
+        sender.sendMessage(txt("§6Bingo challenges §7(" + BingoItem.CHALLENGES.size() + ")" + (live ? " - in this area:" : "")));
+        for (BingoItem c : BingoItem.CHALLENGES) {
+            List<String> needs = new ArrayList<>();
+            for (int i = 0; i < c.needs.size(); i++) needs.add(c.needName(i));
+            String state = "";
+            if (c.off) state = " §8[disabled]";
+            else if (live) {
+                List<String> miss = env.missing(c);
+                state = cardChallenges.contains(c.challenge) ? " §a[on card]" : miss.isEmpty() ? " §2[ok]" : " §c[missing " + String.join("; ", miss) + "]";
+            }
+            StringBuilder mobs = new StringBuilder();
+            if (live) for (String t : Guarantee.mobTags(c)) mobs.append(" §8").append(guarantee.describe(t));
+            sender.sendMessage(txt(BingoItem.TIER_COLORS[c.baseTier] + c.challenge + " §7T" + c.baseTier + " " + c.name
+                    + (needs.isEmpty() ? "" : " §8needs: " + String.join(", ", needs)) + state + mobs));
         }
     }
 

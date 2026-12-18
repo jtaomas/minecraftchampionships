@@ -97,7 +97,7 @@ public final class CardCheck {
                     System.out.println("SITE OUTSIDE BORDER: " + s + " in " + l.describe()); failures++;
                 }
             }
-            Env env = new Env(l.biomes, structures, l.nearBiomes);
+            Env env = Env.assumingRuntime(l.biomes, structures, l.nearBiomes);   // runtime checks (mobs, bells) assumed to pass
             int pre = AreaLayout.preloadKeys(l).size();
             preSum += pre; preMax = Math.max(preMax, pre); sitesSum += l.sites.size();
             for (int k = 0; k < 4; k++) {

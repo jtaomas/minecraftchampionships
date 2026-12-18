@@ -17,8 +17,18 @@ public class BingoCardTest extends TestCase {
 
     static Env richEnv() {
         List<Biome> all = Arrays.asList(Biome.values());
-        return new Env(all, ALL_STRUCTURES, all);
+        return Env.assumingRuntime(all, ALL_STRUCTURES, all);
     }
+
+    /** Every runtime tag except {@code drop}. */
+    static List<String> runtimeWithout(String... drop) {
+        List<String> t = new ArrayList<>(BingoItem.RUNTIME_TAGS);
+        t.removeAll(Arrays.asList(drop));
+        return t;
+    }
+
+    static final Set<String> WOOD_CHALLENGES = Set.of("fill_composter", "boat_with_mate", "travel_boat", "strip_logs", "hoe_blocks",
+            "tune_note_block", "hook_player", "fish_chicken", "catch_fish", "trade_villager", "bow_kill", "shoot_target", "armor_stand_full");
 
     public void testEveryChallengeIsDetected() {
         Set<String> ids = new HashSet<>();
@@ -98,13 +108,121 @@ public class BingoCardTest extends TestCase {
 
     /** A bare area (plains + mineshafts only): every square must be obtainable there; no village/snow/ocean challenges. */
     public void testChallengesRespectArea() {
-        Env env = new Env(List.of(Biome.PLAINS, Biome.FOREST), Env.ALWAYS_STRUCTURES, List.of(Biome.PLAINS));
+        Env env = Env.assumingRuntime(List.of(Biome.PLAINS, Biome.FOREST), Env.ALWAYS_STRUCTURES, List.of(Biome.PLAINS));
         Set<String> banned = Set.of("kill_iron_golem", "trade_villager", "ring_bell", "shoot_target", "kill_pillager", "freeze",
-                "break_ice", "dolphins_grace", "mining_fatigue", "darkness", "catch_axolotl", "kill_snow_golem", "travel_boat", "catch_fish");
+                "break_ice", "dolphins_grace", "mining_fatigue", "darkness", "catch_axolotl", "kill_snow_golem", "travel_boat", "catch_fish",
+                "visit_biomes", "write_book", "light_portal", "fill_cauldron", "drink_water", "break_panes");
         for (int seed = 0; seed < 300; seed++) {
             List<BingoItem> card = BingoItem.generateCard(new Random(seed), env, MIX, RULES, Set.of());
             check(card, env);
             for (BingoItem it : card) if (it.isChallenge()) assertFalse("needs a missing biome/structure: " + it.challenge, banned.contains(it.challenge));
+        }
+    }
+
+    // ---------------------------------------------------------------- requirement audit 2026-12-18
+
+    /** No trees in the area: nothing that needs planks, sticks, slabs or a boat. */
+    public void testNoTreesNoWoodChallenges() {
+        List<Biome> bare = List.of(Biome.DESERT, Biome.BADLANDS, Biome.ERODED_BADLANDS, Biome.SNOWY_PLAINS, Biome.ICE_SPIKES,
+                Biome.RIVER, Biome.BEACH, Biome.WARM_OCEAN, Biome.LUSH_CAVES, Biome.DRIPSTONE_CAVES);
+        Env env = Env.assumingRuntime(bare, ALL_STRUCTURES, bare);
+        for (String id : WOOD_CHALLENGES) assertFalse(id + " drawable without trees", env.satisfies(BingoItem.challenge(id)));
+        for (int seed = 0; seed < 300; seed++) {
+            for (BingoItem it : BingoItem.generateCard(new Random(seed), env, MIX, RULES, Set.of())) {
+                if (it.isChallenge()) assertFalse("needs wood: " + it.challenge, WOOD_CHALLENGES.contains(it.challenge));
+            }
+        }
+        // one tree biome is enough
+        List<Biome> withForest = new ArrayList<>(bare);
+        withForest.add(Biome.FOREST);
+        Env treed = Env.assumingRuntime(withForest, ALL_STRUCTURES, withForest);
+        assertTrue(treed.satisfies(BingoItem.challenge("strip_logs")));
+    }
+
+    /** "Visit 5 biomes" needs at least 5 biomes in the area (cave biomes count). */
+    public void testVisitBiomesNeedsFiveBiomes() {
+        BingoItem visit = BingoItem.challenge("visit_biomes");
+        List<Biome> four = List.of(Biome.PLAINS, Biome.FOREST, Biome.RIVER, Biome.LUSH_CAVES);
+        Env small = Env.assumingRuntime(four, ALL_STRUCTURES, four);
+        assertFalse(small.satisfies(visit));
+        for (int seed = 0; seed < 300; seed++) {
+            for (BingoItem it : BingoItem.generateCard(new Random(seed), small, MIX, RULES, Set.of())) assertFalse("visit_biomes".equals(it.challenge));
+        }
+        List<Biome> five = new ArrayList<>(four);
+        five.add(Biome.DESERT);
+        assertTrue(Env.assumingRuntime(five, ALL_STRUCTURES, five).satisfies(visit));
+    }
+
+    /** No outpost: no "Kill a Pillager"; an outpost without pillagers that can't be spawned: neither. */
+    public void testPillagerNeedsOutpostAndPillagers() {
+        BingoItem kill = BingoItem.challenge("kill_pillager");
+        List<Biome> all = Arrays.asList(Biome.values());
+        List<String> noOutpost = new ArrayList<>(ALL_STRUCTURES);
+        noOutpost.remove("pillager_outpost");
+        Env env = Env.assumingRuntime(all, noOutpost, all);
+        assertFalse(env.satisfies(kill));
+        for (int seed = 0; seed < 300; seed++) {
+            for (BingoItem it : BingoItem.generateCard(new Random(seed), env, MIX, RULES, Set.of())) assertFalse("kill_pillager".equals(it.challenge));
+        }
+        assertFalse(new Env(all, ALL_STRUCTURES, all, runtimeWithout("m:pillager")).satisfies(kill));
+        assertTrue(new Env(all, ALL_STRUCTURES, all, BingoItem.RUNTIME_TAGS).satisfies(kill));
+    }
+
+    /** Every runtime tag a challenge requires on its own really gates it (removing the tag makes the challenge undrawable). */
+    public void testRuntimeTagsGate() {
+        List<Biome> all = Arrays.asList(Biome.values());
+        for (BingoItem c : BingoItem.CHALLENGES) {
+            for (Set<String> need : c.needs) {
+                if (need.size() != 1) continue;
+                String t = need.iterator().next();
+                if (!BingoItem.RUNTIME_TAGS.contains(t)) continue;
+                assertFalse(c.challenge + " without " + t, new Env(all, ALL_STRUCTURES, all, runtimeWithout(t)).satisfies(c));
+            }
+        }
+        // poison: a cave spider spawner, a pufferfish ocean, or edible food
+        BingoItem poison = BingoItem.challenge("get_poisoned");
+        List<Biome> land = List.of(Biome.PLAINS, Biome.FOREST, Biome.RIVER, Biome.DESERT, Biome.TAIGA);
+        assertFalse(new Env(land, ALL_STRUCTURES, land, runtimeWithout("r:cave_spider_spawner", "a:eat_effects")).satisfies(poison));
+        assertTrue(new Env(land, ALL_STRUCTURES, land, List.of("r:cave_spider_spawner")).satisfies(poison));
+        List<Biome> warm = new ArrayList<>(land);
+        warm.add(Biome.WARM_OCEAN);
+        assertTrue(new Env(warm, ALL_STRUCTURES, warm, List.of()).satisfies(poison));
+        // solo sides: no boat with a teammate; a lone player: nobody to hook or share with
+        assertFalse(new Env(all, ALL_STRUCTURES, all, runtimeWithout("a:teammates")).satisfies(BingoItem.challenge("boat_with_mate")));
+        assertFalse(new Env(all, ALL_STRUCTURES, all, runtimeWithout("a:others")).satisfies(BingoItem.challenge("hook_player")));
+        assertFalse(new Env(all, ALL_STRUCTURES, all, runtimeWithout("a:hostiles")).satisfies(BingoItem.challenge("slay_hostiles")));
+    }
+
+    /** Every mob tag has a spawn spec with a home; biome homes list biomes. */
+    public void testEveryMobTagHasASpec() {
+        for (String t : BingoItem.RUNTIME_TAGS) {
+            if (!t.startsWith("m:")) continue;
+            Guarantee.Spec s = Guarantee.spec(t);
+            assertNotNull("no spawn spec for " + t, s);
+            if (s.home() == Guarantee.Home.LAND || s.home() == Guarantee.Home.WATER) assertFalse("no biomes for " + t, s.biomes().isEmpty());
+            assertTrue(s.spawnN() >= s.min());
+        }
+        for (Guarantee.Spec s : Guarantee.SPECS) assertTrue("spec not a runtime tag: " + s.tag(), BingoItem.RUNTIME_TAGS.contains(s.tag()));
+    }
+
+    /** What gets spawned after the draw: only mobs that are missing, and for an any-of requirement only if nothing else meets it. */
+    public void testSpawnPlan() {
+        BingoItem kill = BingoItem.challenge("kill_pillager");
+        Set<String> spawnable = Set.of("m:pillager", "m:dolphin", "m:elder_guardian");
+        assertEquals(Set.of("m:pillager"), Guarantee.spawnPlan(kill, Set.of("s:pillager_outpost"), spawnable));
+        assertEquals(Set.of(), Guarantee.spawnPlan(kill, Set.of("s:pillager_outpost", "m:pillager"), spawnable));
+        BingoItem effect = BingoItem.challenge("status_effect");
+        assertEquals(Set.of(), Guarantee.spawnPlan(effect, Set.of("r:cave_spider_spawner"), spawnable));
+        assertEquals(1, Guarantee.spawnPlan(effect, Set.of(), spawnable).size());
+        assertEquals(Set.of("m:pillager"), Guarantee.mobTags(kill));
+    }
+
+    /** Disabled challenges (snow golem: pumpkins are not guaranteed) are never drawn. */
+    public void testDisabledNeverDrawn() {
+        assertTrue(BingoItem.challenge("kill_snow_golem").off);
+        Env env = richEnv();
+        for (int seed = 0; seed < 500; seed++) {
+            for (BingoItem it : BingoItem.generateCard(new Random(seed), env, MIX, RULES, Set.of())) assertFalse(it.off);
         }
     }
 

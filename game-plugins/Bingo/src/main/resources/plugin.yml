@@ -8,6 +8,12 @@ commands:
   top:
     description: Teleport to the surface above you (Bingo games only)
     usage: /top
+  bingo:
+    description: Bingo admin - list challenge ids, put chosen challenges on the running card
+    usage: /bingo <challenges|testcard <challenge_id...>>
+    permission: mcm.bingo.admin
 permissions:
   mcmbingo.top:
     default: true
+  mcm.bingo.admin:
+    default: op

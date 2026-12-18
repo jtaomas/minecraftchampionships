@@ -39,6 +39,10 @@ public final class BingoItem {
     public boolean woodOnly;
     public boolean anyVariant;
     public final List<Set<String>> needs = new ArrayList<>();
+    /** Player/admin-facing name of each entry of {@link #needs} (same order), for logs and /bingo challenges. */
+    final List<String> needNames = new ArrayList<>();
+    /** Challenges only: never drawn (not guaranteed achievable); /bingo testcard can still put it on a card. */
+    public boolean off;
     public String hint;
     /** True: one tier harder than {@link #tier} unless every requirement is met by a biome near the start. */
     public boolean dyn;
@@ -83,6 +87,8 @@ public final class BingoItem {
         this.woodOnly = o.woodOnly;
         this.anyVariant = o.anyVariant;
         this.needs.addAll(o.needs);
+        this.needNames.addAll(o.needNames);
+        this.off = o.off;
         this.hint = o.hint;
         this.dyn = o.dyn;
         this.challenge = o.challenge;
@@ -91,6 +97,9 @@ public final class BingoItem {
     }
 
     public boolean isChallenge() { return challenge != null; }
+
+    /** Name of requirement {@code i} of {@link #needs}. */
+    public String needName(int i) { return i < needNames.size() ? needNames.get(i) : String.join("|", new TreeSet<>(needs.get(i))); }
 
     /** Unique id of this pool entry (recent-card memory, duplicate checks): material, "3x" quantity, or "c:" challenge. */
     public String key() {
@@ -180,6 +189,7 @@ public final class BingoItem {
     private BingoItem n(String name) { this.name = name; return this; }
     private BingoItem need(Set<String> anyOf, String hint) {
         needs.add(anyOf);
+        needNames.add(hint);
         if (this.hint == null) this.hint = hint;
         return this;
     }
@@ -199,6 +209,7 @@ public final class BingoItem {
             t.addAll(other.tags);
             return new Req(Set.copyOf(t), hint + " or " + other.hint);
         }
+        Req named(String h) { return new Req(tags, h); }
     }
 
     static Req biomes(String hint, Biome... bs) {
@@ -579,6 +590,48 @@ public final class BingoItem {
     static final Req ICE_B = biomes("Ice Spikes or a frozen river/ocean", ICE_SPIKES, FROZEN_RIVER, FROZEN_OCEAN, DEEP_FROZEN_OCEAN);
     static final Req DOLPHINS = biomes("Ocean (dolphins; not cold)", OCEAN, DEEP_OCEAN, LUKEWARM_OCEAN, DEEP_LUKEWARM_OCEAN, WARM_OCEAN);
 
+    // ---- challenge requirements added 2026-12-18 (every drawn challenge must be doable in this world in a 10-minute game)
+    /** Any tree: logs for planks, sticks, slabs, boats (the kit has no wood). */
+    static final Req WOOD = OAK.or(BIRCH).or(SPRUCE).or(DARK_OAK).or(ACACIA).or(JUNGLE_B).or(CHERRY).or(MANGROVE)
+            .or(biomes("trees", AreaLayout.TREE_BIOMES.toArray(new Biome[0]))).named("Trees (wood)");
+    static Req fact(String tag, String hint) { return new Req(Set.of(tag), hint); }
+    /** The area has at least {@link #BIOMES} biomes (Env adds it from the biome count). */
+    static final Req MANY_BIOMES = fact(Env.MANY_BIOMES, BIOMES + "+ biomes in the area");
+    /** Natural hostile spawning is on (world.mob-spawning): zombies, skeletons (bones, arrows), spiders (string), creepers. */
+    static final Req HOSTILE = fact("a:hostiles", "Hostile mob spawning on");
+    /** Every side has at least two players (boat with a teammate). */
+    static final Req TEAMMATES = fact("a:teammates", "Every side has 2+ players");
+    /** At least two players in the game (share a flower, hook a player). */
+    static final Req OTHERS = fact("a:others", "2+ players in the game");
+    /** Food can be eaten (Saturation kit off): spider eyes, pufferfish, rotten flesh give effects. */
+    static final Req CAN_EAT = fact("a:eat_effects", "Food can be eaten (no Saturation) and hostiles spawn");
+    static final Req R_BELL = fact("r:bell", "A bell found in a placed village");
+    static final Req SHRIEKER = fact("r:shrieker", "A warden-summoning shrieker found in the Ancient City");
+    static final Req SPIDER_SPAWNER = fact("r:cave_spider_spawner", "A cave spider spawner found in a loaded mineshaft");
+    // mobs: there (counted in the preloaded chunks) or spawned at their home after the draw, see Guarantee
+    static final Req M_PILLAGER = fact("m:pillager", "Pillagers at the outpost");
+    static final Req M_GOLEM = fact("m:iron_golem", "An iron golem at the village");
+    static final Req M_VILLAGER = fact("m:villager", "Villagers at the village");
+    static final Req M_HORSE = fact("m:horse", "Horses");
+    static final Req M_WOLF = fact("m:wolf", "Wolves");
+    static final Req M_SHEEP = fact("m:sheep", "Sheep");
+    static final Req M_COW = fact("m:cow", "Cows");
+    static final Req M_CHICKEN = fact("m:chicken", "Chickens");
+    static final Req M_DOLPHIN = fact("m:dolphin", "Dolphins");
+    static final Req M_SQUID = fact("m:squid", "Squid");
+    static final Req M_AXOLOTL = fact("m:axolotl", "Axolotls in lush-cave water");
+    static final Req M_BAT = fact("m:bat", "Bats in a cave");
+    static final Req M_ELDER = fact("m:elder_guardian", "Elder guardian at the monument");
+    /** Poison without eating (the Saturation kit keeps hunger full): a cave spider bite, a pufferfish sting, or eating if allowed. */
+    static final Req POISON_SRC = SPIDER_SPAWNER.or(PUFFER).or(CAN_EAT).named("Cave spider spawner, pufferfish or edible food");
+    /** Any status effect besides the kit's. */
+    static final Req EFFECT_SRC = POISON_SRC.or(M_ELDER).or(SHRIEKER).or(M_DOLPHIN).named("Poison source, elder guardian, shrieker or dolphin");
+
+    /** Every runtime tag a challenge can need (an offline estimate assumes them all, see {@link Env#assumingRuntime}). */
+    public static final List<String> RUNTIME_TAGS = List.of("a:hostiles", "a:teammates", "a:others", "a:eat_effects", "r:bell", "r:shrieker",
+            "r:cave_spider_spawner", "m:pillager", "m:iron_golem", "m:villager", "m:horse", "m:wolf", "m:sheep", "m:cow", "m:chicken",
+            "m:dolphin", "m:squid", "m:axolotl", "m:bat", "m:elder_guardian");
+
     /** Challenge squares. Completed by {@link ChallengeTracker} (one player of the side does it), never by inventory. */
     public static final List<BingoItem> CHALLENGES = new ArrayList<>();
 
@@ -589,64 +642,96 @@ public final class BingoItem {
     }
 
     /** {@code need} for a challenge, keeping its own "how" text (an item's hint is the requirement's "where"). */
-    private BingoItem cneed(Req r) { needs.add(r.tags); return this; }
+    private BingoItem cneed(Req r) { needs.add(r.tags); needNames.add(r.hint); return this; }
+    /** Not drawn (see {@link #off}). */
+    private BingoItem off() { off = true; return this; }
 
     static {
+        // Requirements audited 2026-12-18 (owner: every challenge that can be drawn must be doable in that world in 10 minutes).
+        // Kit: netherite pickaxe/axe/shovel, Speed, Saturation (hunger stays full, so food can't be eaten), Cave Finder, /top.
+        // Iron, coal, gravel/flint, redstone, lapis, diamonds, lava and mineshafts are in every area's caves; everything else is
+        // declared. m:/r:/a: tags are checked in the world at the draw (Guarantee), which also spawns missing mobs at their home.
+
         // ======================= tier 1: easy
         ch(1, "place_high", PHANTOM_MEMBRANE, "Place a block at y " + PLACE_HIGH_Y + " or higher", "Pillar up (F3 shows your y)").g("c_height");
         ch(1, "place_low", DEEPSLATE_BRICKS, "Place a block below y " + PLACE_LOW_Y, "Dig down into the deepslate and place any block").g("c_dig");
-        ch(1, "fill_composter", BONE_MEAL, "Fill a Composter", "Craft one (7 wooden slabs), right-click seeds, saplings or leaves into it until full").g("composter");
-        ch(1, "slay_hostiles", ZOMBIE_HEAD, "Slay " + HOSTILES + " hostile mobs", "Caves are full of them (one player)").g("c_hostile");
-        ch(1, "boat_with_mate", OAK_BOAT, "Sit in a boat with a teammate", "Place a boat (works on land) and both get in").g("c_boat");
-        ch(1, "travel_boat", SPRUCE_BOAT, "Travel " + BOAT_BLOCKS + " blocks in a boat", "Row along a river or ocean").g("c_boat").cneed(WATER).dyn();
-        ch(1, "share_flower", POPPY, "Share a flower with another player", "Drop (Q) any flower and let another player pick it up").g("c_flower_share").cneed(FARM.or(PLAINS_FLOWERS));
-        ch(1, "strip_logs", STRIPPED_OAK_LOG, "Strip " + STRIP_LOGS + " logs", "Right-click logs with an axe (one player)").g("c_strip");
-        ch(1, "hoe_blocks", STONE_HOE, "Hoe " + HOE_BLOCKS + " blocks", "Right-click grass or dirt with a hoe (one player)").g("c_hoe");
-        ch(1, "breed_animals", WHEAT, "Breed two animals", "Seeds for chickens, wheat for cows and sheep, carrots for pigs").g("c_breed").cneed(FARM).dyn();
-        ch(1, "kill_chickens", EGG, "Defeat " + CHICKENS + " chickens", "One player").g("c_chicken").cneed(FARM).dyn();
-        ch(1, "visit_biomes", MAP, "Visit " + BIOMES + " different biomes", "Each player counts their own (cave biomes count)").g("c_biomes");
+        ch(1, "fill_composter", BONE_MEAL, "Fill a Composter", "Craft one (7 wooden slabs), right-click seeds, saplings or leaves into it until full")
+                .g("composter").cneed(WOOD);
+        ch(1, "slay_hostiles", ZOMBIE_HEAD, "Slay " + HOSTILES + " hostile mobs", "Caves are full of them (one player)").g("c_hostile").cneed(HOSTILE);
+        ch(1, "boat_with_mate", OAK_BOAT, "Sit in a boat with a teammate", "Place a boat (works on land) and both get in").g("c_boat")
+                .cneed(WOOD).cneed(TEAMMATES);
+        ch(1, "travel_boat", SPRUCE_BOAT, "Travel " + BOAT_BLOCKS + " blocks in a boat", "Row along a river or ocean").g("c_boat").cneed(WOOD).cneed(WATER).dyn();
+        ch(1, "share_flower", POPPY, "Share a flower with another player", "Drop (Q) any flower and let another player pick it up").g("c_flower_share")
+                .cneed(FARM.or(PLAINS_FLOWERS)).cneed(OTHERS);
+        ch(1, "strip_logs", STRIPPED_OAK_LOG, "Strip " + STRIP_LOGS + " logs", "Right-click logs with an axe (one player)").g("c_strip").cneed(WOOD);
+        ch(1, "hoe_blocks", STONE_HOE, "Hoe " + HOE_BLOCKS + " blocks", "Right-click grass or dirt with a hoe (one player)").g("c_hoe").cneed(WOOD);
+        ch(1, "breed_animals", WHEAT, "Breed two animals", "Seeds (break grass) for chickens; wheat for cows and sheep, carrots for pigs").g("c_breed")
+                .cneed(FARM).cneed(M_CHICKEN).dyn();
+        ch(1, "kill_chickens", EGG, "Defeat " + CHICKENS + " chickens", "One player").g("c_chicken").cneed(FARM).cneed(M_CHICKEN).dyn();
+        ch(1, "visit_biomes", MAP, "Visit " + BIOMES + " different biomes", "Each player counts their own (cave biomes count)").g("c_biomes").cneed(MANY_BIOMES);
         ch(1, "drink_water", POTION, "Stay hydrated", "Fill a glass bottle with water and drink it").g("c_bottle").cneed(GLASS_SRC).cneed(WATER).dyn();
 
         // ======================= tier 2: medium
         ch(2, "touch_bedrock", BEDROCK, "Touch Bedrock", "Dig to the bottom of the world and stand on (or hit) bedrock").g("c_dig");
-        ch(2, "tune_note_block", NOTE_BLOCK, "Tune a Note Block", "Planks + redstone; right-click it").g("redstone");
-        ch(2, "drink_milk", MILK_BUCKET, "Drink Milk", "Bucket (3 iron) on a cow, then drink it").g("milk").cneed(MILK).dyn();
-        ch(2, "get_poisoned", POISONOUS_POTATO, "Get poisoned", "Cave spiders (mineshafts), a pufferfish, or stew made with Lily of the Valley").g("c_poison");
-        ch(2, "status_effect", SUSPICIOUS_STEW, "Get a status effect", "Anything but the kit's Speed and Saturation: e.g. suspicious stew, a pufferfish").g("c_effect");
+        ch(2, "tune_note_block", NOTE_BLOCK, "Tune a Note Block", "8 planks + redstone (deep caves); right-click it").g("redstone").cneed(WOOD);
+        ch(2, "drink_milk", MILK_BUCKET, "Drink Milk", "Bucket (3 iron) on a cow, then drink it").g("milk").cneed(MILK).cneed(M_COW).dyn();
+        ch(2, "get_poisoned", POISONOUS_POTATO, "Get poisoned", "Get bitten by a cave spider (mineshaft spawners) or stung by a pufferfish")
+                .g("c_poison").cneed(POISON_SRC);
+        ch(2, "status_effect", SUSPICIOUS_STEW, "Get a status effect",
+                "Anything but the kit's Speed and Saturation: a cave spider bite, a pufferfish sting, a dolphin, an elder guardian").g("c_effect").cneed(EFFECT_SRC);
         ch(2, "freeze", BLUE_ICE, "Freeze in Powder Snow", "Stand in powder snow (groves, snowy slopes) until you take damage").g("c_powder").cneed(POWDER).dyn();
-        ch(2, "tame_horse", SADDLE, "Tame a Horse", "Empty hand, right-click a horse or donkey until it stops bucking").g("c_tame").cneed(HORSES).dyn();
-        ch(2, "tame_wolf", WOLF_SPAWN_EGG, "Tame a Wolf", "Feed it bones").g("c_tame").cneed(WOLVES).dyn();
-        ch(2, "kill_iron_golem", IRON_GOLEM_SPAWN_EGG, "Kill an Iron Golem", "Villages have them").g("c_golem").cneed(VILLAGE);
-        ch(2, "hook_player", FISHING_ROD, "Hook another player with a Fishing Rod", "Cast at a player and reel in").g("c_rod");
-        ch(2, "fish_chicken", CHICKEN_SPAWN_EGG, "Fish a Chicken", "Hook a chicken with a fishing rod and reel in").g("c_rod").cneed(FARM);
-        ch(2, "catch_fish", Material.COD, "Catch a fish", "Fishing rod in any water").g("c_fish").cneed(WATER).dyn();
+        ch(2, "tame_horse", SADDLE, "Tame a Horse", "Empty hand, right-click a horse or donkey until it stops bucking").g("c_tame").cneed(HORSES).cneed(M_HORSE).dyn();
+        ch(2, "tame_wolf", WOLF_SPAWN_EGG, "Tame a Wolf", "Feed it bones (skeletons in caves)").g("c_tame").cneed(WOLVES).cneed(M_WOLF).cneed(HOSTILE).dyn();
+        ch(2, "kill_iron_golem", IRON_GOLEM_SPAWN_EGG, "Kill an Iron Golem", "Every village has one by its bell").g("c_golem").cneed(VILLAGE).cneed(M_GOLEM);
+        ch(2, "hook_player", FISHING_ROD, "Hook another player with a Fishing Rod", "Rod = 3 sticks + 2 string (spiders); cast at a player and reel in")
+                .g("c_rod").cneed(WOOD).cneed(HOSTILE).cneed(OTHERS);
+        ch(2, "fish_chicken", CHICKEN_SPAWN_EGG, "Fish a Chicken", "Hook a chicken with a fishing rod and reel in").g("c_rod")
+                .cneed(WOOD).cneed(HOSTILE).cneed(FARM).cneed(M_CHICKEN);
+        ch(2, "catch_fish", Material.COD, "Catch a fish", "Fishing rod in any water").g("c_fish").cneed(WOOD).cneed(HOSTILE).cneed(WATER).dyn();
         ch(2, "travel_minecart", MINECART, "Travel " + MINECART_BLOCKS + " blocks in a Minecart", "Mineshafts have rails; a minecart is 5 iron").g("c_minecart");
         ch(2, "six_flowers", DANDELION, "Have " + FLOWERS + " different flowers in your hotbar", "Plains, meadows and flower forests have the most").g("c_flowers").cneed(PLAINS_FLOWERS).dyn();
-        ch(2, "break_panes", GLASS_PANE, "Smash " + GLASS_PANES + " Glass Panes", "Village windows, or craft them from glass (one player)").g("c_glass").cneed(GLASS_SRC.or(VILLAGE));
+        // owner audit 2026-12-18: village windows are not in every village variant, so the panes are crafted (sand -> glass)
+        ch(2, "break_panes", GLASS_PANE, "Smash " + GLASS_PANES + " Glass Panes", "Craft them from 6 glass (sand in a furnace), place and break them (one player)")
+                .g("c_glass").cneed(GLASS_SRC);
         ch(2, "break_ice", ICE, "Break " + ICE_BLOCKS + " Ice blocks", "Ice, packed or blue ice (one player)").g("c_ice").cneed(ICE_B).dyn();
-        ch(2, "trade_villager", EMERALD, "Trade with a Villager", "Fletchers buy sticks, farmers buy crops").g("c_trade").cneed(VILLAGE);
+        ch(2, "trade_villager", EMERALD, "Trade with a Villager", "Fletchers buy 32 sticks, farmers buy wheat, potatoes or carrots").g("c_trade")
+                .cneed(VILLAGE).cneed(M_VILLAGER).cneed(WOOD);
         ch(2, "fill_cauldron", CAULDRON, "Fill a Cauldron with water", "Empty a water bucket into a cauldron").g("c_cauldron").cneed(WATER);
-        ch(2, "ignite_creeper", CREEPER_HEAD, "Manually ignite a Creeper", "Right-click a creeper with flint and steel, then run").g("c_creeper");
-        ch(2, "shear_sheep", WHITE_WOOL, "Shear a Sheep", "Shears are 2 iron").g("c_shear").cneed(SHEEP).dyn();
-        ch(2, "bow_kill", SPECTRAL_ARROW, "Kill a mob with an arrow", "Bow or crossbow, any mob").g("c_bow");
-        ch(2, "punch_bat", BAT_SPAWN_EGG, "Punch a Bat", "Bats fly in dark caves").g("c_bat");
-        ch(2, "ring_bell", BELL, "Ring a Bell", "Every village has one in its centre").g("c_bell").cneed(VILLAGE);
-        ch(2, "kill_pillager", PILLAGER_SPAWN_EGG, "Kill a Pillager", "At the Pillager Outpost").g("c_pillager").cneed(OUTPOST);
+        ch(2, "ignite_creeper", CREEPER_HEAD, "Manually ignite a Creeper", "Right-click a creeper with flint and steel, then run").g("c_creeper").cneed(HOSTILE);
+        ch(2, "shear_sheep", WHITE_WOOL, "Shear a Sheep", "Shears are 2 iron").g("c_shear").cneed(SHEEP).cneed(M_SHEEP).dyn();
+        ch(2, "bow_kill", SPECTRAL_ARROW, "Kill a mob with an arrow", "Bow (3 string + 3 sticks), arrows from skeletons; any mob").g("c_bow")
+                .cneed(WOOD).cneed(HOSTILE);
+        ch(2, "punch_bat", BAT_SPAWN_EGG, "Punch a Bat", "Bats fly in dark caves").g("c_bat").cneed(M_BAT);
+        ch(2, "ring_bell", BELL, "Ring a Bell", "Every village has one in its centre").g("c_bell").cneed(VILLAGE).cneed(R_BELL);
+        ch(2, "kill_pillager", PILLAGER_SPAWN_EGG, "Kill a Pillager", "At the Pillager Outpost").g("c_pillager").cneed(OUTPOST).cneed(M_PILLAGER);
 
         // ======================= tier 3: hard
-        ch(3, "shoot_target", TARGET, "Shoot a Target block with an Arrow", "Target = hay bale + 4 redstone").g("c_target").cneed(VILLAGE);
-        ch(3, "kill_snow_golem", CARVED_PUMPKIN, "Kill a Snow Golem", "Build one: 2 snow blocks + a carved pumpkin (shear a pumpkin)").g("c_golem").cneed(SNOWY);
-        ch(3, "armor_stand_full", ARMOR_STAND, "Give an Armor Stand all armor pieces", "Helmet, chestplate, leggings and boots (any material)").g("armor_stand", "c_armor");
+        ch(3, "shoot_target", TARGET, "Shoot a Target block with an Arrow", "Target = hay bale (villages) + 4 redstone; bow and arrows")
+                .g("c_target").cneed(VILLAGE).cneed(WOOD).cneed(HOSTILE);
+        // owner audit 2026-12-18: a carved pumpkin needs a pumpkin patch (about 1 per 300 chunks), not findable for sure in 10 minutes
+        ch(3, "kill_snow_golem", CARVED_PUMPKIN, "Kill a Snow Golem", "Build one: 2 snow blocks + a carved pumpkin (shear a pumpkin)").g("c_golem")
+                .cneed(SNOWY).off();
+        ch(3, "armor_stand_full", ARMOR_STAND, "Give an Armor Stand all armor pieces", "Helmet, chestplate, leggings and boots (any material)")
+                .g("armor_stand", "c_armor").cneed(WOOD);
         ch(3, "wear_armor", IRON_CHESTPLATE, "Wear a full set of armor", "Helmet, chestplate, leggings and boots, any material").g("c_armor");
-        ch(3, "dolphins_grace", DOLPHIN_SPAWN_EGG, "Get Dolphin's Grace", "Swim next to a dolphin").g("c_dolphin").cneed(DOLPHINS).dyn();
-        ch(3, "mining_fatigue", PRISMARINE_SHARD, "Get Mining Fatigue", "Elder guardians at the Ocean Monument").g("monument").cneed(MONUMENT);
-        ch(3, "darkness", SCULK_SHRIEKER, "Receive Darkness", "Set off a sculk shrieker in the Ancient City").g("city").cneed(CITY);
-        ch(3, "catch_axolotl", AXOLOTL_BUCKET, "Catch an Axolotl", "Water bucket on an axolotl in a lush cave").g("c_axolotl").cneed(LUSH);
-        ch(3, "write_book", WRITABLE_BOOK, "Write in a Book and Quill", "Book + ink sac + feather; write anything and click Done").g("c_book").cneed(FARM).cneed(WATER).cneed(SQUID);
+        ch(3, "dolphins_grace", DOLPHIN_SPAWN_EGG, "Get Dolphin's Grace", "Swim next to a dolphin").g("c_dolphin").cneed(DOLPHINS).cneed(M_DOLPHIN).dyn();
+        ch(3, "mining_fatigue", PRISMARINE_SHARD, "Get Mining Fatigue", "Swim within 50 blocks of the Ocean Monument's elder guardian").g("monument")
+                .cneed(MONUMENT).cneed(M_ELDER);
+        ch(3, "darkness", SCULK_SHRIEKER, "Receive Darkness", "Set off a sculk shrieker in the Ancient City").g("city").cneed(CITY).cneed(SHRIEKER);
+        ch(3, "catch_axolotl", AXOLOTL_BUCKET, "Catch an Axolotl", "Water bucket on an axolotl in a lush cave").g("c_axolotl").cneed(LUSH).cneed(M_AXOLOTL);
+        ch(3, "write_book", WRITABLE_BOOK, "Write in a Book and Quill", "Book (3 paper + leather) + ink sac (squid) + feather; write anything, click Done")
+                .g("c_book").cneed(FARM).cneed(WATER).cneed(SQUID).cneed(M_SQUID).cneed(M_COW).cneed(M_CHICKEN);
 
         // ======================= tier 4: very hard
-        ch(4, "light_portal", CRYING_OBSIDIAN, "Light a Nether Portal", "10 obsidian (water on lava, netherite pickaxe) + flint and steel").g("obsidian");
-        ch(4, "enchant_item", ENCHANTED_BOOK, "Enchant an item", "Enchanting table: 2 diamonds, 4 obsidian, a book").g("enchant").cneed(FARM).cneed(WATER);
+        ch(4, "light_portal", CRYING_OBSIDIAN, "Light a Nether Portal", "10 obsidian (water on lava, netherite pickaxe) + flint and steel").g("obsidian").cneed(WATER);
+        ch(4, "enchant_item", ENCHANTED_BOOK, "Enchant an item", "Enchanting table: 2 diamonds, 4 obsidian, a book; lapis from deep caves")
+                .g("enchant").cneed(FARM).cneed(WATER).cneed(M_COW);
+    }
+
+    /** The challenge with id {@code id}, or null. */
+    public static BingoItem challenge(String id) {
+        for (BingoItem c : CHALLENGES) if (c.challenge.equals(id)) return c;
+        return null;
     }
 
     /** Points per tier, index 1..4 (filled from config by the game). */
@@ -749,7 +834,7 @@ public final class BingoItem {
             List<BingoItem> fallback = new ArrayList<>();
             int freshW = 0, fallbackW = 0;
             for (BingoItem it : source) {
-                if (it.tierIn(env) != tier || card.contains(it) || !env.satisfies(it) || iconUsed(card, it.icon)) continue;
+                if (it.off || it.tierIn(env) != tier || card.contains(it) || !env.satisfies(it) || iconUsed(card, it.icon)) continue;
                 if (!ignoreCaps) {
                     if (it.woodOnly && caps[0] <= 0) continue;
                     if (it.raw && caps[1] <= 0) continue;

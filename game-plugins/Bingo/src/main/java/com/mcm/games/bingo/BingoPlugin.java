@@ -4,8 +4,14 @@ import com.mcm.api.McmApi;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 
 public final class BingoPlugin extends JavaPlugin {
     private BingoWorld world;
@@ -42,6 +48,41 @@ public final class BingoPlugin extends JavaPlugin {
                 return true;
             });
         }
+
+        // Admin: /bingo challenges | /bingo testcard <id...> (owner 2026-12-18: tick every challenge off by hand)
+        PluginCommand bc = getCommand("bingo");
+        if (bc != null) {
+            bc.setExecutor((sender, cmd, label, args) -> { bingoCommand(sender, label, args); return true; });
+            bc.setTabCompleter((sender, cmd, label, args) -> bingoTab(args));
+        }
+    }
+
+    private void bingoCommand(CommandSender sender, String label, String[] args) {
+        String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        BingoGame live = bingo.hasCard() ? bingo : lockout.hasCard() ? lockout : bingo;
+        switch (sub) {
+            case "challenges" -> live.listChallenges(sender);
+            case "testcard" -> {
+                if (args.length < 2) { sender.sendMessage(BingoGame.txt("§cUsage: /" + label + " testcard <challenge_id...>")); return; }
+                live.testCard(sender, Arrays.asList(args).subList(1, args.length));
+            }
+            default -> sender.sendMessage(BingoGame.txt("§7/" + label + " challenges §8- list challenge ids\n§7/" + label
+                    + " testcard <id...> §8- replace the running card with these challenges (+ easy items)"));
+        }
+    }
+
+    private List<String> bingoTab(String[] args) {
+        List<String> out = new ArrayList<>();
+        if (args.length <= 1) {
+            String p = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+            for (String s : List.of("challenges", "testcard")) if (s.startsWith(p)) out.add(s);
+            return out;
+        }
+        if (!args[0].equalsIgnoreCase("testcard")) return out;
+        String p = args[args.length - 1].toLowerCase(Locale.ROOT);
+        List<String> already = Arrays.asList(args).subList(1, args.length - 1);
+        for (BingoItem c : BingoItem.CHALLENGES) if (c.challenge.startsWith(p) && !already.contains(c.challenge)) out.add(c.challenge);
+        return out;
     }
 
     /** Re-reads config.yml (each game start). */

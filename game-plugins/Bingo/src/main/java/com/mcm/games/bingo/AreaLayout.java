@@ -33,6 +33,11 @@ public final class AreaLayout {
     public final Set<Biome> biomes;
     /** The part of {@link #biomes} with real area within {@link #NEAR_RADIUS} blocks of the start (walkable in about half a minute). */
     public final Set<Biome> nearBiomes;
+    /**
+     * Census sample points (x, z; one per 24x24 blocks) of every area biome, water biomes included: where the game can put a
+     * mob a challenge needs (horses in plains, dolphins in a warm ocean, ...). Empty for a layout built without a census.
+     */
+    public final Map<Biome, List<int[]>> biomeSamples;
     private final long warpSeed;
 
     /** Radius around the start that counts as "near" for easy items. */
@@ -40,8 +45,10 @@ public final class AreaLayout {
     /** Census samples (24x24 blocks each) a biome needs inside that radius to count as near. */
     static final int NEAR_MIN_SAMPLES = 5;
 
-    private AreaLayout(int index, int cx, int cz, int half, List<Cell> cells, List<Site> sites, Set<Biome> biomes, Set<Biome> nearBiomes, long warpSeed) {
+    private AreaLayout(int index, int cx, int cz, int half, List<Cell> cells, List<Site> sites, Set<Biome> biomes, Set<Biome> nearBiomes,
+                       Map<Biome, List<int[]>> biomeSamples, long warpSeed) {
         this.nearBiomes = nearBiomes;
+        this.biomeSamples = biomeSamples;
         this.index = index;
         this.cx = cx;
         this.cz = cz;
@@ -270,11 +277,12 @@ public final class AreaLayout {
             cells.add(new Cell(cx + Math.cos(a) * r, cz + Math.sin(a) * r, chosen.get(4 + i), under, false));
         }
 
-        AreaLayout pre = new AreaLayout(index, cx, cz, half, List.copyOf(cells), List.of(), Set.of(), Set.of(), rnd.nextLong());
+        AreaLayout pre = new AreaLayout(index, cx, cz, half, List.copyOf(cells), List.of(), Set.of(), Set.of(), Map.of(), rnd.nextLong());
 
         // --- census: what really generates inside the border (vanilla decides land/water)
         Map<Biome, Integer> counts = new EnumMap<>(Biome.class);
         Map<Biome, Integer> nearCounts = new EnumMap<>(Biome.class);
+        Map<Biome, List<int[]>> samples = new EnumMap<>(Biome.class);
         Map<Cell, Integer> landPerCell = new HashMap<>();
         Map<Cell, List<int[]>> landSamples = new HashMap<>();
         List<int[]> beaches = new ArrayList<>(), oceans = new ArrayList<>();
@@ -285,6 +293,7 @@ public final class AreaLayout {
                 Cell c = pre.cellAt(x, z);
                 Biome b = isWater(v) ? mapWater(v, c.surface) : c.surface;
                 counts.merge(b, 1, Integer::sum);
+                samples.computeIfAbsent(b, k -> new ArrayList<>()).add(new int[]{x, z});
                 if (Math.hypot(x - cx, z - cz) <= NEAR_RADIUS) nearCounts.merge(b, 1, Integer::sum);
                 if (!isWater(v)) {
                     landPerCell.merge(c, 1, Integer::sum);
@@ -306,7 +315,10 @@ public final class AreaLayout {
         // --- structure sites: every overworld structure type once (villages up to twice), see placeAll
         List<Site> sites = new ArrayList<>();
         if (placeStructures) placeAll(sites, pre, cells, landPerCell, landSamples, beaches, oceans, cx, cz, half, rnd, vanilla);
-        return new AreaLayout(index, cx, cz, half, pre.cells, List.copyOf(sites), Collections.unmodifiableSet(present), Collections.unmodifiableSet(near), pre.warpSeed);
+        Map<Biome, List<int[]>> presentSamples = new EnumMap<>(Biome.class);
+        for (Biome b : present) if (samples.containsKey(b)) presentSamples.put(b, List.copyOf(samples.get(b)));
+        return new AreaLayout(index, cx, cz, half, pre.cells, List.copyOf(sites), Collections.unmodifiableSet(present), Collections.unmodifiableSet(near),
+                Collections.unmodifiableMap(presentSamples), pre.warpSeed);
     }
 
     // ================================================================ structure sites
@@ -452,11 +464,24 @@ public final class AreaLayout {
         return out;
     }
 
-    /** Chunks a game needs loaded before it can start: around the start and around every structure site. */
+    /** Chunks loaded around the centre of each lush-cave cell, so the card draw can find cave water for axolotls. */
+    static final int LUSH_CHUNK_RADIUS = 1;
+
+    /** Chunks a game needs loaded before it can start: around the start, around every structure site and over each lush cave. */
     static Set<Long> preloadKeys(AreaLayout l) {
         Set<Long> keys = new LinkedHashSet<>(chunksAround(l.cx, l.cz, START_CHUNK_RADIUS));
         for (Site s : l.sites) keys.addAll(chunksAround(s.x(), s.z(), s.chunkRadius()));
+        for (int[] c : l.lushCentres()) keys.addAll(chunksAround(c[0], c[1], LUSH_CHUNK_RADIUS));
         return keys;
+    }
+
+    /** Block x/z of the centre of every cell with lush caves under it (inner cells first). */
+    public List<int[]> lushCentres() {
+        List<int[]> out = new ArrayList<>();
+        for (boolean inner : new boolean[]{true, false}) {
+            for (Cell c : cells) if (c.under() == Biome.LUSH_CAVES && c.inner() == inner) out.add(new int[]{(int) Math.floor(c.x()), (int) Math.floor(c.z())});
+        }
+        return out;
     }
 
     /** True if every sample within {@code r} blocks of (x, z) is ocean or river water (no beach, shore or land). */
