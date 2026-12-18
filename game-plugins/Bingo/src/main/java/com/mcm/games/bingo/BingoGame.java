@@ -133,6 +133,7 @@ public final class BingoGame implements McmGame, Listener {
         this.finder = new CaveFinder(plugin);
         this.challenges = new ChallengeTracker(this);
         this.cardMapKey = new NamespacedKey(plugin, lockout ? "lockout_card_map" : "bingo_card_map");
+        this.cardHud = new CardHud(plugin);
         Bukkit.getPluginManager().registerEvents(challenges, plugin);
         this.guarantee = new Guarantee(plugin);
         Bukkit.getPluginManager().registerEvents(guarantee, plugin);
@@ -147,6 +148,8 @@ public final class BingoGame implements McmGame, Listener {
     /** The offhand card map (owner 2026-12-18, MCC's Bingo Card): one map per game mode, drawn per viewer by CardMap. */
     private org.bukkit.map.MapView cardMapView;
     private final NamespacedKey cardMapKey;
+    /** owner 2026-12-18: the card in the bottom-right corner of every player's screen (pack HUD, CardHud). */
+    private final CardHud cardHud;
 
     // ================================================================ McmGame
 
@@ -170,6 +173,7 @@ public final class BingoGame implements McmGame, Listener {
         if (phase != Phase.IDLE) cleanup(false);
         this.ctx = ctx;
         resetState();
+        cardHud.reset();
         cfg = plugin.loadSettings();
         testPending = !cfg.testCardId.isEmpty() && !plugin.testCardUsed(cfg.testCardId);
         if (testPending) plugin.getLogger().info("Bingo: this game draws the one-shot test card '" + cfg.testCardId + "'");
@@ -774,6 +778,7 @@ public final class BingoGame implements McmGame, Listener {
         if (task != null) { task.cancel(); task = null; }
         teamGlow.stop();
         guarantee.clear();
+        cardHud.hideAll();
         phase = Phase.IDLE;
         McmGameContext c = ctx;
         ctx = null;
@@ -794,6 +799,7 @@ public final class BingoGame implements McmGame, Listener {
         McmGameContext c = ctx;
         if (task != null) { task.cancel(); task = null; }
         phase = Phase.IDLE;
+        cardHud.hideAll();
 
         List<String> ranking = ranking();
         if (lockout) {
@@ -955,6 +961,7 @@ public final class BingoGame implements McmGame, Listener {
 
         if (phase == Phase.PLAYING) poll();
         if (phase == Phase.IDLE) return; // poll may have ended the game
+        refreshHud();
 
         halfSecond = !halfSecond;
         if (halfSecond) return; // the rest runs once per second
@@ -1383,6 +1390,7 @@ public final class BingoGame implements McmGame, Listener {
             lines.add(label + " §f" + count(s) + " §8| §e" + linesDone.get(s).size());
         }
         ctx.setSidebarLines(lines);
+        refreshHud();
     }
 
     private static String ordinal(int n) {
@@ -1463,6 +1471,26 @@ public final class BingoGame implements McmGame, Listener {
         return it.getItemMeta().getPersistentDataContainer().has(cardMapKey, PersistentDataType.BYTE);
     }
 
+    /**
+     * owner 2026-12-18: the bottom-right HUD card (CardHud) for everyone in this game: participants see their own team's
+     * card, a spectator watching a player sees that player's team's card, anyone else sees none. Runs every half second
+     * and on every card change (ticks, values, Lockout claims, /bingo testcard); a bar is renamed only when its card changed.
+     */
+    private void refreshHud() {
+        if (ctx == null || card.size() < 25 || (phase != Phase.COUNTDOWN && phase != Phase.PLAYING)) { cardHud.hideAll(); return; }
+        Map<Player, CardMap.Snapshot> view = new LinkedHashMap<>();
+        Set<Player> everyone = new LinkedHashSet<>(ctx.participants());
+        if (world != null) everyone.addAll(world.getPlayers());
+        if (nether != null) everyone.addAll(nether.getPlayers());
+        for (Player p : everyone) {
+            Player as = null;
+            if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() instanceof Player t && sideOf.containsKey(t.getUniqueId())) as = t;
+            else if (ctx.participants().contains(p) || sideOf.containsKey(p.getUniqueId())) as = p;
+            view.put(p, as == null ? null : cardSnapshot(as));
+        }
+        cardHud.update(view);
+    }
+
     /** What {@code viewer}'s card map shows now (null: no card). The key covers everything drawn, so it redraws only on change. */
     CardMap.Snapshot cardSnapshot(Player viewer) {
         if (card.size() < 25 || ctx == null) return null;
@@ -1492,7 +1520,7 @@ public final class BingoGame implements McmGame, Listener {
         });
     }
 
-    private static int sideRgb(String side) {
+    static int sideRgb(String side) {
         if (side == null || !side.startsWith("TEAM:")) return 0x9A9A9A;
         return switch (side.substring(5).toLowerCase(Locale.ROOT)) {
             case "red" -> 0xC83232; case "orange" -> 0xE07B1A; case "yellow" -> 0xD8C21E; case "lime" -> 0x6CC22E;

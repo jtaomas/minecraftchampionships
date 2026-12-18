@@ -397,6 +397,8 @@ vec3 mcm_tab(vec3 p) {{
 # #FE0188 = a game's hotbar status (centre + 10 px, logo row), #FE0194 = its invisible centring copy; their drop shadows
 # (colour x 0.25: #3F0019 / 1C / 1F / 22 / 25, +-1) are hidden. Meltdown minimap (Md15Minimap): R 253, G = glyph top in
 # GUI px, B = glyph height, pinned 4 px from the left edge; its shadow (R 63, G = top / 4, B = height / 4) is hidden.
+# owner 2026-12-18: Bingo card (CardHud, resourcepack/src/bingo_hud.py): R 252, G = top inside the card, B 200 / 201 =
+# 14 px glyph / 78 px panel, bottom-right corner; its shadow (R 63, B 50, G <= 20) is hidden.
 # Measured on the 1.21.1, 1.21.11 and 26.3 client jars (resourcepack/src/hud_versions_check.py): boss bar names are drawn
 # at y = 3 + 19 * row from x = guiWidth / 2 - width / 2 with a 1 px shadow in colour x 0.25; a bitmap glyph's quad spans
 # y + 7 - ascent .. + height; the GUI projection is ortho(0, w / scale, h / scale, 0) in all three.
@@ -430,6 +432,24 @@ vec4 mcm_hud(inout vec3 pos, vec4 color) {
         return vec4(1.0, 1.0, 1.0, color.a);
     }
     if (c.r == 63 && c.g >= 6 && (c.b == 22 || c.b == 2 || c.b == 1)) {   // the minimap's shadow
+        pos.y = -300.0;
+        return color;
+    }
+    if (c.r == 252 && (c.b == 200 || c.b == 201)) {
+        // owner 2026-12-18: the Bingo card (game-plugins/Bingo CardHud, font mcmbingo:card from bingo_hud.py), bottom-right
+        // corner 4 px from the edges. G = the glyph's top inside the 78 px card, B 200 = a 14 px glyph, 201 = the 78 px
+        // panel; x from the pen (net advance 0: the line starts at the centre). Top vertices sit on the boss bar text line
+        // (ascent 7), bottom ones 14 / 78 px lower (no multiple of 19). Narrow screens (the card would reach the hotbar or
+        // a right-hand offhand slot): above the hotbar, hearts and armour instead.
+        bool top = abs(mod(pos.y - 3.0 + 0.5, 19.0) - 0.5) < 0.25;
+        float bx = gw - 82.0;
+        float by = gh - 82.0;
+        if (bx < cx + 122.0) by = gh - 140.0;
+        pos.x = pos.x - cx + bx;
+        pos.y = by + float(c.g) + (top ? 0.0 : (c.b == 201 ? 78.0 : 14.0));
+        return vec4(1.0, 1.0, 1.0, color.a);
+    }
+    if (c.r == 63 && c.b == 50 && c.g <= 20) {   // the Bingo card's shadow (252, G, 200 / 201 x 0.25)
         pos.y = -300.0;
         return color;
     }
