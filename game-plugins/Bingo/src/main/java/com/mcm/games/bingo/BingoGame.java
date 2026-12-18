@@ -132,6 +132,7 @@ public final class BingoGame implements McmGame, Listener {
         this.lockout = lockout;
         this.finder = new CaveFinder(plugin);
         this.challenges = new ChallengeTracker(this);
+        this.cardMapKey = new NamespacedKey(plugin, lockout ? "lockout_card_map" : "bingo_card_map");
         Bukkit.getPluginManager().registerEvents(challenges, plugin);
         this.guarantee = new Guarantee(plugin);
         Bukkit.getPluginManager().registerEvents(guarantee, plugin);
@@ -143,6 +144,9 @@ public final class BingoGame implements McmGame, Listener {
 
     /** Owner 2026-12-07: teammates glow for each other (per viewer, config team-glow). */
     private final TeamGlow teamGlow;
+    /** The offhand card map (owner 2026-12-18, MCC's Bingo Card): one map per game mode, drawn per viewer by CardMap. */
+    private org.bukkit.map.MapView cardMapView;
+    private final NamespacedKey cardMapKey;
 
     // ================================================================ McmGame
 
@@ -927,6 +931,7 @@ public final class BingoGame implements McmGame, Listener {
         if (cfg.beef > 0) p.getInventory().setItem(3, new ItemStack(Material.COOKED_BEEF, cfg.beef));
         p.getInventory().setItem(7, finderItem());
         p.getInventory().setItem(8, cardItem());
+        p.getInventory().setItemInOffHand(cardMapItem());   // MCC: the card map in the off hand, readable at all times
     }
 
     // ================================================================ main loop
@@ -1006,22 +1011,29 @@ public final class BingoGame implements McmGame, Listener {
             if (side == null) continue;
 
             Map<Material, Integer> held = new EnumMap<>(Material.class);
-            boolean hasCard = false, hasFinder = false;
+            boolean hasCard = false, hasFinder = false, hasMap = false;
             for (ItemStack it : p.getInventory().getContents()) {
                 if (it == null || it.getType().isAir() || isAdminTool(it)) continue;
                 if (isCard(it)) { hasCard = true; continue; }
                 if (isFinder(it)) { hasFinder = true; continue; }
+                if (isCardMap(it)) { hasMap = true; continue; }
                 held.merge(it.getType(), it.getAmount(), Integer::sum);
             }
             ItemStack cursor = p.getItemOnCursor();
             if (cursor != null && !cursor.getType().isAir() && !isAdminTool(cursor)) {
                 if (isCard(cursor)) hasCard = true;
                 else if (isFinder(cursor)) hasFinder = true;
+                else if (isCardMap(cursor)) hasMap = true;
                 else held.merge(cursor.getType(), cursor.getAmount(), Integer::sum);
             }
             if (playing(p)) {   // survival, or creative/adventure for testing (owner 2026-12-18); not spectators
                 if (!hasCard) p.getInventory().addItem(cardItem());
                 if (!hasFinder) p.getInventory().addItem(finderItem());
+                if (!hasMap) {
+                    ItemStack off = p.getInventory().getItemInOffHand();
+                    if (off == null || off.getType().isAir()) p.getInventory().setItemInOffHand(cardMapItem());
+                    else p.getInventory().addItem(cardMapItem());
+                }
                 if (!cardChallenges.isEmpty()) {
                     challenges.poll(p);   // state challenges (bedrock, hotbar flowers, armor, biomes, boat with a teammate)
                     if (ctx == null || phase != Phase.PLAYING) return;
@@ -1419,6 +1431,76 @@ public final class BingoGame implements McmGame, Listener {
         return it.getItemMeta().getPersistentDataContainer().has(plugin.toolKey(), PersistentDataType.BYTE);
     }
 
+    // ================================================================ offhand card map (MCC Bingo Card, owner 2026-12-18)
+
+    /** This mode's card map: created once per server run on the main world (it holds no terrain), drawn by CardMap. */
+    private org.bukkit.map.MapView cardMapView() {
+        if (cardMapView != null) return cardMapView;
+        org.bukkit.map.MapView v = Bukkit.createMap(Bukkit.getWorlds().get(0));
+        for (org.bukkit.map.MapRenderer r : new ArrayList<>(v.getRenderers())) v.removeRenderer(r);
+        v.setTrackingPosition(false);
+        v.setUnlimitedTracking(false);
+        v.setLocked(true);
+        v.addRenderer(new CardMap.Renderer(this::cardSnapshot));
+        cardMapView = v;
+        return v;
+    }
+
+    private ItemStack cardMapItem() {
+        ItemStack it = new ItemStack(Material.FILLED_MAP);
+        org.bukkit.inventory.meta.MapMeta meta = (org.bukkit.inventory.meta.MapMeta) it.getItemMeta();
+        meta.setMapView(cardMapView());
+        meta.displayName(txt("§6§lBingo Card Map"));
+        meta.lore(List.of(txt("§7The whole card, always up to date."), txt("§7Keep it in your off hand (F) or hotbar."),
+                txt("§eYellow bar§7: coins left  §a✔§7: your team has it")));
+        meta.getPersistentDataContainer().set(cardMapKey, PersistentDataType.BYTE, (byte) 1);
+        it.setItemMeta(meta);
+        return it;
+    }
+
+    private boolean isCardMap(ItemStack it) {
+        if (it == null || it.getType() != Material.FILLED_MAP || !it.hasItemMeta()) return false;
+        return it.getItemMeta().getPersistentDataContainer().has(cardMapKey, PersistentDataType.BYTE);
+    }
+
+    /** What {@code viewer}'s card map shows now (null: no card). The key covers everything drawn, so it redraws only on change. */
+    CardMap.Snapshot cardSnapshot(Player viewer) {
+        if (card.size() < 25 || ctx == null) return null;
+        final List<BingoItem> c = card;
+        final String side = viewer == null ? null : sideOf.get(viewer.getUniqueId());
+        final boolean[] mine = side == null ? new boolean[25] : got.getOrDefault(side, new boolean[25]).clone();
+        final int[] comp = completions.clone();
+        final String[] claim = claimedBy.clone();
+        String key = System.identityHashCode(c) + "|" + side + "|" + Arrays.toString(mine) + Arrays.toString(comp) + Arrays.toString(claim);
+        return new CardMap.Snapshot(key, () -> {
+            List<CardMap.Square> out = new ArrayList<>(25);
+            int maxBingo = bingoPoints(4, 1), maxLock = lockoutPoints(4);
+            for (int i = 0; i < 25; i++) {
+                BingoItem it = c.get(i);
+                double bar;
+                CardMap.Mark mark = mine[i] ? CardMap.Mark.MINE : CardMap.Mark.NONE;
+                int rgb = 0;
+                if (lockout) {
+                    bar = claim[i] == null ? lockoutPoints(it.tier) / (double) maxLock : 0;
+                    if (claim[i] != null && !claim[i].equals(side)) { mark = CardMap.Mark.OTHER; rgb = sideRgb(claim[i]); }
+                } else {
+                    bar = bingoPoints(it.tier, comp[i] + 1) / (double) maxBingo;
+                }
+                out.add(new CardMap.Square(it.icon, it.amount, it.challenge, it.name, bar, mark, rgb));
+            }
+            return out;
+        });
+    }
+
+    private static int sideRgb(String side) {
+        if (side == null || !side.startsWith("TEAM:")) return 0x9A9A9A;
+        return switch (side.substring(5).toLowerCase(Locale.ROOT)) {
+            case "red" -> 0xC83232; case "orange" -> 0xE07B1A; case "yellow" -> 0xD8C21E; case "lime" -> 0x6CC22E;
+            case "green" -> 0x2E7D2E; case "cyan" -> 0x1F9C9C; case "aqua" -> 0x4FB3E6; case "blue" -> 0x2F4FC8;
+            case "purple" -> 0x8A3FC0; case "pink" -> 0xE07AB0; default -> 0x9A9A9A;
+        };
+    }
+
     // ================================================================ cave finder
 
     private void useFinder(Player p) {
@@ -1580,10 +1662,16 @@ public final class BingoGame implements McmGame, Listener {
     }
 
     /**
-     * Owner 2026-12-18: the 5x5 card sits in columns 1-5 and column 6 stays empty, a gap between the card and the
-     * structure list (columns 7-8). Column 0 is the info column. cardTitle() shifts the pack's tint squares to match.
+     * Owner 2026-12-18: column 0 is the menu, column 1 an empty gap, the 5x5 card sits in columns 2-6, column 7 is a second
+     * gap and column 8 the structure list (5 per page). The bottom row: start teleport, column markers under the card,
+     * teammate heads. cardTitle() shifts the pack's tint squares to match.
      */
-    static final int CARD_COL0 = 1;
+    static final int CARD_COL0 = 2;
+    /** Structure list slots, nearest first (column 8). */
+    static final int[] STRUCT_SLOTS = {8, 17, 26, 35, 44};
+    /** Teammate teleport heads (bottom row, beside the column markers). */
+    static final int[] MATE_SLOTS = {52, 53, 46};
+    static final int START_SLOT = 45, STRUCT_PAGE_SLOT = 18;
 
     static int cellSlot(int cell) { return (cell / 5) * 9 + CARD_COL0 + (cell % 5); }
 
@@ -1602,20 +1690,29 @@ public final class BingoGame implements McmGame, Listener {
     private Component cardTitle(Player p) {
         Component title = txt("§8" + displayName() + " card");
         if (!com.mcm.api.McmFx.hasPack(p) || card.size() < 25) return title;
+        int[] tiers = new int[25];
+        for (int i = 0; i < 25; i++) tiers[i] = card.get(i).tier;
+        String sb = tintString(tiers);
+        return Component.empty()
+                .append(Component.text(sb.toString(), NamedTextColor.WHITE).font(Key.key("mcc", "card")))
+                .append(title);
+    }
+
+    /** The mcc:card font string that puts a tier tint behind every card cell (see cardTitle; tested in BingoCardTest). */
+    static String tintString(int[] tiers) {
         StringBuilder sb = new StringBuilder();
         for (int r = 0; r < 5; r++) {
             // Pack advances (resourcepack/src/build.py, mcc:card): U+E1F1 = +1 px, U+E1F2 = -126 px; a tint glyph + U+E1F1 = 18 px,
-            // one slot. Lead-in moves the first tint to card column CARD_COL0; after the row, step back to x = 0.
+            // one slot. Lead-in moves the first tint to card column CARD_COL0 (2: past the menu column and the gap);
+            // after the row (-126 px), step forward again so every row starts back at x = 0.
             sb.append("\ue1f1".repeat(18 * CARD_COL0));
             for (int c = 0; c < 5; c++) {
-                int tier = BingoItem.clampTier(card.get(r * 5 + c).tier);
+                int tier = BingoItem.clampTier(tiers[r * 5 + c]);
                 sb.append((char) (0xE100 + (tier - 1) * 5 + r)).append('\ue1f1');
             }
             sb.append('\ue1f2').append("\ue1f1".repeat(36 - 18 * CARD_COL0));
         }
-        return Component.empty()
-                .append(Component.text(sb.toString(), NamedTextColor.WHITE).font(Key.key("mcc", "card")))
-                .append(title);
+        return sb.toString();
     }
 
     private void refreshMenus() {
@@ -1687,7 +1784,7 @@ public final class BingoGame implements McmGame, Listener {
         String side = sideOf.get(viewer.getUniqueId());
         ItemStack frame = simple(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
         for (int row = 0; row < 5; row++) {
-            for (int col : new int[]{0, 7, 8}) inv.setItem(row * 9 + col, frame);   // column 6: left empty (the gap)
+            for (int col : new int[]{0, 8}) inv.setItem(row * 9 + col, frame);   // columns 1 and 7: left empty (the gaps)
         }
         for (int s = 45; s < 54; s++) inv.setItem(s, simple(Material.GRAY_STAINED_GLASS_PANE, " ", List.of()));
 
@@ -1714,7 +1811,7 @@ public final class BingoGame implements McmGame, Listener {
         scoring.add("§7Items count while in your inventory.");
         scoring.add("§dChallenges §7count the moment you do them.");
         inv.setItem(9, simple(Material.OAK_HANGING_SIGN, "§eScoring", scoring));
-        // Structures: the two right-hand columns (slots 7/8, 16/17, ...), 10 per page, nearest first; click the map (slot 18) for the
+        // Structures: the right-hand column (slots 8, 17, ...), 5 per page, nearest first; click the map (slot 18) for the
         // next page. Mineshafts are underground everywhere.
         Location here = viewer.getLocation();
         List<AreaLayout.Site> shown = new ArrayList<>();
@@ -1723,7 +1820,7 @@ public final class BingoGame implements McmGame, Listener {
             shown.add(s.kind().equals("buried_treasure") ? new AreaLayout.Site(s.kind(), s.id(), ((s.x() >> 4) << 4) + 9, ((s.z() >> 4) << 4) + 9, s.chunkRadius()) : s);
         }
         shown.sort(Comparator.comparingDouble(s -> Math.hypot(s.x() + 0.5 - here.getX(), s.z() + 0.5 - here.getZ())));
-        int[] structSlots = {8, 7, 17, 16, 26, 25, 35, 34, 44, 43};
+        int[] structSlots = STRUCT_SLOTS;
         int pages = Math.max(1, (shown.size() + structSlots.length - 1) / structSlots.length);
         if (m.page >= pages) m.page = 0;
         for (int i = 0; i < structSlots.length && m.page * structSlots.length + i < shown.size(); i++) {
@@ -1743,7 +1840,7 @@ public final class BingoGame implements McmGame, Listener {
         sHead.add("§7Arrows: from the way you faced");
         sHead.add("§7when you opened this menu.");
         sHead.add("§7Mineshafts: underground everywhere.");
-        inv.setItem(18, simple(Material.FILLED_MAP, "§e§lStructures", sHead));
+        inv.setItem(STRUCT_PAGE_SLOT, simple(Material.FILLED_MAP, "§e§lStructures", sHead));
         List<String> bl = new ArrayList<>();
         if (layout != null) {
             List<String> names = new ArrayList<>();
@@ -1788,7 +1885,7 @@ public final class BingoGame implements McmGame, Listener {
             lore.add(item.isChallenge() ? "§d§lChallenge §8(do it; nothing to collect)" : item.amount > 1
                     ? "§bItem §7- hold §f" + item.amount + "§7 at once" : "§bItem");
             lore.add("§7Difficulty: " + BingoItem.TIER_COLORS[item.tier] + BingoItem.TIER_NAMES[item.tier]);
-            if (item.hint != null) lore.add((item.isChallenge() ? "§7How: §f" : "§7Where: §f") + item.hint);
+            // owner 2026-12-18: no "How:"/"Where:" hint line in the tooltip (hints stay for /bingo challenges)
             if (item.anyVariant) lore.add("§7Any of: §f" + (item.accepted.size() > 8 ? "any colour" : variants(item)));
             ItemStack icon;
             if (lockout) {
@@ -1829,10 +1926,10 @@ public final class BingoGame implements McmGame, Listener {
         }
 
         // Teleports
-        inv.setItem(45, simple(Material.ENDER_PEARL, "§bTeleport to the start point",
+        inv.setItem(START_SLOT, simple(Material.ENDER_PEARL, "§bTeleport to the start point",
                 List.of("§7Cooldown: " + cfg.teleportCooldown + "s")));
         if (side != null) {
-            int[] mateSlots = {51, 52, 53};   // bottom row right of the column markers
+            int[] mateSlots = MATE_SLOTS;   // bottom row beside the column markers
             int mi = 0;
             for (Player mate : members(side)) {
                 if (mi >= mateSlots.length) break;
@@ -1911,12 +2008,12 @@ public final class BingoGame implements McmGame, Listener {
      * and teleporting during InventoryClickEvent is unreliable), and every refusal tells the player why.
      */
     private void handleMenuClick(Player p, CardMenu m, int slot) {
-        if (slot == 18) {   // the structures map: next page
+        if (slot == STRUCT_PAGE_SLOT) {   // the structures map: next page
             m.page++;
             if (p.getOpenInventory().getTopInventory().getHolder() == m) render(m, p);
             return;
         }
-        boolean isStart = slot == 45;
+        boolean isStart = slot == START_SLOT;
         UUID mateId = m.tpTargets.get(slot);
         if (!isStart && mateId == null) return; // not a button
         if (world == null || !isPlayer(p)) { deny(p, "§cTeleports only work for players in this game."); return; }
@@ -1999,7 +2096,7 @@ public final class BingoGame implements McmGame, Listener {
     public void onDrop(PlayerDropItemEvent e) {
         if (!running()) return;
         ItemStack it = e.getItemDrop().getItemStack();
-        if (isCard(it) || isFinder(it)) e.setCancelled(true);
+        if (isCard(it) || isFinder(it) || isCardMap(it)) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -2013,7 +2110,7 @@ public final class BingoGame implements McmGame, Listener {
     public void onCraft(PrepareItemCraftEvent e) {
         if (!running()) return;
         for (ItemStack it : e.getInventory().getMatrix()) {
-            if (isFinder(it) || isCard(it)) { e.getInventory().setResult(null); return; }
+            if (isFinder(it) || isCard(it) || isCardMap(it)) { e.getInventory().setResult(null); return; }
         }
     }
 
@@ -2030,6 +2127,7 @@ public final class BingoGame implements McmGame, Listener {
         }
         // Any click on the card in the player's own inventory opens the card; the card never moves.
         if (!(e.getWhoClicked() instanceof Player p) || !isPlayer(p)) return;
+        if (cardMapLeaves(e, p)) { e.setCancelled(true); return; }
         boolean onCard = isCard(e.getCurrentItem());
         boolean touchesCard = onCard || isCard(e.getCursor())
                 || (e.getClick() == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0 && isCard(p.getInventory().getItem(e.getHotbarButton())))
@@ -2045,6 +2143,49 @@ public final class BingoGame implements McmGame, Listener {
     public void onMenuDrag(InventoryDragEvent e) {
         if (e.getInventory().getHolder() instanceof CardMenu m && m.game == this) { e.setCancelled(true); return; }
         if (e.getWhoClicked() instanceof Player p && isPlayer(p) && isCard(e.getOldCursor())) e.setCancelled(true);
+        // the card map may be dragged around the player's own inventory (off hand included), never into another one
+        if (e.getWhoClicked() instanceof Player p && isPlayer(p) && isCardMap(e.getOldCursor())) {
+            int top = e.getView().getTopInventory().getSize();
+            for (int raw : e.getRawSlots()) if (raw < top) { e.setCancelled(true); return; }
+        }
+    }
+
+    /**
+     * True if this click would take the card map out of the player's own inventory: into a chest, furnace, crafting grid,
+     * cartography table or any other top inventory, or out of the window. Moving it between hotbar, inventory and off hand
+     * is fine (owner: players keep it in the off hand or the hotbar).
+     */
+    private boolean cardMapLeaves(InventoryClickEvent e, Player p) {
+        org.bukkit.inventory.Inventory clicked = e.getClickedInventory();
+        boolean clickedOwn = clicked != null && clicked.getType() == org.bukkit.event.inventory.InventoryType.PLAYER;
+        ItemStack cur = e.getCurrentItem(), cursor = e.getCursor();
+        ItemStack hot = e.getClick() == ClickType.NUMBER_KEY && e.getHotbarButton() >= 0 ? p.getInventory().getItem(e.getHotbarButton()) : null;
+        ItemStack off = e.getClick() == ClickType.SWAP_OFFHAND ? p.getInventory().getItemInOffHand() : null;
+        boolean involved = isCardMap(cur) || isCardMap(cursor) || isCardMap(hot) || isCardMap(off);
+        if (!involved) return false;
+        if (clicked == null) return true;                          // outside the window: would drop it
+        if (e.getClick() == ClickType.DROP || e.getClick() == ClickType.CONTROL_DROP) return isCardMap(cur);
+        if (!clickedOwn) return isCardMap(cursor) || isCardMap(hot) || isCardMap(off) || isCardMap(cur);
+        // shift-click from the own inventory moves it into the open container (not in the plain inventory screen)
+        if (e.isShiftClick() && isCardMap(cur)) {
+            org.bukkit.event.inventory.InventoryType top = e.getView().getTopInventory().getType();
+            return top != org.bukkit.event.inventory.InventoryType.CRAFTING && top != org.bukkit.event.inventory.InventoryType.CREATIVE;
+        }
+        return false;
+    }
+
+    /** The card map never goes into an item frame, onto an armor stand or to an allay. */
+    @EventHandler(ignoreCancelled = true)
+    public void onCardMapEntity(PlayerInteractEntityEvent e) {
+        if (!isPlayer(e.getPlayer())) return;
+        Entity t = e.getRightClicked();
+        if (!(t instanceof ItemFrame || t instanceof ArmorStand || t instanceof Allay)) return;
+        if (isCardMap(e.getPlayer().getInventory().getItem(e.getHand()))) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onCardMapStand(org.bukkit.event.player.PlayerArmorStandManipulateEvent e) {
+        if (isPlayer(e.getPlayer()) && isCardMap(e.getPlayerItem())) e.setCancelled(true);
     }
 
     private static Player attackerOf(Entity d) {
