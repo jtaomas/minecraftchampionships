@@ -57,6 +57,9 @@ final class Md15Sirens {
                 // meltdown_refs/minimap_melting_door_siren), not on the lamp above it. The room face is the one whose
                 // opposite side is the wall; the frame block is 2 under the lamp (the lintel band, DOOR_TOP + 1).
                 Block frame = lamp.getRelative(BlockFace.DOWN, 2);
+                // owner 2026-12-18: only real door lamps (DOOR_TOP + 3 over the orange lintel); decor lamps in room
+                // templates and the central core's tiers put sirens floating in rooms and sunk into floors
+                if (lamp.getY() != Md15LabGen.DOOR_TOP + 3 || frame.getType() != Material.ORANGE_CONCRETE) continue;
                 BlockFace face = null;
                 for (BlockFace f : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST}) {
                     Block n = frame.getRelative(f);
