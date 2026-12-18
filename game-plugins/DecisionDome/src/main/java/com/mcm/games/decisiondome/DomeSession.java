@@ -691,7 +691,11 @@ final class DomeSession {
         // only an egg that lands on the dial or its rim wall hatches (the chicken is pulled onto the wedge):
         // not on a cage roof, the crown or the terrace
         double hr = Math.hypot(lx, lz);
-        if (hit.getY() < g.floorY() - 1.5 || hit.getY() > g.floorY() + 4.0 || hr > g.outerRadius() + 2.3) {
+        // owner 2026-12-18 (MCC): an egg that hits a game cube hanging over the dial (the cubes are solid through barrier
+        // blocks, CeilingFixtures) drops onto the wedge straight below it; landEgg keeps the angle and pulls it onto the dial
+        boolean cubeHit = event != null && event.getHitBlock() != null && event.getHitBlock().getType() == org.bukkit.Material.BARRIER
+                && hit.getY() > g.floorY() + 4.0 && hr <= g.outerRadius() + 2.3;
+        if (!cubeHit && (hit.getY() < g.floorY() - 1.5 || hit.getY() > g.floorY() + 4.0 || hr > g.outerRadius() + 2.3)) {
             engine.loseEgg(logical.id());
             try { log.event("miss", String.format(Locale.ROOT, "x=%.2f y=%.2f z=%.2f r=%.2f block=%s", lx, hit.getY(), lz, hr,
                     event == null || event.getHitBlock() == null ? "entity/none" : event.getHitBlock().getType() + "@" + event.getHitBlock().getY())); } catch (Throwable ignored) { }
