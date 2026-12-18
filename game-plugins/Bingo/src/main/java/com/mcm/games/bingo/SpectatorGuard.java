@@ -28,8 +28,13 @@ import java.util.function.Function;
  */
 final class SpectatorGuard implements Listener {
 
-    /** Where one spectator must stay: the world, the box inside it, and the overview point they are sent back to. */
-    record Zone(World world, BoundingBox box, Location home) {}
+    /**
+     * Where one spectator must stay: the world, the box inside it, and the overview point they are sent back to.
+     * {@code also}: a box in another world they may be in too (Bingo: the game's Nether), or null.
+     */
+    record Zone(World world, BoundingBox box, Location home, Zone also) {
+        Zone(World world, BoundingBox box, Location home) { this(world, box, home, null); }
+    }
 
     private final Function<Player, Zone> zoneOf;
 
@@ -65,8 +70,9 @@ final class SpectatorGuard implements Listener {
     }
 
     private static boolean inside(Zone z, Location l) {
-        return l != null && l.getWorld() != null && l.getWorld().equals(z.world())
-                && z.box().contains(l.getX(), l.getY(), l.getZ());
+        if (l == null || l.getWorld() == null) return false;
+        if (l.getWorld().equals(z.world()) && z.box().contains(l.getX(), l.getY(), l.getZ())) return true;
+        return z.also() != null && inside(z.also(), l);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

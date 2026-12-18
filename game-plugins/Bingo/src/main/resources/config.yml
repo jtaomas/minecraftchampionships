@@ -94,3 +94,11 @@ debug-timing: false
 # Owner 2026-12-07: teammates see each other with a glowing outline through walls (per viewer: enemies never
 # glow for them; coloured by team). Reapplied every 10 ticks and after teleports/respawns. false = off.
 team-glow: true
+
+# One-shot test card (owner 2026-12-18): the next Bingo game drawn while this id is not yet in
+# plugins/McmBingo/used-test-cards.txt gets a card of `size` challenge squares (only ones achievable in that area; the
+# rest easy items). The id is recorded at the draw, so only that one game uses it; games after it are normal.
+# A new id = one more test card. Empty or missing id = off.
+test-card-next-game:
+  id: owner-2026-12-18
+  size: 25

@@ -51,6 +51,13 @@ final class Settings {
 
     boolean debugTiming = false;
 
+    /**
+     * One-shot test card (owner 2026-12-18): the next game whose id is not in used-test-cards.txt gets a card of up to
+     * {@link #testCardSize} challenge squares (every one achievable in that area). Empty id = off.
+     */
+    String testCardId = "";
+    int testCardSize = 25;
+
     static Settings load(FileConfiguration c) {
         Settings s = new Settings();
         s.bingoMix = mix(c.getIntegerList("card.bingo-mix"), s.bingoMix);
@@ -98,6 +105,9 @@ final class Settings {
         s.maxOceanPercent = c.getDouble("world.max-ocean-percent", s.maxOceanPercent);
         s.cleanFloaters = c.getBoolean("world.clean-floating-blocks", s.cleanFloaters);
         s.debugTiming = c.getBoolean("debug-timing", false);
+        String tid = c.getString("test-card-next-game.id", "");
+        s.testCardId = tid == null ? "" : tid.trim();
+        s.testCardSize = Math.max(1, Math.min(25, c.getInt("test-card-next-game.size", s.testCardSize)));
         return s;
     }
 

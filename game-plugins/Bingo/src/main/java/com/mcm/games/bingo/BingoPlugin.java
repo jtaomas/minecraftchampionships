@@ -107,6 +107,33 @@ public final class BingoPlugin extends JavaPlugin {
         }
     }
 
+    /** One-shot test card ids already used (owner 2026-12-18); kept in the data folder, never in config.yml (it comes from git). */
+    private java.io.File usedTestCardsFile() { return new java.io.File(getDataFolder(), "used-test-cards.txt"); }
+
+    boolean testCardUsed(String id) {
+        if (id == null || id.isEmpty()) return true;
+        try {
+            java.io.File f = usedTestCardsFile();
+            if (!f.exists()) return false;
+            for (String line : java.nio.file.Files.readAllLines(f.toPath())) if (line.trim().equals(id)) return true;
+            return false;
+        } catch (java.io.IOException e) {
+            getLogger().warning("Could not read used-test-cards.txt (" + e.getMessage() + "); no test card this game.");
+            return true;
+        }
+    }
+
+    void markTestCardUsed(String id) {
+        try {
+            java.io.File f = usedTestCardsFile();
+            if (!f.getParentFile().exists()) f.getParentFile().mkdirs();
+            java.nio.file.Files.writeString(f.toPath(), id + System.lineSeparator(), java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (java.io.IOException e) {
+            getLogger().warning("Could not record test card id " + id + " in used-test-cards.txt: " + e.getMessage());
+        }
+    }
+
     public NamespacedKey cardKey() { return cardKey; }
 
     public NamespacedKey toolKey() { return toolKey; }

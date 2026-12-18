@@ -135,7 +135,9 @@ final class Guarantee implements Listener {
         gen++;
         for (Entity e : mine) {
             OURS.remove(e.getUniqueId());
-            if (e.isValid()) e.remove();
+            // a mob that went through a Nether portal is a new entity object (same UUID) in mcc_bingo_nether
+            Entity now = e.isValid() ? e : org.bukkit.Bukkit.getEntity(e.getUniqueId());
+            if (now != null && now.isValid()) now.remove();
         }
         mine.clear();
         counted.clear();

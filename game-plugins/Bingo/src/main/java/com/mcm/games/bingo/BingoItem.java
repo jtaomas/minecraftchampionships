@@ -17,7 +17,9 @@ import static org.bukkit.block.Biome.*;
  * <p>Pool: base list and groups from Fetchr (NeunEinser/bingo, MIT licence), tiers checked against
  * Extremelyd1/minecraft-bingo (GPL-3.0, reference only). See research/bingo_design.md.
  * Requirements are declared conservatively: only sources that certainly exist in the listed biomes or structures.
- * Nether and End items are excluded (portals are disabled). Mob spawning is on and time runs from sunrise, but a
+ * End items are excluded (End portals stay closed). The Nether is open since 2026-12-18 (each game has its own Nether,
+ * mcc_bingo_nether): at most one Nether item per card (group "nether"), very hard, and only where a portal can be built
+ * ({@link #NETHER_TRIP}). Mob spawning is on and time runs from sunrise, but a
  * 10-12 minute game ends around dusk, so surface-night-only sources (swamp slimes, phantoms) are not relied on;
  * cave mobs (zombies, skeletons, spiders, creepers, endermen) spawn in dark caves at any time of day, and slimes
  * spawn in slime chunks below y 40 at any time of day.
@@ -297,6 +299,13 @@ public final class BingoItem {
     static final Req MANSION = structure("woodland_mansion", "Woodland Mansion");
     static final Req CITY = structure("ancient_city", "Ancient City");
     static final Req TRAIL = structure("trail_ruins", "Trail Ruins");
+    /** This game has its own Nether (mcc_bingo_nether was created; the game adds it at the draw). */
+    static final Req NETHER_OPEN = new Req(Set.of("a:nether"), "The Bingo Nether is open");
+    /**
+     * A Nether portal can be built: water for obsidian (water on lava; lava is in every area's caves, the kit has a
+     * netherite pickaxe) or a placed ruined portal to repair.
+     */
+    static final Req NETHER_TRIP = WATER.or(PORTAL).named("Water (obsidian from lava) or a Ruined Portal");
 
     // ------------------------------------------------------------------ pool
 
@@ -576,6 +585,10 @@ public final class BingoItem {
         add(4, TOTEM_OF_UNDYING).g("mansion").need(MANSION);
         add(4, SOUL_LANTERN).g("city").need(CITY);
         add(4, HEART_OF_THE_SEA).g("treasure").need(TREASURE);
+        // owner 2026-12-18: the Nether is on; one very hard square needs the trip (build a portal, go through). Group
+        // "nether": at most one Nether square per card. Quartz ore and glowstone are in every Nether biome.
+        add(4, QUARTZ).g("nether").n("Nether Quartz").need(NETHER_OPEN).need(NETHER_TRIP).raw();
+        add(4, GLOWSTONE_DUST).g("nether").need(NETHER_OPEN).need(NETHER_TRIP).raw();
     }
 
     // ------------------------------------------------------------------ challenges (MCC 34+; see MCC_COMPARE_2026-12-16.md 2a)
@@ -630,7 +643,7 @@ public final class BingoItem {
     /** Every runtime tag a challenge can need (an offline estimate assumes them all, see {@link Env#assumingRuntime}). */
     public static final List<String> RUNTIME_TAGS = List.of("a:hostiles", "a:teammates", "a:others", "a:eat_effects", "r:bell", "r:shrieker",
             "r:cave_spider_spawner", "m:pillager", "m:iron_golem", "m:villager", "m:horse", "m:wolf", "m:sheep", "m:cow", "m:chicken",
-            "m:dolphin", "m:squid", "m:axolotl", "m:bat", "m:elder_guardian");
+            "m:dolphin", "m:squid", "m:axolotl", "m:bat", "m:elder_guardian", "a:nether");
 
     /** Challenge squares. Completed by {@link ChallengeTracker} (one player of the side does it), never by inventory. */
     public static final List<BingoItem> CHALLENGES = new ArrayList<>();
@@ -723,7 +736,8 @@ public final class BingoItem {
                 .g("c_book").cneed(FARM).cneed(WATER).cneed(SQUID).cneed(M_SQUID).cneed(M_COW).cneed(M_CHICKEN);
 
         // ======================= tier 4: very hard
-        ch(4, "light_portal", CRYING_OBSIDIAN, "Light a Nether Portal", "10 obsidian (water on lava, netherite pickaxe) + flint and steel").g("obsidian").cneed(WATER);
+        ch(4, "light_portal", CRYING_OBSIDIAN, "Light a Nether Portal",
+                "10 obsidian (water on lava, netherite pickaxe) + flint and steel; it leads to this game's own Nether").g("obsidian").cneed(WATER);
         ch(4, "enchant_item", ENCHANTED_BOOK, "Enchant an item", "Enchanting table: 2 diamonds, 4 obsidian, a book; lapis from deep caves")
                 .g("enchant").cneed(FARM).cneed(WATER).cneed(M_COW);
     }
@@ -796,6 +810,50 @@ public final class BingoItem {
         for (BingoItem it : card) out.add(it.resolved(env));
         Collections.shuffle(out, rnd);
         return out;
+    }
+
+    // ------------------------------------------------------------------ one-shot test card (owner 2026-12-18)
+
+    /** Challenges the owner wants on a test card first (the riskiest to detect), then the rest of the pool in tier order. */
+    static final List<String> TEST_FIRST = List.of("fill_composter", "strip_logs", "hoe_blocks", "tune_note_block", "armor_stand_full",
+            "ignite_creeper", "light_portal", "shoot_target", "boat_with_mate", "share_flower", "travel_boat", "travel_minecart", "visit_biomes");
+
+    /** A test card and the challenges left out of it, each with what this area is missing for it. */
+    public record TestCard(List<BingoItem> card, int challenges, List<String> leftOut) {}
+
+    /**
+     * A test card: up to {@code size} challenge squares, only ones {@code env} satisfies (biomes, structures and the runtime
+     * mob/block checks), {@link #TEST_FIRST} first, then the rest by tier; tier mix and group caps do not apply. Disabled
+     * challenges (the snow golem) are allowed here when the area satisfies them. Squares left over are easy single items.
+     */
+    public static TestCard testCard(Env env, int size, Random rnd) {
+        int want = Math.max(0, Math.min(25, size));
+        List<BingoItem> order = new ArrayList<>();
+        for (String id : TEST_FIRST) { BingoItem c = challenge(id); if (c != null) order.add(c); }
+        List<BingoItem> rest = new ArrayList<>(CHALLENGES);
+        rest.sort(Comparator.comparingInt(c -> c.baseTier));   // stable: pool order inside a tier
+        for (BingoItem c : rest) if (!order.contains(c)) order.add(c);
+        List<BingoItem> card = new ArrayList<>(25);
+        List<String> left = new ArrayList<>();
+        for (BingoItem c : order) {
+            List<String> miss = env.missing(c);
+            if (!miss.isEmpty()) { left.add(c.challenge + " [needs " + String.join("; ", miss) + "]"); continue; }
+            if (card.size() >= want) { left.add(c.challenge + " [card full]"); continue; }
+            card.add(c.resolved(env));
+        }
+        int nChallenges = card.size();
+        Set<Material> icons = EnumSet.noneOf(Material.class);
+        for (BingoItem c : card) icons.add(c.icon);
+        for (int t = 1; t <= 4 && card.size() < 25; t++) {   // easy single items first
+            List<BingoItem> tier = new ArrayList<>();
+            for (BingoItem it : POOL) if (it.tierIn(env) == t && it.amount == 1 && env.satisfies(it)) tier.add(it);
+            Collections.shuffle(tier, rnd);
+            for (BingoItem it : tier) {
+                if (card.size() >= 25) break;
+                if (icons.add(it.icon)) card.add(it.resolved(env));
+            }
+        }
+        return new TestCard(card, nChallenges, left);
     }
 
     /** {@code c} challenges spread over the tiers in proportion to {@code want} (largest remainder). */

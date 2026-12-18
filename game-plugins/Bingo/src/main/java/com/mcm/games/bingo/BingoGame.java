@@ -76,6 +76,8 @@ public final class BingoGame implements McmGame, Listener {
     // ---------------------------------------------------------------- per-game state
     private McmGameContext ctx;
     private World world;
+    /** This game's Nether (mcc_bingo_nether), null if it could not be created: portals then stay closed. */
+    private World nether;
     private Settings cfg = new Settings();
     private Phase phase = Phase.IDLE;
     private BukkitTask task, placeTask;
@@ -116,7 +118,13 @@ public final class BingoGame implements McmGame, Listener {
     private BukkitTask prepTimeout, ticketRelease;
     /** Chunks this game holds a plugin ticket for (only these are released; the next area's warm-up tickets stay). */
     private final Set<Long> myTickets = new HashSet<>();
+    /** Chunks of this game's Nether area held loaded for the whole game (generated in the background after the start). */
+    private final Set<Long> netherTickets = new HashSet<>();
     private SpectatorGuard guard;
+    /** This game draws the one-shot test card (config test-card-next-game, id not used yet; owner 2026-12-18). */
+    private boolean testPending;
+    /** Structures a test card needs most (villages, outpost, monument, ancient city carry the most challenges): placed harder. */
+    private static final Set<String> TEST_PRIORITY = Set.of("village", "pillager_outpost", "ocean_monument", "ancient_city");
 
     public BingoGame(BingoPlugin plugin, BingoWorld worldMgr, boolean lockout) {
         this.plugin = plugin;
@@ -130,7 +138,7 @@ public final class BingoGame implements McmGame, Listener {
         this.teamGlow = new TeamGlow(plugin,
                 () -> ctx == null ? List.<Player>of() : ctx.participants(),
                 p -> sideOf.get(p.getUniqueId()),
-                p -> (phase == Phase.COUNTDOWN || phase == Phase.PLAYING) && world != null && p.getWorld().equals(world));
+                p -> (phase == Phase.COUNTDOWN || phase == Phase.PLAYING) && inGame(p.getWorld()));
     }
 
     /** Owner 2026-12-07: teammates glow for each other (per viewer, config team-glow). */
@@ -159,10 +167,13 @@ public final class BingoGame implements McmGame, Listener {
         this.ctx = ctx;
         resetState();
         cfg = plugin.loadSettings();
+        testPending = !cfg.testCardId.isEmpty() && !plugin.testCardUsed(cfg.testCardId);
+        if (testPending) plugin.getLogger().info("Bingo: this game draws the one-shot test card '" + cfg.testCardId + "'");
         if (guard == null) guard = new SpectatorGuard(plugin, this::spectatorZone);
 
         layout = worldMgr.nextArea();
         world = layout == null ? null : worldMgr.get();
+        nether = world == null ? null : worldMgr.nether();
         if (world == null) {
             worldMgr.donePreparing();
             McmGameContext c = this.ctx;
@@ -241,7 +252,9 @@ public final class BingoGame implements McmGame, Listener {
     }
 
     /** A site waiting to be placed; {@code waits} counts ticks spent waiting for its chunks. */
-    private record Job(AreaLayout.Site site, int waits) {}
+    private record Job(AreaLayout.Site site, int waits, boolean wide) {
+        Job(AreaLayout.Site site, int waits) { this(site, waits, false); }
+    }
 
     /** Result of trying to place one site: where it ended up, or whether vanilla said a chunk of its footprint was not loaded. */
     private record Outcome(AreaLayout.Site placed, boolean unloaded) {}
@@ -271,17 +284,25 @@ public final class BingoGame implements McmGame, Listener {
             }
             AreaLayout.Site s = job.site();
             if (!allLoaded(s)) {
-                if (job.waits() < 1200) queue.add(new Job(s, job.waits() + 1));   // still generating: look again in a moment
+                if (job.waits() < 1200) queue.add(new Job(s, job.waits() + 1, job.wide()));   // still generating: look again in a moment
                 else plugin.getLogger().warning("Bingo: skipped " + s.kind() + " (chunks not loaded in time)");
                 return;
             }
             long t0 = System.nanoTime();
-            Outcome o = placeOne(s);
-            if (o.placed() == null && o.unloaded() && s.chunkRadius() + 2 <= MAX_SITE_RADIUS) {
+            Outcome o = job.wide() ? placeWide(s) : placeOne(s);
+            if (o.placed() == null && o.unloaded() && !job.wide() && s.chunkRadius() + 2 <= MAX_SITE_RADIUS) {
                 AreaLayout.Site bigger = new AreaLayout.Site(s.kind(), s.id(), s.x(), s.z(), s.chunkRadius() + 2);
                 plugin.getLogger().info("Bingo: " + s.id() + " is bigger than " + s.chunkRadius() + " chunks, loading " + bigger.chunkRadius());
                 loadMore(bigger);
                 queue.add(new Job(bigger, 0));
+                return;
+            }
+            if (o.placed() == null && !job.wide() && testPending && TEST_PRIORITY.contains(s.kind())) {
+                // test card: the challenge structures get a second, wider search (up to 48 blocks away, more chunks loaded)
+                AreaLayout.Site wider = new AreaLayout.Site(s.kind(), s.id(), s.x(), s.z(), s.chunkRadius() + WIDE_EXTRA_CHUNKS);
+                plugin.getLogger().info("Bingo test card: " + s.id() + " refused at " + s.x() + "," + s.z() + ", searching wider");
+                loadMore(wider);
+                queue.add(new Job(wider, 0, true));
                 return;
             }
             if (o.placed() != null) placed.add(o.placed());
@@ -321,6 +342,28 @@ public final class BingoGame implements McmGame, Listener {
             if (r == 2) unloaded = true;
         }
         return new Outcome(null, unloaded);
+    }
+
+    /** Extra chunks loaded around a test-card structure for its wide search (covers the largest wide nudge, 48 blocks). */
+    private static final int WIDE_EXTRA_CHUNKS = 3;
+    /** Wide search offsets (blocks): 32 and 48 blocks out in 8 directions, nearest first. */
+    private static final int[][] WIDE_NUDGES;
+    static {
+        List<int[]> l = new ArrayList<>();
+        for (int d : new int[]{32, 48})
+            for (int[] dir : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) l.add(new int[]{dir[0] * d, dir[1] * d});
+        WIDE_NUDGES = l.toArray(new int[0][]);
+    }
+
+    /** Test card: tries the wide offsets of a site whose chunk radius was grown by {@link #WIDE_EXTRA_CHUNKS}. */
+    private Outcome placeWide(AreaLayout.Site s) {
+        int r = Math.max(1, s.chunkRadius() - WIDE_EXTRA_CHUNKS);
+        for (int[] n : WIDE_NUDGES) {
+            AreaLayout.Site t = new AreaLayout.Site(s.kind(), s.id(), s.x() + n[0], s.z() + n[1], r);
+            if (!allLoaded(t)) continue;
+            if (placeAt(t) == 1) return new Outcome(t, false);
+        }
+        return new Outcome(null, false);
     }
 
     /** 1 = placed, 0 = refused, 2 = part of the structure's footprint is not loaded. */
@@ -368,6 +411,42 @@ public final class BingoGame implements McmGame, Listener {
         myTickets.clear();
     }
 
+    /**
+     * Generates this game's Nether area (the overworld border / 8: about 7x7 chunks) in the background once the game has
+     * started, and holds it loaded until the game ends, so the first trip through a portal does not wait for world generation.
+     */
+    private void preloadNether(int gen) {
+        final World n = nether;
+        if (n == null || layout == null || gen != prepGen || !running()) return;
+        int ncx = Math.floorDiv(layout.cx, BingoWorld.NETHER_SCALE), ncz = Math.floorDiv(layout.cz, BingoWorld.NETHER_SCALE);
+        int h = BingoWorld.BORDER / (2 * BingoWorld.NETHER_SCALE) + 1;
+        final long t0 = System.nanoTime();
+        final int[] left = {0};
+        for (int cx = (ncx - h) >> 4; cx <= (ncx + h) >> 4; cx++) {
+            for (int cz = (ncz - h) >> 4; cz <= (ncz + h) >> 4; cz++) {
+                final int x = cx, z = cz;
+                left[0]++;
+                n.getChunkAtAsync(x, z, true).whenComplete((chunk, err) -> {
+                    if (chunk != null && gen == prepGen && running() && n.equals(nether)) {
+                        n.addPluginChunkTicket(x, z, plugin);
+                        netherTickets.add(chunkKey(x, z));
+                    }
+                    if (--left[0] == 0) plugin.getLogger().info(String.format("Bingo: Nether area ready (%d chunks, %.0f ms)",
+                            netherTickets.size(), (System.nanoTime() - t0) / 1e6));
+                });
+            }
+        }
+    }
+
+    private void releaseNetherTickets() {
+        World n = Bukkit.getWorld(BingoWorld.NETHER_NAME);
+        if (n != null) for (long k : netherTickets) n.removePluginChunkTicket((int) (k >> 32), (int) k, plugin);
+        netherTickets.clear();
+    }
+
+    /** True for this game's overworld and its Nether while it runs. */
+    private boolean inGame(World w) { return w != null && world != null && (w.equals(world) || w.equals(nether)); }
+
     /** The shared start point (surface), for respawns, the card teleport and late joiners. */
     private Location start() {
         return startSpot != null ? startSpot.clone() : (areaCenter != null ? areaCenter.clone() : world.getSpawnLocation());
@@ -395,13 +474,22 @@ public final class BingoGame implements McmGame, Listener {
         for (Player p : ctx.participants()) { String sd = sideOf.get(p.getUniqueId()); if (sd != null) sizes.merge(sd, 1, Integer::sum); }
         for (int n : sizes.values()) minSide = Math.min(minSide, n);
         if (sizes.isEmpty()) minSide = 0;
-        Set<String> runtime = guarantee.survey(world, layout, placed, BingoWorld.preloadKeys(layout), cfg, minSide, ctx.participants().size());
+        Set<String> runtime = new TreeSet<>(guarantee.survey(world, layout, placed, BingoWorld.preloadKeys(layout), cfg, minSide, ctx.participants().size()));
+        if (nether != null) runtime.add("a:nether");   // Nether squares only when this game's Nether exists
         env = new Env(layout.biomes, structures, layout.nearBiomes, runtime);
         Random rnd = ThreadLocalRandom.current();
         Set<String> recent = new HashSet<>();
         for (Set<String> prev : RECENT_CARDS) recent.addAll(prev);
-        card = BingoItem.generateCard(rnd, env, lockout ? cfg.lockoutMix : cfg.bingoMix,
-                new BingoItem.Rules(cfg.challenges, cfg.woodCap, cfg.rawCap, cfg.structureCap, cfg.quantityCap), recent);
+        BingoItem.TestCard test = null;
+        if (testPending) {
+            test = BingoItem.testCard(env, cfg.testCardSize, rnd);
+            card = test.card();
+            plugin.markTestCardUsed(cfg.testCardId);   // one game only
+            testPending = false;
+        } else {
+            card = BingoItem.generateCard(rnd, env, lockout ? cfg.lockoutMix : cfg.bingoMix,
+                    new BingoItem.Rules(cfg.challenges, cfg.woodCap, cfg.rawCap, cfg.structureCap, cfg.quantityCap), recent);
+        }
         Set<String> used = new HashSet<>(25);
         cardChallenges.clear();
         for (BingoItem it : card) {
@@ -413,6 +501,7 @@ public final class BingoGame implements McmGame, Listener {
         while (RECENT_CARDS.size() > 2) RECENT_CARDS.removeFirst();
         plugin.getLogger().info("Bingo card env " + env);
         logDraw();
+        if (test != null) announceTestCard(test);
         guarantee.ensure(card, false);
         if (cfg.debugTiming) {
             StringBuilder sb = new StringBuilder();
@@ -447,6 +536,7 @@ public final class BingoGame implements McmGame, Listener {
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 10L, 10L);
         // Players hold their own chunks now; drop ours once everyone has arrived.
         ticketRelease = Bukkit.getScheduler().runTaskLater(plugin, () -> { ticketRelease = null; releaseTickets(); }, 200L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> preloadNether(gen), 100L);   // after everyone has arrived
         if (cfg.debugTiming) plugin.getLogger().info(String.format("[debug-timing] %s card + spawn + teleport tick: %.2f ms",
                 displayName(), (System.nanoTime() - t0) / 1e6));
     }
@@ -525,7 +615,7 @@ public final class BingoGame implements McmGame, Listener {
             if (key != null && !key.equals(sideOf.get(id))) { addSide(key); sideOf.put(id, key); }
             String side = sideOf.get(id);
             if (!Boolean.TRUE.equals(fullCard.get(side))) {
-                if (world.equals(player.getWorld())) {
+                if (inGame(player.getWorld())) {   // reconnected in the overworld or the Nether: carries on there
                     player.setGameMode(GameMode.SURVIVAL);
                     applySpeed(player);
                 } else {
@@ -609,11 +699,31 @@ public final class BingoGame implements McmGame, Listener {
         return l;
     }
 
+    /**
+     * The spectator box of the world {@code p} is in (this game's overworld or Nether); the other one is allowed too, so
+     * spectators can follow players through a portal.
+     */
     private SpectatorGuard.Zone spectatorZone(Player p) {
-        if (!running() || areaCenter == null || !p.getWorld().equals(world)) return null;
+        if (!running() || areaCenter == null || !inGame(p.getWorld())) return null;
+        boolean inNether = p.getWorld().equals(nether);
+        SpectatorGuard.Zone over = overworldZone(null), under = netherZone(null);
+        if (inNether) return under == null ? null : netherZone(over);
+        return overworldZone(under);
+    }
+
+    private SpectatorGuard.Zone overworldZone(SpectatorGuard.Zone also) {
         double cx = areaCenter.getX(), cz = areaCenter.getZ();
         return new SpectatorGuard.Zone(world, new org.bukkit.util.BoundingBox(cx - WATCH_RADIUS, world.getMinHeight() - 16,
-                cz - WATCH_RADIUS, cx + WATCH_RADIUS, world.getMaxHeight() + 64, cz + WATCH_RADIUS), overview());
+                cz - WATCH_RADIUS, cx + WATCH_RADIUS, world.getMaxHeight() + 64, cz + WATCH_RADIUS), overview(), also);
+    }
+
+    private SpectatorGuard.Zone netherZone(SpectatorGuard.Zone also) {
+        if (nether == null) return null;
+        double r = WATCH_RADIUS / BingoWorld.NETHER_SCALE + 16;
+        double cx = Math.floorDiv(areaCenter.getBlockX(), BingoWorld.NETHER_SCALE) + 0.5, cz = Math.floorDiv(areaCenter.getBlockZ(), BingoWorld.NETHER_SCALE) + 0.5;
+        Location home = new Location(nether, cx, 100, cz, 0f, 35f);
+        return new SpectatorGuard.Zone(nether, new org.bukkit.util.BoundingBox(cx - r, nether.getMinHeight() - 16, cz - r,
+                cx + r, nether.getMaxHeight() + 64, cz + r), home, also);
     }
 
     /** A side that completed the whole card has nothing left to collect: its members watch the rest (owner rule). */
@@ -646,6 +756,7 @@ public final class BingoGame implements McmGame, Listener {
         if (challenges != null) challenges.reset();
         areaCenter = null;
         startSpot = null;
+        testPending = false;
         layout = null;
         env = null;
     }
@@ -665,8 +776,11 @@ public final class BingoGame implements McmGame, Listener {
         List<Player> players = new ArrayList<>();
         if (c != null) players.addAll(c.participants());
         if (world != null) for (Player p : world.getPlayers()) if (!players.contains(p)) players.add(p);
+        if (nether != null) for (Player p : nether.getPlayers()) if (!players.contains(p)) players.add(p);
         for (Player p : players) resetPlayer(p);
+        releaseNetherTickets();
         world = null;
+        nether = null;
         if (scheduleWorldCleanup) worldMgr.scheduleCleanup(100L);
         resetState();
     }
@@ -737,8 +851,10 @@ public final class BingoGame implements McmGame, Listener {
         for (Player p : new ArrayList<>(c.participants())) resetPlayer(p);
         guarantee.clear();
         releaseTickets();
+        releaseNetherTickets();
         ctx = null;
         world = null;
+        nether = null;
         resetState();
         worldMgr.scheduleCleanup(200L);
         c.finish(reason);
@@ -780,7 +896,7 @@ public final class BingoGame implements McmGame, Listener {
     private static void clearBingoRespawn(Player p) {
         try {
             Location r = p.getRespawnLocation();
-            if (r != null && r.getWorld() != null && BingoWorld.NAME.equals(r.getWorld().getName())) p.setRespawnLocation(null);
+            if (r != null && BingoWorld.isBingoWorld(r.getWorld())) p.setRespawnLocation(null);
         } catch (Throwable ignored) { }
     }
 
@@ -868,7 +984,7 @@ public final class BingoGame implements McmGame, Listener {
         ctx.setTimer(Math.max(0, secondsLeft), totalSeconds, McmGameContext.TIME_LEFT);
         if (world != null && !cfg.daylightCycle) world.setTime(cfg.startTime);
         for (Player p : new ArrayList<>(ctx.participants())) {
-            if (!p.isDead() && p.getGameMode() == GameMode.SURVIVAL) applySpeed(p);
+            if (!p.isDead() && playing(p)) applySpeed(p);
             String side = sideOf.get(p.getUniqueId());
             if (side == null || finderBusy.contains(p.getUniqueId())) continue;
             McmFx.actionBar(p, txt("§a" + count(side) + "§7/25 squares  §e" + linesDone.get(side).size()
@@ -885,7 +1001,7 @@ public final class BingoGame implements McmGame, Listener {
         boolean changed = false;
         for (Player p : new ArrayList<>(ctx.participants())) {
             if (phase != Phase.PLAYING) return;
-            if (!p.isOnline() || p.isDead() || world == null || !p.getWorld().equals(world)) continue;
+            if (!p.isOnline() || p.isDead() || world == null || !inGame(p.getWorld())) continue;   // the Nether counts too
             String side = sideOf.get(p.getUniqueId());
             if (side == null) continue;
 
@@ -903,7 +1019,7 @@ public final class BingoGame implements McmGame, Listener {
                 else if (isFinder(cursor)) hasFinder = true;
                 else held.merge(cursor.getType(), cursor.getAmount(), Integer::sum);
             }
-            if (p.getGameMode() == GameMode.SURVIVAL) {
+            if (playing(p)) {   // survival, or creative/adventure for testing (owner 2026-12-18); not spectators
                 if (!hasCard) p.getInventory().addItem(cardItem());
                 if (!hasFinder) p.getInventory().addItem(finderItem());
                 if (!cardChallenges.isEmpty()) {
@@ -945,6 +1061,19 @@ public final class BingoGame implements McmGame, Listener {
         plugin.getLogger().info("Bingo challenges drawn (" + drawn.size() + "): " + String.join(", ", drawn));
         plugin.getLogger().info("Bingo challenges rejected (" + rejected.size() + "): " + String.join(", ", rejected));
         plugin.getLogger().info("Bingo challenges eligible, not drawn (" + idle.size() + "): " + String.join(", ", idle));
+    }
+
+    /** Test card: ops (chat) and the console get the count and every challenge left out with what was missing. */
+    private void announceTestCard(BingoItem.TestCard t) {
+        List<String> lines = new ArrayList<>();
+        lines.add("§d§lTEST CARD (one-off): §f" + t.challenges() + " challenges" + (t.challenges() < 25 ? " §7+ " + (25 - t.challenges()) + " easy items" : ""));
+        if (t.leftOut().isEmpty()) lines.add("§7Nothing left out.");
+        else {
+            lines.add("§7Left out (" + t.leftOut().size() + "):");
+            for (String l : t.leftOut()) lines.add("§8 - §7" + l);
+        }
+        for (String l : lines) plugin.getLogger().info(org.bukkit.ChatColor.stripColor(l));
+        for (Player op : Bukkit.getOnlinePlayers()) if (op.isOp()) for (String l : lines) op.sendMessage(txt(l));
     }
 
     /** Challenge ids on the card that some side can still complete (Bingo) or nobody has claimed (Lockout). */
@@ -1049,7 +1178,7 @@ public final class BingoGame implements McmGame, Listener {
     /** True if challenge {@code id} is on this card, the game is running and {@code p} is a surviving player of it in its world. */
     boolean challengeWanted(Player p, String id) {
         if (phase != Phase.PLAYING || ctx == null || world == null || !cardChallenges.contains(id)) return false;
-        if (!sideOf.containsKey(p.getUniqueId()) || !p.isOnline() || p.getGameMode() != GameMode.SURVIVAL || !p.getWorld().equals(world)) return false;
+        if (!sideOf.containsKey(p.getUniqueId()) || !p.isOnline() || !playing(p) || !inGame(p.getWorld())) return false;
         boolean[] mine = got.get(sideOf.get(p.getUniqueId()));
         for (int i = 0; i < card.size(); i++) {
             if (!id.equals(card.get(i).challenge)) continue;
@@ -1294,6 +1423,7 @@ public final class BingoGame implements McmGame, Listener {
 
     private void useFinder(Player p) {
         if (phase != Phase.PLAYING) { McmFx.actionBar(p, txt("§7The Cave Finder works once the game has started.")); return; }
+        if (nether != null && p.getWorld().equals(nether)) { McmFx.actionBar(p, txt("§7The Cave Finder only works in the Overworld.")); return; }
         UUID id = p.getUniqueId();
         long now = System.currentTimeMillis();
         long until = finderCooldown.getOrDefault(id, 0L);
@@ -1307,7 +1437,7 @@ public final class BingoGame implements McmGame, Listener {
         final int gen = prepGen;
         finder.find(p, cfg.finderRadiusChunks, (res, ms) -> {
             finderBusy.remove(id);
-            if (gen != prepGen || !isPlayer(p) || !p.getWorld().equals(world)) return;
+            if (gen != prepGen || !isPlayer(p) || !p.getWorld().equals(world)) return;   // overworld only (went through a portal: drop it)
             if (cfg.debugTiming) plugin.getLogger().info(String.format("[debug-timing] cave finder scan %.1f ms (async), from %s result %s", ms,
                     p.getLocation().toVector().toBlockVector(), res));
             if (res == null) {
@@ -1364,7 +1494,7 @@ public final class BingoGame implements McmGame, Listener {
     /** Handles /top for a player of this game; false if the player isn't in this game. */
     public boolean handleTop(Player p) {
         if (!isPlayer(p)) return false;
-        if (phase != Phase.PLAYING || !p.getWorld().equals(world) || p.getGameMode() != GameMode.SURVIVAL) {
+        if (phase != Phase.PLAYING || !inGame(p.getWorld()) || !playing(p)) {
             p.sendMessage(txt("§c/top works while the game is running."));
             return true;
         }
@@ -1382,22 +1512,57 @@ public final class BingoGame implements McmGame, Listener {
         }
         Location l = p.getLocation();
         int x = l.getBlockX(), z = l.getBlockZ();
-        Block top = world.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
-        if (top.getY() < l.getBlockY()) {
-            p.sendMessage(txt("§7You are already at the surface."));
-            return true;
-        }
-        Material t = top.getType();
-        if (t == Material.LAVA || t == Material.MAGMA_BLOCK || t == Material.FIRE || t == Material.CAMPFIRE) {
-            p.sendMessage(txt("§cThe surface above you isn't safe."));
-            return true;
+        Location dest;
+        if (p.getWorld().equals(nether)) {
+            dest = netherTop(l);   // never onto the bedrock roof
+            if (dest == null) {
+                p.sendMessage(txt("§7No safe open spot above you below the Nether roof."));
+                return true;
+            }
+        } else {
+            Block top = world.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            if (top.getY() < l.getBlockY()) {
+                p.sendMessage(txt("§7You are already at the surface."));
+                return true;
+            }
+            Material t = top.getType();
+            if (t == Material.LAVA || t == Material.MAGMA_BLOCK || t == Material.FIRE || t == Material.CAMPFIRE) {
+                p.sendMessage(txt("§cThe surface above you isn't safe."));
+                return true;
+            }
+            dest = new Location(world, x + 0.5, top.getY() + 1, z + 0.5, l.getYaw(), l.getPitch());
         }
         topCooldown.put(id, now + cfg.topCooldown * 1000L);
-        Location dest = new Location(world, x + 0.5, top.getY() + 1, z + 0.5, l.getYaw(), l.getPitch());
         p.setFallDistance(0f);
         p.teleport(dest);
         p.playSound(dest, Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1.2f);
         return true;
+    }
+
+    /** Highest ground block of a Nether /top: the bedrock roof starts at y 123, so feet at most y 122, head at most y 123. */
+    static final int NETHER_TOP_GROUND_Y = 121;
+
+    /**
+     * Nether /top: the highest safe spot above {@code l} in its column below the roof (solid, non-bedrock ground that is not
+     * magma or a campfire, two blocks of air above it with no lava or fire), or null.
+     */
+    private static Location netherTop(Location l) {
+        World n = l.getWorld();
+        int x = l.getBlockX(), z = l.getBlockZ();
+        for (int y = NETHER_TOP_GROUND_Y; y >= l.getBlockY(); y--) {
+            Block g = n.getBlockAt(x, y, z);
+            Material m = g.getType();
+            if (!m.isSolid() || m == Material.BEDROCK || m == Material.MAGMA_BLOCK || m == Material.CAMPFIRE || m == Material.SOUL_CAMPFIRE) continue;
+            Block feet = g.getRelative(0, 1, 0), head = g.getRelative(0, 2, 0);
+            if (!openAir(feet) || !openAir(head)) continue;
+            return new Location(n, x + 0.5, y + 1, z + 0.5, l.getYaw(), l.getPitch());
+        }
+        return null;
+    }
+
+    private static boolean openAir(Block b) {
+        Material m = b.getType();
+        return b.isPassable() && !b.isLiquid() && m != Material.FIRE && m != Material.SOUL_FIRE && m != Material.LAVA && m != Material.POWDER_SNOW;
     }
 
     // ================================================================ card GUI
@@ -1756,16 +1921,16 @@ public final class BingoGame implements McmGame, Listener {
         if (!isStart && mateId == null) return; // not a button
         if (world == null || !isPlayer(p)) { deny(p, "§cTeleports only work for players in this game."); return; }
         if (phase != Phase.PLAYING) { deny(p, "§cTeleports work once the game has started."); return; }
-        if (p.getGameMode() != GameMode.SURVIVAL || p.isDead()) { deny(p, "§cYou can't teleport right now."); return; }
-        if (!p.getWorld().equals(world)) { deny(p, "§cYou are not in the Bingo world."); return; }
+        if (!playing(p) || p.isDead()) { deny(p, "§cYou can't teleport right now."); return; }
+        if (!inGame(p.getWorld())) { deny(p, "§cYou are not in the Bingo world."); return; }
         String side = sideOf.get(p.getUniqueId());
         Location dest;
         if (isStart) {
             dest = nextStartSpot();
         } else {
             Player mate = Bukkit.getPlayer(mateId);
-            if (mate == null || !mate.isOnline() || mate.isDead() || !mate.getWorld().equals(world)
-                    || mate.getGameMode() != GameMode.SURVIVAL || !side.equals(sideOf.get(mate.getUniqueId()))) {
+            if (mate == null || !mate.isOnline() || mate.isDead() || !inGame(mate.getWorld())   // a teammate in the Nether too
+                    || !playing(mate) || !side.equals(sideOf.get(mate.getUniqueId()))) {
                 deny(p, "§cThat teammate can't be reached right now.");
                 return;
             }
@@ -1810,7 +1975,10 @@ public final class BingoGame implements McmGame, Listener {
 
     private boolean isPlayer(Player p) { return running() && sideOf.containsKey(p.getUniqueId()); }
 
-    private boolean inWorld(Entity e) { return running() && e.getWorld().equals(world); }
+    private boolean inWorld(Entity e) { return running() && inGame(e.getWorld()); }
+
+    /** In the game, not watching: survival, or creative/adventure (owner 2026-12-18: challenges are tested by hand in creative). */
+    private static boolean playing(Player p) { return p.getGameMode() != GameMode.SPECTATOR; }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent e) {
@@ -1910,7 +2078,7 @@ public final class BingoGame implements McmGame, Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onDeath(PlayerDeathEvent e) {
         Player p = e.getEntity();
-        if (!isPlayer(p) || !p.getWorld().equals(world)) return;
+        if (!isPlayer(p) || !inGame(p.getWorld())) return;
         e.setKeepInventory(true);
         e.getDrops().clear();
         e.setKeepLevel(true);
@@ -1927,7 +2095,7 @@ public final class BingoGame implements McmGame, Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onSpawn(CreatureSpawnEvent e) {
-        if (!running() || !e.getLocation().getWorld().equals(world)) return;
+        if (!running() || !inGame(e.getLocation().getWorld())) return;
         if (e.getEntityType() == EntityType.PHANTOM) e.setCancelled(true);
     }
 
@@ -1944,17 +2112,75 @@ public final class BingoGame implements McmGame, Listener {
         }, 2L);
     }
 
-    @EventHandler(ignoreCancelled = true)
-    public void onPortal(PlayerPortalEvent e) {
-        if (!running() || !e.getFrom().getWorld().equals(world)) return;
-        e.setCancelled(true);
-        McmFx.actionBar(e.getPlayer(), txt("§cPortals are disabled in " + displayName()));
+    // ---- portals (owner 2026-12-18: Nether on). A Nether portal in this game's overworld leads to this game's Nether
+    // (mcc_bingo_nether, coordinates / 8) and back (x 8), never to the server's shared world_nether. End portals stay closed.
+
+    /** Paper: picks the destination world before vanilla scales the coordinates and clamps them to that world's border. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPortalReady(io.papermc.paper.event.entity.EntityPortalReadyEvent e) {
+        World from = e.getEntity().getWorld();
+        if (!running() || !inGame(from)) return;
+        World target = e.getPortalType() == PortalType.NETHER ? portalTarget(from) : null;
+        if (target == null) e.setCancelled(true);
+        else e.setTargetWorld(target);
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPortal(PlayerPortalEvent e) {
+        if (!running() || !inGame(e.getFrom().getWorld())) return;
+        Location to = e.getCause() == PlayerTeleportEvent.TeleportCause.NETHER_PORTAL ? portalDestination(e.getFrom(), e.getTo()) : null;
+        if (to == null) {
+            e.setCancelled(true);
+            McmFx.actionBar(e.getPlayer(), txt(nether == null ? "§cThe Nether is closed in " + displayName() : "§cOnly Nether portals work in " + displayName()));
+            return;
+        }
+        routePortal(to, e::setTo, e::setSearchRadius, e::setCanCreatePortal, e::setCreationRadius);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityPortal(EntityPortalEvent e) {
-        if (!running() || !e.getFrom().getWorld().equals(world)) return;
-        e.setCancelled(true);
+        if (!running() || !inGame(e.getFrom().getWorld())) return;
+        Location to = e.getPortalType() == PortalType.NETHER ? portalDestination(e.getFrom(), e.getTo()) : null;
+        if (to == null) { e.setCancelled(true); return; }
+        routePortal(to, e::setTo, e::setSearchRadius, e::setCanCreatePortal, e::setCreationRadius);
+    }
+
+    /** The other half of this game's world pair, or null (no Nether). */
+    private World portalTarget(World from) {
+        if (nether == null || world == null) return null;
+        if (from.equals(world)) return nether;
+        return from.equals(nether) ? world : null;
+    }
+
+    /**
+     * Where a Nether portal at {@code from} leads: the vanilla destination when Paper already routed it into the right world,
+     * otherwise {@code from} scaled (/ 8 into the Nether, x 8 out of it); kept inside the target's border and build height.
+     */
+    private Location portalDestination(Location from, Location given) {
+        World target = portalTarget(from.getWorld());
+        if (target == null) return null;
+        Location to;
+        if (given != null && target.equals(given.getWorld())) to = given.clone();
+        else {
+            double f = target.equals(nether) ? 1.0 / BingoWorld.NETHER_SCALE : BingoWorld.NETHER_SCALE;
+            to = new Location(target, from.getX() * f, from.getY(), from.getZ() * f, from.getYaw(), from.getPitch());
+        }
+        WorldBorder b = target.getWorldBorder();
+        double half = b.getSize() / 2, margin = Math.min(8, half / 4);
+        to.setX(Math.max(b.getCenter().getX() - half + margin, Math.min(b.getCenter().getX() + half - margin, to.getX())));
+        to.setZ(Math.max(b.getCenter().getZ() - half + margin, Math.min(b.getCenter().getZ() + half - margin, to.getZ())));
+        int top = target.equals(nether) ? NETHER_TOP_GROUND_Y : target.getMaxHeight() - 2;
+        to.setY(Math.max(target.getMinHeight() + 1, Math.min(top, to.getY())));
+        return to;
+    }
+
+    /** Vanilla finds a linked portal near {@code to} (16 blocks in the Nether, 128 in the overworld) or builds one within 16. */
+    private void routePortal(Location to, java.util.function.Consumer<Location> setTo, java.util.function.IntConsumer search,
+                             java.util.function.Consumer<Boolean> create, java.util.function.IntConsumer creation) {
+        setTo.accept(to);
+        search.accept(to.getWorld().equals(nether) ? 16 : 128);
+        create.accept(true);
+        creation.accept(16);
     }
 
     @EventHandler(ignoreCancelled = true)

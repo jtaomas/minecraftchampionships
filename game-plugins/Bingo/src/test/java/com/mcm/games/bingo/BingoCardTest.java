@@ -226,6 +226,90 @@ public class BingoCardTest extends TestCase {
         }
     }
 
+    // ---------------------------------------------------------------- Nether (owner 2026-12-18)
+
+    static List<BingoItem> netherItems() {
+        List<BingoItem> out = new ArrayList<>();
+        for (BingoItem it : BingoItem.POOL) if (it.groups.contains("nether")) out.add(it);
+        return out;
+    }
+
+    /** Nether Quartz is very hard and needs the Bingo Nether plus a way to build a portal (water for obsidian, or a ruined portal). */
+    public void testNetherQuartzRequirement() {
+        BingoItem quartz = find("QUARTZ");
+        assertEquals(4, quartz.tier);
+        assertTrue(quartz.groups.contains("nether"));
+        List<Biome> dry = List.of(Biome.DESERT, Biome.BADLANDS, Biome.SAVANNA);
+        List<Biome> wet = List.of(Biome.DESERT, Biome.RIVER, Biome.PLAINS);
+        assertFalse("no water, no ruined portal", new Env(dry, Env.ALWAYS_STRUCTURES, dry, List.of("a:nether")).satisfies(quartz));
+        assertTrue("water", new Env(wet, Env.ALWAYS_STRUCTURES, wet, List.of("a:nether")).satisfies(quartz));
+        assertTrue("ruined portal", new Env(dry, List.of("mineshaft", "ruined_portal"), dry, List.of("a:nether")).satisfies(quartz));
+        assertFalse("Nether not created", new Env(wet, ALL_STRUCTURES, wet, List.of()).satisfies(quartz));
+        for (int seed = 0; seed < 300; seed++) {
+            for (BingoItem it : BingoItem.generateCard(new Random(seed), new Env(dry, Env.ALWAYS_STRUCTURES, dry, BingoItem.RUNTIME_TAGS), MIX, RULES, Set.of())) {
+                assertFalse("Nether square without a way to build a portal", it.groups.contains("nether"));
+            }
+        }
+    }
+
+    /** At most one Nether square per card, and it does get drawn where it can be. */
+    public void testAtMostOneNetherSquare() {
+        assertTrue(netherItems().size() >= 1 && netherItems().size() <= 2);
+        for (BingoItem it : netherItems()) assertEquals(4, it.tier);
+        Env env = richEnv();
+        int withNether = 0;
+        for (int seed = 0; seed < 1000; seed++) {
+            int n = 0;
+            for (BingoItem it : BingoItem.generateCard(new Random(seed), env, MIX, RULES, Set.of())) if (it.groups.contains("nether")) n++;
+            assertTrue("two Nether squares, seed " + seed, n <= 1);
+            if (n == 1) withNether++;
+        }
+        assertTrue("Nether square never drawn", withNether > 0);
+    }
+
+    // ---------------------------------------------------------------- one-shot test card (owner 2026-12-18)
+
+    /** Rich area: 25 distinct challenges, no item squares, the risky ones first. */
+    public void testTestCardRich() {
+        Env env = richEnv();
+        BingoItem.TestCard t = BingoItem.testCard(env, 25, new Random(1));
+        assertEquals(25, t.card().size());
+        assertEquals(25, t.challenges());
+        Set<String> ids = new HashSet<>();
+        for (BingoItem it : t.card()) {
+            assertTrue("item square on a full test card: " + it.key(), it.isChallenge());
+            assertTrue("duplicate " + it.challenge, ids.add(it.challenge));
+            assertTrue(env.satisfies(it));
+        }
+        assertTrue(ids.containsAll(BingoItem.TEST_FIRST));
+        for (String l : t.leftOut()) assertTrue(l, l.endsWith("[card full]"));
+    }
+
+    /** Poor area: only satisfied challenges, the rest easy items; every left-out challenge says what was missing. */
+    public void testTestCardPoor() {
+        List<Biome> bare = List.of(Biome.PLAINS, Biome.FOREST);
+        Env env = new Env(bare, Env.ALWAYS_STRUCTURES, bare, List.of());
+        BingoItem.TestCard t = BingoItem.testCard(env, 25, new Random(2));
+        assertEquals(25, t.card().size());
+        assertTrue("some challenges", t.challenges() > 0);
+        assertTrue("some items", t.challenges() < 25);
+        Set<String> keys = new HashSet<>();
+        Set<Material> itemIcons = EnumSet.noneOf(Material.class);
+        int items = 0;
+        for (BingoItem it : t.card()) {
+            assertTrue("duplicate " + it.key(), keys.add(it.key()));
+            assertTrue("unsatisfiable " + it.key(), env.satisfies(it));
+            if (!it.isChallenge()) { items++; assertEquals(1, it.amount); assertTrue(itemIcons.add(it.icon)); }
+        }
+        assertEquals(25 - t.challenges(), items);
+        assertFalse(t.leftOut().isEmpty());
+        for (String l : t.leftOut()) assertTrue(l, l.contains("[needs "));
+        // the first challenges are the owner's risky list, in order, wherever the area allows them
+        List<String> firsts = new ArrayList<>();
+        for (String id : BingoItem.TEST_FIRST) if (env.satisfies(BingoItem.challenge(id))) firsts.add(id);
+        for (int i = 0; i < firsts.size(); i++) assertEquals(firsts.get(i), t.card().get(i).challenge);
+    }
+
     public void testRecentSquaresAvoided() {
         Env env = richEnv();
         List<BingoItem> first = BingoItem.generateCard(new Random(1), env, MIX, RULES, Set.of());

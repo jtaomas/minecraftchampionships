@@ -14,14 +14,20 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Logger;
 
 /**
- * Owns the survival world "mcc_bingo". It is regenerated with a fresh random seed for every game.
+ * Owns the survival world "mcc_bingo" and its own Nether "mcc_bingo_nether" (owner 2026-12-18: Nether on, never the
+ * server's shared world_nether). Both are regenerated with the same fresh random seed at every server start, used one
+ * area per game, and deleted at the next start.
  *
- * Deletion is deliberately paranoid: the only folder that can ever be removed is exactly
- * {@code <world container>/mcc_bingo}, it must not be a symlink, it must not be loaded,
- * and it must not be (or contain) the server's main world.
+ * Deletion is deliberately paranoid: the only folders that can ever be removed are exactly
+ * {@code <world container>/mcc_bingo} and {@code <world container>/mcc_bingo_nether}, they must not be symlinks, they
+ * must not be loaded, and they must not be (or contain) the server's main world.
  */
 public final class BingoWorld {
     public static final String NAME = "mcc_bingo";
+    /** The Bingo Nether: portals in mcc_bingo lead here (coordinates / 8) and back (x 8). */
+    public static final String NETHER_NAME = NAME + "_nether";
+    /** Nether coordinate scale (vanilla). */
+    static final int NETHER_SCALE = 8;
 
     private final Plugin plugin;
     private final Logger log;
@@ -48,6 +54,12 @@ public final class BingoWorld {
 
     public World get() { return Bukkit.getWorld(NAME); }
 
+    /** The Bingo Nether, or null if it could not be created. */
+    public World nether() { return Bukkit.getWorld(NETHER_NAME); }
+
+    /** True for mcc_bingo and mcc_bingo_nether. */
+    static boolean isBingoWorld(World w) { return w != null && (NAME.equals(w.getName()) || NETHER_NAME.equals(w.getName())); }
+
     void settings(Settings s) { this.settings = s; }
 
     /**
@@ -56,7 +68,8 @@ public final class BingoWorld {
      * then. Each game uses a new area of this world instead (see {@link #nextArea}).
      */
     public World prepare() {
-        if (Bukkit.getWorld(NAME) == null) deleteFolderSafely();
+        if (Bukkit.getWorld(NAME) == null) deleteFolderSafely(NAME);
+        if (Bukkit.getWorld(NETHER_NAME) == null) deleteFolderSafely(NETHER_NAME);
         World w = createFresh();
         nextArea = 1;
         if (w != null) prefetch(w, nextArea);
@@ -172,6 +185,15 @@ public final class BingoWorld {
         border.setCenter(layout.cx + 0.5, layout.cz + 0.5);
         border.setSize(BORDER);
         border.setWarningDistance(16);
+        World n = nether();
+        if (n == null) n = createNether(w.getSeed());
+        if (n != null) {
+            configureNether(n);
+            WorldBorder nb = n.getWorldBorder();   // the overworld border / 8, centre / 8
+            nb.setCenter(Math.floorDiv(layout.cx, NETHER_SCALE) + 0.5, Math.floorDiv(layout.cz, NETHER_SCALE) + 0.5);
+            nb.setSize(BORDER / (double) NETHER_SCALE);
+            nb.setWarningDistance(4);
+        }
         prefetch(w, nextArea);
         return layout;
     }
@@ -210,7 +232,48 @@ public final class BingoWorld {
         configure(w);
         // Don't keep spawn chunks loaded and ticking for the whole session; each game preloads its own area.
         w.setGameRule(GameRule.SPAWN_CHUNK_RADIUS, 0);
+        createNether(seed);
         return w;
+    }
+
+    /**
+     * The Bingo Nether (same seed). Only its spawn area is generated now; each game's Nether area (the overworld border
+     * / 8, about 7x7 chunks) is generated in the background once that game is running (see BingoGame).
+     */
+    private World createNether(long seed) {
+        World existing = Bukkit.getWorld(NETHER_NAME);
+        if (existing != null) { configureNether(existing); return existing; }
+        long t0 = System.nanoTime();
+        World n;
+        try {
+            n = new WorldCreator(NETHER_NAME).environment(World.Environment.NETHER).generateStructures(true).seed(seed).createWorld();
+        } catch (Throwable t) {
+            log.severe("Failed to create " + NETHER_NAME + ": " + t);
+            return null;
+        }
+        if (n == null) { log.severe("Failed to create " + NETHER_NAME + " (the Nether stays closed in Bingo)"); return null; }
+        n.setGameRule(GameRule.SPAWN_CHUNK_RADIUS, 0);
+        configureNether(n);
+        log.info(String.format("Generated %s with seed %d (%.0f ms)", NETHER_NAME, seed, (System.nanoTime() - t0) / 1e6));
+        return n;
+    }
+
+    /** Game rules of the Bingo Nether: like mcc_bingo (keep inventory, instant respawn, PvP), vanilla Nether mob caps. */
+    private void configureNether(World n) {
+        Settings s = settings;
+        n.setGameRule(GameRule.KEEP_INVENTORY, true);
+        n.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
+        n.setGameRule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
+        n.setGameRule(GameRule.DO_INSOMNIA, false);
+        n.setGameRule(GameRule.DO_MOB_SPAWNING, s.mobSpawning);
+        n.setGameRule(GameRule.DO_TRADER_SPAWNING, false);
+        n.setGameRule(GameRule.DO_PATROL_SPAWNING, false);
+        n.setGameRule(GameRule.NATURAL_REGENERATION, true);
+        n.setGameRule(GameRule.SPAWN_RADIUS, 0);
+        n.setSpawnFlags(s.mobSpawning, s.mobSpawning);   // server.properties spawn-monsters=false would empty the Nether otherwise
+        n.setPVP(true);
+        n.setDifficulty(Difficulty.NORMAL);
+        n.setAutoSave(false);
     }
 
     private void configure(World w) {
@@ -250,6 +313,8 @@ public final class BingoWorld {
             pendingCleanup = null;
             World w = Bukkit.getWorld(NAME);
             if (w != null) evacuate(w);
+            World n = Bukkit.getWorld(NETHER_NAME);
+            if (n != null) evacuate(n);
         }, delayTicks);
     }
 
@@ -263,28 +328,32 @@ public final class BingoWorld {
     /** Unload only (used on plugin disable, where scheduling is not allowed). */
     public void unloadNow() {
         cancelPendingCleanup();
-        World w = Bukkit.getWorld(NAME);
-        if (w == null) return;
-        evacuate(w);
-        Bukkit.unloadWorld(w, false);
+        for (String name : new String[]{NETHER_NAME, NAME}) {
+            World w = Bukkit.getWorld(name);
+            if (w == null) continue;
+            evacuate(w);
+            Bukkit.unloadWorld(w, false);
+        }
     }
 
     public void unloadAndDelete() {
-        World w = Bukkit.getWorld(NAME);
-        if (w != null) {
-            evacuate(w);
-            if (!Bukkit.unloadWorld(w, false)) {
-                log.warning("Bukkit refused to unload " + NAME + "; not deleting it.");
-                return;
+        for (String name : new String[]{NETHER_NAME, NAME}) {
+            World w = Bukkit.getWorld(name);
+            if (w != null) {
+                evacuate(w);
+                if (!Bukkit.unloadWorld(w, false)) {
+                    log.warning("Bukkit refused to unload " + name + "; not deleting it.");
+                    continue;
+                }
             }
+            deleteFolderSafely(name);
         }
-        deleteFolderSafely();
     }
 
     private void evacuate(World w) {
         World fallback = null;
-        for (World other : Bukkit.getWorlds()) {
-            if (!other.equals(w)) { fallback = other; break; }
+        for (World other : Bukkit.getWorlds()) {   // never into the other Bingo world
+            if (!other.equals(w) && !isBingoWorld(other)) { fallback = other; break; }
         }
         if (fallback == null) return;
         for (Player p : new ArrayList<>(w.getPlayers())) {
@@ -292,14 +361,15 @@ public final class BingoWorld {
         }
     }
 
-    /** Deletes exactly {@code <worldContainer>/mcc_bingo} and nothing else. */
-    public void deleteFolderSafely() {
+    /** Deletes exactly {@code <worldContainer>/mcc_bingo} or {@code <worldContainer>/mcc_bingo_nether} and nothing else. */
+    public void deleteFolderSafely(String name) {
+        if (!NAME.equals(name) && !NETHER_NAME.equals(name)) { refuse("not a Bingo world: " + name); return; }
         try {
             File container = Bukkit.getWorldContainer().getCanonicalFile();
-            File target = new File(container, NAME).getCanonicalFile();
+            File target = new File(container, name).getCanonicalFile();
 
-            // 1. Name and location must be exactly <container>/mcc_bingo.
-            if (!NAME.equals(target.getName())) { refuse("name mismatch: " + target); return; }
+            // 1. Name and location must be exactly <container>/<name>.
+            if (!name.equals(target.getName())) { refuse("name mismatch: " + target); return; }
             File parent = target.getParentFile();
             if (parent == null || !parent.getCanonicalFile().equals(container)) { refuse("not directly inside world container: " + target); return; }
             if (target.equals(container)) { refuse("target is the world container"); return; }
@@ -315,12 +385,12 @@ public final class BingoWorld {
             // 3. Must not be any loaded world (including the main one), nor contain one.
             for (World w : Bukkit.getWorlds()) {
                 File wf = w.getWorldFolder().getCanonicalFile();
-                if (w.getName().equals(NAME) || wf.equals(target) || wf.toPath().startsWith(targetPath)) {
+                if (w.getName().equals(name) || wf.equals(target) || wf.toPath().startsWith(targetPath)) {
                     refuse("folder belongs to loaded world " + w.getName()); return;
                 }
             }
             String mainWorld = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0).getName();
-            if (NAME.equals(mainWorld)) { refuse("mcc_bingo is the main world"); return; }
+            if (name.equals(mainWorld)) { refuse(name + " is the main world"); return; }
 
             // 4. Walk and delete. walkFileTree does not follow links, so a link inside is removed as a file.
             Files.walkFileTree(targetPath, new SimpleFileVisitor<>() {
@@ -337,9 +407,9 @@ public final class BingoWorld {
                     return FileVisitResult.CONTINUE;
                 }
             });
-            log.info("Deleted old " + NAME + " folder.");
+            log.info("Deleted old " + name + " folder.");
         } catch (IOException e) {
-            log.warning("Could not fully delete " + NAME + " folder (will retry next game): " + e.getMessage());
+            log.warning("Could not fully delete " + name + " folder (will retry next game): " + e.getMessage());
         }
     }
 
