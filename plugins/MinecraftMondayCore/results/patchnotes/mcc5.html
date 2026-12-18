@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, noimageindex">
+<title>MCC 5 Patch Notes · NSB MCC Championships</title>
+<meta name="description" content="Everything that changed between MCC 4 and MCC 5.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" href="../icons/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,300;0,400;0,700;0,800;0,900;1,400;1,800;1,900&family=Saira+Condensed:wght@300;700&family=Saira+Extra+Condensed:wght@400&display=swap">
+<link rel="stylesheet" href="pn.css">
+</head>
+<body>
+<header class="pn-top"><div class="in">
+  <a class="pn-logo" href="../index.html"><img src="../icons/trophy.png" alt="">NSB MCC</a>
+  <nav class="pn-nav">
+    <a href="../index.html">Results</a>
+    <a href="index.html" aria-current="page">Patch Notes</a>
+    <a href="../elo.html">ELO</a>
+  </nav>
+</div></header>
+
+<main>
+<article class="pn-post">
+  <h1>MCC 5 Patch Notes</h1>
+  <p class="date">2026.12.18</p>
+
+  <div class="pn-art">
+    <div class="t">MCC 5<small>Patch Notes</small></div>
+    <div class="v">Update 1</div>
+    <div class="ic">
+      <img src="../icons/game_ace_race.png" alt=""><img src="../icons/game_battle_box.png" alt=""><img src="../icons/game_bingo_but_fast.png" alt=""><img src="../icons/game_big_sales_at_build_mart.png" alt=""><img src="../icons/game_dodge_bolt.png" alt=""><img src="../icons/game_hole_in_the_wall.png" alt=""><img src="../icons/game_meltdown.png" alt=""><img src="../icons/game_rocket_spleef.png" alt=""><img src="../icons/game_sky_battle.png" alt=""><img src="../icons/game_survival_games.png" alt="">
+    </div>
+  </div>
+
+  <p>MCC 4 is in the books. Everything below landed between <strong>2026.12.15</strong> and <strong>2026.12.17</strong> and is live for MCC 5: coins that scale with the lobby, a new HUD in every game, a big Meltdown and Sky Battle pass, and teams of up to six.</p>
+  <p><em>Thanks to everyone who played MCC 4. A lot of these changes came straight from what we saw on the night.</em></p>
+
+  <hr>
+  <div class="sec"><span><b>EVENT</b> | GENERAL</span></div>
+  <h4>Coins &amp; Teams</h4>
+  <ul>
+    <li>Coins now scale with lobby size. Every game targets roughly the same coins per player, whether there are 20 or 50 of us.</li>
+    <li>Short-team boosts (team of 3 = x4/3) and the ELO-cap nerf now apply to <strong>team coins only</strong>. Your individual coins are always your own, unboosted.</li>
+    <li>Teams can now have up to 6 players (admin-set). Big teams take no coin penalty.</li>
+    <li>Late joiners now play the current round where fair, otherwise the next one. Their team keeps its short-team boost while they wait.</li>
+    <li>Team moves mid-game now happen instantly in every game.</li>
+    <li>New: <strong>/tc &lt;message&gt;</strong> for team chat. <strong>/tc</strong> on its own toggles team chat; start a message with <strong>!</strong> to talk to everyone.</li>
+    <li>Shields are craftable again (old 1.8 combat plugin removed).</li>
+  </ul>
+  <h4>Presentation</h4>
+  <ul>
+    <li>New: <span class="bn">COIN MULTIPLIER</span> splash whenever the multiplier changes between games.</li>
+    <li>New: <span class="bn">FINAL DUELISTS</span> reveal before the final standings, naming the two Dodgebolt teams.</li>
+    <li>New: <span class="bn">Moving Up!</span> / <span class="bn">Personal Best!</span> at the end of a game when you beat your own average for that game.</li>
+    <li>The 3rd/2nd/1st reveal is replaced by MCC's single <span class="bn">Game Over!</span> title. Rounds now end with <span class="bn">Round Over!</span> and MCC's round-end music.</li>
+    <li>"&lt;Team&gt; was eliminated!" now plays MCC's team-eliminated sound.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><span><b>HUD</b> | ALL GAMES</span></div>
+  <ul>
+    <li>New: <strong>team row</strong> top-left. Your team's icon, your teammates as their real skin faces (skull when dead or out), then every other team. Eliminated teams go grey with a red cross.</li>
+    <li>New: <strong>kill counter</strong> top-right in PvP games.</li>
+    <li>New: <strong>event banners</strong> in MCC style for big moments like border shrinks, TNT Time and overtime. Each game's banners are listed below.</li>
+    <li>Your team logo now sits between your hearts and hunger. MCC-style hearts, hunger and hotbar.</li>
+    <li>MCC-style inventory screen in every game.</li>
+    <li>Tab list redone in MCC's layout: ranked teams with members underneath. It now fills the screen at any GUI scale.</li>
+    <li>Works on <span class="ver">1.21.1</span><span class="ver">1.21.11</span><span class="ver">26.3</span>. Every other version gets the team row and kills in the top bar instead.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_ace_race.png" alt=""><span><b>GAME UPDATE</b> | ACE RACE</span></div>
+  <h4>Gameplay</h4>
+  <ul>
+    <li>The trident is now permanent for the whole race: one trident, never taken away, can't break.</li>
+    <li><strong>Clouds 2: Riptide I.</strong> All other maps: Riptide II.</li>
+    <li>Riptiding into another racer no longer kills your momentum.</li>
+    <li>Falling off the course now sends you straight back to your checkpoint, instead of after ~4&nbsp;s of falling.</li>
+    <li>MCC-style <span class="bn">Lap n/N</span> titles with your time difference.</li>
+  </ul>
+  <h4>Coins</h4>
+  <ul>
+    <li>Checkpoint, lap, finish and placement coins halved. Coins are now spread more evenly across the field.</li>
+  </ul>
+  <h4>Bug Fixes</h4>
+  <ul>
+    <li>Respawn points only move forward. Fixes being sent from checkpoint 9 back to 4.</li>
+    <li>Fixed checkpoints 3, 7 and 8 on Clouds 2. Elytras are taken away at the end of each flight section.</li>
+    <li>Speed and jump pad effects now clear when you respawn.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_battle_box.png" alt=""><span><b>GAME UPDATE</b> | BATTLE BOX</span></div>
+  <ul>
+    <li>Benched players now earn a bench share: the average of what their playing teammates earned that match. It counts for the team, not the benched player's individual coins.</li>
+    <li>Short teams get their own boost in matches again.</li>
+    <li>With a 6-player team, 2 players sit out each round. Who sits out rotates evenly.</li>
+    <li>New sounds: gates opening, wool placed, centre filled.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_bingo_but_fast.png" alt=""><span><b>GAME UPDATE</b> | BINGO BUT FAST</span></div>
+  <ul>
+    <li>Item coins now drop by claim order: 1st team to claim gets 100%, then 87.5%, 75%, 62.5% and 50%.</li>
+    <li>MCC countdown, go and victory sounds.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_big_sales_at_build_mart.png" alt=""><span><b>GAME UPDATE</b> | BUILD MART</span></div>
+  <ul>
+    <li>Every build room now has 5 furnaces (instant smelting), 5 crafting tables and 5 stonecutters.</li>
+    <li>Banner: <span class="bn">GOLDEN BUILD AVAILABLE!</span></li>
+    <li>New build sounds.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><span><b>GAME UPDATE</b> | DECISION DOME</span></div>
+  <h4>New</h4>
+  <ul>
+    <li>Game cubes replace the ceiling boxes and flip on reveal, plus a COIN MULTIPLIER board.</li>
+    <li>Roll call before voting. The reveal shows each game's vote breakdown ("5 votes (6 chickens, 1 frog)").</li>
+    <li><strong>Curse of Dunking is in.</strong> A dunked team's pod crumbles and they drop into a pool, with a title and chat call-out.</li>
+    <li>Thrown chickens and frogs glow in your team colour.</li>
+    <li>Every power-up now announces itself ("&lt;team&gt; used &lt;item&gt;") and shows a visible effect.</li>
+  </ul>
+  <h4>Bug Fixes</h4>
+  <ul>
+    <li>Sticking holds chickens for the whole vote.</li>
+    <li>Swapping can't double pick.</li>
+    <li>Coin of Fate flips 3 times.</li>
+    <li>Caged teams can't throw.</li>
+    <li>Late joiners get their items.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_dodge_bolt.png" alt=""><span><b>GAME UPDATE</b> | DODGEBOLT</span></div>
+  <ul>
+    <li>16 new sounds: shots, hits, pickups, lava falls, player out, arena shrink, round win/lose, match point, last standing, champion.</li>
+    <li>Crowd reactions.</li>
+    <li>The top strip now shows players as their skin faces.</li>
+    <li>Banner: <span class="bn">ARENA SHRINKING!</span></li>
+    <li>A 6-player team plays 4 at a time. The extras watch from the stands and rotate in.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_hole_in_the_wall.png" alt=""><span><b>GAME UPDATE</b> | HOLE IN THE WALL</span></div>
+  <ul>
+    <li>New arena: NORTH / EAST / SOUTH / WEST bays. Walls come out of their side's bay.</li>
+    <li>Every wall is now rated 1–10. Difficulty climbs smoothly from 3 to 8 over 3 minutes instead of jumping between easy, medium and hard pools. Hard walls can still show up early, but rarely.</li>
+    <li>Wall speed climbs on the same curve (3.3 → 8 blocks/s).</li>
+    <li>Wall coins back to MCC's value.</li>
+    <li>Banners: <span class="bn">WALL SPEED INCREASED!</span>, <span class="bn">WALL DIFFICULTY INCREASED!</span>, <span class="bn">PLATFORM SHRINKING!</span>, <span class="bn">DOUBLE WALLS!</span>, <span class="bn">TRIPLE WALLS!</span></li>
+    <li>New wall-pass sound.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_meltdown.png" alt=""><span><b>GAME UPDATE</b> | MELTDOWN</span></div>
+  <h4>Gameplay</h4>
+  <ul>
+    <li>A round now ends as soon as one team is left. Before, the last team could keep mining core crates alone.</li>
+    <li>Anyone in a doorway when its shutter comes down is eliminated, frozen or not.</li>
+    <li>New: <strong>brittle ice.</strong> 14 patches per round crack under you and drop you into the lava.</li>
+    <li>Telepickaxe now has Efficiency II, so crates take ~0.9&nbsp;s.</li>
+    <li>Picking up your own heater starts its 10&nbsp;s cooldown (real MCC). Heaters can be placed in connectors.</li>
+  </ul>
+  <h4>Map</h4>
+  <ul>
+    <li>Shorter connector tunnels (5 blocks). Rebuilt central room.</li>
+    <li>New: <strong>door sirens</strong> spin and wail when a room starts melting.</li>
+  </ul>
+  <h4>Coins</h4>
+  <ul>
+    <li>Crate coins go to every team member.</li>
+    <li>A thaw now takes back exactly what the freeze paid.</li>
+  </ul>
+  <h4>HUD</h4>
+  <ul>
+    <li>New: <strong>minimap</strong> top-left showing rooms, crates, heaters and melting rooms.</li>
+    <li>Your death counter shows how many times you've been frozen.</li>
+    <li>Banners: <span class="bn">MELTDOWN WARNING!</span>, <span class="bn">ROOM MELTING!</span>, <span class="bn">CORE DOORS OPEN!</span>, <span class="bn">CAPTURE CRATES UNLOCKED!</span>, <span class="bn">FULL MELTDOWN IMMINENT!</span>, <span class="bn">OVERTIME!</span>, plus <span class="bn">FREEZE</span> / <span class="bn">DOUBLE</span> / <span class="bn">TRIPLE FREEZE</span> call-outs.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_parkour_tag.png" alt=""><span><b>GAME UPDATE</b> | PARKOUR TAG</span></div>
+  <ul>
+    <li>MCC sounds and chat.</li>
+    <li>Tagged players show as skulls on the team row.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_parkour_warrior.png" alt=""><span><b>GAME UPDATE</b> | PARKOUR WARRIOR</span></div>
+  <ul>
+    <li>Banner: <span class="bn">OVERTIME! ONE FALL ENDS IT</span></li>
+    <li>New medal sound.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_race.png" alt=""><span><b>GAME UPDATE</b> | RACE &amp; TGTTOS</span></div>
+  <ul>
+    <li>Finish coins now start at the number of racers and drop by 1 per place. Every finisher earns at least 1.</li>
+    <li>MCC finish chat lines. The top-5 list at the end stays.</li>
+    <li>Late joiners now actually get a racer (they were being dropped).</li>
+    <li>The results page shows every finisher's time and gap to 1st.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_rocket_spleef.png" alt=""><span><b>GAME UPDATE</b> | ROCKET SPLEEF</span></div>
+  <ul>
+    <li>Banners: <span class="bn">ELYTRAS BREAK IN 5S!</span>, <span class="bn">TNT TIME!</span></li>
+    <li>Survival coins now scale with lobby size.</li>
+    <li>New rocket and TNT sounds.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_sky_battle.png" alt=""><span><b>GAME UPDATE</b> | SKY BATTLE</span></div>
+  <h4>Economy</h4>
+  <ul>
+    <li>New: <strong>SKYMART.</strong> The shop now opens from the crafting area of your inventory instead of the hotbar emerald.</li>
+    <li>Prices now match the MCC wiki. Only change: no free leggings, Leather Pants cost 30.</li>
+    <li>Gold sources: ore 5, raw gold block 10, gold block 25. Raw gold blocks now spawn by spawn and centre barrels.</li>
+    <li><strong>Diamonds are now a team pool</strong>, like gold (still +1 per kill). Diamond ore sits under most gold deposits.</li>
+  </ul>
+  <h4>Gameplay</h4>
+  <ul>
+    <li>Crouching for 10&nbsp;s straight makes you glow in your team colour for 30&nbsp;s (anti-tunnelling).</li>
+    <li>Metro: soul sand elevators in all 18 towers.</li>
+  </ul>
+  <h4>HUD</h4>
+  <ul>
+    <li>Gold and diamond counters next to your team logo, with +/− popups.</li>
+    <li>Banners: <span class="bn">BORDER SHRINKING!</span>, <span class="bn">BORDER LOWERING!</span>, <span class="bn">BORDER REACHED THE MIDDLE!</span>, <span class="bn">FINAL FIGHT!</span>, <span class="bn">OVERTIME!</span></li>
+  </ul>
+  <h4>Bug Fixes</h4>
+  <ul>
+    <li>Bubble columns now work.</li>
+    <li>Glass panes, bars and fences now connect on all MCC maps.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/game_survival_games.png" alt=""><span><b>GAME UPDATE</b> | SURVIVAL GAMES</span></div>
+  <h4>Gameplay</h4>
+  <ul>
+    <li>Players are now in adventure mode, so no placing or breaking blocks.</li>
+    <li>30 crafting tables are now placed around every map. The 2x2 inventory grid crafts nothing.</li>
+    <li>TNT: right-click a block to drop it lit.</li>
+    <li>Cake removed from loot.</li>
+    <li>New: <strong>death recap.</strong> When you die you see who you damaged and who damaged you most in your last 30 seconds, in hearts.</li>
+  </ul>
+  <h4>HUD &amp; Audio</h4>
+  <ul>
+    <li>Banners: <span class="bn">GRACE PERIOD OVER!</span>, <span class="bn">BORDER SHRINKS IN 30S</span>, <span class="bn">BORDER SHRINKING!</span>, <span class="bn">FINAL SHRINK!</span>, <span class="bn">HEIGHT LIMIT COMING DOWN!</span>, <span class="bn">MIDDLE CHESTS REFILLED!</span>, <span class="bn">COIN CRATE INCOMING!</span>, <span class="bn">COIN CRATE LANDED!</span>, <span class="bn">LAST STAND! HEALTH DRAINING</span>, <span class="bn">OVERTIME!</span></li>
+    <li>New border and airdrop sounds.</li>
+  </ul>
+
+  <hr>
+  <div class="sec"><img src="../icons/favicon.png" alt=""><span><b>WEBSITE</b> | GLENAVEN.COM</span></div>
+  <ul>
+    <li>Individual standings and the plaza top 10 now use <strong>base coins</strong>: your own coins, without the game multiplier or team boosts.</li>
+    <li>ELO is now based on the same base coins. The 3000 rating cap is gone.</li>
+    <li>Team picker: one team lock per person. Admin can set teams of up to 6.</li>
+    <li>Results page: Sky Battle, Meltdown and Ace Race now have their own round-by-round views. Race and TGTTOS show everyone's finish time.</li>
+    <li>New: this patch notes page.</li>
+  </ul>
+</article>
+</main>
+
+<nav class="pn-next">
+  <a href="index.html">All patch notes <svg viewBox="0 0 18 34" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2 2l14 15L2 32"/></svg></a>
+</nav>
+</body>
+</html>

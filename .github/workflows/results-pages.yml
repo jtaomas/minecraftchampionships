@@ -25,6 +25,7 @@ jobs:
           cp plugins/MinecraftMondayCore/results/*.json site/ 2>/dev/null || true
           [ -d plugins/MinecraftMondayCore/results/photos ] && cp -r plugins/MinecraftMondayCore/results/photos site/ || true
           [ -d plugins/MinecraftMondayCore/results/icons ] && cp -r plugins/MinecraftMondayCore/results/icons site/ || true
+          [ -d plugins/MinecraftMondayCore/results/patchnotes ] && cp -r plugins/MinecraftMondayCore/results/patchnotes site/ || true
           rm -f site/in_progress.json
           touch site/.nojekyll
       - uses: peaceiris/actions-gh-pages@v4
