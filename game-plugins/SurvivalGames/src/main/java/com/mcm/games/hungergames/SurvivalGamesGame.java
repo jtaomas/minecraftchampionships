@@ -2242,7 +2242,10 @@ public final class SurvivalGamesGame implements McmGame, Listener {
         roundRecap(order);
         if (!order.isEmpty()) {
             String head = roundMaps.size() > 1 ? "The winner of round " + (roundIndex + 1) + " is " : "The winner of this round is ";
-            ctx.broadcast("§b[▣] " + head + ctx.sideLabel(order.get(0)) + "§b!");
+            ctx.broadcast("§b[▣] " + head + ctx.sideLabel(order.get(0)) + "§b!");
+            // owner 2026-12-18: quick centre-screen "<team> won the round!" for everyone in the game
+            String won = ctx.sideLabel(order.get(0));
+            for (Player p : ctx.participants()) p.sendTitle(won, "§fwon the round!", 4, 30, 8);
         }
         for (Map.Entry<UUID, String> e : sideOfPlayer.entrySet()) {
             int place = order.indexOf(e.getValue());
