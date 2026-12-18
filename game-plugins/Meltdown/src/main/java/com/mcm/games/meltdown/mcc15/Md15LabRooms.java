@@ -16,11 +16,20 @@ final class Md15LabRooms {
 
     /** MCC's big wooden cover crate: 2x2 footprint, h high, oak (light) like every frame shows. */
     static void woodCrate(Md15LabGen.T t, int x, int z, int h) {
-        if (!t.area(x, z, x + 1, z + 1)) return;
+        if (!t.area(x, z, x + 1, z + 1) || !clear(t, x, z, x + 1, z + 1, h)) return;
         for (int dx = 0; dx < 2; dx++)
             for (int dz = 0; dz < 2; dz++)
                 for (int y = 0; y < h; y++)
                     t.s(x + dx, W + y, z + dz, ((dx + dz + y) & 1) == 0 ? "oak_planks" : "stripped_oak_wood[axis=y]");
+    }
+
+    /**
+     * Owner 2026-12-18 (capture lab "this room is cooked"): floor crates were stamped over the raised corners' stairs.
+     * A crate is only built where nothing stands yet, h high from the floor.
+     */
+    static boolean clear(Md15LabGen.T t, int x1, int z1, int x2, int z2, int h) {
+        for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) for (int y = W; y < W + h; y++) if (!t.empty(x, y, z)) return false;
+        return true;
     }
 
     /** A 2x2 oak crate standing on a deck or platform: bottom at y0, h high (audit 2: MCC stacks crates on its ledges). */
@@ -272,7 +281,9 @@ final class Md15LabRooms {
         for (int k = -6; k <= 6; k++) {
             if (Math.abs(k) <= 1) continue;
             String p = Math.abs(k) % 3 == 0 ? "smooth_quartz" : "cyan_concrete";
-            t.s(c + k, W, c - 6, p); t.s(c + k, W, c + 6, p); t.s(c - 6, W, c + k, p); t.s(c + 6, W, c + k, p);
+            // owner 2026-12-18: never through the raised corners' stairs (the ring used to cut the NW stair's foot)
+            for (int[] q : new int[][]{{c + k, c - 6}, {c + k, c + 6}, {c - 6, c + k}, {c + 6, c + k}})
+                if (t.empty(q[0], W, q[1])) t.s(q[0], W, q[1], p);
         }
         // dark low walls (1 high) between the ring and the offices
         for (int k = 0; k < 3; k++) {
@@ -424,7 +435,7 @@ final class Md15LabRooms {
 
     /** Big oak crate, 3x3, h high. */
     static void bigCrate(Md15LabGen.T t, int x, int z, int h) {
-        if (!t.area(x, z, x + 2, z + 2)) return;
+        if (!t.area(x, z, x + 2, z + 2) || !clear(t, x, z, x + 2, z + 2, h)) return;
         for (int dx = 0; dx < 3; dx++)
             for (int dz = 0; dz < 3; dz++)
                 for (int y = 0; y < h; y++)
@@ -875,7 +886,11 @@ final class Md15LabRooms {
         int b1 = 11, b2 = n - 12;
         if (t.area(b1, 6, b2, 7)) {
             bench(t, b1, 6, b2, 7);
-            for (int x = b1 + 1; x < b2; x += 3) { t.s(x, W + 2, 6, "brewing_stand"); t.s(x + 1, W + 2, 7, "flower_pot"); }
+            // owner 2026-12-18 ("brewing stand floating"): on a slab top they hovered half a block; full quartz under them
+            for (int x = b1 + 1; x < b2; x += 3) {
+                t.s(x, W + 1, 6, "smooth_quartz"); t.s(x, W + 2, 6, "brewing_stand");
+                t.s(x + 1, W + 1, 7, "smooth_quartz"); t.s(x + 1, W + 2, 7, "flower_pot");
+            }
         }
         // ---- south corners: a white office (west) and a red-brick lab (east), 10x11, 3-wide doorway in the north face
         subRoom(t, 2, c + 5, c - 5, last, false);
@@ -1161,6 +1176,12 @@ final class Md15LabRooms {
             boolean mx = (corner & 1) != 0, mz = (corner & 2) != 0;
             java.util.function.IntUnaryOperator X = x -> mx ? w - 1 - x : x, Z = z -> mz ? d - 1 - z : z;
             // deck (forced over door lanes), posts, railings
+            // owner 2026-12-18 ("u can't leave"): the deck reaches the walls (it stopped 1 short, and players fell through
+            // that slot into the closed room under it); the wall row skips door lanes and the girders standing there
+            for (int k = 1; k <= Math.max(ex, ez); k++)
+                for (int[] q : new int[][]{{k, 1}, {1, k}})
+                    if (q[0] <= ex && q[1] <= ez && t.free(X.applyAsInt(q[0]), Z.applyAsInt(q[1])) && t.empty(X.applyAsInt(q[0]), deck, Z.applyAsInt(q[1])))
+                        t.s(X.applyAsInt(q[0]), deck, Z.applyAsInt(q[1]), "spruce_planks");
             for (int x = 2; x <= ex; x++)
                 for (int z = 2; z <= ez; z++) {
                     boolean edge = x == ex || z == ez;
@@ -1168,6 +1189,7 @@ final class Md15LabRooms {
                     boolean landing = z == ez && x >= ex - 2;
                     if (edge && !landing) t.sf(X.applyAsInt(x), deck + 1, Z.applyAsInt(z), "spruce_fence");
                     boolean post = (x == ex || x == 2) && (z == ez || z == 2 || z % 4 == 2) || (z == ez && x % 4 == 2);
+                    if (x == ex && z == ez - 1) post = false;   // owner 2026-12-18: the way out from under the deck, past the barrel shelves
                     if (post) for (int y = W; y < deck; y++) t.s(X.applyAsInt(x), y, Z.applyAsInt(z), "stripped_oak_log[axis=y]");
                     else if (z == ez && x < ex - 2)       // white office front with 2x2 window grids
                         for (int y = W; y < deck; y++) t.s(X.applyAsInt(x), y, Z.applyAsInt(z), (y == W + 1 || y == W + 2) && x % 4 != 0 ? "glass" : "white_concrete");

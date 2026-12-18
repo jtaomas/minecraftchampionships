@@ -31,6 +31,8 @@ final class Md15Sirens {
         final Location at;
         final float yaw;          // radians, model -Z (lens) turned to face the room
         ItemDisplay bracket, lens;
+        /** owner 2026-12-18: a lit copy with a red glow outline, shown only to players inside this siren's room (outlines render through walls). */
+        ItemDisplay glow;
         int spin;
         boolean lit;
         final List<Siren> partners = new ArrayList<>();   // the sirens on the other side of the same doorway
@@ -41,6 +43,8 @@ final class Md15Sirens {
     private final List<Siren> sirens = new ArrayList<>();
     private final Set<String> active = new HashSet<>(), clanked = new HashSet<>();
     private final Map<String, Location> roomCentre = new HashMap<>();
+    /** Players who currently see a siren's glowing copy (instead of its plain lens). */
+    private final Map<java.util.UUID, Set<Siren>> glowSeen = new HashMap<>();
     private int ticks;
 
     Md15Sirens(Md15Game g) { this.g = g; }
@@ -75,6 +79,11 @@ final class Md15Sirens {
                         Md15Displays.tf(0, 0, 0, new Quaternionf().rotationY(yaw), 1f, 1f, 1f), dim);
                 s.lens = Md15Displays.spawn(g.world, at, Md15Displays.item(Material.RED_STAINED_GLASS, Md15Displays.SIREN_OFF),
                         lensTf(yaw, 0), dim);
+                s.glow = Md15Displays.spawn(g.world, at, Md15Displays.item(Material.RED_STAINED_GLASS, Md15Displays.SIREN_ON),
+                        lensTf(yaw, 0), new Display.Brightness(15, 15));
+                s.glow.setVisibleByDefault(false);   // shown per player by updateGlow (new joins and spectators never see it)
+                s.glow.setGlowing(true);
+                s.glow.setGlowColorOverride(org.bukkit.Color.RED);
                 sirens.add(s);
             }
         }
@@ -99,8 +108,41 @@ final class Md15Sirens {
         s.lit = on;
         s.lens.setItemStack(Md15Displays.item(Material.RED_STAINED_GLASS, on ? Md15Displays.SIREN_ON : Md15Displays.SIREN_OFF));
         s.lens.setBrightness(on ? new Display.Brightness(15, 15) : new Display.Brightness(7, 0));
-        s.lens.setGlowing(on);
-        if (on) s.lens.setGlowColorOverride(org.bukkit.Color.RED);
+        // owner 2026-12-18: no glow outline (it rendered through walls as red dots across the map); full brightness only
+        s.lens.setGlowing(false);
+        updateGlow();
+    }
+
+    /**
+     * owner 2026-12-18 ("just make it glow if ur in the specific room"): a player standing in a siren's room (alive, with the
+     * pack) sees its glowing copy while it is lit and not the plain lens; everyone else sees the plain lens only, so no
+     * outline shows through walls from other rooms.
+     */
+    private void updateGlow() {
+        if (g.world == null) return;
+        Set<java.util.UUID> here = new HashSet<>();
+        for (org.bukkit.entity.Player p : g.world.getPlayers()) {
+            here.add(p.getUniqueId());
+            boolean pack = com.mcm.api.McmFx.hasPack(p);
+            Md15Zone z = pack && p.getGameMode() != org.bukkit.GameMode.SPECTATOR && g.meltdown != null ? g.meltdown.zoneOf(p) : null;
+            Set<Siren> seen = glowSeen.computeIfAbsent(p.getUniqueId(), k -> new HashSet<>());
+            for (Siren s : sirens) {
+                if (s.glow == null || s.lens == null) continue;
+                boolean want = s.lit && z != null && z.id.equals(s.zone);
+                if (want == seen.contains(s)) continue;
+                if (want) {
+                    p.showEntity(g.plugin(), s.glow);
+                    p.hideEntity(g.plugin(), s.lens);
+                    seen.add(s);
+                } else {
+                    p.hideEntity(g.plugin(), s.glow);
+                    if (pack) p.showEntity(g.plugin(), s.lens);
+                    seen.remove(s);
+                }
+            }
+            seen.retainAll(sirens);
+        }
+        glowSeen.keySet().retainAll(here);
     }
 
     /** Players without the pack would see a grey block and a red glass cube stuck to the lamp: the sirens are hidden from them. */
@@ -110,6 +152,7 @@ final class Md15Sirens {
             for (Siren s : sirens) {
                 if (s.bracket != null) p.hideEntity(g.plugin(), s.bracket);
                 if (s.lens != null) p.hideEntity(g.plugin(), s.lens);
+                if (s.glow != null) p.hideEntity(g.plugin(), s.glow);
             }
         }
     }
@@ -121,8 +164,9 @@ final class Md15Sirens {
     }
 
     void resetRound() {
-        for (Siren s : sirens) { if (s.bracket != null) s.bracket.remove(); if (s.lens != null) s.lens.remove(); }
+        for (Siren s : sirens) { if (s.bracket != null) s.bracket.remove(); if (s.lens != null) s.lens.remove(); if (s.glow != null) s.glow.remove(); }
         sirens.clear();
+        glowSeen.clear();
         active.clear();
         clanked.clear();
         roomCentre.clear();
@@ -150,6 +194,7 @@ final class Md15Sirens {
             if (!s.zone.equals(z.id)) return false;
             if (s.bracket != null) s.bracket.remove();
             if (s.lens != null) s.lens.remove();
+            if (s.glow != null) s.glow.remove();
             return true;
         });
     }
@@ -158,6 +203,7 @@ final class Md15Sirens {
     void fastTick() {
         ticks += 2;
         if (ticks % 40 == 0 && !sirens.isEmpty()) hidePackless();
+        if (ticks % 6 == 0 && !sirens.isEmpty()) updateGlow();   // players moving between rooms
         if (active.isEmpty()) return;
         if (ticks % 10 == 0) {
             for (Siren s : sirens) {
@@ -166,6 +212,11 @@ final class Md15Sirens {
                 s.lens.setInterpolationDelay(0);
                 s.lens.setInterpolationDuration(10);
                 s.lens.setTransformation(lensTf(s.yaw, s.spin));
+                if (s.glow != null && s.glow.isValid()) {
+                    s.glow.setInterpolationDelay(0);
+                    s.glow.setInterpolationDuration(10);
+                    s.glow.setTransformation(lensTf(s.yaw, s.spin));
+                }
             }
         }
         if (ticks % 30 == 0) for (String id : active) alarm(id);

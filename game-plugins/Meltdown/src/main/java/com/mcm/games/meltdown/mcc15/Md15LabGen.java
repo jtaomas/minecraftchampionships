@@ -25,7 +25,7 @@ import java.util.Set;
  */
 public final class Md15LabGen {
     /** Bump after any geometry change: the plugin then deletes and rebuilds the lab world. */
-    public static final int VERSION = 7;   // owner 2026-12-15: 7 = room audit 2 (wider core balcony, MCC props per ROOM_AUDIT_2.md); 6 = rebuilt rooms with connected panes and bars; 4 = short (~5-block) tunnels; 5 = MCC shell (two-storey walls, 3x3 doors, brick floor)
+    public static final int VERSION = 8;   // owner 2026-12-18: 8 = no trap pockets (store decks to the wall, walk check + plugs), connected fences, props on full tops, crates never over stairs; owner 2026-12-15: 7 = room audit 2 (wider core balcony, MCC props per ROOM_AUDIT_2.md); 6 = rebuilt rooms with connected panes and bars; 4 = short (~5-block) tunnels; 5 = MCC shell (two-storey walls, 3x3 doors, brick floor)
 
     public static final int P = 36, S = 33, IN = 31;   // owner 2026-12-15: map ~15% bigger (was 32/29/27); templates drawn on 29 are centred (T.o)
     public static final int BASIN = 58, LAVA_LO = 59, LAVA_HI = 60, ZONE_Y1 = 61, FLOOR = 63, WALK = 64, DOOR_TOP = 66, ROOF = 82;   // owner 2026-12-15: rooms 18 clear (MCC 16-20), doors 3 high
@@ -108,6 +108,8 @@ public final class Md15LabGen {
     public int[] coreShell;
     /** Team entrance stubs (x1 z1 x2 z2) for the Facility Map. */
     public final List<int[]> stubs = new ArrayList<>();
+    /** Cells {@link #plugTraps} filled (x, y, z), for the audit. */
+    public final List<int[]> plugged = new ArrayList<>();
 
     private Md15LabGen() {
         palette.add("minecraft:air");
@@ -171,8 +173,44 @@ public final class Md15LabGen {
         for (Room rm : g.rooms.values()) g.interior(rm);
         for (Door d : g.doors) g.doorway(d);
         g.markers();
+        g.supportDecor();
+        g.plugTraps();
         g.connectPanes();
         return g;
+    }
+
+    /**
+     * Owner 2026-12-18 ("brewing stand floating"): small props (brewing stands, pots, candles, carpets, lanterns...) need a
+     * full top under them. A bottom slab under one becomes a double slab of the same stone; nothing under one removes it.
+     */
+    void supportDecor() {
+        for (int x = MIN_X; x <= MAX_X; x++)
+            for (int z = MIN_Z; z <= MAX_Z; z++)
+                for (int y = MIN_Y + 1; y <= MAX_Y; y++) {
+                    if (air(x, y, z) || !needsSupport(get(x, y, z))) continue;
+                    String below = get(x, y - 1, z);
+                    if (below.contains("_slab[") && below.contains("type=bottom")) set(x, y - 1, z, below.replace("type=bottom", "type=double"));
+                    else if (Md15LabWalk.shapeOf(below) == null) set(x, y, z, "air");
+                }
+    }
+
+    static boolean needsSupport(String st) {
+        String b = st.contains("[") ? st.substring(0, st.indexOf('[')) : st;
+        b = b.startsWith("minecraft:") ? b.substring(10) : b;
+        if (b.equals("lantern") || b.equals("soul_lantern")) return !st.contains("hanging=true");
+        return b.equals("brewing_stand") || b.equals("flower_pot") || b.startsWith("potted_") || b.endsWith("candle")
+                || b.endsWith("carpet") || b.endsWith("pressure_plate") || b.equals("torch") || b.equals("soul_torch")
+                || b.endsWith("rail") || b.equals("azalea") || b.equals("flowering_azalea") || b.endsWith("_sapling")
+                || b.equals("cactus") || b.equals("lightning_rod") || b.equals("end_rod") || b.endsWith("_skull") || b.endsWith("_head");
+    }
+
+    /**
+     * Owner 2026-12-18 ("u can't leave" x3): small pockets a player can fall or walk into but not get out of (1-wide slots
+     * between props, girders and walls) are filled up to a height from which the next ledge can be jumped to, with the
+     * neighbouring wall's block. Big traps are design errors and are left for {@code Md15LabWalkTest} to report.
+     */
+    void plugTraps() {
+        for (int round = 0; round < 8; round++) if (Md15LabWalk.plug(this, 40) == 0) return;
     }
 
     /**
@@ -182,7 +220,7 @@ public final class Md15LabGen {
      */
     void connectPanes() {
         boolean[] pane = new boolean[palette.size()];
-        for (int i = 0; i < palette.size(); i++) pane[i] = isPane(palette.get(i));
+        for (int i = 0; i < palette.size(); i++) pane[i] = isPane(palette.get(i)) || isFence(palette.get(i)) || isWall(palette.get(i));
         int[][] dir = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};   // north, east, south, west
         String[] name = {"north", "east", "south", "west"};
         for (int x = MIN_X; x <= MAX_X; x++)
@@ -192,11 +230,41 @@ public final class Md15LabGen {
                     if (i == 0 || i >= pane.length || !pane[i]) continue;
                     String st = palette.get(i);
                     int b = st.indexOf('[');
-                    StringBuilder sb = new StringBuilder(b < 0 ? st : st.substring(0, b)).append('[');
-                    for (int k = 0; k < 4; k++)
-                        sb.append(name[k]).append('=').append(connects(get(x + dir[k][0], y, z + dir[k][1]))).append(',');
+                    String base = b < 0 ? st : st.substring(0, b);
+                    StringBuilder sb = new StringBuilder(base).append('[');
+                    if (isFence(st)) {
+                        // owner 2026-12-18 ("fences still are not connected"): fences join fences of their kind and full blocks
+                        for (int k = 0; k < 4; k++)
+                            sb.append(name[k]).append('=').append(fenceConnects(base, get(x + dir[k][0], y, z + dir[k][1]))).append(',');
+                    } else if (isWall(st)) {
+                        for (int k = 0; k < 4; k++)
+                            sb.append(name[k]).append('=').append(connects(get(x + dir[k][0], y, z + dir[k][1])) ? "low" : "none").append(',');
+                        sb.append("up=true,");
+                    } else
+                        for (int k = 0; k < 4; k++)
+                            sb.append(name[k]).append('=').append(connects(get(x + dir[k][0], y, z + dir[k][1]))).append(',');
                     set(x, y, z, sb.append("waterlogged=false]").toString());
                 }
+    }
+
+    static boolean isFence(String st) {
+        String b = st.contains("[") ? st.substring(0, st.indexOf('[')) : st;
+        return b.endsWith("_fence");
+    }
+
+    static boolean isWall(String st) {
+        String b = st.contains("[") ? st.substring(0, st.indexOf('[')) : st;
+        return b.endsWith("_wall") && !b.endsWith("_wall_sign") && !b.endsWith("_wall_banner") && !b.endsWith("_wall_torch")
+                && !b.endsWith("_wall_head") && !b.endsWith("_wall_skull") && !b.endsWith("_wall_fan");
+    }
+
+    /** Would a fence of {@code base} connect to this neighbour: wooden fences join each other, nether brick only its own; full blocks; gates. */
+    static boolean fenceConnects(String base, String st) {
+        String b = st.contains("[") ? st.substring(0, st.indexOf('[')) : st;
+        if (isFence(b)) return b.equals("minecraft:nether_brick_fence") == base.equals("minecraft:nether_brick_fence");
+        if (b.endsWith("_fence_gate")) return true;
+        if (isPane(b) || isWall(b) || b.endsWith("_leaves")) return false;
+        return connects(st);
     }
 
     private static boolean isPane(String st) {
