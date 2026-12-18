@@ -61,9 +61,10 @@ final class Skymart {
     private final NamespacedKey toolKey, hatKey;
     private final Map<String, int[]> tiers = new HashMap<>();
     // owner 2026-12-09 (MCC accuracy): gold is one pool per team (two teammates mining 30 each = 60 team gold, spendable by
-    // anyone on the team). owner 2026-12-15: diamonds are a team pool too (a hat is still bought for yourself only).
+    // anyone on the team). owner 2026-12-18: diamonds are personal (see below).
     private final Map<String, int[]> teamGold = new HashMap<>();     // side -> {gold}
-    private final Map<String, int[]> teamDiamonds = new HashMap<>(); // side -> {diamonds}
+    // owner 2026-12-18: diamonds are personal again (gold stays a team pool)
+    private final Map<UUID, int[]> diamonds = new HashMap<>();       // player -> {diamonds}
     private final Map<UUID, Integer> hat = new HashMap<>();    // 0..2 once bought this round
     private final Map<UUID, Integer> arrowClock = new HashMap<>();
     private int tickCount;
@@ -78,7 +79,7 @@ final class Skymart {
         this.button = new ShopButton(game.plugin);
     }
 
-    void resetRound() { tiers.clear(); hat.clear(); arrowClock.clear(); teamGold.clear(); teamDiamonds.clear(); }
+    void resetRound() { tiers.clear(); hat.clear(); arrowClock.clear(); teamGold.clear(); diamonds.clear(); }
     void resetAll() { resetRound(); }
 
     private static String sideKey(MccSkyBattleGame g, UUID u) {
@@ -92,9 +93,9 @@ final class Skymart {
     }
 
     private int[] goldOf(UUID u) { return teamGold.computeIfAbsent(sideKey(game, u), k -> new int[1]); }
-    private int[] diamondsOf(UUID u) { return teamDiamonds.computeIfAbsent(sideKey(game, u), k -> new int[1]); }
+    private int[] diamondsOf(UUID u) { return diamonds.computeIfAbsent(u, k -> new int[1]); }
 
-    /** {team gold, team diamonds} - a read-only snapshot. */
+    /** {team gold, own diamonds} - a read-only snapshot. */
     int[] walletOf(UUID u) { return new int[]{goldOf(u)[0], diamondsOf(u)[0]}; }
 
     /** Adds to the player's team gold and diamond pools (admin /sbm give, nodes, kills). */

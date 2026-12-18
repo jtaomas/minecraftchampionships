@@ -171,11 +171,15 @@ final class DomeCubes {
             double[] p = g.boardPoint(j);
             Location at = loc(p[0], p[1], p[2]);
             // model face normal is +Z: turn it to point out along the arm, then tip it ~12 degrees down at the pods
-            Quaternionf q = new Quaternionf().rotateY((float) Math.atan2(Math.cos(a), Math.sin(a))).rotateX((float) Math.toRadians(12));
+            // owner 2026-12-18: ring mode - one board over the centre that turns to face every viewer (billboard), so
+            // every pod reads it; before, the two boards sat in the cross-arm ends facing two ways only
+            Quaternionf q = g.ring ? new Quaternionf()
+                    : new Quaternionf().rotateY((float) Math.atan2(Math.cos(a), Math.sin(a))).rotateX((float) Math.toRadians(12));
             float s = (float) g.boardScale;
             final int idx = j;
             boards[j] = track(world.spawn(at, ItemDisplay.class, d -> {
                 hidden(d);
+                if (g.ring) d.setBillboard(Display.Billboard.VERTICAL);
                 d.setItemStack(model(DomeCubeModels.BOARD_BLANK));
                 d.setTransformation(new Transformation(new Vector3f(), q, new Vector3f(s, s, s), new Quaternionf()));
             }), Vis.PACK);

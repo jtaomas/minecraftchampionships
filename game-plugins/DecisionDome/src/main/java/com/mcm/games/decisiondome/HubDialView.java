@@ -135,6 +135,33 @@ final class HubDialView implements DomeVenue {
             CeilingFixtures.Fixture f = found.get(i);
             angles[i] = Math.atan2(f.centreZ() - c.getZ(), f.centreX() - c.getX());
         }
+        // owner 2026-12-18: "the cube on the very right behind Race, you can't see it". In the boxes' tight pairs one cube
+        // covers its neighbour from the pods in line with the pair, so the cubes now hang on an even ring over the wedge
+        // bisectors, as far out as the room allows (DomeVisualsTest: every cube >= 90% visible from every pod). The ceiling
+        // boxes are cleared while the cubes are up and the cubes get barrier blocks, all put back afterwards.
+        if (!found.isEmpty()) {
+            int width = Integer.MAX_VALUE, top = Integer.MIN_VALUE;
+            for (CeilingFixtures.Fixture f : found) {
+                width = Math.min(width, f.width());
+                top = Math.max(top, f.topFace());
+            }
+            final int w0 = width;
+            GantryLayout.Ring ring = GantryLayout.pickRing(capacity, g.baseAngle(), c.getX(), c.getZ(), width, top,
+                    (x, y, z) -> inBox(found, x, y, z) || w.getBlockAt(x, y, z).getType().isAir());
+            if (ring != null) {
+                java.util.List<int[]> solid = new java.util.ArrayList<>();
+                for (int[] k : ring.corners()) {
+                    for (int x = 0; x < w0; x++) for (int y = 0; y < w0; y++) for (int z = 0; z < w0; z++) {
+                        solid.add(new int[]{k[0] + x, k[1] + y, k[2] + z});
+                    }
+                }
+                hiddenBoxes = CeilingFixtures.swap(plugin, w, found, solid);
+                plugin.getLogger().info("Decision Dome: " + capacity + " cubes on a ring r=" + ring.radius()
+                        + (ring.lift() > 0 ? " (raised " + ring.lift() + ")" : "") + ", " + found.size() + " ceiling boxes cleared.");
+                return GantryLayout.ringed(capacity, g.baseAngle(), GantryLayout.ringSpots(ring, c.getX(), c.getZ(), width),
+                        width, top + ring.lift() - g.floorY());
+            }
+        }
         int[] slotOf = GantryLayout.assign(angles, capacity, g.baseAngle());
         if (slotOf == null) {
             plugin.getLogger().info("Decision Dome: " + found.size() + " ceiling boxes for " + capacity
@@ -153,6 +180,13 @@ final class HubDialView implements DomeVenue {
         }
         hiddenBoxes = CeilingFixtures.hide(plugin, w, used);
         return GantryLayout.hanging(capacity, g.baseAngle(), spots, width, top - g.floorY());
+    }
+
+    private static boolean inBox(java.util.List<CeilingFixtures.Fixture> boxes, int x, int y, int z) {
+        for (CeilingFixtures.Fixture f : boxes) {
+            if (x >= f.minX() && x <= f.maxX() && y >= f.minY() && y <= f.maxY() && z >= f.minZ() && z <= f.maxZ()) return true;
+        }
+        return false;
     }
 
     private DialGeometry computeGeometry() {

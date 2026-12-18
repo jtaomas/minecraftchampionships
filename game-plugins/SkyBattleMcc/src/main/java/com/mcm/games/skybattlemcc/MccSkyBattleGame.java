@@ -188,7 +188,7 @@ public final class MccSkyBattleGame implements McmGame {
         context.setSidebarFooter(u -> {
             if (skymart == null) return List.of();
             int[] w = skymart.walletOf(u);
-            return List.of(ChatColor.GOLD + "Team Gold: " + ChatColor.WHITE + w[0], ChatColor.AQUA + "Team Diamonds: " + ChatColor.WHITE + w[1]);
+            return List.of(ChatColor.GOLD + "Team Gold: " + ChatColor.WHITE + w[0], ChatColor.AQUA + "Diamonds: " + ChatColor.WHITE + w[1]);
         });
         settings = loadSettings();
         final int myToken = ++token;

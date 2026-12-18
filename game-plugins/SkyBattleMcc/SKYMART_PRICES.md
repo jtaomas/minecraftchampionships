@@ -24,7 +24,7 @@ Checked 2026-12-15 against the MCC wiki. Code: `Skymart.java` (`PRICE`, `BOW_PRI
 | Diamond block | 9 diamonds |
 | Kill | +1 diamond (W1: "one diamond per elimination"; `skymart.diamonds-per-kill: 1`) |
 
-Gold and diamonds are both one pool per team (owner 2026-12-15). The wiki does not say whether the pools are shared.
+Gold is one pool per team; diamonds are personal (owner 2026-12-18). Diamond ore goes under every second gold deposit (owner 2026-12-18, was every deposit). The wiki does not say whether the pools are shared.
 
 ## Upgrades (gold), whole team, for the round
 

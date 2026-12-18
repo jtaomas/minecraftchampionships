@@ -86,6 +86,8 @@ final class DomeSession {
     // owner 2026-12-16: collapsed pods (restored at cleanup) and when each dunk happened (to keep the team in its pool)
     private PodDunks podDunks;
     private final Map<Integer, Integer> dunkedAt = new java.util.HashMap<>();
+    // owner 2026-12-18: everyone floats up into the top of the dome before the game (DomeLift)
+    private DomeLift lift;
 
     DomeSession(DecisionDomePlugin plugin, DomeController controller, McmVoteRequest request,
                 DomeVenue venue, DomeSettings settings, boolean testMode, Consumer<String> callback,
@@ -365,6 +367,7 @@ final class DomeSession {
             onPhaseEnter(before, after);
         }
         updateHud(false);
+        if (lift != null) lift.tick();
         if (engine.totalTick() % 10 == 3) keepDunkedInPools();
         rollCallTick();
         if (!testMode && engine.totalTick() % 20 == 7) syncRoster();
@@ -418,10 +421,43 @@ final class DomeSession {
             case REFILL -> announceRefill();
             case TELEPORT -> {
                 domeSay("§eTeleporting soon...");
+                startLift();
             }
             default -> { }
         }
     }
+
+    /**
+     * owner 2026-12-18: when the game is chosen, every voter floats out of their pod and up into the top of the dome
+     * (hub dome only: its centre is open above the cross), then the core teleports them to the game as before.
+     */
+    private void startLift() {
+        if (lift != null || venue == null || !"hub".equals(venue.id())) return;
+        Location centre = venue.center();
+        if (centre == null || centre.getWorld() == null) return;
+        List<Player> riders = new ArrayList<>();
+        for (TeamPod pod : pods) {
+            for (UUID uuid : pod.members()) {
+                Player p = Bukkit.getPlayer(uuid);
+                if (p == null || !p.isOnline() || !isVenueWorld(p.getWorld())) continue;
+                if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR || p.getGameMode() == org.bukkit.GameMode.CREATIVE) continue;
+                riders.add(p);
+            }
+        }
+        if (riders.isEmpty()) return;
+        int ticks = Math.max(40, Math.min(110, engine.durationOf(Phase.TELEPORT) - 30));
+        lift = new DomeLift(DomeArena.TAG + ":" + sessionId + ":lift", centre.getWorld(), centre.getX(), centre.getZ(), centre.getY());
+        try {
+            lift.start(riders, ticks);
+            playAll(Sound.ENTITY_ILLUSIONER_CAST_SPELL, 0.8f, 1.2f);
+            log.event("lift", riders.size() + " players over " + ticks + " ticks");
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "Dome: lift failed", t);
+        }
+    }
+
+    /** True while this player's lift seat must not be left (the dismount is cancelled). */
+    boolean liftHolds(Entity passenger) { return lift != null && lift.holds(passenger); }
 
     private void beginReveal() {
         VoteTally tally = engine.tally();
@@ -443,11 +479,10 @@ final class DomeSession {
         }
         pendingNameAt = engine.totalTick() + 10;
         // owner 2026-12-15: MCC reveal (frames 06/29): big white game name, yellow "Teleporting soon...", no fireworks
-        Title title = Title.title(c("§f§l" + name), c("§eTeleporting soon..."),
-                Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(3), Duration.ofMillis(500)));
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            if (isVenueWorld(p.getWorld())) McmFx.title(p, title);
-        }
+        // owner 2026-12-18: pack players get the game's logo card popping in over the name (DomeReveal)
+        List<Player> viewers = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) if (isVenueWorld(p.getWorld())) viewers.add(p);
+        DomeReveal.play(plugin, viewers, winner);
         log.winner(winner, tally);
     }
 
@@ -751,14 +786,18 @@ final class DomeSession {
     private void showMultiplierTitle() {
         multiplierShown = true;
         String value = RollCall.multiplier(coinMultiplier);
-        // owner 2026-12-16: when the multiplier changes from the last game's, the core's animated COIN MULTIPLIER splash
-        // (pack font mcc:coinmult, coins bursting out) replaces the plain title below
-        if (!testMode && com.mcm.api.McmApi.coinMultiplierChanges(coinMultiplier)) {
-            List<Player> viewers = new ArrayList<>();
-            for (Player p : Bukkit.getOnlinePlayers()) if (isVenueWorld(p.getWorld())) viewers.add(p);
-            com.mcm.api.CoinMultiplierSplash.play(plugin, viewers, coinMultiplier);
-            domeSay("Coin multiplier for the next game: §6§l" + value);
-            return;
+        // owner 2026-12-16: the core's animated COIN MULTIPLIER splash (pack font mcc:coinmult, coins bursting out)
+        // owner 2026-12-18: in the dome it always plays (it only played when the value changed from the last game's, so
+        // a first game at x1.0 got the plain title); the splash itself gives players without the pack a plain title
+        List<Player> viewers = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) if (isVenueWorld(p.getWorld())) viewers.add(p);
+        try {
+            if (com.mcm.api.CoinMultiplierSplash.play(plugin, viewers, coinMultiplier) != null || viewers.isEmpty()) {
+                domeSay("Coin multiplier for the next game: §6§l" + value);
+                return;
+            }
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "Dome: coin multiplier splash failed, plain title instead", t);
         }
         Title title = Title.title(c("§b§lCOIN MULTIPLIER"), c("§6§l" + value),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(1600), Duration.ofMillis(300)));
@@ -964,6 +1003,9 @@ final class DomeSession {
             bar.removeAll();
             bar = null;
         }
+        // owner 2026-12-18: everyone off the lift seats before any teleport or state restore below
+        List<UUID> lifted = lift == null ? List.of() : lift.lifted();
+        try { if (lift != null) lift.stop(); } catch (Throwable t) { plugin.getLogger().log(Level.WARNING, "Dome: lift stop failed", t); }
         try { if (chickens != null) chickens.removeAll(venue == null ? null : venue.world()); } catch (Throwable ignored) { }
         try { if (eggs != null) eggs.clear(); } catch (Throwable ignored) { }
         try { if (powerUps != null) powerUps.clear(); } catch (Throwable ignored) { }
@@ -1006,6 +1048,8 @@ final class DomeSession {
             }
         } catch (Throwable ignored) { }
         try { players.restoreAll(testMode); } catch (Throwable ignored) { }
+        // lifted players hang high over the dial until the core's teleport: no fall if it comes a moment later
+        if (!testMode) for (UUID id : lifted) DomeLift.cushion(Bukkit.getPlayer(id));
         if (log != null) log.event("cleanup", "winner=" + winner + " elapsed=" + (System.currentTimeMillis() - startedMillis) + "ms");
     }
 
@@ -1109,7 +1153,7 @@ final class DomeSession {
      * moment to land), anyone of that team who is not in the pool is put back into it.
      */
     private void keepDunkedInPools() {
-        if (podDunks == null) return;
+        if (podDunks == null || (lift != null && lift.active())) return;
         for (TeamPod pod : pods) {
             if (!pod.dunked()) continue;
             PodCollapse.Plan plan = podDunks.plan(pod.index());

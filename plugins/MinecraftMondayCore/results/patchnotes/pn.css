@@ -105,3 +105,11 @@ a{color:inherit}
   .pn-next{padding:0 20px 60px}.pn-next a{font-size:24px}
 }
 @media(prefers-reduced-motion:reduce){.pn-card .pn-art{transition:none}.pn-card:hover .pn-art{transform:none}}
+
+/* General Tips: screenshots */
+.pn-fig{margin:18px 0 22px}
+.pn-fig img{display:block;width:100%;height:auto;border-radius:4px;image-rendering:auto}
+.pn-fig figcaption{font:400 15px/1.4 'Saira',sans-serif;color:#a9a6ad;margin-top:8px}
+.pn-figs{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.pn-figs .pn-fig{margin:0}
+@media (max-width:600px){.pn-figs{grid-template-columns:1fr}}

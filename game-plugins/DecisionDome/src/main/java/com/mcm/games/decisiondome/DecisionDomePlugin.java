@@ -257,6 +257,13 @@ public final class DecisionDomePlugin extends JavaPlugin implements Listener {
         if (inVenue(e.getEntity().getWorld())) e.setCancelled(true);
     }
 
+    /** owner 2026-12-18: nobody steps off the lift seat (sneak) on the way up into the dome. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDismount(org.bukkit.event.entity.EntityDismountEvent e) {
+        DomeSession s = session();
+        if (s != null && e.isCancellable() && s.liftHolds(e.getEntity())) e.setCancelled(true);
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onFood(FoodLevelChangeEvent e) {
         if (inVenue(e.getEntity().getWorld())) e.setCancelled(true);

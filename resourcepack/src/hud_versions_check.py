@@ -229,6 +229,9 @@ def quad(x0, y0, w, h, z, rgb, a=255):
     return [(x0, y0, z, rgb, a), (x0, y0 + h, z, rgb, a), (x0 + w, y0 + h, z, rgb, a), (x0 + w, y0, z, rgb, a)]
 
 
+TLX = 40  # owner 2026-12-18: top-left pieces (team row, minimap, skin faces) sit 40 GUI px further right (overlay_hud.py tlx)
+
+
 def cases(gw, gh):
     giw, gih = float(math.ceil(gw - 0.01)), float(math.ceil(gh - 0.01))
     cx = (int(giw) // 2)
@@ -246,7 +249,7 @@ def cases(gw, gh):
             sv = quad(cx + a + 1, top + 1, w, h, 0.0, shadow_of(MARK[mode]))
             yr = top - y0
             if mode == 0:
-                ex, ey = a, yr + 7
+                ex, ey = a + TLX, yr + 7
             elif mode == 1:
                 ex, ey = gw + a, yr + 7
             elif mode in (2, 3):
@@ -258,17 +261,17 @@ def cases(gw, gh):
         # Meltdown minimap: R 253, G = top, B = height (ascent 7), panel 89 / cell 9 / arrow 7
         for g, b, a, w in ((40, 89, -44, 89), (52, 9, -30, 9), (61, 7, 3, 7)):
             out.append(Case(f'row {row} minimap glyph G {g} B {b}', quad(cx + a, y0, w, b, 0.03, (253, g, b)),
-                            ('rect', a + 4, g, w, b, 1.0, (1, 1, 1))))
+                            ('rect', a + 4 + TLX, g, w, b, 1.0, (1, 1, 1))))
             out.append(Case(f'row {row} minimap shadow G {g} B {b}', quad(cx + a + 1, y0 + 1, w, b, 0.0, shadow_of((253, g, b))),
                             ('gone', -300) if g >= 24 else ('same',)))
         # owner 2026-12-16: skin-face pixels (1 x 9 glyph, ascent 8 - 8192): top-left like the team icons, own colour kept
         for a, rgb in ((15, (200, 150, 120)), (22, (254, 1, 100)), (16, (63, 0, 25))):
             top = y0 + 7 - (8 - 8192)
             out.append(Case(f'row {row} skin face pixel x {a} colour {rgb}', quad(cx + a, top, 1, 9, 0.03, rgb),
-                            ('rect', a, -1 + 7, 1, 9, 1.0, tuple(v / 255.0 for v in rgb))))
+                            ('rect', a + TLX, -1 + 7, 1, 9, 1.0, tuple(v / 255.0 for v in rgb))))
             sh = shadow_of(rgb)
             out.append(Case(f'row {row} skin face pixel x {a} colour {rgb} (shadow)', quad(cx + a + 1, top + 1, 1, 9, 0.0, sh),
-                            ('rect', a + 1, 7, 1, 9, 1.0, tuple(v / 255.0 for v in sh))))
+                            ('rect', a + 1 + TLX, 7, 1, 9, 1.0, tuple(v / 255.0 for v in sh))))
         out.append(Case(f'row {row} plain text (unchanged)', quad(cx - 30, y0, 6, 8, 0.03, (255, 85, 85)), ('same',)))
         out.append(Case(f'row {row} timer label white (unchanged)', quad(cx - 10, y0, 6, 8, 0.03, (255, 255, 255)), ('same',)))
     return out
@@ -364,12 +367,13 @@ def transform_all(tmp, pack, jars):
             for i in range(len(res)):
                 a, b = to_gui(res[i], gw, gh), to_gui(ref[i], gw, gh)
                 if abs(a[0] - b[0]) > 1e-3 or abs(a[1] - b[1]) > 1e-3 or any(abs(x - y) > 1e-4 for x, y in zip(a[2], b[2])):
-                    if 'game status' in cs[i // 4].what or 'skin face' in cs[i // 4].what:
+                    w_ = cs[i // 4].what
+                    if 'game status' in w_ or 'skin face' in w_ or (('team row' in w_ or 'minimap' in w_) and abs(a[0] - b[0] - TLX) < 1e-3):
                         fixed += 1
                     else:
                         diff.append(cs[i // 4].what)
             check(not diff, f'{tag:11s} {W}x{H}: same screen position and colour as the HEAD 1.21.1 shader for every vertex'
-                  + f' ({fixed} game-status / skin-face vertices differ: the fix / new)' + ('' if not diff else ': ' + '; '.join(sorted(set(diff))[:6])))
+                  + f' ({fixed} game-status / skin-face / moved top-left vertices differ: the fix / new / owner 2026-12-18 shift)' + ('' if not diff else ': ' + '; '.join(sorted(set(diff))[:6])))
     # world text (perspective projection) keeps the vanilla position for marker colours too
     gw, gh = 640.0, 360.0
     world = [Case('world text with a marker colour', quad(0.2, 0.1, 0.1, 0.1, -2.0, MARK[k]), ('same',)) for k in MARK] + \

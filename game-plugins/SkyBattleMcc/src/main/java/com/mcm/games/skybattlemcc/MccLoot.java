@@ -124,6 +124,7 @@ final class MccLoot {
         });
         for (int[] g : nodeGoldBlocks) gold.put(key(g[0], g[1], g[2]), g);
         Set<Long> seen = new HashSet<>();
+        List<Block> spots = new ArrayList<>();
         for (Map.Entry<Long, int[]> start : gold.entrySet()) {
             if (!seen.add(start.getKey())) continue;
             // flood the deposit (26-neighbourhood)
@@ -146,10 +147,15 @@ final class MccLoot {
                 Block under = g.getRelative(org.bukkit.block.BlockFace.DOWN);
                 Material t = under.getType();
                 if (!t.isSolid() || !t.isOccluding() || t == Material.BARREL || NODE.contains(t)) continue;
-                under.setType(Material.DIAMOND_ORE, false);
-                counts.merge("diamond-ore", 1, Integer::sum);
+                spots.add(under);
                 break;
             }
+        }
+        // owner 2026-12-18: diamonds were everywhere; only every second deposit (in a fixed map order) gets one
+        spots.sort(java.util.Comparator.comparingInt(Block::getX).thenComparingInt(Block::getZ).thenComparingInt(Block::getY));
+        for (int i = 0; i < spots.size(); i += 2) {
+            spots.get(i).setType(Material.DIAMOND_ORE, false);
+            counts.merge("diamond-ore", 1, Integer::sum);
         }
     }
 

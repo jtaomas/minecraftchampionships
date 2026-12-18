@@ -81,7 +81,7 @@ public final class MccSkyBattlePlugin extends JavaPlugin {
                 try {
                     game.skymart.add(t.getUniqueId(), Integer.parseInt(args[2]), Integer.parseInt(args[3]));
                     int[] w = game.skymart.walletOf(t.getUniqueId());
-                    sender.sendMessage(ChatColor.GREEN + "Wallet of " + t.getName() + ": " + w[0] + " team gold, " + w[1] + " team diamonds.");
+                    sender.sendMessage(ChatColor.GREEN + "Wallet of " + t.getName() + ": " + w[0] + " team gold, " + w[1] + " diamonds.");
                 } catch (NumberFormatException e) { sender.sendMessage(ChatColor.RED + "Numbers please."); }
             }
             case "clear" -> {

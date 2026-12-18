@@ -136,6 +136,36 @@ final class CeilingFixtures {
         return h;
     }
 
+    /**
+     * owner 2026-12-18: ring mode. Every given box is cleared to air (the cubes no longer sit in them) and every given
+     * cube block becomes barrier (the cubes stay solid). Original states are saved to disk first, as in {@link #hide}.
+     */
+    static CeilingFixtures swap(Plugin plugin, World w, List<Fixture> clear, List<int[]> barrier) {
+        CeilingFixtures h = new CeilingFixtures(plugin, w);
+        if (w == null) return h;
+        java.util.Map<Long, Integer> at = new java.util.HashMap<>();
+        java.util.function.BiConsumer<int[], Integer> put = (xyz, kind) -> {
+            long key = ((long) xyz[0] & 0x3FFFFFFL) << 38 | ((long) xyz[2] & 0x3FFFFFFL) << 12 | (xyz[1] & 0xFFFL);
+            Integer i = at.get(key);
+            if (i != null) { h.cells.get(i)[3] = Math.max(h.cells.get(i)[3], kind); return; }
+            at.put(key, h.cells.size());
+            h.cells.add(new int[]{xyz[0], xyz[1], xyz[2], kind});
+            h.original.add(w.getBlockAt(xyz[0], xyz[1], xyz[2]).getBlockData().getAsString());
+        };
+        if (clear != null) for (Fixture f : clear) {
+            for (int y = f.minY(); y <= f.maxY(); y++) for (int x = f.minX(); x <= f.maxX(); x++) for (int z = f.minZ(); z <= f.maxZ(); z++) {
+                put.accept(new int[]{x, y, z}, 0);
+            }
+        }
+        if (barrier != null) for (int[] c : barrier) put.accept(c, 1);
+        if (h.cells.isEmpty()) return h;
+        h.save();
+        BlockData bar = Material.BARRIER.createBlockData();
+        BlockData air = Material.AIR.createBlockData();
+        for (int[] c : h.cells) w.getBlockAt(c[0], c[1], c[2]).setBlockData(c[3] == 1 ? bar : air, false);
+        return h;
+    }
+
     /** Put every swapped block back exactly as it was. */
     void restore() {
         if (world != null) {

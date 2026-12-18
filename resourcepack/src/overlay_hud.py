@@ -409,13 +409,15 @@ vec4 mcm_hud(inout vec3 pos, vec4 color) {
     float giw = ceil(gw - 0.01);
     float gih = ceil(gh - 0.01);
     float cx = floor(giw / 2.0);
+    // owner 2026-12-18: top-left pieces sit 40 px further right so client mods' top-left overlays (coordinates, FPS) don't cover them
+    float tlx = 40.0;
     if (pos.y > 6000.0) {
         // owner 2026-12-16: a teammate's skin face in the team row (McmTopHud heads, glyphs E070+r): 1 px glyphs placed
         // FACE_LIFT = 8192 px below their boss bar row, so they are told apart by position and keep their own colour
         // (shadow included: it stays a 1 px drop shadow). Anchored at the top-left corner like the team icons (mode 0).
         pos.y -= 8192.0;
         float frow = floor((pos.y - 3.0 + 6.0) / 19.0);
-        pos.x = pos.x - cx;
+        pos.x = pos.x - cx + tlx;
         pos.y = pos.y - 3.0 - 19.0 * frow + 7.0;
         return color;
     }
@@ -423,7 +425,7 @@ vec4 mcm_hud(inout vec3 pos, vec4 color) {
         // Meltdown minimap. A glyph's top vertices sit on its boss bar row's text line (y = 3 + 19 k: ascent 7), its
         // bottom ones B px lower (B is never a multiple of 19); no vertex index is needed (26.x draws with a base vertex).
         bool top = abs(mod(pos.y - 3.0 + 0.5, 19.0) - 0.5) < 0.25;
-        pos.x = pos.x - cx + 4.0;
+        pos.x = pos.x - cx + 4.0 + tlx;
         pos.y = float(c.g) + (top ? 0.0 : float(c.b));
         return vec4(1.0, 1.0, 1.0, color.a);
     }
@@ -447,7 +449,7 @@ vec4 mcm_hud(inout vec3 pos, vec4 color) {
     // shader used 6 for both and folded the status glyphs' top edge into the row above).
     float row = floor((pos.y - 3.0 + (mode >= 3 ? 10.0 : 6.0)) / 19.0);
     float yr = pos.y - 3.0 - 19.0 * row;
-    if (mode == 0) { pos.x = pos.x - cx; pos.y = yr + 7.0; }                        // top-left corner
+    if (mode == 0) { pos.x = pos.x - cx + tlx; pos.y = yr + 7.0; }                  // top-left corner
     else if (mode == 1) { pos.x = pos.x - cx + gw; pos.y = yr + 7.0; }              // top-right corner
     else if (mode == 2) { pos.y = yr + gih - 48.0; }                                 // above the hotbar
     else if (mode == 3) { pos.x = pos.x + 10.0; pos.y = yr + gih - 48.0; }           // game status right of the logo
