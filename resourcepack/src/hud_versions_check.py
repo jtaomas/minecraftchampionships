@@ -13,8 +13,9 @@ overlays of the pack against the real client jars, without a client.
    26.3              shaderc for Vulkan 1.2 like the 26.3 client (GlslCompiler), once per define set of every pipeline
                      that uses core/text, plus the vanilla file as a control; the GUI variant is also linked on GL.
 3. Runs the vertex shaders on the GPU (transform feedback) on sample boss bar glyph quads (every marker, shadows, the
-   Meltdown minimap, plain text, world text, 1.21.1 TAB list vertices) at several window sizes / GUI scales and checks
-   them against the layout in com.mcm.McmTopHud's javadoc and against the previous (HEAD) 1.21.1 shader.
+   Meltdown minimap, the Bingo card, plain text, world text, 1.21.1 TAB list vertices) at several window sizes / GUI
+   scales and checks them against the layout in com.mcm.McmTopHud's javadoc (Bingo card: bingo_hud.py / CardHud) and
+   against the previous (HEAD) 1.21.1 shader.
 
 Needs the Minecraft launcher's files only (client jars in ~/.minecraft/versions, LWJGL in ~/.minecraft/libraries) and
 the JDK at C:/Users/LeonS/Desktop/java. Downloads nothing. Exit code 0 = everything passed.
@@ -33,6 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import overlay_hud as oh   # noqa: E402
+import bingo_hud as bh     # noqa: E402
 
 MC = os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming', '.minecraft')
 VERSIONS = ['1.21.1', '1.21.11', '26.3']
@@ -210,7 +212,8 @@ def ortho(gw, gh, near, far):
 PERSP = [1.0, 0, 0, 0, 0, 1.7, 0, 0, 0, 0, -1.0002, -1, 0, 0, -0.10001, 0]
 IDENT_Z = lambda z: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, z, 1]   # noqa: E731
 
-SCREENS = [(1920, 1080, 3), (1366, 768, 2), (2560, 1440, 4), (1365, 767, 2), (1280, 720, 1)]
+SCREENS = [(1920, 1080, 3), (1366, 768, 2), (2560, 1440, 4), (1365, 767, 2), (1280, 720, 1), (1920, 1080, 2), (1920, 1080, 4),
+           (1024, 768, 3)]   # owner 2026-12-18: + 1080p at GUI scale 2 / 4 and a narrow 4:3 screen (Bingo card lifted)
 MARK = {0: (254, 1, 100), 1: (254, 1, 112), 2: (254, 1, 124), 3: (254, 1, 136), 4: (254, 1, 148)}
 
 
@@ -272,6 +275,23 @@ def cases(gw, gh):
             sh = shadow_of(rgb)
             out.append(Case(f'row {row} skin face pixel x {a} colour {rgb} (shadow)', quad(cx + a + 1, top + 1, 1, 9, 0.0, sh),
                             ('rect', a + 1 + TLX, 7, 1, 9, 1.0, tuple(v / 255.0 for v in sh))))
+        # owner 2026-12-18: Bingo card (CardHud / bingo_hud.py): R 252, G / B = top inside the card (y & 255, 200 + (y >> 8)),
+        # x = pen from the centre (card x 221 there); bottom-right corner, scaled to the screen (bh.card_place); shadow gone
+        bx, by, f = bh.card_place(gw, gh)
+        for X, Y, w, h, what in ((0, 0, 147, 147, 'frame tile'), (27, 27, 75, 75, 'square'), (31, 30, 67, 7, 'coin bar'),
+                                 (48, 41, 32, 32, 'icon'), (40, 90, 6, 8, 'text'), (414, 339, 75, 75, 'square row 5'),
+                                 (48, 363, 33, 28, 'check'), (2, 2, 40, 40, 'ring'), (36, 5, 16, 16, 'label')):
+            col = (bh.MARK_R, Y & 255, bh.B0 + (Y >> 8))
+            out.append(Case(f'row {row} bingo card {what} X {X} Y {Y}', quad(cx + X - bh.HALF, y0, w, h, 0.03, col),
+                            ('rect', bx + f * X, by + f * Y, f * w, f * h, 1.0, (1, 1, 1))))
+            out.append(Case(f'row {row} bingo card {what} shadow', quad(cx + X - bh.HALF + 1, y0 + 1, w, h, 0.0, shadow_of(col)),
+                            ('gone', -300)))
+        for X, r, rgb in ((10, 0, (180, 132, 92)), (31, 7, (59, 34, 16)), (19, 4, (254, 1, 100))):
+            top = y0 + bh.FACE_LIFT + 256 * r
+            out.append(Case(f'row {row} bingo card face pixel X {X} row {r}', quad(cx + X - bh.HALF, top, 3, 7, 0.03, rgb),
+                            ('rect', bx + f * X, by + f * (bh.FACE_Y + 3 * r), f * 3, f * 7, 1.0, tuple(v / 255.0 for v in rgb))))
+            out.append(Case(f'row {row} bingo card face pixel X {X} row {r} (shadow)', quad(cx + X - bh.HALF + 1, top + 1, 3, 7, 0.0, shadow_of(rgb)),
+                            ('gone', -300)))
         out.append(Case(f'row {row} plain text (unchanged)', quad(cx - 30, y0, 6, 8, 0.03, (255, 85, 85)), ('same',)))
         out.append(Case(f'row {row} timer label white (unchanged)', quad(cx - 10, y0, 6, 8, 0.03, (255, 255, 255)), ('same',)))
     return out
@@ -368,16 +388,17 @@ def transform_all(tmp, pack, jars):
                 a, b = to_gui(res[i], gw, gh), to_gui(ref[i], gw, gh)
                 if abs(a[0] - b[0]) > 1e-3 or abs(a[1] - b[1]) > 1e-3 or any(abs(x - y) > 1e-4 for x, y in zip(a[2], b[2])):
                     w_ = cs[i // 4].what
-                    if 'game status' in w_ or 'skin face' in w_ or (('team row' in w_ or 'minimap' in w_) and abs(a[0] - b[0] - TLX) < 1e-3):
+                    if 'game status' in w_ or 'skin face' in w_ or 'bingo card' in w_ or (('team row' in w_ or 'minimap' in w_) and abs(a[0] - b[0] - TLX) < 1e-3):
                         fixed += 1
                     else:
                         diff.append(cs[i // 4].what)
             check(not diff, f'{tag:11s} {W}x{H}: same screen position and colour as the HEAD 1.21.1 shader for every vertex'
-                  + f' ({fixed} game-status / skin-face / moved top-left vertices differ: the fix / new / owner 2026-12-18 shift)' + ('' if not diff else ': ' + '; '.join(sorted(set(diff))[:6])))
+                  + f' ({fixed} game-status / skin-face / bingo-card / moved top-left vertices differ: the fix / new / owner 2026-12-18 shift)' + ('' if not diff else ': ' + '; '.join(sorted(set(diff))[:6])))
     # world text (perspective projection) keeps the vanilla position for marker colours too
     gw, gh = 640.0, 360.0
     world = [Case('world text with a marker colour', quad(0.2, 0.1, 0.1, 0.1, -2.0, MARK[k]), ('same',)) for k in MARK] + \
-            [Case('world text with the minimap colour', quad(0.2, 0.1, 0.1, 0.1, -2.0, (253, 40, 89)), ('same',))]
+            [Case('world text with the minimap colour', quad(0.2, 0.1, 0.1, 0.1, -2.0, (253, 40, 89)), ('same',)),
+             Case('world text with the Bingo card colour', quad(0.2, 0.1, 0.1, 0.1, -2.0, (252, 17, 200)), ('same',))]
     for tag in ('1.21.1', '1.21.11', '26.3'):
         jar, src, defs = shaders[tag]
         defs = []   # 26.3: the world text variant (no IS_GUI)

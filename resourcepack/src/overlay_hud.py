@@ -397,10 +397,34 @@ vec3 mcm_tab(vec3 p) {{
 # #FE0188 = a game's hotbar status (centre + 10 px, logo row), #FE0194 = its invisible centring copy; their drop shadows
 # (colour x 0.25: #3F0019 / 1C / 1F / 22 / 25, +-1) are hidden. Meltdown minimap (Md15Minimap): R 253, G = glyph top in
 # GUI px, B = glyph height, pinned 4 px from the left edge; its shadow (R 63, G = top / 4, B = height / 4) is hidden.
+# owner 2026-12-18: Bingo card (CardHud, resourcepack/src/bingo_hud.py): R 252, G / B = the glyph's top inside the card
+# (y & 255, 200 + (y >> 8)), bottom-right corner, scaled to the screen; its shadow (R 63, B 50) is hidden. Its header face
+# pixels keep their colour and are found by position (16384 + 256 r px below their row).
 # Measured on the 1.21.1, 1.21.11 and 26.3 client jars (resourcepack/src/hud_versions_check.py): boss bar names are drawn
 # at y = 3 + 19 * row from x = guiWidth / 2 - width / 2 with a 1 px shadow in colour x 0.25; a bitmap glyph's quad spans
 # y + 7 - ascent .. + height; the GUI projection is ortho(0, w / scale, h / scale, 0) in all three.
 HUD_GLSL = """
+// owner 2026-12-18: Bingo card height lookup (bingo_hud.py HEIGHTS: each glyph height has its own residue mod 19)
+float mcm_card_h(int k) {
+    if (k == 8) return 8.0;
+    if (k == 7) return 7.0;
+    if (k == 13) return 32.0;
+    if (k == 18) return 75.0;
+    if (k == 14) return 147.0;
+    if (k == 9) return 28.0;
+    if (k == 2) return 40.0;
+    if (k == 16) return 16.0;
+    return 0.0;
+}
+
+// The card (441 card px, 4 margin) in the bottom-right corner: one card px = one screen px at 1920.0 px wide, smaller only
+// to stay below a 15-row sidebar (it ends at gui height / 2 + 45) and right of the hotbar / right-hand offhand slot.
+void mcm_card(inout vec3 pos, float gw, float gh, float cx, float X, float Y) {
+    float f = min(gw / 1920.0, min((gh * 0.5 - 46.0) / 445.0, (gw - cx - 122.0) / 445.0));
+    pos.x = gw - 445.0 * f + f * X;
+    pos.y = gh - 445.0 * f + f * Y;
+}
+
 vec4 mcm_hud(inout vec3 pos, vec4 color) {
     if (ProjMat[2][3] != 0.0) return color;                       // GUI (orthographic) only
     ivec3 c = ivec3(round(color.rgb * 255.0));
@@ -411,6 +435,16 @@ vec4 mcm_hud(inout vec3 pos, vec4 color) {
     float cx = floor(giw / 2.0);
     // owner 2026-12-18: top-left pieces sit 40 px further right so client mods' top-left overlays (coordinates, FPS) don't cover them
     float tlx = 40.0;
+    if (pos.y > 12000.0) {
+        // owner 2026-12-18: Bingo card header face (CardHud): 3 px squares, face row r placed 16384 + 256 r px below its boss
+        // bar row; own colour (skin). Offset in the row: 0 top, 7 bottom; 1 / 8 = the drop shadow (hidden).
+        float v = pos.y - 16384.0;
+        float r = floor(v / 256.0);
+        float m = mod(v - 256.0 * r - 3.0 + 0.5, 19.0) - 0.5;
+        if (abs(m - 1.0) < 0.25 || abs(m - 8.0) < 0.25) { pos.y = -300.0; return color; }
+        mcm_card(pos, gw, gh, cx, pos.x - cx + 221.0, 10.0 + 3.0 * r + (abs(m) < 0.25 ? 0.0 : 7.0));
+        return color;
+    }
     if (pos.y > 6000.0) {
         // owner 2026-12-16: a teammate's skin face in the team row (McmTopHud heads, glyphs E070+r): 1 px glyphs placed
         // FACE_LIFT = 8192 px below their boss bar row, so they are told apart by position and keep their own colour
@@ -430,6 +464,18 @@ vec4 mcm_hud(inout vec3 pos, vec4 color) {
         return vec4(1.0, 1.0, 1.0, color.a);
     }
     if (c.r == 63 && c.g >= 6 && (c.b == 22 || c.b == 2 || c.b == 1)) {   // the minimap's shadow
+        pos.y = -300.0;
+        return color;
+    }
+    if (c.r == 252 && (c.b == 200 || c.b == 201)) {
+        // owner 2026-12-18: the Bingo card (game-plugins/Bingo CardHud, font mcmbingo:card from bingo_hud.py). Top vertices
+        // sit on the boss bar text line (ascent 7); a bottom vertex's offset from it mod 19 names the glyph height.
+        float m = mod(pos.y - 3.0 + 0.5, 19.0) - 0.5;
+        float h = abs(m) < 0.25 ? 0.0 : mcm_card_h(int(floor(m + 0.5)));
+        mcm_card(pos, gw, gh, cx, pos.x - cx + 221.0, float(c.g) + 256.0 * float(c.b - 200) + h);
+        return vec4(1.0, 1.0, 1.0, color.a);
+    }
+    if (c.r == 63 && c.b == 50) {   // the Bingo card's shadow (252, G, 200 / 201 x 0.25)
         pos.y = -300.0;
         return color;
     }
