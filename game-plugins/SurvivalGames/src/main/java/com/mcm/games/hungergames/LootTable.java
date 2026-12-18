@@ -381,7 +381,7 @@ public final class LootTable {
         ItemMeta meta = mace.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(ChatColor.LIGHT_PURPLE + "Heavy Mace");
-            meta.setLore(List.of(ChatColor.GRAY + "Rare 1.21 smash weapon (capped damage)"));
+            meta.setLore(List.of(ChatColor.GRAY + "Rare 1.21 smash weapon"));
             mace.setItemMeta(meta);
         }
         return mace;

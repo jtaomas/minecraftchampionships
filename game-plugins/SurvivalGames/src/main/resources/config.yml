@@ -42,7 +42,6 @@ border:
     damage-interval-ticks: 10
 
 combat:
-  mace-max-damage: 11.0                # Nerfed cap on 1.21 Mace raw hit damage (5.5 hearts pre-armor)
   kill-assist-window-seconds: 10       # Attribute knockback/border/wind-charge deaths to last attacker
   tnt-fuse-ticks: 45                   # Auto-igniting tactical TNT (player damage only, zero map grief)
 

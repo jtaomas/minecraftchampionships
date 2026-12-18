@@ -48,7 +48,6 @@ border:
     damage-interval-ticks: 10   # ...every this many ticks (-> 1 heart per second)
 
 combat:
-  mace-max-damage: 11.0
   kill-assist-window-seconds: 10
   tnt-fuse-ticks: 45
 

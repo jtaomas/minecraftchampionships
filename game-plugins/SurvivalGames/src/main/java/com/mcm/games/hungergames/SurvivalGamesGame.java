@@ -2841,14 +2841,7 @@ public final class SurvivalGamesGame implements McmGame, Listener {
             return;
         }
 
-        // Nerf ultra-rare 1.21 Mace smash damage cap.
-        if (e.getDamager() instanceof Player directAttacker
-                && directAttacker.getInventory().getItemInMainHand().getType() == Material.MACE) {
-            double maxMaceDmg = plugin.getConfig().getDouble("combat.mace-max-damage", 11.0);
-            if (e.getDamage() > maxMaceDmg) {
-                e.setDamage(maxMaceDmg);
-            }
-        }
+        // owner 2026-12-18: no mace damage cap any more (was combat.mace-max-damage)
 
     }
 
@@ -2978,6 +2971,45 @@ public final class SurvivalGamesGame implements McmGame, Listener {
                 }
             });
         }
+    }
+
+    /**
+     * owner 2026-12-18: anvils combine like vanilla, guaranteed: two equal levels go up one (Power I + Power I book =
+     * Power II, never past the enchantment's max), a higher level carries over, conflicting enchantments are skipped.
+     */
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+    public void onPrepareAnvil(org.bukkit.event.inventory.PrepareAnvilEvent e) {
+        if (!running || !(e.getView().getPlayer() instanceof Player p) || !isInGameWorld(p)) return;
+        ItemStack left = e.getInventory().getItem(0), right = e.getInventory().getItem(1);
+        if (left == null || right == null || left.getType().isAir() || right.getType().isAir()) return;
+        Map<org.bukkit.enchantments.Enchantment, Integer> add = right.getItemMeta() instanceof org.bukkit.inventory.meta.EnchantmentStorageMeta sm
+                ? sm.getStoredEnchants() : (right.getType() == left.getType() ? right.getEnchantments() : Map.of());
+        if (add.isEmpty()) return;
+        boolean leftBook = left.getType() == Material.ENCHANTED_BOOK;
+        ItemStack res = e.getResult() != null && !e.getResult().getType().isAir() ? e.getResult().clone() : left.clone();
+        org.bukkit.inventory.meta.ItemMeta meta = res.getItemMeta();
+        if (meta == null) return;
+        Map<org.bukkit.enchantments.Enchantment, Integer> have = new HashMap<>(left.getItemMeta() instanceof org.bukkit.inventory.meta.EnchantmentStorageMeta lm
+                ? lm.getStoredEnchants() : left.getEnchantments());
+        boolean changed = false;
+        for (Map.Entry<org.bukkit.enchantments.Enchantment, Integer> en : add.entrySet()) {
+            org.bukkit.enchantments.Enchantment ench = en.getKey();
+            if (!leftBook && !ench.canEnchantItem(left)) continue;
+            boolean conflict = false;
+            for (org.bukkit.enchantments.Enchantment h : have.keySet()) if (!h.equals(ench) && h.conflictsWith(ench)) conflict = true;
+            if (conflict) continue;
+            int cur = have.getOrDefault(ench, 0), in = en.getValue();
+            int lvl = cur == in ? Math.min(in + 1, ench.getMaxLevel()) : Math.max(cur, in);
+            if (lvl <= cur) continue;
+            have.put(ench, lvl);
+            if (meta instanceof org.bukkit.inventory.meta.EnchantmentStorageMeta rm) rm.addStoredEnchant(ench, lvl, true);
+            else meta.addEnchant(ench, lvl, true);
+            changed = true;
+        }
+        if (!changed && (e.getResult() == null || e.getResult().getType().isAir())) return;
+        res.setItemMeta(meta);
+        e.setResult(res);
+        e.getView().setRepairCost(Math.max(1, Math.min(e.getView().getRepairCost(), 30)));
     }
 
     @EventHandler
