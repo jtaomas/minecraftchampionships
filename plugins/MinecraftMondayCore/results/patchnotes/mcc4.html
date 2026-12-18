@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,300;0,400;0,700;0,800;0,900;1,400;1,800;1,900&family=Saira+Condensed:wght@300;700&family=Saira+Extra+Condensed:wght@400&display=swap">
 <link rel="stylesheet" href="pn.css">
+<link rel="stylesheet" href="pn-nav.css">
 </head>
 <body>
 <header class="pn-top"><div class="in">
@@ -160,8 +161,10 @@
 </article>
 </main>
 
-<nav class="pn-next">
-  <a href="mcc3.html">MCC 3 Patch Notes <svg viewBox="0 0 18 34" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2 2l14 15L2 32"/></svg></a>
+<nav class="pn-next pn-pager" aria-label="Previous and next patch notes">
+  <a class="prev" href="mcc3.html"><svg viewBox="0 0 18 34" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2 2l14 15L2 32"/></svg><span><span class="key">&larr; Previous</span>MCC 3</span></a>
+  <a class="next" href="mcc5.html"><span><span class="key">Next &rarr;</span>MCC 5</span><svg viewBox="0 0 18 34" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2 2l14 15L2 32"/></svg></a>
 </nav>
+<script src="pn-nav.js"></script>
 </body>
 </html>

@@ -1,0 +1,7 @@
+/* previous / next patch notes (also the left and right arrow keys, pn-nav.js) */
+.pn-next.pn-pager{justify-content:space-between;gap:24px}
+.pn-pager a{flex-direction:row}
+.pn-pager .prev svg{transform:scaleX(-1)}
+.pn-pager .key{display:block;font:400 14px/1 "Saira",sans-serif;letter-spacing:0;text-transform:none;color:#a9a6ad;margin-bottom:6px}
+.pn-pager .next{text-align:right;margin-left:auto}
+@media (max-width:600px){.pn-pager a{gap:12px}.pn-pager .key{font-size:12px}}
