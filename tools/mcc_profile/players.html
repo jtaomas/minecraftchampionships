@@ -249,7 +249,7 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
   <nav class="nav tabs" id="tabs" aria-label="Players views" hidden><a href="players.html" id="tabRank">RATINGS</a><a href="players.html?game=" id="tabGames">GAMES</a></nav>
 
   <div id="vGames" hidden>
-    <div class="sect"><h2>Games</h2><span class="sub" id="gamesSub"></span></div>
+    <div class="sect"><h2>Games</h2></div>
     <div class="gcards" id="gcards"></div>
   </div>
 
@@ -259,10 +259,8 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
   </div>
 
   <div id="vRank" hidden>
-    <div class="sect"><h2>Ratings</h2><span class="sub" id="rankSub"></span></div>
+    <div class="sect"><h2>Ratings</h2></div>
     <div class="tbl"><table><thead><tr id="rankHead"></tr></thead><tbody id="rows"></tbody></table></div>
-    <div class="sect"><h2>How the numbers work</h2></div>
-    <div class="how" id="how"></div>
   </div>
 
   <div id="vProf" hidden>
@@ -379,7 +377,6 @@ function renderRankings(){
   var list=order.filter(function(n){if(!q)return true;var p=findProfile(n);return key(n).indexOf(q)>=0||(p&&p.names.some(function(x){return key(x).indexOf(q)>=0}))});
   var val={rank:function(n){return rk[key(n)]},name:function(n){return key(n)},rating:function(n){return R(n)},team:function(n){return teamOf(n)||"~"},games:function(n){var p=info[cn(n)];return p?p.games:0},change:function(n){return changeOf(n).v}}[sortKey]||function(n){return R(n)};
   list.sort(function(a,b){var x=val(a),y=val(b);return (x<y?-1:x>y?1:rk[key(a)]-rk[key(b)])*(x===y?1:sortDir)});
-  $("rankSub").textContent=order.length+" players"+(srv.event?" · Team = team for MCC "+srv.event:"");
   var rows=$("rows");rows.innerHTML="";
   if(!list.length){var tr=el("tr"),td=el("td","none","No player matches \""+$("q").value.trim()+"\".");td.colSpan=7;tr.appendChild(td);rows.appendChild(tr)}
   list.forEach(function(n){
@@ -397,17 +394,6 @@ function renderRankings(){
     rows.appendChild(tr);
   });
 }
-// "How the numbers work": word for word from tools/mcc_elo/board.html
-function howText(){
-  var h=$("how");h.innerHTML="";
-  [["Choosing teams. ","Click an open team and pick its 3 or 4 players (a team of 3 gets the short-team coin boost). No team? Add your name under Looking for a team. A player can only be on one team, and each person can lock in one team. Once a team is locked in nobody can change it from this page; only the admin can swap players or open a team again. The server loads these teams before the event."],
-   ["Rating. ","Every player has one overall rating from "+fmt(model.min)+" (worst) to "+fmt(model.max)+" (best). MCC "+lastEvent+" set the first ratings: the best player there is "+fmt(model.max)+", the worst "+fmt(model.min)+". New players start at "+fmt(model.new_player)+" until the admin sets their rating. A rating moves by up to 1200 per MCC in your first 4 MCCs (while it is still a guess), then by up to 600. A game someone left or sat out (almost no coins) is not counted, and everyone's two worst games are dropped, so one disconnect or bad game doesn't sink a rating. A short team's coin bonus (a team of 3 earns x4/3) is taken back out first: it was a boost, not skill."],
-   ["Individual games ","(TGTTOS, Hole in the Wall, Rocket Spleef, Ace Race, Parkour Warrior): your place among everyone against the place your rating predicted. Places, not raw coins, so multipliers don't matter."],
-   ["Team games ","(Bingo, Build Mart, Grid Runners, Sands of Time): your team's place against the place its ratings predicted, plus how you scored inside your team against your teammates. A strong team's weakest scorer drops; a weak team that beats its prediction rises, its top scorer most. Survival Games, Sky Battle, Battle Box, Meltdown and Parkour Tag count both ways."],
-   ["Maximum average ELO. ","A team's average rating must be at most "+fmt((bench0||0)+margin())+". It is fixed from MCC "+lastEvent+": a team at that average would out-place an average MCC "+lastEvent+" team 60% of the time. A team above it may still stay together, but its players earn fewer coins: 5% fewer for every started 100 over the cap (1–100 over = −5%, 101–200 over = −10%, and so on, at most −25%). A team at or under the cap loses nothing. Each card shows how far the team is under or over the cap and its coin nerf; the results page shows it above the team's names. Rating changes use the coins without the nerf, so a strong team isn't punished twice."]
-  ].forEach(function(x){var p=el("p");p.appendChild(el("b",null,x[0]));p.appendChild(document.createTextNode(x[1]));h.appendChild(p)});
-}
-
 // ---------------------------------------------------------------- profile
 var scrolledFor=null;
 function showProfile(n,gid){
@@ -592,7 +578,6 @@ function gicon(id,cls){var gi=el("div","gi"+(cls?" "+cls:""));if(GAME_ICON[id])g
 function showGames(){
   view("vGames");document.title="MCC Players · Games";
   var box=$("gcards");box.innerHTML="";var ids=gameIds();
-  $("gamesSub").textContent=ids.length+" games · click a game for the all-time leaderboard · 2 plays to be ranked";
   ids.forEach(function(id){
     var bd=board(id), a=el("a","gc");a.href=gameLink(id);a.onclick=function(ev){urlClick(ev,gameLink(id))};
     var gh=el("div","gh");gh.appendChild(gicon(id));var tx=el("div");tx.appendChild(el("b",null,gname(id)));
@@ -613,7 +598,7 @@ function showGame(id){
   if(known)curGame=id;
   document.title=(known?gname(id):"Games")+" · MCC Players";
   h.appendChild(gicon(id));var tx=el("div");tx.appendChild(el("h2",null,known?gname(id):"Unknown game"));
-  tx.appendChild(el("div","sub",known?bd.ranked.length+" ranked · best average placement first (raw coins, no team boosts) · 2 plays to be ranked":"There is no game called \""+id+"\"."));
+  if(!known)tx.appendChild(el("div","sub","There is no game called \""+id+"\"."));
   h.appendChild(tx);h.appendChild(el("div","spacer"));
   var back=el("a","btn","‹ All games");back.href=gameLink("");back.onclick=function(ev){urlClick(ev,gameLink(""))};h.appendChild(back);
   if(!known)return;
@@ -642,7 +627,7 @@ function showGame(id){
   }
   if(bd.ranked.length)body.appendChild(table(bd.ranked,true));
   else body.appendChild(el("div","how","No one has played "+gname(id)+" twice yet, so no one is ranked."));
-  if(bd.once.length){var s=el("div","sect");s.appendChild(el("h2",null,"Played once (not ranked)"));s.appendChild(el("span","sub",bd.once.length+" player"+(bd.once.length===1?"":"s")+" · one more play ranks them"));body.appendChild(s);body.appendChild(table(bd.once,false))}
+  if(bd.once.length){var s=el("div","sect");s.appendChild(el("h2",null,"Played once (not ranked)"));body.appendChild(s);body.appendChild(table(bd.once,false))}
 }
 
 // ---------------------------------------------------------------- 3D skin, with fallbacks: 3D -> flat body render -> photo -> head -> letter
@@ -719,7 +704,7 @@ Promise.all([fetch("ratings.json",{cache:"no-cache"}).then(function(r){return r.
   if(all0.length)bench0=all0.reduce(function(a,n){return a+(rating[cn(n)]!=null?rating[cn(n)]:model.new_player)},0)/all0.length;
   if(r[1]){prof=r[1];prof.players.forEach(function(p){profBy[key(p.name)]=p;uuidOf[key(p.name)]=p.uuid;p.names.forEach(function(x){if(!profBy[key(x)])profBy[key(x)]=p})})}
   srv.event=(lastEvent||0)+1;
-  howText();route();
+  route();
   loadServer().then(route).catch(function(){});   // the team database adds new players, current teams and admin ratings
 }).catch(function(e){$("loading").textContent="Could not load the ratings ("+e+")."});
 })();
