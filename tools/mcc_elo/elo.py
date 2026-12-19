@@ -25,6 +25,7 @@ Model (see README.md next to this file):
     the best player sits at MAX and the worst at MIN. Later events only move ratings by the update above.
 """
 import argparse, glob, json, math, os, re, statistics
+from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -346,33 +347,58 @@ def ordinal_place(values, u):
     return 1 + sum(1 for v in values.values() if v > values[u])
 
 
+def base_game_coins(d, g, boosts=None, nerfs=None):
+    """{uuid: base coins} for one game: no short-team/manual boost, no ELO-cap nerf and no event multiplier, rounded the
+    same way as the results page's individual standings. Raw-recorded events (MCC 4+) are exact; older events are divided
+    out by team."""
+    pc = g.get('playerCoins') or {}
+    if not pc or sum(pc.values()) <= 0:
+        return {}                                           # voided / unscored (Ace Race MCC 1, Dodgebolt)
+    mult = g.get('multiplier') or 1.0
+    rc = g.get('playerRawCoins')
+    if d.get('rawRecorded') and rc is not None:
+        return {u: int(round(rc.get(u, 0) / mult)) for u in pc}
+    if boosts is None:
+        boosts = short_team_boosts(d)
+    if nerfs is None:
+        nerfs = elo_nerfs(d)
+    pt = g.get('playerTeams') or {}
+    out = {}
+    for u, c in pc.items():
+        f = boosts.get((g.get('index'), pt.get(u)), 1.0) * nerfs.get((g.get('index'), pt.get(u)), 1.0)
+        out[u] = int(round(c / f / mult))
+    return out
+
+
 def build_profiles(ratings):
-    """Per-player summary for the Players page, from every mcc<N>.json plus the ratings history. Raw coins only (no short-team
-    boost, no ELO-cap nerf) where the event recorded them, the same coins the leaderboards and the ELO use."""
+    """Per-player summary for the Players page, from every mcc<N>.json plus the ratings history. Coins are BASE coins:
+    no short-team/manual boost, no ELO-cap nerf and no event multiplier. Games where a player left/AFK (the ELO absent
+    rule) don't count towards their per-game averages."""
     files = sorted(glob.glob(os.path.join(RESULTS, 'mcc*.json')), key=lambda f: int(re.findall(r'\d+', os.path.basename(f))[0]))
     hist = {p['uuid']: {h['event']: h for h in p.get('history', [])} for p in ratings['players']}
-    people, events, game_names = {}, [], {}
+    people, events, game_names, absent_cells = {}, [], {}, set()
     for f in files:
         d = json.load(open(f, encoding='utf-8'))
         if d.get('placeholder'):
             continue
         num = d.get('number')
-        total = lambda p: p['rawTotal'] if p.get('rawTotal') is not None else p.get('total', 0)
         ps = d.get('players', [])
-        totals = {p['uuid']: total(p) for p in ps}
         teams = sorted(d.get('teams', []), key=lambda t: -t.get('total', 0))
         tplace = {}
         for t in teams:
             tplace.setdefault(t['name'], 1 + sum(1 for x in teams if x.get('total', 0) > t.get('total', 0)))
+        boosts, nerfs = short_team_boosts(d), elo_nerfs(d)
+        paycnt = Counter((p.get('game'), p.get('uuid')) for p in d.get('payments', []))
         games = []
         for g in d.get('games', []):
-            pc = g.get('playerCoins') or {}
-            if not pc or sum(pc.values()) <= 0:
-                continue                                    # voided / unscored (Ace Race MCC 1, Dodgebolt)
-            rc = g.get('playerRawCoins')
-            coins = {u: (rc.get(u, c) if (d.get('rawRecorded') and rc is not None) else c) for u, c in pc.items()}
-            games.append({'id': g['id'], 'map': g.get('map'), 'coins': coins})
+            coins = base_game_coins(d, g, boosts, nerfs)
+            if not coins:
+                continue
+            med = statistics.median(coins.values())
+            absent = {u for u in coins if paycnt[(g.get('index'), u)] <= ABSENT_PAYS and coins[u] < ABSENT_COINS * med}
+            games.append({'id': g['id'], 'map': g.get('map'), 'coins': coins, 'absent': absent})
             game_names[g['id']] = g.get('name', g['id'])     # latest name wins
+        totals = {p['uuid']: sum(g['coins'].get(p['uuid'], 0) for g in games) for p in ps}
         events.append({'number': num, 'date': (d.get('startTime') or '')[:10], 'players': len(ps), 'teams': len(teams)})
         for p in ps:
             u = p['uuid']
@@ -390,6 +416,8 @@ def build_profiles(ratings):
                     continue
                 row['games'].append({'id': g['id'], 'map': g['map'], 'coins': g['coins'][u],
                                      'place': ordinal_place(g['coins'], u), 'field': len(g['coins'])})
+                if u in g['absent']:
+                    absent_cells.add((num, g['id'], u))
             pr['mccs'].append(row)
     rated = {p['uuid']: (i, p) for i, p in enumerate(ratings['players'], 1)}
     out = []
@@ -397,17 +425,21 @@ def build_profiles(ratings):
         agg = {}
         for m in pr['mccs']:
             for g in m['games']:
-                a = agg.setdefault(g['id'], {'id': g['id'], 'plays': 0, 'pct': [], 'places': [],
+                if (m['event'], g['id'], u) in absent_cells:
+                    continue                                # left / AFK: not counted for per-game averages
+                a = agg.setdefault(g['id'], {'id': g['id'], 'plays': 0, 'pct': [], 'places': [], 'coins': [],
                                               'bestPlace': None, 'bestField': None, 'mostCoins': 0})
                 a['plays'] += 1
                 a['pct'].append((g['field'] - g['place']) / (g['field'] - 1) if g['field'] > 1 else 0.5)
                 a['places'].append(g['place'])
                 if a['bestPlace'] is None or g['place'] < a['bestPlace']:
                     a['bestPlace'], a['bestField'] = g['place'], g['field']
+                a['coins'].append(g['coins'])
                 a['mostCoins'] = max(a['mostCoins'], g['coins'])
         gl = []
         for a in agg.values():
             gl.append({'id': a['id'], 'plays': a['plays'],
+                       'avgCoins': round(sum(a['coins']) / len(a['coins']), 1),
                        'avgPct': round(sum(a['pct']) / len(a['pct']), 4),
                        'avgPlace': round(sum(a['places']) / len(a['places']), 1),
                        'bestPlace': a['bestPlace'], 'bestField': a['bestField'], 'mostCoins': a['mostCoins'],

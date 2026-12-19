@@ -135,7 +135,7 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
 .gn .t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gn .bar{width:100%;margin-top:6px;height:5px}
 .gr.best .bar i{background:var(--ok)}.gr.worst .bar i{background:var(--bad)}
-.gs4{display:grid;grid-template-columns:repeat(4,64px);gap:6px;text-align:right}
+.gs4{display:grid;grid-template-columns:repeat(5,64px);gap:6px;text-align:right}
 .gs4 b{display:block;font:800 13px var(--num);font-variant-numeric:tabular-nums}
 .gs4 span{color:var(--mut);font-size:10.5px}
 .tag.best{background:#5bd17024;color:var(--ok)}.tag.worst{background:#ff5a4f24;color:var(--bad)}
@@ -175,8 +175,6 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
 .lb tbody tr:hover{background:#ffffff08}
 .lb tbody tr:hover .who a{text-decoration:underline}
 .lb .who a{text-decoration:none}
-.lb td.pc{display:flex;align-items:center;gap:8px}
-.lb td.pc span{font:800 12px var(--num);color:var(--mut);min-width:34px;text-align:right}
 .lb tr.me td{background:#ffdb290d}
 
 /* rating graph */
@@ -228,7 +226,7 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
   #rows td:nth-child(4),#rankHead th:nth-child(4),#rows td:nth-child(5),#rankHead th:nth-child(5),#rows td:nth-child(6),#rankHead th:nth-child(6){display:none}
   #rows .who{max-width:150px}#rows .who a{overflow:hidden;text-overflow:ellipsis}#rows .who .tag{display:none}#rows td.chg{white-space:normal;font-size:12px}
   .gr{grid-template-columns:30px minmax(0,1fr);row-gap:6px}
-  .gs4{grid-column:2;grid-template-columns:repeat(4,minmax(0,1fr));text-align:left}
+  .gs4{grid-column:2;grid-template-columns:repeat(5,minmax(0,1fr));text-align:left}
   .tabs a{padding:9px 14px}
   .gc{padding:18px 14px 0;gap:14px}
   .gc .gh .gi{width:40px;height:40px}
@@ -241,7 +239,7 @@ td.chg{color:var(--mut);font-size:13px}td.chg.up{color:var(--ok)}td.chg.dn{color
   .gc .emp{padding-bottom:18px}
   .lb table{min-width:0!important}.lb th,.lb td{padding:8px 7px}.lb th{white-space:normal}
   .lb td:nth-child(5),.lb th:nth-child(5),.lb td:nth-child(6),.lb th:nth-child(6){display:none}
-  .lb .who{max-width:130px}.lb .who a{overflow:hidden;text-overflow:ellipsis}.lb .bar{width:44px}.lb td.pc span{min-width:0}
+  .lb .who{max-width:130px}.lb .who a{overflow:hidden;text-overflow:ellipsis}.lb .bar{width:44px}
   .mt table{min-width:0}.mt th,.mt td{padding:8px 5px}.mt .tn{display:none}.mt td.n,.mt td.tm b{font-size:12.5px}.mt td .of{font-size:10.5px}.mt tr.det td{padding:4px 0 10px}.mt td.eq{white-space:normal;min-width:44px}.pg{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
   .pan{padding:12px}
 }
@@ -308,6 +306,7 @@ var sortKey="rating", sortDir=-1, viewer=null, viewerFor=null, cur=null;
 function $(id){return document.getElementById(id)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fmt(n){return Math.round(n).toLocaleString("en-US")}
+function avgCoinsTxt(g){return (Math.round((g.avgCoins||0)*10)/10).toLocaleString("en-US",{maximumFractionDigits:1})}
 function icon(t){return 'url("icons/team_'+t.toLowerCase()+'.png")'}
 function ordinal(k){var t=k%100,s=(t>=11&&t<=13)?"th":({1:"st",2:"nd",3:"rd"}[k%10]||"th");return k+s}
 function key(n){return String(n).toLowerCase()}
@@ -472,7 +471,7 @@ function gameRow(g,tagCls,tagTxt,p){
       ga.onclick=function(ev){ev.stopPropagation();urlClick(ev,gameLink(g.id))};gk.appendChild(ga);gk.appendChild(document.createTextNode(" in "+gname(g.id)));gn.appendChild(gk)}}
   r.appendChild(gn);
   var s=el("div","gs4");
-  [[g.plays===1?"1 game":g.plays+" games",""],[g.plays===1?ordinal(g.bestPlace):g.avgPlace.toFixed(1),g.plays===1?"place":"avg place"],[ordinal(g.bestPlace),"best"],[fmt(g.mostCoins),"most coins"]].forEach(function(x){
+  [[g.plays===1?"1 game":g.plays+" games",""],[avgCoinsTxt(g),"avg coins"],[g.plays===1?ordinal(g.bestPlace):g.avgPlace.toFixed(1),g.plays===1?"place":"avg place"],[ordinal(g.bestPlace),"best"],[fmt(g.mostCoins),"most coins"]].forEach(function(x){
     var d=el("div");d.appendChild(el("b",null,x[0]));if(x[1])d.appendChild(el("span",null,x[1]));s.appendChild(d)});
   r.appendChild(s);
   // owner 2026-12-19: dropdown with this game at every MCC (newest first)
@@ -568,17 +567,16 @@ function mccPanel(p){
 }
 
 // ---------------------------------------------------------------- games: overview and one game's leaderboard (owner 2026-12-19)
-// Computed here from profiles.json, with elo.py's rules: ranked = 2+ plays (Dodgebolt never), best average placement
-// percentile first. Equal percentiles share a rank (1, 2, 2, 4).
+// Computed here from profiles.json, with elo.py's rules: ranked = 2+ plays (Dodgebolt never), best average base coins
+// first (no multipliers/boosts/nerfs). Equal averages share a rank (1, 2, 2, 4).
 var boards={}, curGame=null;
 function board(id){
   if(boards[id])return boards[id];
   var ranked=[],once=[];
   prof.players.forEach(function(p){p.games.forEach(function(g){if(g.id===id)(g.ranked?ranked:once).push({p:p,g:g})})});
-  ranked.sort(function(a,b){return b.g.avgPct-a.g.avgPct||a.g.avgPlace-b.g.avgPlace||b.g.plays-a.g.plays||(key(a.p.name)<key(b.p.name)?-1:1)});
-  var rank={};ranked.forEach(function(x,i){x.rank=i&&x.g.avgPct===ranked[i-1].g.avgPct?ranked[i-1].rank:i+1;rank[key(x.p.name)]=x.rank});
-  var pct=function(g){var f=g.bestField||0;return f>1?(f-g.bestPlace)/(f-1):.5};
-  once.sort(function(a,b){return pct(b.g)-pct(a.g)||b.g.mostCoins-a.g.mostCoins});
+  ranked.sort(function(a,b){return b.g.avgCoins-a.g.avgCoins||a.g.avgPlace-b.g.avgPlace||b.g.plays-a.g.plays||(key(a.p.name)<key(b.p.name)?-1:1)});
+  var rank={};ranked.forEach(function(x,i){x.rank=i&&x.g.avgCoins===ranked[i-1].g.avgCoins?ranked[i-1].rank:i+1;rank[key(x.p.name)]=x.rank});
+  once.sort(function(a,b){return b.g.avgCoins-a.g.avgCoins||a.g.avgPlace-b.g.avgPlace||b.g.mostCoins-a.g.mostCoins});
   return boards[id]={ranked:ranked,once:once,rank:rank};
 }
 function gameIds(){
@@ -593,14 +591,14 @@ function showGames(){
   view("vGames");document.title="MCC Players · Games";
   var box=$("gcards");box.innerHTML="";var ids=gameIds();
   ids.forEach(function(id){
-    var bd=board(id), a=el("a","gc");a.href=gameLink(id);a.onclick=function(ev){urlClick(ev,gameLink(id))};
+    var bd=board(id), a=el("a","gc");a.href=gameLink(id);a.title="Top 3 by average coins per game (no multipliers, boosts or nerfs)";a.onclick=function(ev){urlClick(ev,gameLink(id))};
     var gh=el("div","gh");gh.appendChild(gicon(id));var tx=el("div");tx.appendChild(el("b",null,gname(id)));
     tx.appendChild(el("small",null,bd.ranked.length?bd.ranked.length+" player"+(bd.ranked.length===1?"":"s")+" ranked":"No one ranked yet"+(bd.once.length?" · "+bd.once.length+" played once":"")));
     gh.appendChild(tx);a.appendChild(gh);
     if(!bd.ranked.length){a.appendChild(el("div","emp","A game needs 2 plays to rank a player."));box.appendChild(a);return}
     var pod=el("div","pod");pod.setAttribute("aria-label","Top 3: "+bd.ranked.slice(0,3).map(function(x){return x.p.name}).join(", "));
     [1,0,2].forEach(function(i){var x=bd.ranked[i], s=el("div","ps p"+(i+1));
-      if(x){s.appendChild(head(x.p.name,"sm"));var nm=el("div","pn",x.p.name);nm.title=x.p.name;s.appendChild(nm);s.appendChild(el("div","pa",x.g.avgPlace.toFixed(1)+" avg"))}
+      if(x){s.appendChild(head(x.p.name,"sm"));var nm=el("div","pn",x.p.name);nm.title=x.p.name;s.appendChild(nm);s.appendChild(el("div","pa",fmt(x.g.avgCoins)+" avg"))}
       s.appendChild(el("div","step",x?String(x.rank):""));pod.appendChild(s)});
     a.appendChild(pod);box.appendChild(a);
   });
@@ -619,20 +617,17 @@ function showGame(id){
   var q=key($("q").value.trim()), match=function(x){return !q||x.p.names.concat([x.p.name]).some(function(n){return key(n).indexOf(q)>=0})};
   function table(list,ranked){
     var wrap=el("div","tbl lb"),t=el("table"),th=el("thead"),hr=el("tr");
-    [["#","n"],["Player",""],["Games","n"],[ranked?"Avg place":"Place","n"],["Best","n"],["Most coins","n"],[ranked?"Placement":"",""]].forEach(function(c){hr.appendChild(el("th",c[1]||null,c[0]))});
+    [["#","n"],["Player",""],["Games","n"],["Avg coins","n"],["Avg place","n"],["Best","n"],["Most coins","n"]].forEach(function(c){hr.appendChild(el("th",c[1]||null,c[0]))});
     th.appendChild(hr);t.appendChild(th);var tb=el("tbody");t.appendChild(tb);wrap.appendChild(t);
     list.filter(match).forEach(function(x){
       var g=x.g, tr=el("tr"), url=link(x.p.name)+"&game="+encodeURIComponent(id);
       tr.appendChild(el("td","n",ranked?String(x.rank):"–"));
       var w=el("td"),who=el("div","who");who.appendChild(head(x.p.name,"sm"));var a=el("a",null,x.p.name);a.href=url;a.onclick=function(ev){urlClick(ev,url)};who.appendChild(a);w.appendChild(who);tr.appendChild(w);
       tr.appendChild(el("td","n",String(g.plays)));
-      tr.appendChild(el("td","n",ranked?g.avgPlace.toFixed(1):ordinal(g.bestPlace)));
+      tr.appendChild(el("td","n",avgCoinsTxt(g)));
+      tr.appendChild(el("td","n",g.avgPlace.toFixed(1)));
       tr.appendChild(el("td","n",ordinal(g.bestPlace)));
       tr.appendChild(el("td","n",fmt(g.mostCoins)));
-      var pc=el("td","pc");
-      if(ranked){var bar=el("div","bar"),bi=el("i");bi.style.width=Math.max(3,g.avgPct*100)+"%";bar.appendChild(bi);pc.appendChild(bar);pc.appendChild(el("span",null,Math.round(g.avgPct*100)+"%"));
-        pc.title="Better than "+Math.round(g.avgPct*100)+"% of the field on average"}
-      tr.appendChild(pc);
       tr.onclick=function(ev){if(ev.target.closest("a"))return;nav(url)};
       tb.appendChild(tr);
     });
